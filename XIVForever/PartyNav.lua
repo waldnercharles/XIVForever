@@ -34,6 +34,21 @@ for field, setting in pairs(nav.KEY_SETTINGS) do
     xiv.Pad.KEY_SETTINGS[field] = setting
 end
 
+local BIND_PICK = [[
+    self:ClearBindings()
+    if not self:GetAttribute("xiv-pick") then
+        return
+    end
+    local confirm = self:GetAttribute("xiv-confirm")
+    if confirm then
+        self:SetBindingClick(true, confirm, "XIVForeverNavConfirm")
+    end
+    local cancel = self:GetAttribute("xiv-cancel")
+    if cancel then
+        self:SetBindingClick(true, cancel, "XIVForeverNavCancel")
+    end
+]]
+
 local STEP = [[
     local h = owner
     self:SetAttribute("type", nil)
@@ -151,14 +166,7 @@ local STEP = [[
     h:ClearBindings()
     if h:GetAttribute("xiv-soft") == 1 then
         h:SetAttribute("xiv-pick", pick)
-        local confirm = h:GetAttribute("xiv-confirm")
-        if confirm then
-            h:SetBindingClick(true, confirm, "XIVForeverNavConfirm")
-        end
-        local cancel = h:GetAttribute("xiv-cancel")
-        if cancel then
-            h:SetBindingClick(true, cancel, "XIVForeverNavCancel")
-        end
+        h:RunAttribute("xiv-bind-pick")
         return false
     end
     h:SetAttribute("xiv-pick", nil)
@@ -294,6 +302,7 @@ function nav.build()
     end
     local header = CreateFrame("Frame", "XIVForeverPartyNav", UIParent, "SecureHandlerStateTemplate")
     header:SetAttribute("_onstate-xivnavtick", TICK)
+    header:SetAttribute("xiv-bind-pick", BIND_PICK)
     nav.header = header
     for _, step in ipairs(nav.STEPS) do
         local button = makeButton(step.name, STEP)
@@ -769,4 +778,19 @@ xiv.on("UNIT_PET", function(_, unit)
     if unit == "player" then
         relayout()
     end
+end)
+
+local function heldByWindow(game, key)
+    return key ~= nil and game[xiv.Pad.baseKey(key)] ~= nil
+end
+
+xiv.Binds.onCommit(function(game)
+    local header = nav.header
+    if not nav.built or not header:GetAttribute("xiv-pick") then
+        return
+    end
+    if heldByWindow(game, header:GetAttribute("xiv-confirm")) or heldByWindow(game, header:GetAttribute("xiv-cancel")) then
+        return
+    end
+    SecureHandlerExecute(header, [[self:RunAttribute("xiv-bind-pick")]])
 end)

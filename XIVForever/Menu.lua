@@ -736,7 +736,7 @@ function menu.rebind()
         ClearOverrideBindings(menu.header)
         return
     end
-    if state.mode == "list" or state.mode == "home" then
+    if state.mode == "list" or state.mode == "home" or state.mode == "place" then
         bindKeys(true)
     elseif state.mode == "try" then
         if state.focus then
@@ -1624,8 +1624,15 @@ local function onHidden()
     if menu.catcher then
         menu.catcher:Hide()
     end
+    if not InCombatLockdown() then
+        ClearOverrideBindings(menu.header)
+        menu.header:Hide()
+    end
     if state.mode == "closed" then
         return
+    end
+    if state.mode == "place" then
+        stopPlacing()
     end
     remember()
     state.mode = "closed"
@@ -1732,6 +1739,10 @@ function menu.open()
         end
         xiv.Log.add("menu", "stuck " .. menu.state.mode)
         onHidden()
+    end
+    if not UIParent:IsVisible() then
+        xiv.Log.add("menu", "the interface is hidden")
+        return false
     end
     if not menu.build() then
         xiv.Log.add("menu", "not built")
@@ -1889,6 +1900,10 @@ local function startPressed()
     end
     if InCinematic() then
         StopCinematic()
+        return
+    end
+    if menu.isOpen() and menu.header:IsShown() then
+        menu.close()
         return
     end
     menu.open()

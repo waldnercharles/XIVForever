@@ -1460,8 +1460,8 @@ function crossbar.refresh()
         return false
     end
     crossbar.configure()
-    crossbar.claim()
     SecureHandlerExecute(crossbar.header, [[self:RunAttribute("xiv-apply")]])
+    crossbar.claim()
     crossbar.notify()
     return true
 end

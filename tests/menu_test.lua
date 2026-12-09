@@ -786,6 +786,11 @@ tap("activate")
 check("Move hides the menu and outlines the bar, showing every bar", menu.state.mode == "place"
     and ns.MenuView.mover.shown and ns.CrossbarView.preview == true and not ns.MenuView.canvas.shown)
 check("and keeps the samples showing while you move it", tickers[#tickers] ~= nil and not tickers[#tickers].cancelled)
+overrides["XIVForeverMenu"] = {}
+ns.Binds.commit()
+check("a binding change underneath while moving puts the menu's keys back on top",
+    mbind()["PADDUP"] == "XIVForeverMenuKey_up" and mbind()["PAD2"] == "XIVForeverMenuKey_back"
+    and mbind()["PADFORWARD"] == "XIVForeverMenuKey_close")
 tap("right") tap("right") tap("up")
 check("the D-pad moves it both ways by each row's step", XIVForeverDB.xhbX == 10 and XIVForeverDB.xhbY == 95)
 tap("back")
@@ -798,6 +803,12 @@ check("A keeps where it is", menu.state.mode == "list" and XIVForeverDB.xhbX == 
 tap("activate")
 tap("reset")
 check("X moves it to where it starts", XIVForeverDB.xhbX == 0 and XIVForeverDB.xhbY == 90 and ns.setting("xhbAt") == "BOTTOM")
+_G.XIVForeverMenu:Hide()
+check("a fight hiding the menu ends Move too", not menu.isOpen() and not ns.MenuView.mover.shown
+    and tickers[#tickers].cancelled and ns.CrossbarView.preview == false)
+menu.open()
+tap("activate")
+tap("activate")
 tap("close")
 check("closing the menu from Move ends it", menu.state.mode == "closed" and not ns.MenuView.mover.shown)
 menu.open()
@@ -1006,6 +1017,56 @@ menu.state.mode = "home"
 check("a menu marked open with nothing on screen", menu.isOpen() and not menu.header:IsShown())
 menu.open()
 check("opening it again repairs it instead of doing nothing", menu.header:IsShown() and menu.state.mode == "home" and mbind()["PADFORWARD"] ~= nil)
+tap("close")
+tick(0.2)
+
+menu.open()
+for category in ipairs(ns.MainMenu.CATEGORIES) do
+    for index, item in ipairs(menu.homeItems(category)) do
+        if item.settings == menu.groupIndex("crossbar") then
+            menu.state.category, menu.state.item = category, index
+        end
+    end
+end
+tap("activate")
+key("try", true)
+key("try", false)
+check("a tap of Back tries the setting while you play", menu.state.mode == "try" and not menu.state.focus)
+_G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
+check("Start then closes the menu instead of doing nothing", not menu.isOpen())
+tick(0.2)
+
+menu.open()
+rawget(menu.header, "hook_OnHide")(menu.header)
+check("hiding the whole interface closes the menu and frees every key", not menu.isOpen() and next(mbind()) == nil
+    and not menu.header:IsShown())
+UIParent.shown = false
+check("it won't open while the interface is hidden", not menu.open() and not menu.isOpen() and next(mbind()) == nil)
+UIParent.shown = true
+check("and opens again once it's back", menu.open() and menu.isOpen())
+tap("close")
+tick(0.2)
+
+local order = {}
+local bindClick = SetOverrideBindingClick
+SetOverrideBindingClick = function(owner, priority, key, target, ...)
+    if owner.name == "XIVForeverMenu" and key == "PADDUP" then order[#order + 1] = "menu" end
+    return bindClick(owner, priority, key, target, ...)
+end
+local execute = SecureHandlerExecute
+SecureHandlerExecute = function(frame, body)
+    if frame == ns.Crossbar.header then order[#order + 1] = "crossbar" end
+    return execute(frame, body)
+end
+XIVForeverDB.crossbar = true
+ns.Crossbar.enable()
+ns.Crossbar.header:SetAttribute("xiv-mode", "L")
+ns.Crossbar.header:SetAttribute("xiv-latch", "L")
+menu.open()
+order = {}
+schema.set(schema.byKey.xhbActivation, "mixed")
+check("changing a hotbar setting with a side locked leaves the menu's keys on top", #order > 1 and order[#order] == "menu")
+SetOverrideBindingClick, SecureHandlerExecute = bindClick, execute
 tap("close")
 tick(0.2)
 

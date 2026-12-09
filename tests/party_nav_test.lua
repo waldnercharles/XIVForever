@@ -12,6 +12,7 @@ local inRaid = false
 local roster = {}
 local actions = {}
 local executed = 0
+local runSnippet
 local protectedWrites = 0
 
 local INDEX = { PADLSHOULDER = 4, PADRSHOULDER = 5, PADLTRIGGER = 6, PADRTRIGGER = 7, PAD1 = 0, PAD2 = 1, PAD3 = 2 }
@@ -47,6 +48,7 @@ local function newObject(kind, name)
     function o:ClearBindings() guard(self) self.bindings = {} end
     function o:SetBindingClick(_, key, target) guard(self) self.bindings[key] = target end
     function o:SetFrameRef(label, ref) self.refs[label] = ref end
+    function o:RunAttribute(k) return runSnippet(self.attrs[k], self, "self", self) end
     function o:GetFrameRef(label) return self.refs[label] end
     function o:RegisterForClicks(...) self.clicks = { ... } end
     function o:RegisterEvent() end
@@ -100,7 +102,12 @@ ClearOverrideBindings = function(owner) assert(not combat) overrides[owner.name]
 SecureHandlerWrapScript = function(frame, _, header, pre, post)
     frame.wraps[#frame.wraps + 1] = { header = header, pre = pre, post = post }
 end
-SecureHandlerExecute = function() executed = executed + 1 end
+SecureHandlerExecute = function(frame, body)
+    executed = executed + 1
+    if frame == rawget(_G, "XIVForeverPartyNav") then
+        runSnippet(body, frame, "self", frame)
+    end
+end
 RegisterStateDriver = function(frame, state, value) frame.attrs["driver-" .. state] = value end
 C_CVar = { GetCVar = function(name)
     if name == "GamePadEmulateShift" then return "PADLTRIGGER" end
@@ -205,13 +212,15 @@ env.IsHelpfulItem = function(id) return HELPFUL_ITEMS[id] or false end
 env.IsSpellHarmful = function() return false end
 env.math, env.ipairs, env.pairs, env.tonumber = math, ipairs, pairs, tonumber
 
-local function runSnippet(body, header, args, ...)
+runSnippet = function(body, header, args, ...)
     local fn = assert(loadstring("local " .. args .. " = ...\n" .. body))
     setfenv(fn, env)
+    local owner, was = env.owner, restricted
     env.owner = header
     restricted = true
     local results = { fn(...) }
-    restricted = false
+    restricted = was
+    env.owner = owner
     return unpack(results)
 end
 
@@ -370,6 +379,17 @@ aimAt(ENEMY)
 check("the first press lands on you, as FFXIV starts on your name", tap(down) == nil and pickUnit() == "player")
 check("with an enemy targeted it's a target circle: the enemy stays", target == ENEMY)
 check("the target circle binds Confirm and Cancel", header().bindings.PAD1 == "XIVForeverNavConfirm" and header().bindings.PAD2 == "XIVForeverNavCancel")
+header().bindings = {}
+ns.Binds.commit()
+check("a binding change underneath puts Confirm and Cancel back on top while the circle is up",
+    header().bindings.PAD1 == "XIVForeverNavConfirm" and header().bindings.PAD2 == "XIVForeverNavCancel")
+GamepadSharedUtility = { InputBindingManager = { bindingSetStack = { { name = "SmartNavigation", bindings = { PAD2 = true } } } } }
+header().bindings = {}
+ns.Binds.commit()
+check("but a game window that opens over the circle keeps B", header().bindings.PAD2 == nil)
+GamepadSharedUtility = nil
+ns.Binds.commit()
+check("and the circle has it back once the window closes", header().bindings.PAD2 == "XIVForeverNavCancel")
 check("the party list shows the soft glow on your frame", softMark(frameOf.player) and not softMark(frameOf.party1))
 tap(down)
 check("down moves to the next frame down", pickUnit() == "party1" and softMark(frameOf.party1) and not softMark(frameOf.player))
