@@ -1398,7 +1398,12 @@ duty({ key = "dutyItems", kind = "toggle", label = "Key items",
 duty({ key = "dutyTips", kind = "toggle", label = "Quest tooltips",
     text = "Pointing at a quest shows its details, and a soft glow behind it." })
 duty({ key = "dutyClicks", kind = "toggle", label = "Clicks",
-    text = "Click a quest to focus it (click again to stop), Shift-click to stop tracking it, and Ctrl-click or right-click to open it in the quest log. The game's quest focus is what Polestar Quest Focus follows." })
+    text = "Click a quest to focus it (click again to stop), Shift-click to stop tracking it, Ctrl-click to open it in the quest log, and right-click for a menu. Click Polestar's next step to choose a guide. The game's quest focus is what Polestar Quest Focus follows." })
+duty({ key = "dutyNav", kind = "toggle", label = "Controller cursor",
+    text = "The HUD Select button puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B or HUD Select again leaves. Key items work in fights." })
+add({ key = "dutyKeyNav", tab = "duty", section = "Duty List", kind = "button", label = "HUD Select", combat = true,
+    needs = needsAll(needsDutyList, offUnless("dutyNav", "Controller cursor")), apply = dutyChanged,
+    text = "The button that puts the cursor on the Duty List. Back by default, as in the original. Edit Hotbar keeps Back while you hold a trigger." })
 look({ key = "dutyNameSize", kind = "range", label = "Name size", min = 50, max = 200, step = 5, format = percent,
     text = "The size of each quest's name and icon." })
 look({ key = "dutyStepSize", kind = "range", label = "Step size", min = 50, max = 200, step = 5, format = percent,

@@ -45,6 +45,8 @@ QuestMarks.lua
 NpcTitles.lua
 Nameplates.lua
 DutyList.lua
+DutyNav.lua
+HudMenu.lua
 QuestProgress.lua
 Rested.lua
 Pad.lua

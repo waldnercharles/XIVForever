@@ -1,0 +1,378 @@
+local _, xiv = ...
+
+local dutyNav = {}
+xiv.DutyNav = dutyNav
+
+dutyNav.CLAIM = "duty-nav"
+dutyNav.CONFIRM = "PAD1"
+dutyNav.CANCEL = "PAD2"
+dutyNav.SUB = "PAD3"
+dutyNav.STEPS = {
+    { name = "XIVForeverDutyUp", dir = -1 },
+    { name = "XIVForeverDutyDown", dir = 1 },
+}
+dutyNav.ACROSS = {
+    { name = "XIVForeverDutyLeft", part = "item" },
+    { name = "XIVForeverDutyRight", part = "title" },
+}
+dutyNav.MENU_STEPS = {
+    { name = "XIVForeverDutyMenuUp", dir = -1 },
+    { name = "XIVForeverDutyMenuDown", dir = 1 },
+}
+
+dutyNav.built = false
+dutyNav.pending = false
+dutyNav.claimed = nil
+dutyNav.rows = {}
+dutyNav.header = nil
+
+local BIND = [[
+    self:ClearBindings()
+    local mode = self:GetAttribute("xiv-mode")
+    if not mode then
+        return
+    end
+    local up, down = self:GetAttribute("xiv-key-up"), self:GetAttribute("xiv-key-down")
+    local confirm = self:GetAttribute("xiv-key-confirm")
+    if mode == "menu" then
+        self:SetBindingClick(true, up, "XIVForeverDutyMenuUp")
+        self:SetBindingClick(true, down, "XIVForeverDutyMenuDown")
+        self:SetBindingClick(true, confirm, "XIVForeverDutyMenuConfirm")
+    else
+        self:SetBindingClick(true, up, "XIVForeverDutyUp")
+        self:SetBindingClick(true, down, "XIVForeverDutyDown")
+        self:SetBindingClick(true, self:GetAttribute("xiv-key-left"), "XIVForeverDutyLeft")
+        self:SetBindingClick(true, self:GetAttribute("xiv-key-right"), "XIVForeverDutyRight")
+        self:SetBindingClick(true, self:GetAttribute("xiv-key-sub"), "XIVForeverDutySub")
+        if self:GetAttribute("xiv-part") == "item" then
+            self:SetBindingClick(true, confirm, "XIVForeverDutyItem" .. self:GetAttribute("xiv-sel"))
+        else
+            self:SetBindingClick(true, confirm, "XIVForeverDutyConfirm")
+        end
+    end
+    self:SetBindingClick(true, self:GetAttribute("xiv-key-cancel"), "XIVForeverDutyCancel")
+    self:SetBindingClick(true, self:GetAttribute("xiv-key-hud"), "XIVForeverDutyOpen")
+]]
+
+local OPEN = [[
+    local h = owner
+    if h:GetAttribute("xiv-mode") then
+        h:SetAttribute("xiv-mode", nil)
+        h:Run(h:GetAttribute("xiv-bind"))
+        return false
+    end
+    local count = h:GetAttribute("xiv-count") or 0
+    if count == 0 then
+        return false
+    end
+    local sel = h:GetAttribute("xiv-sel") or 1
+    if sel > count then
+        sel = 1
+    end
+    h:SetAttribute("xiv-part", "title")
+    h:SetAttribute("xiv-sel", sel)
+    h:SetAttribute("xiv-mode", "list")
+    h:Run(h:GetAttribute("xiv-bind"))
+    return false
+]]
+
+local STEP = [[
+    local h = owner
+    local count = h:GetAttribute("xiv-count") or 0
+    if count == 0 then
+        return false
+    end
+    local sel = (h:GetAttribute("xiv-sel") or 1) + self:GetAttribute("xiv-dir")
+    if sel < 1 then
+        sel = count
+    elseif sel > count then
+        sel = 1
+    end
+    h:SetAttribute("xiv-part", "title")
+    h:SetAttribute("xiv-sel", sel)
+    h:Run(h:GetAttribute("xiv-bind"))
+    return false
+]]
+
+local ACROSS = [[
+    local h = owner
+    local part = self:GetAttribute("xiv-part")
+    if part == "item" and h:GetAttribute("xiv-item-" .. (h:GetAttribute("xiv-sel") or 0)) ~= 1 then
+        return false
+    end
+    h:SetAttribute("xiv-part", part)
+    h:Run(h:GetAttribute("xiv-bind"))
+    return false
+]]
+
+local CONFIRM = [[
+    local h = owner
+    local sel = h:GetAttribute("xiv-sel")
+    if h:GetAttribute("xiv-guide-" .. sel) == 1 then
+        if PlayerInCombat() then
+            h:CallMethod("Blocked")
+            return false
+        end
+        h:SetAttribute("xiv-depth", 1)
+        h:SetAttribute("xiv-mode", "menu")
+        h:Run(h:GetAttribute("xiv-bind"))
+        h:CallMethod("OpenGuides", sel)
+        return false
+    end
+    h:CallMethod("Confirm", sel)
+    return false
+]]
+
+local SUB = [[
+    local h = owner
+    h:SetAttribute("xiv-depth", 1)
+    h:SetAttribute("xiv-mode", "menu")
+    h:Run(h:GetAttribute("xiv-bind"))
+    h:CallMethod("OpenMenu", h:GetAttribute("xiv-sel"))
+    return false
+]]
+
+local CANCEL = [[
+    local h = owner
+    if h:GetAttribute("xiv-mode") == "menu" then
+        local depth = (h:GetAttribute("xiv-depth") or 1) - 1
+        h:SetAttribute("xiv-depth", depth)
+        if depth <= 0 then
+            h:SetAttribute("xiv-mode", "list")
+            h:Run(h:GetAttribute("xiv-bind"))
+        end
+        h:CallMethod("MenuBack")
+        return false
+    end
+    h:SetAttribute("xiv-mode", nil)
+    h:Run(h:GetAttribute("xiv-bind"))
+    return false
+]]
+
+local MENU_STEP = [[
+    owner:CallMethod("MenuStep", self:GetAttribute("xiv-dir"))
+    return false
+]]
+
+local MENU_CONFIRM = [[
+    local h = owner
+    if h:GetAttribute("xiv-sub") == 1 then
+        h:SetAttribute("xiv-depth", (h:GetAttribute("xiv-depth") or 1) + 1)
+    else
+        h:SetAttribute("xiv-depth", 0)
+        h:SetAttribute("xiv-mode", "list")
+        h:Run(h:GetAttribute("xiv-bind"))
+    end
+    h:CallMethod("MenuConfirm")
+    return false
+]]
+
+local function makeButton(header, name, snippet)
+    local button = CreateFrame("Button", name, header, "SecureActionButtonTemplate")
+    button:RegisterForClicks("AnyDown")
+    button:SetAttribute("useOnKeyDown", true)
+    SecureHandlerWrapScript(button, "OnClick", header, snippet)
+    return button
+end
+
+local function entry(index)
+    return dutyNav.rows[index]
+end
+
+local function menuClosed()
+    local header = dutyNav.header
+    if InCombatLockdown() then
+        return
+    end
+    header:SetAttribute("xiv-sub", nil)
+    if header:GetAttribute("xiv-mode") == "menu" then
+        header:SetAttribute("xiv-depth", 0)
+        header:SetAttribute("xiv-mode", "list")
+        SecureHandlerExecute(header, BIND)
+    end
+end
+
+local function selected(item)
+    if not InCombatLockdown() then
+        dutyNav.header:SetAttribute("xiv-sub", item and item.submenu and 1 or nil)
+    end
+end
+
+local function anchorOf(index)
+    local row = xiv.DutyList.rowOf(entry(index))
+    return row and row.title.fs or xiv.DutyList.frame
+end
+
+local function confirm(_, index)
+    local row = entry(index)
+    if row and row.kind == "quest" then
+        xiv.DutyList.focus(row.id)
+        xiv.Sounds.accept()
+    end
+end
+
+local function openMenu(_, index)
+    local row = entry(index)
+    local items = row and xiv.DutyList.menuFor(row) or {}
+    if #items == 0 then
+        menuClosed()
+        return
+    end
+    xiv.HudMenu.open(anchorOf(index), items, menuClosed)
+end
+
+local function openGuides(_, index)
+    local items = xiv.DutyList.guideMenu()
+    if #items == 0 then
+        xiv.Sounds.blocked()
+        menuClosed()
+        return
+    end
+    xiv.HudMenu.open(anchorOf(index), items, menuClosed)
+end
+
+local function menuStep(_, dir)
+    xiv.HudMenu.step(dir)
+end
+
+local function menuConfirm()
+    xiv.HudMenu.confirm()
+end
+
+local function menuBack()
+    xiv.HudMenu.back()
+end
+
+local function blocked()
+    xiv.Sounds.blocked()
+end
+
+local function onAttribute(_, name)
+    if name == "xiv-mode" or name == "xiv-sel" or name == "xiv-part" then
+        dutyNav.show()
+    end
+end
+
+function dutyNav.build()
+    if dutyNav.built then
+        return true
+    end
+    if InCombatLockdown() then
+        return false
+    end
+    local header = CreateFrame("Frame", "XIVForeverDutyNav", UIParent, "SecureHandlerStateTemplate")
+    header:SetAttribute("xiv-bind", BIND)
+    dutyNav.header = header
+    makeButton(header, "XIVForeverDutyOpen", OPEN)
+    for _, step in ipairs(dutyNav.STEPS) do
+        makeButton(header, step.name, STEP):SetAttribute("xiv-dir", step.dir)
+    end
+    for _, across in ipairs(dutyNav.ACROSS) do
+        makeButton(header, across.name, ACROSS):SetAttribute("xiv-part", across.part)
+    end
+    makeButton(header, "XIVForeverDutyConfirm", CONFIRM)
+    makeButton(header, "XIVForeverDutySub", SUB)
+    makeButton(header, "XIVForeverDutyCancel", CANCEL)
+    for _, step in ipairs(dutyNav.MENU_STEPS) do
+        makeButton(header, step.name, MENU_STEP):SetAttribute("xiv-dir", step.dir)
+    end
+    makeButton(header, "XIVForeverDutyMenuConfirm", MENU_CONFIRM)
+    header.Confirm = confirm
+    header.OpenMenu = openMenu
+    header.OpenGuides = openGuides
+    header.MenuStep = menuStep
+    header.MenuConfirm = menuConfirm
+    header.MenuBack = menuBack
+    header.Blocked = blocked
+    header:HookScript("OnAttributeChanged", onAttribute)
+    xiv.HudMenu.watch(selected)
+    dutyNav.built = true
+    return true
+end
+
+function dutyNav.active()
+    return dutyNav.built and dutyNav.header:GetAttribute("xiv-mode") ~= nil
+end
+
+function dutyNav.selection()
+    if not dutyNav.active() then
+        return nil, nil
+    end
+    local header = dutyNav.header
+    return entry(header:GetAttribute("xiv-sel")), header:GetAttribute("xiv-part")
+end
+
+function dutyNav.show()
+    local row, part = dutyNav.selection()
+    if not row and xiv.HudMenu.isOpen() then
+        xiv.HudMenu.close()
+    end
+    xiv.DutyList.showCursor(row, part)
+end
+
+local function configure(header)
+    header:SetAttribute("xiv-key-up", xiv.setting("navKeyUp"))
+    header:SetAttribute("xiv-key-down", xiv.setting("navKeyDown"))
+    header:SetAttribute("xiv-key-left", xiv.setting("navKeyLeft"))
+    header:SetAttribute("xiv-key-right", xiv.setting("navKeyRight"))
+    header:SetAttribute("xiv-key-confirm", dutyNav.CONFIRM)
+    header:SetAttribute("xiv-key-cancel", dutyNav.CANCEL)
+    header:SetAttribute("xiv-key-sub", dutyNav.SUB)
+    header:SetAttribute("xiv-key-hud", xiv.setting("dutyKeyNav"))
+end
+
+function dutyNav.write(rows, count)
+    if InCombatLockdown() then
+        dutyNav.pending = true
+        return false
+    end
+    dutyNav.pending = false
+    dutyNav.build()
+    local header = dutyNav.header
+    local list = dutyNav.rows
+    for i = 1, count do
+        local row = list[i] or {}
+        list[i] = row
+        row.kind, row.id, row.item = rows[i].kind, rows[i].id, rows[i].item
+        header:SetAttribute("xiv-item-" .. i, row.item and 1 or nil)
+        header:SetAttribute("xiv-guide-" .. i, row.kind == "guide" and 1 or nil)
+    end
+    for i = count + 1, #list do
+        list[i] = nil
+        header:SetAttribute("xiv-item-" .. i, nil)
+        header:SetAttribute("xiv-guide-" .. i, nil)
+    end
+    header:SetAttribute("xiv-count", count)
+    configure(header)
+    local on = xiv.setting("dutyNav") and count > 0
+    if not on and header:GetAttribute("xiv-mode") then
+        header:SetAttribute("xiv-mode", nil)
+        SecureHandlerExecute(header, BIND)
+    elseif header:GetAttribute("xiv-mode") then
+        local sel = header:GetAttribute("xiv-sel")
+        if sel > count then
+            header:SetAttribute("xiv-sel", count)
+        end
+        if header:GetAttribute("xiv-part") == "item" and not list[header:GetAttribute("xiv-sel")].item then
+            header:SetAttribute("xiv-part", "title")
+        end
+        SecureHandlerExecute(header, BIND)
+    end
+    local key = xiv.setting("dutyNav") and xiv.DutyList.shows() and xiv.setting("dutyKeyNav") or nil
+    if key ~= dutyNav.claimed then
+        dutyNav.claimed = key
+        if key then
+            xiv.Binds.claim(dutyNav.CLAIM, { [key] = "XIVForeverDutyOpen" }, true)
+        else
+            xiv.Binds.release(dutyNav.CLAIM)
+        end
+    end
+    dutyNav.show()
+    return true
+end
+
+xiv.on("PLAYER_REGEN_ENABLED", function()
+    if dutyNav.pending then
+        xiv.DutyList.refresh()
+    end
+end)

@@ -23,9 +23,10 @@ C_Timer = {
     NewTicker = function() tickers = tickers + 1 end,
 }
 
+local runBody
 local function newObject(kind)
     local o = { kind = kind, shown = true, points = {}, scripts = {}, scale = 1, alpha = 1, mouse = true, children = {},
-        attributes = {} }
+        attributes = {}, rect = { 1500, 700, 200, 14 } }
     function o:Show() self.shown = true end
     function o:Hide() self.shown = false end
     function o:SetShown(v) self.shown = v and true or false end
@@ -51,7 +52,16 @@ local function newObject(kind)
     function o:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
     function o:RegisterEvent() end
     function o:RegisterForClicks(...) self.clicks = { ... } end
-    function o:SetAttribute(k, v) self.attributes[k] = v end
+    function o:SetAttribute(k, v)
+        self.attributes[k] = v
+        local hook = self.scripts.OnAttributeChanged
+        if hook then hook(self, k, v) end
+    end
+    function o:GetAttribute(k) return self.attributes[k] end
+    function o:ClearBindings() self.bindings = {} end
+    function o:SetBindingClick(_, key, target) assert(key, "binding a nil key") self.bindings[key] = target end
+    function o:Run(body) return runBody(body, "self", self) end
+    function o:CallMethod(name, ...) return self[name](self, ...) end
     function o:SetScript(k, fn) self.scripts[k] = fn end
     function o:HookScript(k, fn) self.scripts[k] = fn end
     function o:SetParent(p) self.parent = p end
@@ -90,6 +100,30 @@ end
 UIParent = newObject()
 function UIParent:GetHeight() return 1080 end
 function UIParent:GetWidth() return 1920 end
+
+local env = { PlayerInCombat = function() return combat end }
+runBody = function(body, args, ...)
+    local fn = assert(loadstring("local " .. args .. " = ...\n" .. body))
+    setfenv(fn, env)
+    return fn(...)
+end
+SecureHandlerWrapScript = function(frame, _, header, pre)
+    frame.wraps = frame.wraps or {}
+    frame.wraps[#frame.wraps + 1] = { header = header, pre = pre }
+end
+SecureHandlerExecute = function(frame, body) return runBody(body, "self", frame) end
+local function press(name)
+    local button = _G[name]
+    assert(button, "no button " .. tostring(name))
+    if not button.wraps then
+        button.clicked = (button.clicked or 0) + 1
+        return
+    end
+    for _, wrap in ipairs(button.wraps) do
+        env.owner = wrap.header
+        runBody(wrap.pre, "self, button, down", button, "LeftButton", true)
+    end
+end
 
 local tip = { owner = nil, link = nil, shown = false }
 GameTooltip = {
@@ -179,6 +213,9 @@ C_QuestLog = {
     UnitIsRelatedToActiveQuest = function() return false end,
     GetDistanceSqToQuest = function(id) return quests[id].distance end,
     IsUnitOnQuest = function(unit, id) return party[unit] and party[unit][id] == true end,
+    AddQuestWatch = function(id) table.insert(watched, id) return true end,
+    IsPushableQuest = function() return true end,
+    SetSelectedQuest = function() end,
     RemoveQuestWatch = function(id)
         for i, w in ipairs(watched) do if w == id then table.remove(watched, i) return true end end
         return false
@@ -205,11 +242,41 @@ end
 local target = nil
 local estimates = 0
 local followed = nil
+local guides = {
+    { id = "elwynn", title = "Elwynn Forest", category = nil, minLevel = 1, maxLevel = 10 },
+    { id = "westfall", title = "Westfall", category = nil, minLevel = 10, maxLevel = 20 },
+    { id = "mining", title = "Mining", category = "Professions", minLevel = 1, maxLevel = 60 },
+    { id = "horde", title = "Durotar", category = nil, minLevel = 1, maxLevel = 10, faction = "Horde" },
+}
+local byId = {}
+for _, g in ipairs(guides) do byId[g.id] = g end
+local current = nil
+local skipped, toggled, zoneOpened, focusToggled, pushed = 0, 0, 0, 0, 0
 Polestar = { Nav = { API = { version = 1, minor = 1,
     Target = function() return target end,
     Estimate = function(fromMap, _, _, map) assert(fromMap == nil and map ~= nil) estimates = estimates + 1 return 150 end,
     Follow = function(owner, fn, options) followed = { owner = owner, fn = fn, options = options } return true end,
-} } }
+} },
+    Guides = {
+        List = function() return guides end,
+        Suggestions = function() return { "westfall", "elwynn" } end,
+        Get = function(id) return byId[id] end,
+        GuideMatches = function(g) return g.faction ~= "Horde" end,
+        Levels = function(g) return g.minLevel, g.maxLevel end,
+    },
+    Engine = {
+        SetGuide = function(id) current = byId[id] return true end,
+        GetGuide = function() return current end,
+        Skip = function() skipped = skipped + 1 end,
+    },
+    UI = { Category = function(g) return g.category or "Leveling" end },
+    Compat = { GetPlayerInfo = function() return { faction = "Alliance" } end },
+    Bindings = { Toggle = function() toggled = toggled + 1 end },
+}
+PolestarZoneGuide = { Open = function() zoneOpened = zoneOpened + 1 return true end }
+PolestarQuestFocus = { state = { quest = 101, postponed = false }, Toggle = function() focusToggled = focusToggled + 1 end }
+IsInGroup = function() return true end
+QuestLogPushQuest = function() pushed = pushed + 1 end
 
 LE_GAME_ERR_QUEST_ADD_KILL_SII = 301
 LE_GAME_ERR_QUEST_ADD_ITEM_SII = 302
@@ -238,10 +305,29 @@ load("Appearance.lua")
 load("GlowText.lua")
 load("Layout.lua")
 local fired = {}
-ns.Sounds = { byKey = { questReady = { key = "questReady" } }, fire = function(event) fired[#fired + 1] = event.key end }
+ns.Sounds = { byKey = { questReady = { key = "questReady" } }, fire = function(event) fired[#fired + 1] = event.key end,
+    cursor = function() fired[#fired + 1] = "cursor" end, accept = function() fired[#fired + 1] = "accept" end,
+    back = function() fired[#fired + 1] = "back" end, blocked = function() fired[#fired + 1] = "blocked" end }
+local claims = {}
+ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end }
+local function place(region, parent, x, y) region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y) end
+ns.MenuView = {
+    PARTS = { cursor = { file = "Cursor", w = 128, h = 128, rect = { 20, 108, 30, 104 } }, frame = {}, list = { gold = {} },
+        radio = { on = {} } },
+    TEXTURES = "Menu\\", POKE = { reach = 0.088 }, poke = function() return 0 end, FONT_BODY = "Axis", TEXT = { 1, 1, 1 },
+    TEXT_LIFT = 1, PICK_CURSOR_W = 52, PICK_CURSOR_H = 44,
+    draw = {
+        image = function(parent) return parent:CreateTexture() end,
+        text = function(parent) local fs = parent:CreateFontString() fs.size = 24 return fs end,
+        place = place, placeLeft = place, placeCenter = place,
+        nineSlice = function() return { pieces = {} } end, layoutNine = function() end, tintNine = function() end,
+    },
+}
 load("NpcArt.lua")
 load("QuestMarks.lua")
 load("DutyList.lua")
+load("DutyNav.lua")
+load("HudMenu.lua")
 load("QuestProgress.lua")
 
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
@@ -271,6 +357,8 @@ local art = ns.NPC_ART.quest
 
 XIVForeverDB = {}
 XIVForeverCharDB = {}
+local polestarApi = Polestar.Nav.API
+Polestar.Nav.API = nil
 fire("ADDON_LOADED", "XIVForever")
 check("the game's tracker never gets its sections", ObjectiveTrackerManager.AddContainer ~= setups.AddContainer
     and ObjectiveTrackerManager.AssignModulesOrder ~= setups.AssignModulesOrder
@@ -503,6 +591,7 @@ check("with tooltips and clicks off it lets the mouse through", not rows[2].hit.
 XIVForeverDB.dutyTips = nil
 XIVForeverDB.dutyClicks = nil
 
+Polestar.Nav.API = polestarApi
 fire("PLAYER_LOGIN")
 check("it follows Polestar's arrow", followed and followed.owner == "XIVForever" and tickers == 1)
 target = { map = 1429, x = 0.4, y = 0.6, title = "Marshal Dughan", quest = 101 }
@@ -525,6 +614,7 @@ check("Polestar's next step off drops it", rows[1].title.fs.text == "Report to G
 XIVForeverDB.dutyTravel = nil
 XIVForeverDB.dutyGuide = nil
 target = nil
+Polestar.Nav.API = nil
 
 XIVForeverDB.dutyPanel = true
 settle()
@@ -561,15 +651,18 @@ quests[101].item = nil
 watched = {}
 settle()
 check("an empty list hides", not frame.shown)
+Polestar.Nav.API = polestarApi
 duty.preview()
 check("a setting change shows samples for a moment, Polestar's step first", frame.shown
     and rows[1].title.fs.text == duty.SAMPLE_GUIDE.title and rows[2].title.fs.text == duty.SAMPLES[1].title)
 check("sample quests take no clicks", rows[2].id < 0)
+Polestar.Nav.API = nil
 run(3.1)
 check("then hides them", not frame.shown)
 
 local stage = CreateFrame("Frame")
 stage:SetSize(788, 340)
+Polestar.Nav.API = polestarApi
 local root, zoom = duty.sample(stage)
 check("the side panel draws Polestar's step and sample quests", root == duty.panel.root
     and duty.panel.rows[1].title.fs.text == duty.SAMPLE_GUIDE.title and duty.panel.rows[2].title.fs.text == duty.SAMPLES[1].title
@@ -577,6 +670,7 @@ check("the side panel draws Polestar's step and sample quests", root == duty.pan
 local made = #frames
 duty.sample(stage)
 check("drawing it again makes nothing new", #frames == made)
+Polestar.Nav.API = nil
 
 loaded.DaylightUI_Quests = true
 loaded.Questie = false
@@ -683,5 +777,133 @@ root = duty.sample(stage)
 check("without Polestar the samples leave its step out", duty.panel.rows[1].title.fs.text == duty.SAMPLES[1].title
     and duty.polestarNote() ~= nil)
 Polestar.Nav.API = api
+
+
+Polestar.Nav.API = polestarApi
+quests[101].complete = false
+quests[101].item = { link = "|Hitem:5395|h[Pick]|h", texture = "Interface\\Icons\\Pick" }
+quests[102].item = nil
+watched = { 101, 102 }
+focused = 0
+settle()
+local header = _G.XIVForeverDutyNav
+local menu = ns.HudMenu
+check("the cursor claims HUD Select (Back) and knows the rows", claims["duty-nav"] and claims["duty-nav"].PADBACK == "XIVForeverDutyOpen"
+    and header:GetAttribute("xiv-count") == 3 and header:GetAttribute("xiv-guide-1") == 1
+    and header:GetAttribute("xiv-item-2") == 1 and header:GetAttribute("xiv-item-3") == nil)
+check("Polestar's line offers to choose a guide when it has none", rows[1].title.fs.text == "Choose a guide")
+press("XIVForeverDutyOpen")
+local b = header.bindings
+check("Back puts the cursor on the list and takes the D-pad, A, X and B", header:GetAttribute("xiv-mode") == "list"
+    and header:GetAttribute("xiv-sel") == 1 and b.PADDUP == "XIVForeverDutyUp" and b.PADDDOWN == "XIVForeverDutyDown"
+    and b.PAD1 == "XIVForeverDutyConfirm" and b.PAD3 == "XIVForeverDutySub" and b.PAD2 == "XIVForeverDutyCancel"
+    and b.PADBACK == "XIVForeverDutyOpen")
+local C = duty.cursor
+check("FFXIV's hand points at the selected line, with its soft glow", C.hand.shown and C.row == rows[1] and rows[1].glow[1].shown)
+press("XIVForeverDutyDown")
+check("D-pad down moves to the next quest", header:GetAttribute("xiv-sel") == 2 and C.row == rows[2]
+    and not rows[1].glow[1].shown and rows[2].glow[1].shown and fired[#fired] == "cursor")
+press("XIVForeverDutyLeft")
+check("left steps onto its key item, and A then uses it", header:GetAttribute("xiv-part") == "item"
+    and header.bindings.PAD1 == "XIVForeverDutyItem2")
+press("XIVForeverDutyRight")
+check("right steps back to the quest", header:GetAttribute("xiv-part") == "title" and header.bindings.PAD1 == "XIVForeverDutyConfirm")
+press("XIVForeverDutyDown")
+press("XIVForeverDutyLeft")
+check("a quest without an item stays put", header:GetAttribute("xiv-sel") == 3 and header:GetAttribute("xiv-part") == "title")
+press("XIVForeverDutyUp")
+press("XIVForeverDutyConfirm")
+check("A focuses the quest", focused == 101 and header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutySub")
+check("X opens a menu for it", header:GetAttribute("xiv-mode") == "menu" and menu.isOpen()
+    and menu.stack[1].items[1].label == "Stop focusing" and menu.stack[1].items[2].label == "Open in the quest log"
+    and menu.stack[1].items[3].label == "Stop tracking" and header.bindings.PAD1 == "XIVForeverDutyMenuConfirm")
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+check("its entries do what they say, then the cursor is back on the list", opened == 101 and not menu.isOpen()
+    and header:GetAttribute("xiv-mode") == "list" and header.bindings.PAD1 == "XIVForeverDutyConfirm")
+press("XIVForeverDutySub")
+press("XIVForeverDutyCancel")
+check("B closes the menu first", not menu.isOpen() and header:GetAttribute("xiv-mode") == "list")
+
+press("XIVForeverDutyUp")
+press("XIVForeverDutyConfirm")
+local picks = menu.stack[1].items
+check("A on Polestar's line lists guides: the zone guide, suggestions and all of them", header:GetAttribute("xiv-mode") == "menu"
+    and picks[1].label == "Zone guide: Elwynn Forest" and picks[2].label == "Westfall (10-20)"
+    and picks[3].label == "Elwynn Forest (1-10)" and picks[4].label == "All guides")
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+check("picking one switches Polestar to it", current == byId.westfall and not menu.isOpen())
+settle()
+check("and Polestar's line names it", rows[1].title.fs.text == "Westfall")
+press("XIVForeverDutyConfirm")
+check("the current guide is marked, and the cursor starts on it", menu.stack[1].items[2].current == true
+    and menu.stack[1].index == 2)
+for _ = 1, 2 do press("XIVForeverDutyMenuDown") end
+press("XIVForeverDutyMenuConfirm")
+run(0)
+local categories = menu.stack[2] and menu.stack[2].items
+check("All guides opens their categories, for your side only, Leveling first", header:GetAttribute("xiv-mode") == "menu"
+    and categories and categories[1].label == "Leveling" and categories[2].label == "Professions" and #categories == 2)
+press("XIVForeverDutyMenuConfirm")
+run(0)
+local leveling = menu.stack[3].items
+check("then the guides, lowest level first", #leveling == 2 and leveling[1].label == "Elwynn Forest (1-10)"
+    and leveling[2].label == "Westfall (10-20)" and leveling[2].current)
+press("XIVForeverDutyCancel")
+run(0)
+check("B steps back a level", #menu.stack == 2 and header:GetAttribute("xiv-mode") == "menu")
+press("XIVForeverDutyCancel")
+press("XIVForeverDutyCancel")
+run(0)
+check("and out", not menu.isOpen() and header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutySub")
+local actions = menu.stack[1].items
+check("X on Polestar's line: choose, plan the zone, skip, postpone and open Polestar", actions[1].label == "Choose a guide"
+    and actions[2].label == "Plan this zone" and actions[3].label == "Skip this step"
+    and actions[4].label == "Postpone the focused quest" and actions[5].label == "Open Polestar")
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+check("Plan this zone opens the zone guide", zoneOpened == 1)
+
+combat = true
+press("XIVForeverDutyConfirm")
+check("guides wait for the fight to end", not menu.isOpen() and fired[#fired] == "blocked"
+    and header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutyDown")
+press("XIVForeverDutySub")
+check("in a fight the quest menu leaves out the quest log", menu.stack[1].items[2].label == "Stop tracking")
+press("XIVForeverDutyCancel")
+combat = false
+
+press("XIVForeverDutyCancel")
+check("B leaves the list and gives the buttons back", header:GetAttribute("xiv-mode") == nil and next(header.bindings) == nil
+    and not C.hand.shown)
+press("XIVForeverDutyOpen")
+press("XIVForeverDutyOpen")
+check("HUD Select again leaves too", header:GetAttribute("xiv-mode") == nil)
+
+fire("PLAYER_REGEN_DISABLED")
+combat = true
+XIVForeverDB.dutySort = "near"
+quests[101].distance = 900
+settle()
+check("in a fight the order holds still so the cursor stays on the same quests", rows[2].title.fs.text == "Kobold Camp Cleanup")
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+run(0.2)
+check("and follows the order again after", rows[2].title.fs.text == "The Defias Brotherhood")
+XIVForeverDB.dutySort = nil
+
+local hitRow = rows[2]
+hitRow.hit.scripts.OnClick(hitRow.hit, "RightButton")
+check("right-clicking a quest opens the same menu", menu.isOpen() and hitRow.title.fs.text == "The Defias Brotherhood"
+    and menu.stack[1].items[1].label == "Focus")
+menu.close()
+XIVForeverDB.dutyNav = false
+settle()
+check("Controller cursor off lets Back go", claims["duty-nav"] == nil)
+XIVForeverDB.dutyNav = nil
 
 print(failed and "SOME FAILED" or "ALL PASSED")

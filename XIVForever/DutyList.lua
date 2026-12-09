@@ -53,6 +53,10 @@ duty.QUESTIE_DELAY = 1
 duty.TRACKER_SETUP = { "AddContainer", "AssignModulesOrder", "SetModuleContainer" }
 duty.POLESTAR = "XIVForever"
 duty.TRAVEL_EVERY = 10
+duty.SUGGESTED = 5
+duty.CATEGORIES = { "Leveling", "Class", "Professions", "Reputation", "Exploration", "Legacy", "Collectibles",
+    "Miscellaneous" }
+duty.HAND = 24
 duty.SAMPLE_ITEM = "Interface\\Icons\\INV_Misc_Bag_10"
 duty.SAMPLES = {
     { title = "Kobold Camp Cleanup", kind = "side", level = 7, zone = "Elwynn Forest", party = 1,
@@ -94,7 +98,9 @@ duty.silenced = setmetatable({}, { __mode = "k" })
 duty.buttons = {}
 duty.placing = false
 duty.panel = nil
-duty.sort = { here = false, last = false, mode = "game" }
+duty.sort = { here = false, last = false, mode = "game", frozen = nil }
+duty.navRows = {}
+duty.cursor = { row = nil, part = nil, hand = nil, entry = nil }
 
 local A = xiv.Appearance
 local G = xiv.GlowText
@@ -205,20 +211,39 @@ local function onLeave(hit)
     showPill(hit.row.glow, false)
 end
 
+local function openMenu(anchor, items)
+    if #items > 0 then
+        xiv.HudMenu.open(anchor, items)
+    end
+end
+
 local function onClick(hit, button)
-    local id = hit.row.id
-    if id <= 0 or not xiv.setting("dutyClicks") then
+    local row = hit.row
+    if not xiv.setting("dutyClicks") or not row.rec then
         return
     end
-    if IsShiftKeyDown() then
+    if row.rec.guide then
+        if button == "RightButton" then
+            openMenu(row.title.fs, duty.menuFor({ kind = "guide" }))
+        else
+            openMenu(row.title.fs, duty.guideMenu())
+        end
+        return
+    end
+    local id = row.id
+    if id <= 0 then
+        return
+    end
+    if button == "RightButton" then
+        openMenu(row.title.fs, duty.menuFor({ kind = "quest", id = id }))
+    elseif IsShiftKeyDown() then
         C_QuestLog.RemoveQuestWatch(id)
-    elseif IsControlKeyDown() or button == "RightButton" then
+    elseif IsControlKeyDown() then
         if not InCombatLockdown() then
             QuestMapFrame_OpenToQuestDetails(id)
         end
     else
-        local focused = C_SuperTrack.GetSuperTrackedQuestID()
-        C_SuperTrack.SetSuperTrackedQuestID(focused == id and 0 or id)
+        duty.focus(id)
     end
     queue()
 end
@@ -442,6 +467,7 @@ local function placeRow(view, row, y, layout)
     end
     row.title.fs:ClearAllPoints()
     row.title.fs:SetPoint("TOPRIGHT", root, "TOPRIGHT", right, top)
+    row.textRight, row.capMiddle, row.width = right, capMiddle, layout.width
     row.mark:ClearAllPoints()
     row.mark:SetPoint("CENTER", root, "TOPRIGHT", column, capMiddle)
     local widest = math.min(layout.width, row.title.fs:GetStringWidth()) - right
@@ -744,6 +770,12 @@ end
 
 local function before(a, b)
     local S = duty.sort
+    if S.frozen then
+        local fa, fb = S.frozen[a.id] or math.huge, S.frozen[b.id] or math.huge
+        if fa ~= fb then
+            return fa < fb
+        end
+    end
     if S.here and a.here ~= b.here then
         return a.here
     end
@@ -782,6 +814,19 @@ local function nav()
         return nil
     end
     return api
+end
+
+local function polestarCore()
+    local polestar = rawget(_G, "Polestar")
+    if type(polestar) ~= "table" or type(polestar.Guides) ~= "table" or type(polestar.Engine) ~= "table" then
+        return nil
+    end
+    local G, E = polestar.Guides, polestar.Engine
+    if type(G.List) ~= "function" or type(G.Suggestions) ~= "function" or type(G.Get) ~= "function"
+        or type(G.GuideMatches) ~= "function" or type(E.SetGuide) ~= "function" or type(E.GetGuide) ~= "function" then
+        return nil
+    end
+    return polestar
 end
 
 local function travelText(seconds)
@@ -1145,6 +1190,299 @@ local function placeButtons()
     end
 end
 
+function duty.guideTitle()
+    if duty.target and duty.target.title and duty.target.title ~= "" then
+        return duty.target.title
+    end
+    local core = polestarCore()
+    local current = core and core.Engine.GetGuide()
+    if current and current.title then
+        return current.title
+    end
+    return "Choose a guide"
+end
+
+function duty.writeNav()
+    local rows, live = duty.navRows, duty.live
+    local count = duty.real and live.rowsUsed or 0
+    if not duty.real and live.rowsUsed > 0 and live.rows[1].rec.guide then
+        count = 1
+    end
+    for i = 1, count do
+        local row = live.rows[i]
+        local entry = rows[i] or {}
+        rows[i] = entry
+        entry.kind = row.rec.guide and "guide" or "quest"
+        entry.id = row.id
+        entry.item = row.itemShown and row.rec.link ~= nil and duty.buttons[i] ~= nil
+    end
+    for i = count + 1, #rows do
+        rows[i] = nil
+    end
+    xiv.DutyNav.write(rows, count)
+end
+
+function duty.rowOf(entry)
+    if not entry then
+        return nil
+    end
+    local live = duty.live
+    for i = 1, live.rowsUsed do
+        local row = live.rows[i]
+        if (entry.kind == "guide" and row.rec.guide) or (entry.kind == "quest" and row.id == entry.id) then
+            return row
+        end
+    end
+    return nil
+end
+
+function duty.focus(id)
+    local focused = C_SuperTrack.GetSuperTrackedQuestID()
+    C_SuperTrack.SetSuperTrackedQuestID(focused == id and 0 or id)
+    queue()
+end
+
+local function watched(id)
+    local total = C_QuestLog.GetNumQuestWatches()
+    for i = 1, total do
+        if C_QuestLog.GetQuestIDForQuestWatchIndex(i) == id then
+            return true
+        end
+    end
+    return false
+end
+
+local function levelsOf(core, g)
+    local low, high = core.Guides.Levels(g)
+    if low and high then
+        return " (" .. low .. "-" .. high .. ")"
+    end
+    return ""
+end
+
+local function guideItem(core, g, currentId)
+    local id = g.id
+    return { label = g.title .. levelsOf(core, g), current = id == currentId,
+        run = function()
+            core.Engine.SetGuide(id)
+            queue()
+        end }
+end
+
+local function guidesIn(core, category, currentId)
+    local player = core.Compat.GetPlayerInfo()
+    local list = {}
+    for _, g in ipairs(core.Guides.List()) do
+        if core.UI.Category(g) == category and core.Guides.GuideMatches(g, player) then
+            list[#list + 1] = g
+        end
+    end
+    table.sort(list, function(a, b)
+        local la, lb = core.Guides.Levels(a) or 0, core.Guides.Levels(b) or 0
+        if la ~= lb then
+            return la < lb
+        end
+        return a.title < b.title
+    end)
+    local items = {}
+    for i, g in ipairs(list) do
+        items[i] = guideItem(core, g, currentId)
+    end
+    return items
+end
+
+local function categoryMenu(core, currentId)
+    local player = core.Compat.GetPlayerInfo()
+    local found, order = {}, {}
+    for _, g in ipairs(core.Guides.List()) do
+        if core.Guides.GuideMatches(g, player) then
+            local category = core.UI.Category(g)
+            if not found[category] then
+                found[category] = true
+                order[#order + 1] = category
+            end
+        end
+    end
+    local rank = {}
+    for i, category in ipairs(duty.CATEGORIES) do
+        rank[category] = i
+    end
+    table.sort(order, function(a, b)
+        local ra, rb = rank[a] or math.huge, rank[b] or math.huge
+        if ra ~= rb then
+            return ra < rb
+        end
+        return a < b
+    end)
+    local items = {}
+    for i, category in ipairs(order) do
+        items[i] = { label = category, submenu = function()
+            return guidesIn(core, category, currentId)
+        end }
+    end
+    return items
+end
+
+local function zoneGuide()
+    local zone = rawget(_G, "PolestarZoneGuide")
+    if type(zone) ~= "table" or type(zone.Open) ~= "function" then
+        return nil
+    end
+    return zone
+end
+
+function duty.guideMenu()
+    local core = polestarCore()
+    if not core or InCombatLockdown() then
+        return {}
+    end
+    local current = core.Engine.GetGuide()
+    local currentId = current and current.id
+    local items = {}
+    local zone = zoneGuide()
+    if zone then
+        items[#items + 1] = { label = "Zone guide: " .. GetRealZoneText(), run = function()
+            zone.Open()
+            queue()
+        end }
+    end
+    for i, id in ipairs(core.Guides.Suggestions()) do
+        if i > duty.SUGGESTED then
+            break
+        end
+        local g = core.Guides.Get(id)
+        if g then
+            items[#items + 1] = guideItem(core, g, currentId)
+        end
+    end
+    items[#items + 1] = { label = "All guides", submenu = function()
+        return categoryMenu(core, currentId)
+    end }
+    return items
+end
+
+local function guideActions(items)
+    local fight = InCombatLockdown()
+    local core = polestarCore()
+    if core and not fight then
+        items[#items + 1] = { label = "Choose a guide", submenu = duty.guideMenu }
+    end
+    local zone = zoneGuide()
+    if zone and not fight then
+        items[#items + 1] = { label = "Plan this zone", run = function()
+            zone.Open()
+            queue()
+        end }
+    end
+    if core and type(core.Engine.Skip) == "function" then
+        items[#items + 1] = { label = "Skip this step", run = function()
+            core.Engine.Skip()
+            queue()
+        end }
+    end
+    local focus = rawget(_G, "PolestarQuestFocus")
+    if type(focus) == "table" and type(focus.state) == "table" and focus.state.quest and type(focus.Toggle) == "function" then
+        items[#items + 1] = { label = focus.state.postponed and "Resume the focused quest" or "Postpone the focused quest",
+            run = focus.Toggle }
+    end
+    if core and type(core.Bindings) == "table" and type(core.Bindings.Toggle) == "function" then
+        items[#items + 1] = { label = "Open Polestar", run = core.Bindings.Toggle }
+    end
+    return items
+end
+
+function duty.menuFor(entry)
+    local items = {}
+    if entry.kind == "guide" then
+        return guideActions(items)
+    end
+    local id = entry.id
+    local fight = InCombatLockdown()
+    local focused = C_SuperTrack.GetSuperTrackedQuestID() == id
+    items[#items + 1] = { label = focused and "Stop focusing" or "Focus", run = function()
+        duty.focus(id)
+    end }
+    if not fight then
+        items[#items + 1] = { label = "Open in the quest log", run = function()
+            QuestMapFrame_OpenToQuestDetails(id)
+        end }
+    end
+    if watched(id) then
+        items[#items + 1] = { label = "Stop tracking", run = function()
+            C_QuestLog.RemoveQuestWatch(id)
+            queue()
+        end }
+    else
+        items[#items + 1] = { label = "Track", run = function()
+            C_QuestLog.AddQuestWatch(id)
+            queue()
+        end }
+    end
+    if not fight and IsInGroup() and C_QuestLog.IsPushableQuest(id) then
+        items[#items + 1] = { label = "Share with your party", run = function()
+            C_QuestLog.SetSelectedQuest(id)
+            QuestLogPushQuest()
+        end }
+    end
+    return items
+end
+
+local hand = CreateFrame("Frame", nil, frame)
+hand:Hide()
+
+local function handSize()
+    local P = xiv.MenuView.PARTS.cursor
+    local height = duty.HAND * scales()
+    return height * (P.rect[2] - P.rect[1]) / (P.rect[4] - P.rect[3]), height
+end
+
+local function pointHand()
+    local C = duty.cursor
+    local row = C.row
+    local menu = xiv.MenuView
+    local width = handSize()
+    local gap = menu.POKE.reach * width * (1 - menu.poke(GetTime()))
+    local x = row.textRight - math.min(row.width, row.title.fs:GetStringWidth())
+    if C.part == "item" and row.itemShown then
+        x = row.textRight + duty.ITEM_GAP * scales()
+    end
+    C.hand:ClearAllPoints()
+    C.hand:SetPoint("RIGHT", frame, "TOPRIGHT", x - gap, row.capMiddle)
+end
+
+hand:SetScript("OnUpdate", pointHand)
+
+function duty.showCursor(entry, part)
+    local C = duty.cursor
+    if C.row then
+        showPill(C.row.glow, false)
+    end
+    local row = duty.rowOf(entry)
+    local moved = C.entry ~= nil and entry ~= nil and (C.entry.id ~= entry.id or C.part ~= part)
+    C.row, C.part, C.entry = row, part, entry and { kind = entry.kind, id = entry.id } or nil
+    if not row then
+        hand:Hide()
+        if C.hand then
+            C.hand:Hide()
+        end
+        return
+    end
+    if not C.hand then
+        local P = xiv.MenuView.PARTS.cursor
+        C.hand = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+        C.hand:SetTexture(xiv.MenuView.TEXTURES .. P.file)
+        C.hand:SetTexCoord(P.rect[1] / P.w, P.rect[2] / P.w, P.rect[3] / P.h, P.rect[4] / P.h)
+    end
+    C.hand:SetSize(handSize())
+    C.hand:Show()
+    showPill(row.glow, true)
+    hand:Show()
+    pointHand()
+    if moved then
+        xiv.Sounds.cursor()
+    end
+end
+
 function duty.layout()
     xiv.Layout.place(frame, "duty")
     frame:SetAlpha(1 - xiv.setting("dutyAlpha") / 100)
@@ -1170,14 +1508,14 @@ function duty.refresh()
     noticeReady(duty.picked, count)
 
     local guide = nil
-    if duty.target and xiv.setting("dutyGuide") then
-        guide = fillGuide(duty.travel.seconds)
-        guide.title = duty.target.title or ""
+    if xiv.setting("dutyGuide") and nav() then
+        guide = fillGuide(duty.target and duty.travel.seconds or nil)
+        guide.title = duty.guideTitle()
     end
     duty.real = count > 0
     local total = buildEntries(duty.picked, count, guide)
     local marked = duty.marked
-    if total == 0 and GetTime() < duty.previewUntil then
+    if count == 0 and GetTime() < duty.previewUntil then
         total, marked = sampleEntries()
     end
     duty.shown = total
@@ -1189,6 +1527,7 @@ function duty.refresh()
         muteTracker()
     end
     placeButtons()
+    duty.writeNav()
 end
 
 function duty.apply()
@@ -1304,7 +1643,18 @@ xiv.on("PLAYER_LOGIN", function()
     end
 end)
 
+xiv.on("PLAYER_REGEN_DISABLED", function()
+    local frozen = {}
+    for i, entry in ipairs(duty.navRows) do
+        if entry.kind == "quest" then
+            frozen[entry.id] = i
+        end
+    end
+    duty.sort.frozen = frozen
+end)
+
 xiv.on("PLAYER_REGEN_ENABLED", function()
+    duty.sort.frozen = nil
     if duty.placing then
         placeButtons()
     end
