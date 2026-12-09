@@ -9,7 +9,7 @@
 ## SavedVariables: XIVForeverDB, XIVForeverLog
 ## SavedVariablesPerCharacter: XIVForeverCharDB
 ## Dependencies: XIVForever_Media
-## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie
+## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie, Polestar
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml

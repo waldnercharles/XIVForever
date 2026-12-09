@@ -166,6 +166,8 @@ schema.SAMPLES = {
     ["Obtained pop-ups"] = obtainedSample,
     ["Rested marker"] = restedSample,
     ["Duty List"] = dutySample,
+    ["Duty List look"] = dutySample,
+    ["Polestar"] = dutySample,
     ["Quest progress"] = progressSample,
 }
 
@@ -1309,10 +1311,25 @@ local needsDutyList = offWhileDefault("dutyList", "Duty List")
 
 local function duty(entry)
     entry.tab = entry.tab or "duty"
-    entry.section = "Duty List"
+    entry.section = entry.section or "Duty List"
     entry.needs = needsDutyList
     entry.apply = entry.apply or dutyChanged
     return add(entry)
+end
+
+local function look(entry)
+    entry.section = "Duty List look"
+    return duty(entry)
+end
+
+local function polestar(text)
+    return function()
+        local note = xiv.DutyList.polestarNote()
+        if note then
+            return text .. "\n\n" .. note
+        end
+        return text
+    end
 end
 
 local DUTY_TIP = " Shows samples for a few seconds when no quest is tracked."
@@ -1329,9 +1346,99 @@ local function dutyRange()
 end
 
 duty({ key = "dutyCount", kind = "range", label = "Quests shown", range = dutyRange, step = 1, format = plain,
-    text = "How many of your tracked quests show, in the game's order." })
+    text = "How many quests the list shows at most." })
+duty({ key = "dutyFilter", kind = "choice", label = "Quests",
+    text = "Which quests the list draws from.",
+    values = {
+        { value = "tracked", label = "Tracked", text = "The quests you track, as the original." },
+        { value = "zone", label = "This zone", text = "Tracked quests in the zone you're in." },
+        { value = "log", label = "Whole log", text = "Every quest in your quest log, tracked or not." },
+    } })
+duty({ key = "dutySort", kind = "choice", label = "Order",
+    text = "The order the quests go in.",
+    values = {
+        { value = "game", label = "Game", text = "The game's order, which follows distance when you change zones." },
+        { value = "recent", label = "Recent", text = "The quest you last made progress on first." },
+        { value = "near", label = "Nearest", text = "The closest quest first." },
+        { value = "level", label = "Level", text = "The lowest level first." },
+        { value = "ready", label = "Ready first", text = "Quests ready to turn in first." },
+    } })
+duty({ key = "dutyHereFirst", kind = "toggle", label = "This zone first",
+    text = "Quests in the zone you're in go to the top, whatever the order." })
+duty({ key = "dutyReady", kind = "choice", label = "Finished quests",
+    text = "How quests ready to turn in show.",
+    values = {
+        { value = "full", label = "In full", text = "The name and where to turn it in, as the original." },
+        { value = "name", label = "Name only", text = "Just the name with its green check." },
+        { value = "last", label = "At the end", text = "In full, after the quests still in progress." },
+    } })
+duty({ key = "dutyDone", kind = "choice", label = "Done steps",
+    text = "Steps you've finished in a quest still in progress.",
+    values = {
+        { value = "dim", label = "Dim", text = "Dimmed with a check, as the original." },
+        { value = "hide", label = "Hide", text = "Only the steps left to do." },
+    } })
+duty({ key = "dutyInstance", kind = "choice", label = "In dungeons",
+    text = "What the list shows inside a dungeon or raid.",
+    values = {
+        { value = "all", label = "Everything", text = "The same as outside." },
+        { value = "zone", label = "This zone", text = "Only the quests for the dungeon you're in." },
+        { value = "names", label = "Names only", text = "Quest names without their steps." },
+        { value = "hide", label = "Hide", text = "No list inside." },
+    } })
+duty({ key = "dutyFight", kind = "choice", label = "In fights",
+    text = "What the list shows while you're fighting. XIV+ for anything but Everything.",
+    values = {
+        { value = "all", label = "Everything", text = "The same as out of a fight, as the original." },
+        { value = "focus", label = "Focused quest", text = "XIV+: only the quest you focus, or the one Polestar guides you to." },
+        { value = "hide", label = "Hide", text = "XIV+: no list in fights." },
+    } })
 duty({ key = "dutyItems", kind = "toggle", label = "Key items",
     text = "A quest's item beside its name, when the quest has one to use. Click it to use it." })
+duty({ key = "dutyTips", kind = "toggle", label = "Quest tooltips",
+    text = "Pointing at a quest shows its details, and a soft glow behind it." })
+duty({ key = "dutyClicks", kind = "toggle", label = "Clicks",
+    text = "Click a quest to focus it (click again to stop), Shift-click to stop tracking it, and Ctrl-click or right-click to open it in the quest log. The game's quest focus is what Polestar Quest Focus follows." })
+look({ key = "dutyNameSize", kind = "range", label = "Name size", min = 50, max = 200, step = 5, format = percent,
+    text = "The size of each quest's name and icon." })
+look({ key = "dutyStepSize", kind = "range", label = "Step size", min = 50, max = 200, step = 5, format = percent,
+    text = "The size of each step and its arrow." })
+look({ key = "dutyWidth", kind = "range", label = "Width", min = 150, max = 700, step = 5, format = pixels,
+    text = "Where long names and steps wrap, at 1080 lines." })
+look({ key = "dutyZones", kind = "toggle", label = "Zone names",
+    text = "XIV+: the quests grouped under the name of their zone." })
+look({ key = "dutyLevels", kind = "toggle", label = "Quest levels",
+    text = "XIV+: each quest's level in brackets before its name." })
+look({ key = "dutyTags", kind = "toggle", label = "Quest tags",
+    text = "XIV+: Elite, Dungeon, Raid and similar tags after a quest's name." })
+look({ key = "dutyParty", kind = "toggle", label = "Party members",
+    text = "XIV+: how many of your party are on a quest, as (+2) after its name." })
+look({ key = "dutyNameColor", kind = "choice", label = "Name color",
+    text = "The color of each quest's name.",
+    values = {
+        { value = "xiv", label = "XIV", text = "The original cream." },
+        { value = "difficulty", label = "Difficulty", text = "XIV+: the game's difficulty color, from grey to red." },
+    } })
+look({ key = "dutyStepColor", kind = "choice", label = "Step color",
+    text = "The color of each step.",
+    values = {
+        { value = "xiv", label = "XIV", text = "The original pale blue, done steps dimmed." },
+        { value = "done", label = "Done green", text = "XIV+: done steps in green instead of dimmed." },
+        { value = "count", label = "By count", text = "XIV+: steps with a count go from red to green as it fills, done steps green." },
+    } })
+look({ key = "dutyPanel", kind = "toggle", label = "Background",
+    text = "XIV+: a soft dark panel behind the list, for busy or bright scenes." })
+duty({ key = "dutyHighlight", section = "Polestar", kind = "choice", label = "Highlight",
+    text = polestar("A gold ring around one quest in the list."),
+    values = {
+        { value = "polestar", label = "Polestar's quest", text = "The quest Polestar guides you to, or the quest you focus without it." },
+        { value = "focus", label = "Focused quest", text = "The quest you focus." },
+        { value = "off", label = "Off", text = "No ring." },
+    } })
+duty({ key = "dutyGuide", section = "Polestar", kind = "toggle", label = "Polestar's next step",
+    text = polestar("Polestar's current destination at the top of the list, with the main story's arrow icon.") })
+duty({ key = "dutyTravel", section = "Polestar", kind = "toggle", label = "Travel time",
+    text = polestar("How long Polestar's route planner says it takes to get there, under Polestar's next step.") })
 placeRows(duty, { tab = "layout", apply = dutyShow, tip = DUTY_TIP }, "duty", "the Duty List", 2, 2)
 duty({ key = "dutyScale", tab = "layout", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
     format = percent, apply = dutyShow, text = "Size of the Duty List." .. DUTY_TIP })
@@ -1356,9 +1463,40 @@ end
 
 local PROGRESS_TIP = " Shows a sample line as you change it."
 
+local function progressRow(entry)
+    entry.tab = entry.tab or "duty"
+    entry.section = "Quest progress"
+    entry.needs = needsProgress
+    entry.apply = entry.apply or progressShow
+    return add(entry)
+end
+
 add({ key = "questProgress", tab = "duty", section = "Quest progress", kind = "toggle", label = "Quest progress",
     apply = progressChanged,
-    text = "Your progress in blue above the middle of the screen as a quest objective moves, such as \"Kobold Vermin slain: 4/10\", in place of the game's yellow line. It plays the game's sound and fades after a few seconds." })
+    text = "Your progress in blue above the middle of the screen as a quest objective moves, such as \"Kobold Vermin slain: 4/10\", in place of the game's yellow line." })
+progressRow({ key = "progressHold", kind = "range", label = "Time shown", min = 1, max = 10, step = 0.1,
+    format = holdSeconds, text = "How long each line stays before it fades." .. PROGRESS_TIP })
+local function progressColors()
+    return xivColors(xiv.QuestProgress.PALETTE.core)()
+end
+
+progressRow({ key = "progressColor", kind = "choice", label = "Color", swatches = true, picker = true,
+    values = progressColors,
+    text = "The line's color, with a darker glow in the same color. XIV keeps the original blue." .. SOFTENED })
+progressRow({ key = "progressSound", kind = "toggle", label = "Sound",
+    text = "The game's sound for each line." })
+progressRow({ key = "progressKinds", kind = "choice", label = "Lines",
+    text = "Which messages show.",
+    values = {
+        { value = "all", label = "All", text = "Objectives and \"... completed.\" when a quest is done." },
+        { value = "objectives", label = "Objectives", text = "Only objectives moving and finishing." },
+    } })
+progressRow({ key = "progressStack", kind = "choice", label = "New lines",
+    text = "What a new line does to the one showing.",
+    values = {
+        { value = "replace", label = "Replace", text = "Takes its place, as the original." },
+        { value = "stack", label = "Stack", text = "XIV+: pushes it up; up to three lines show at once." },
+    } })
 placeRows(add, { tab = "layout", section = "Quest progress", needs = needsProgress, apply = progressShow,
     tip = PROGRESS_TIP }, "progress", "the quest progress line", 2, 2)
 add({ key = "progressScale", tab = "layout", section = "Quest progress", needs = needsProgress, kind = "range",

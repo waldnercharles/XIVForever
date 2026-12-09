@@ -55,6 +55,15 @@ function glowText.format(text, format, value)
     end
 end
 
+function glowText.resize(text, path, size, role)
+    A.face(text.fs, path, size, role)
+    for _, ring in ipairs(text.rings) do
+        for _, copy in ipairs(ring.copies) do
+            A.face(copy, path, size, role)
+        end
+    end
+end
+
 function glowText.wrap(text, width, spacing, justify)
     local function set(fs)
         fs:SetWidth(width)

@@ -131,6 +131,7 @@ for _, name in ipairs({ "CastBar", "Countdown", "Damage", "DutyList", "Nameplate
     ns[name] = ns[name] or {}
     ns[name].note = function() return nil end
 end
+ns.DutyList.polestarNote = function() return nil end
 local schema = ns.Schema
 local options = ns.Options
 local function set(key, value) return schema.set(schema.byKey[key], value) end

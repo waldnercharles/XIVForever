@@ -47,6 +47,7 @@ sounds.EVENTS = {
     { key = "screenshot", label = "Screenshot", sound = "screenshot", pool = "short" },
     { key = "questAccept", label = "Quest accepted", sound = "questAccepted", pool = "accept", gap = 1 },
     { key = "questComplete", label = "Quest turned in", sound = "questComplete", pool = "complete", files = { 567439 }, gap = 1 },
+    { key = "questReady", label = "Quest ready to turn in", sound = "none", pool = "short", gap = 1 },
     { key = "levelUp", label = "Level up", sound = "levelUp", pool = "fanfare", files = { 569593 } },
     { key = "spell", label = "New spell learned", sound = "featureUnlocked", pool = "fanfare", gap = 3,
         teach = { 568274, 1416766, 1416767, 1416768 } },
