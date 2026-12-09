@@ -15,21 +15,14 @@ game.RANGED_CLASS = { MAGE = true, WARLOCK = true, PRIEST = true, HUNTER = true 
 game.RANGED_LINE = { [375] = true, [574] = true }
 game.ROLE_PLACES = { party = true, raid = true }
 game.RETIRED_MOVEMENT = { standard = "custom", wow = "custom" }
+game.RETIRED_PRESETS = { standard = "custom" }
 
 game.PRESETS = {
     legacy = {
         gameMovement = "auto", gameFaceMount = true, gameRunThreshold = 50,
-        gameYawSpeed = 130, gamePitchSpeed = 100, gamePivotOff = false, gamePivotDelay = 25, gamePivotSpeed = 100,
+        gameYawSpeed = 130, gamePitchSpeed = 100, gamePivotOff = true, gamePivotDelay = 25, gamePivotSpeed = 100,
         gameFullAuto = true, gameAutoTarget = true, gameAutoPriority = 1, gameTargetType = 1,
-        gameSoftEnemy = 1, gameSoftFriend = 0, gameSoftForce = 0, gameCombatLock = 0,
-        gameKeepAttack = true, gameSelfCast = true, gameGroundCursor = 2,
-    },
-    standard = {
-        gameMovement = "custom", gameMoveAngle = 180, gameMoveAngleCombat = 180, gameTurnWithCamera = 2,
-        gameFaceMount = true, gameRunThreshold = 50,
-        gameYawSpeed = 130, gamePitchSpeed = 100, gamePivotOff = true, gameCameraAdjust = "moving", gameCameraY = false,
-        gameFullAuto = true, gameAutoTarget = true, gameAutoPriority = 1, gameTargetType = 1,
-        gameSoftEnemy = 1, gameSoftFriend = 0, gameSoftForce = 0, gameCombatLock = 0,
+        gameSoftEnemy = 1, gameSoftFriend = 0, gameSoftForce = 0, gameCombatLock = 2,
         gameKeepAttack = true, gameSelfCast = true, gameGroundCursor = 2,
     },
     wow = {
@@ -92,15 +85,15 @@ game.CVARS = {
     { key = "gameMaxZoom", cvars = { "cameraDistanceMaxZoomFactor" }, scale = 0.01, fight = true },
     { key = "gamePivotOff", cvars = { "CameraFollowOnStick", "GamepadCameraFollowOnStick" }, flip = true, fight = true },
     { key = "gamePivotDelay", cvars = { "CameraFollowGamepadAdjustDelay" }, scale = 0.01, fight = true },
-    { key = "gamePivotSpeed", cvars = { "CameraFollowYawSpeed" }, scale = 0.01, temp = true, fight = true },
+    { key = "gamePivotSpeed", cvars = { "CameraFollowYawSpeed" }, scale = 0.01, gamepadLayer = true, fight = true },
     { key = "gameCameraAdjust", cvars = { "cameraSmoothStyle" }, value = smoothStyle, when = pivotOff, fight = true },
-    { key = "gameFullAuto", cvars = { "TargetEnemyAttacker" }, temp = true },
-    { key = "gameAutoTarget", cvars = { "TargetAutoEnemy", "TargetAutoFriend" }, temp = true },
-    { key = "gameAutoPriority", cvars = { "SoftTargetEnemyArc" }, temp = true },
+    { key = "gameFullAuto", cvars = { "TargetEnemyAttacker" }, gamepadLayer = true },
+    { key = "gameAutoTarget", cvars = { "TargetAutoEnemy", "TargetAutoFriend" }, gamepadLayer = true },
+    { key = "gameAutoPriority", cvars = { "SoftTargetEnemyArc" }, gamepadLayer = true },
     { key = "gameTargetType", cvars = { "TargetNearestUseNew" } },
-    { key = "gameSoftEnemy", cvars = { "SoftTargetEnemy" }, temp = true },
-    { key = "gameSoftFriend", cvars = { "SoftTargetFriend" }, temp = true },
-    { key = "gameSoftForce", cvars = { "SoftTargetForce" }, temp = true },
+    { key = "gameSoftEnemy", cvars = { "SoftTargetEnemy" }, gamepadLayer = true },
+    { key = "gameSoftFriend", cvars = { "SoftTargetFriend" }, gamepadLayer = true },
+    { key = "gameSoftForce", cvars = { "SoftTargetForce" }, gamepadLayer = true },
     { key = "gameCombatLock", cvars = { "TargetPriorityCombatLock" } },
     { key = "gameKeepAttack", cvars = { "stopAutoAttackOnTargetChange" }, flip = true },
     { key = "gameSelfCast", cvars = { "autoSelfCast" } },
@@ -136,51 +129,45 @@ local function cvarValue(entry, value)
     return tostring(value)
 end
 
-local function remember(name, current)
+function game.restoreSaved()
     local db = xiv.db()
     if type(db.gameSaved) ~= "table" then
-        db.gameSaved = {}
-    end
-    if db.gameSaved[name] == nil then
-        db.gameSaved[name] = current
-    end
-end
-
-local function write(name, value, temp)
-    local current = C_CVar.GetCVar(name)
-    if current == nil then
         return
     end
-    if temp then
-        C_CVar.SetTempCVar(name, value)
-        return
+    for name, value in pairs(db.gameSaved) do
+        C_CVar.SetCVar(name, value)
     end
-    if current == value then
-        return
-    end
-    remember(name, current)
-    C_CVar.SetCVar(name, value)
+    db.gameSaved = nil
 end
 
 local function writeEntry(entry)
+    if entry.when and not entry.when() then
+        for _, name in ipairs(entry.cvars) do
+            xiv.clearTempCVar(name)
+        end
+        return
+    end
     local value = cvarValue(entry, xiv.setting(entry.key))
     for _, name in ipairs(entry.cvars) do
-        write(name, value, entry.temp)
+        xiv.setTempCVar(name, value)
     end
 end
 
 function game.apply()
+    local fighting = InCombatLockdown()
+    if not fighting then
+        game.restoreSaved()
+    end
     if not game.managed() then
         return
     end
     local gamepad = game.gamepad()
-    local fighting = InCombatLockdown()
     game.pendingStop = false
     game.pending = false
     for _, entry in ipairs(game.CVARS) do
         if fighting and not entry.fight then
             game.pending = true
-        elseif (gamepad or not entry.temp) and (not entry.when or entry.when()) then
+        elseif gamepad or not entry.gamepadLayer then
             writeEntry(entry)
         end
     end
@@ -205,13 +192,12 @@ function game.stop()
     end
     game.pendingStop = false
     game.pending = false
-    local db = xiv.db()
-    if type(db.gameSaved) == "table" then
-        for name, value in pairs(db.gameSaved) do
-            C_CVar.SetCVar(name, value)
+    game.restoreSaved()
+    for _, entry in ipairs(game.CVARS) do
+        for _, name in ipairs(entry.cvars) do
+            xiv.clearTempCVar(name)
         end
     end
-    db.gameSaved = nil
     if game.gamepad() then
         for name, value in pairs(game.BLIZZARD) do
             C_CVar.SetTempCVar(name, value)
@@ -303,7 +289,9 @@ function game.changed(key)
     if game.MOVE_KEYS[key] and not game.guard and not game.guardMove and xiv.setting("gameMovement") ~= "custom" then
         setKey("gameMovement", "custom")
     end
-    game.apply()
+    if not game.guard then
+        game.apply()
+    end
 end
 
 function game.member(key)
@@ -329,6 +317,7 @@ function game.refreshAuto()
     end
     game.guardMove = false
     game.guard = false
+    game.apply()
 end
 
 local function soon()
@@ -340,6 +329,10 @@ xiv.onLoad(function()
     local now = game.RETIRED_MOVEMENT[db.gameMovement]
     if now then
         db.gameMovement = now
+    end
+    local preset = game.RETIRED_PRESETS[db.gamePreset]
+    if preset then
+        db.gamePreset = preset
     end
 end)
 

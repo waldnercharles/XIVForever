@@ -53,10 +53,10 @@ plates.GROUPS = {
     { key = "party", bar = "hurt", job = true, guild = true, colors = { "party" } },
     { key = "alliance", bar = "never", job = true, guild = true, colors = { "alliance" } },
     { key = "friend", bar = "never", job = true, guild = true, colors = { "friend" } },
-    { key = "other", bar = "never", job = true, guild = true, colors = { "other" } },
+    { key = "other", bar = "hurt", job = true, guild = true, colors = { "other" } },
     { key = "faction", bar = "never", job = true, guild = true, colors = { "faction" } },
-    { key = "hostile", bar = "hurt", job = true, guild = false, colors = { "hostile" } },
-    { key = "npc", bar = "never", title = true, quests = true, colors = { "npc" } },
+    { key = "hostile", bar = "always", job = true, guild = true, colors = { "hostile" } },
+    { key = "npc", bar = "hurt", title = true, quests = true, colors = { "npc" } },
     { key = "enemy", bar = "hurt", quests = true, count = false,
         colors = { "unengaged", "engaged", "claimed", "defeated" } },
 }

@@ -359,7 +359,7 @@ function pad.rebind(setting)
     local old = pad[field]
     for _, other in pairs(pad.KEY_SETTINGS) do
         if other ~= setting and xiv.setting(other) == new then
-            xiv.db()[other] = old
+            xiv.store(other, old)
         end
     end
     local moves = {}

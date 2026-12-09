@@ -5,19 +5,25 @@ xiv.Options = options
 
 options.TITLE = "XIV Forever"
 options.settings = {}
+options.RESET_WINDOW = 5
+options.resetUntil = 0
 
 local function variable(key)
     return "XIVForever_" .. key
 end
 
-local function addSetting(category, key, kind, name, default, onChange)
-    local setting = Settings.RegisterAddOnSetting(category, variable(key), key, xiv.db(), kind, name, default)
-    if onChange then
-        setting:SetValueChangedCallback(function(_, value)
-            onChange(value)
-        end)
+local function addSetting(category, entry, kind)
+    local function get()
+        return xiv.Schema.get(entry)
     end
-    options.settings[key] = setting
+    local function set(value)
+        xiv.store(entry.key, value)
+    end
+    local setting = Settings.RegisterProxySetting(category, variable(entry.key), kind, entry.label, entry.default, get, set)
+    setting:SetValueChangedCallback(function(_, value)
+        xiv.Schema.apply(entry, value)
+    end)
+    options.settings[entry.key] = setting
     return setting
 end
 
@@ -87,12 +93,10 @@ local function addEntry(category, layout, entry)
         return
     end
     if entry.kind == "action" then
-        addButton(layout, entry.label, entry.button or "Run", entry.run, xiv.Schema.text(entry))
+        addButton(layout, entry.label, xiv.Schema.button(entry), entry.optionsRun or entry.run, xiv.Schema.text(entry))
         return
     end
-    local setting = addSetting(category, entry.key, settingKind(entry), entry.label, entry.default, function(value)
-        xiv.Schema.apply(entry, value)
-    end)
+    local setting = addSetting(category, entry, settingKind(entry))
     if entry.kind == "toggle" or onOffChoice(entry) then
         Settings.CreateCheckbox(category, setting, tooltip(entry)())
     elseif entry.kind == "range" then
@@ -142,7 +146,44 @@ function options.set(key, value)
         setting:SetValue(value)
         return
     end
-    xiv.db()[key] = value
+    xiv.store(key, value)
+end
+
+function options.resetAll()
+    if InCombatLockdown() then
+        xiv.say("can't reset settings in a fight.")
+        return
+    end
+    if xiv.GameSettings.managed() then
+        xiv.GameSettings.stop()
+    end
+    for _, key in pairs(xiv.Pad.KEY_SETTINGS) do
+        options.set(key, xiv.DEFAULTS[key])
+    end
+    xiv.resetSettings()
+    ReloadUI()
+end
+
+function options.resetArmed()
+    return GetTime() < options.resetUntil
+end
+
+function options.confirmReset(again)
+    if InCombatLockdown() then
+        xiv.say("can't reset settings in a fight.")
+        return
+    end
+    if options.resetArmed() then
+        options.resetAll()
+        return
+    end
+    options.resetUntil = GetTime() + options.RESET_WINDOW
+    xiv.say(again .. " within " .. options.RESET_WINDOW .. " seconds to put every setting back to its default. Your cross hotbar slots stay.")
+    C_Timer.After(options.RESET_WINDOW, function()
+        if xiv.Menu.isOpen() then
+            xiv.Menu.render()
+        end
+    end)
 end
 
 local function onOff(value)
@@ -346,12 +387,17 @@ SlashCmdList.XIVFOREVER = function(message)
     if command == "help" then
         xiv.say("/xiv opens the main menu. /xiv options opens these settings in the Options window. /xiv arrow toggles the target arrow, /xiv mute toggles sounds, /xiv sounds lists each moment's sound and /xiv play <sound> plays one.")
         xiv.say("Samples: /xiv banner quest, complete, level, zone, area, duty, cleared or failed. /xiv countdown, /xiv obtained, /xiv cast (or /xiv cast interrupt), /xiv damage, and /xiv test party (again to stop).")
+        xiv.say("/xiv reset, twice within 5 seconds, puts every XIV Forever setting back to its default; your cross hotbar slots stay.")
         xiv.say("/xiv mark <note> marks the event log the moment something goes wrong. /xiv log [count] shows the latest entries, /xiv log clear empties it.")
         xiv.say("/xiv crossbar turns the cross hotbar on or off. Add hold, toggle or mixed for the trigger style; tap 2-5 for the double-tap window; wx, both, sets, forms, top or lock to toggle those options; scale 60-200 for its size; status or debug to track down problems.")
         return
     end
     if command == "options" then
         options.open()
+        return
+    end
+    if command == "reset" then
+        options.confirmReset("type /xiv reset again")
         return
     end
     xiv.Menu.toggle()

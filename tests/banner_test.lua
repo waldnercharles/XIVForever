@@ -133,7 +133,30 @@ ns.Sounds = ns.Sounds or { tick = function() countdownTicks = (countdownTicks or
 ns.sharedMedia = function() return lsm end
 Enum.StartTimerType = { PlayerCountdown = 3, Pvp = 0 }
 local cvars = { floatingCombatTextCombatDamageDirectionalScale_v2 = "1", floatingCombatTextFloatMode_v2 = "1" }
-C_CVar = { GetCVar = function(name) return cvars[name] end, SetCVar = function(name, value) cvars[name] = tostring(value) end }
+local savedCVars = {}
+C_CVar = {
+    GetCVar = function(name) return cvars[name] end,
+    SetCVar = function(name, value)
+        if savedCVars[name] ~= nil then
+            savedCVars[name] = tostring(value)
+            return
+        end
+        cvars[name] = tostring(value)
+    end,
+    SetTempCVar = function(name, value)
+        if savedCVars[name] == nil then
+            savedCVars[name] = cvars[name]
+        end
+        cvars[name] = tostring(value)
+    end,
+    RemoveTempCVar = function(name)
+        if savedCVars[name] ~= nil then
+            cvars[name] = savedCVars[name]
+            savedCVars[name] = nil
+        end
+    end,
+}
+local function savedCVar(name) return savedCVars[name] or cvars[name] end
 local combat = false
 InCombatLockdown = function() return combat end
 IsInGroup = function() return false end
@@ -264,6 +287,8 @@ tick(0.2)
 check("Off shows no quest banner", screen.state == "hidden")
 XIVForeverDB.bannerQuestAccept = nil
 
+check("the PvP line is off by default", ns.setting("bannerPvP") == false)
+XIVForeverDB.bannerPvP = true
 fire("ZONE_CHANGED_NEW_AREA")
 check("a new zone plays the title", zone.state == "enter" and not zone.area)
 check("with the zone's name in FFXIV's drawn letters", drawn(zone.place, "Elwynn Forest"))
@@ -558,7 +583,7 @@ check("a chosen font draws the title in it", title.place.text.shown and not titl
     and title.place.text.bands[1].text.font == banner.CINZEL_FILE and title.place.text.bands[1].text.text == "Stranglethorn Vale")
 XIVForeverDB.bannerZoneSub = nil
 XIVForeverDB.bannerRegion = nil
-XIVForeverDB.bannerPvP = nil
+XIVForeverDB.bannerPvP = true
 XIVForeverDB.bannerZoneColor = nil
 
 root = banner.sample(stage, "area")

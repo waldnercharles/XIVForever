@@ -20,6 +20,7 @@ C_CVar = {
     GetCVar = function(name) return temps[name] or cvars[name] end,
     SetCVar = function(name, value) cvars[name] = tostring(value) saves = saves + 1 end,
     SetTempCVar = function(name, value) temps[name] = tostring(value) end,
+    RemoveTempCVar = function(name) temps[name] = nil end,
 }
 InputUtil = { GetCurrentInterfaceStyle = function() return style end }
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
@@ -95,25 +96,33 @@ local function set(key, value) return schema.set(schema.byKey[key], value) end
 local failed = false
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
 
+local function now(name) return temps[name] or cvars[name] end
 XIVForeverDB = {}
 fire("PLAYER_ENTERING_WORLD")
 flush()
-check("off by default: nothing is written", saves == 0 and next(temps) == nil)
+check("the XIV Forever preset is on by default, on the temporary layer only", saves == 0 and ns.setting("gameTurnWithCamera") == 1
+    and temps.GamePadTurnWithCamera == "0"
+    and now("TargetPriorityCombatLock") == "2" and now("CameraFollowOnStick") == "0")
+set("gamePreset", "off")
+check("Off takes every value off the temporary layer and saves nothing", saves == 0 and temps.GamePadTurnWithCamera == nil
+    and temps.TargetPriorityCombatLock == nil and now("CameraFollowOnStick") == "0" and now("GamePadTurnWithCamera") == "3")
 
 set("gamePreset", "legacy")
-check("the Legacy preset uses Auto: a mage runs where the stick points and faces forward in combat", XIVForeverDB.gameMovement == nil
+check("the XIV Forever preset uses Auto: a mage runs where the stick points and faces forward in combat", XIVForeverDB.gameMovement == nil
     and ns.setting("gameMoveAngleCombat") == 0 and ns.setting("gameTurnWithCamera") == 1)
-check("and turns the camera pivot on", cvars.CameraFollowOnStick == "1" and cvars.GamepadCameraFollowOnStick == "1")
-check("speeds are written in the game's units", cvars.GamePadCameraYawSpeed == "1.3" and cvars.CameraFollowGamepadAdjustDelay == "0.25")
-check("targeting goes on the gamepad's temp layer", temps.SoftTargetEnemy == "1" and temps.TargetEnemyAttacker == "1" and cvars.SoftTargetEnemy == "1")
-check("the game's own values are kept for later", XIVForeverDB.gameSaved.GamePadTurnWithCamera == "3" and XIVForeverDB.gameSaved.CameraFollowOnStick == "0")
-check("auto-adjustment is left alone while the pivot is on", cvars.cameraSmoothStyle == "4")
-check("the preset stays named", XIVForeverDB.gamePreset == "legacy")
+check("and disables the camera pivot", now("CameraFollowOnStick") == "0" and now("GamepadCameraFollowOnStick") == "0")
+check("and stays on enemies fighting you", now("TargetPriorityCombatLock") == "2")
+check("speeds are written in the game's units", now("GamePadCameraYawSpeed") == "1.3" and now("CameraFollowGamepadAdjustDelay") == "0.25")
+check("targeting goes on the gamepad's temp layer", temps.SoftTargetEnemy == "1" and temps.TargetEnemyAttacker == "1" and now("SoftTargetEnemy") == "1")
+check("the game's saved values never change", saves == 0 and cvars.GamePadTurnWithCamera == "3" and cvars.CameraFollowOnStick == "0"
+    and XIVForeverDB.gameSaved == nil)
+check("with the pivot disabled, auto-adjustment applies while moving", now("cameraSmoothStyle") == "1")
+check("the preset stays named", ns.setting("gamePreset") == "legacy")
 
 talents("WARRIOR", { 5, 0, 31 })
 check("Auto: a Protection warrior backpedals in combat", ns.setting("gameMoveAngle") == 0 and ns.setting("gameMoveAngleCombat") == 180
     and ns.setting("gameTurnWithCamera") == 1)
-check("changing talents keeps the preset and movement type named", XIVForeverDB.gamePreset == "legacy" and XIVForeverDB.gameMovement == nil)
+check("changing talents keeps the preset and movement type named", ns.setting("gamePreset") == "legacy" and XIVForeverDB.gameMovement == nil)
 talents("WARRIOR", { 31, 5, 15 })
 check("Auto: an Arms warrior uses plain 360", ns.setting("gameMoveAngleCombat") == 0 and ns.setting("gameTurnWithCamera") == 0)
 talents("PALADIN", { 10, 31, 10 })
@@ -180,17 +189,19 @@ check("360 Face Forward turns you with the camera always", ns.setting("gameTurnW
 set("gameMovement", "tank")
 check("Tank backpedals in combat", ns.setting("gameMoveAngleCombat") == 180)
 check("out of a fight Tank writes its out-of-fight angle to both strafe angles and turns with the camera only when moving",
-    cvars.GamePadFaceMovementMaxAngle == "0" and cvars.GamePadFaceMovementMaxAngleCombat == "0" and cvars.GamePadTurnWithCamera == "0")
+    now("GamePadFaceMovementMaxAngle") == "0" and now("GamePadFaceMovementMaxAngleCombat") == "0" and now("GamePadTurnWithCamera") == "0")
 fire("PLAYER_REGEN_DISABLED")
 check("a fight starting writes the fight's angle to both and always turns with the camera, so the game's own combat switch doesn't matter",
-    cvars.GamePadFaceMovementMaxAngle == "180" and cvars.GamePadFaceMovementMaxAngleCombat == "180" and cvars.GamePadTurnWithCamera == "2")
+    now("GamePadFaceMovementMaxAngle") == "180" and now("GamePadFaceMovementMaxAngleCombat") == "180" and now("GamePadTurnWithCamera") == "2")
 fire("PLAYER_REGEN_ENABLED")
-check("and the fight ending writes the out-of-fight values back", cvars.GamePadFaceMovementMaxAngle == "0"
-    and cvars.GamePadFaceMovementMaxAngleCombat == "0" and cvars.GamePadTurnWithCamera == "0")
+check("and the fight ending writes the out-of-fight values back", now("GamePadFaceMovementMaxAngle") == "0"
+    and now("GamePadFaceMovementMaxAngleCombat") == "0" and now("GamePadTurnWithCamera") == "0")
+check("the fight switches only touch the temporary layer", saves == 0 and cvars.GamePadFaceMovementMaxAngle == "0"
+    and cvars.GamePadTurnWithCamera == "3")
 set("gameTurnWithCamera", 3)
-check("moving, fighting or casting turns with the camera only when moving out of a fight", cvars.GamePadTurnWithCamera == "0")
+check("moving, fighting or casting turns with the camera only when moving out of a fight", now("GamePadTurnWithCamera") == "0")
 fire("PLAYER_REGEN_DISABLED")
-check("and always in one", cvars.GamePadTurnWithCamera == "2")
+check("and always in one", now("GamePadTurnWithCamera") == "2")
 fire("PLAYER_REGEN_ENABLED")
 set("gameMovement", "tank")
 check("the dungeon role row is off for other movement types", schema.byKey.gameMovementRole.needs() ~= nil)
@@ -200,25 +211,25 @@ check("a chosen movement type ignores the dungeon role", ns.setting("gameMoveAng
 place, groupRole = "none", "NONE"
 
 set("gameYawSpeed", 150)
-check("changing a setting writes it", cvars.GamePadCameraYawSpeed == "1.5")
+check("changing a setting writes it", now("GamePadCameraYawSpeed") == "1.5")
 check("and turns the preset to Custom", XIVForeverDB.gamePreset == "custom")
 
-set("gamePreset", "standard")
-check("the Standard preset strafes through Custom", XIVForeverDB.gameMovement == "custom" and cvars.GamePadFaceMovementMaxAngle == "180"
-    and ns.setting("gameTurnWithCamera") == 2)
 set("gameMoveAngle", 90)
-check("a strafe angle of your own turns the movement type to Custom", XIVForeverDB.gameMovement == "custom" and cvars.GamePadFaceMovementMaxAngle == "90")
+check("a strafe angle of your own turns the movement type to Custom", XIVForeverDB.gameMovement == "custom" and now("GamePadFaceMovementMaxAngle") == "90")
 
+set("gamePivotOff", false)
+check("turning the pivot on takes auto-adjustment off the temporary layer", now("CameraFollowOnStick") == "1"
+    and temps.cameraSmoothStyle == nil and now("cameraSmoothStyle") == "4")
 set("gamePivotOff", true)
-check("disabling the pivot lets auto-adjustment apply", cvars.CameraFollowOnStick == "0" and cvars.cameraSmoothStyle == "1")
+check("disabling the pivot lets auto-adjustment apply", now("CameraFollowOnStick") == "0" and now("cameraSmoothStyle") == "1")
 set("gameCameraY", true)
-check("with Y-axis auto-adjustment it levels the height too", cvars.cameraSmoothStyle == "4")
+check("with Y-axis auto-adjustment it levels the height too", now("cameraSmoothStyle") == "4")
 
 combat = true
 set("gameSoftForce", 1)
 check("in a fight, targeting waits", temps.SoftTargetForce == "0")
 set("gameInvertY", true)
-check("camera settings still change in a fight", cvars.gamepadInvertPitch == "1")
+check("camera settings still change in a fight", now("gamepadInvertPitch") == "1")
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 check("after the fight the targeting change lands", temps.SoftTargetForce == "1")
@@ -228,8 +239,8 @@ set("gamePreset", "off")
 set("gamePreset", "legacy")
 combat = false
 fire("PLAYER_REGEN_ENABLED")
-check("turning the preset off and on again in a fight keeps it on after the fight", XIVForeverDB.gameSaved ~= nil
-    and cvars.CameraFollowOnStick == "1")
+check("turning the preset off and on again in a fight keeps it on after the fight", temps.TargetPriorityCombatLock == "2"
+    and now("CameraFollowOnStick") == "0")
 
 style = 0
 set("gameSoftEnemy", 3)
@@ -240,16 +251,16 @@ flush()
 check("back on the gamepad, it is applied after the game's own setup", temps.SoftTargetEnemy == "3")
 
 set("gamePreset", "off")
-check("Off puts back the game's values", cvars.GamePadTurnWithCamera == "3" and cvars.GamePadFaceMovementMaxAngleCombat == "105" and cvars.CameraFollowOnStick == "0" and cvars.GamePadCameraYawSpeed == "1.3")
+check("Off puts back the game's values", now("GamePadTurnWithCamera") == "3" and now("GamePadFaceMovementMaxAngleCombat") == "105" and now("CameraFollowOnStick") == "0" and now("GamePadCameraYawSpeed") == "1.3")
 check("and the gamepad's own temp values", temps.SoftTargetEnemy == "1" and temps.SoftTargetForce == "0" and temps.CameraFollowYawSpeed == "1")
-check("and forgets what it kept", XIVForeverDB.gameSaved == nil)
+check("and never saved a value", saves == 0)
 local before = saves
 fire("PLAYER_ENTERING_WORLD")
 flush()
 check("while off, logging in writes nothing", saves == before)
 
 set("gamePreset", "wow")
-check("Standard WoW uses the game's gamepad movement", ns.setting("gameMoveAngleCombat") == 105 and ns.setting("gameTurnWithCamera") == 3 and cvars.CameraFollowOnStick == "0")
+check("Game Default uses the game's gamepad movement", ns.setting("gameMoveAngleCombat") == 105 and ns.setting("gameTurnWithCamera") == 3 and now("CameraFollowOnStick") == "0")
 
 XIVForeverDB.gameMovement = "standard"
 fire("ADDON_LOADED", "XIVForever")
@@ -257,6 +268,17 @@ check("a saved Standard Type movement becomes Custom, keeping its angles", XIVFo
 XIVForeverDB.gameMovement = "wow"
 fire("ADDON_LOADED", "XIVForever")
 check("and so does a saved Default movement", XIVForeverDB.gameMovement == "custom")
+
+XIVForeverDB.gamePreset = "standard"
+fire("ADDON_LOADED", "XIVForever")
+check("a saved Standard preset becomes Custom, keeping its settings", XIVForeverDB.gamePreset == "custom")
+
+XIVForeverDB.gameSaved = { GamePadTurnWithCamera = "3", CameraFollowOnStick = "0" }
+cvars.GamePadTurnWithCamera, cvars.CameraFollowOnStick = "1", "1"
+fire("PLAYER_ENTERING_WORLD")
+flush()
+check("values an earlier version saved go back to the game's own, once", cvars.GamePadTurnWithCamera == "3"
+    and cvars.CameraFollowOnStick == "0" and XIVForeverDB.gameSaved == nil)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

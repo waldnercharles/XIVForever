@@ -97,17 +97,14 @@ end
 local function setCVars(list, on)
     local db = xiv.db()
     for _, cvar in ipairs(list) do
-        local now = xiv.readCVar(cvar.name)
-        if now ~= nil then
-            if on then
-                if db[cvar.saved] == nil then
-                    db[cvar.saved] = now
-                end
-                xiv.writeCVar(cvar.name, cvar.value)
-            elseif db[cvar.saved] ~= nil then
-                xiv.writeCVar(cvar.name, db[cvar.saved])
-                db[cvar.saved] = nil
-            end
+        if db[cvar.saved] ~= nil then
+            xiv.writeCVar(cvar.name, db[cvar.saved])
+            db[cvar.saved] = nil
+        end
+        if on then
+            xiv.setTempCVar(cvar.name, cvar.value)
+        else
+            xiv.clearTempCVar(cvar.name)
         end
     end
 end

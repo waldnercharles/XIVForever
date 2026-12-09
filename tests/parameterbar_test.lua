@@ -175,7 +175,10 @@ local function coordsAt(texture, y)
 end
 local hp, mp, tp = live.gauges.hp, live.gauges.mp, live.gauges.tp
 
-XIVForeverDB = {}
+check("shields, heals, spell costs and the regen light are on by default", ns.DEFAULTS.paramShields and ns.DEFAULTS.paramHeals
+    and ns.DEFAULTS.paramCost and ns.DEFAULTS.paramRegen)
+XIVForeverDB = { paramShields = false, paramHeals = false, paramCost = false, paramRegen = false,
+    settingsVersion = ns.SETTINGS_VERSION }
 fire("ADDON_LOADED", "XIVForever")
 
 check("the HP and MP bar shows", holder.shown)
@@ -232,8 +235,8 @@ absorb, incoming = nil, nil
 unitEvent("UNIT_ABSORB_AMOUNT_CHANGED")
 check("no absorbs reads as none", hp.shield.value == 0 and hp.heal.value == 0)
 absorb, incoming = 500, 300
-XIVForeverDB.paramShields = nil
-XIVForeverDB.paramHeals = nil
+XIVForeverDB.paramShields = false
+XIVForeverDB.paramHeals = false
 
 XIVForeverDB.paramHpText = "percent"
 param.changed()
@@ -293,8 +296,8 @@ castEvent("UNIT_SPELLCAST_SUCCEEDED", "Cast-9", 1464)
 check("and spends no mana, so no light", not tp.cost.shown and not mp.lit.shown)
 class, power, token = "MAGE", 0, "MANA"
 unitEvent("UNIT_DISPLAYPOWER")
-XIVForeverDB.paramCost = nil
-XIVForeverDB.paramRegen = nil
+XIVForeverDB.paramCost = false
+XIVForeverDB.paramRegen = false
 param.changed()
 check("off again, the cast events go", holder.events.UNIT_SPELLCAST_START == nil and holder.events.UNIT_HEALTH == "player")
 
@@ -389,7 +392,7 @@ param.changed()
 param.sample(stage)
 check("and follows the settings", param.panel.bar.gauges.hp.shield.value == 720
     and param.panel.bar.gauges.hp.shieldFill.shown)
-XIVForeverDB.paramShields = nil
+XIVForeverDB.paramShields = false
 local panelMp = param.panel.bar.gauges.mp
 check("no spell cost or light in the panel while they're off", not panelMp.cost.shown and not panelMp.lit.shown)
 XIVForeverDB.paramCost = true
@@ -399,8 +402,8 @@ param.sample(stage)
 check("the panel shows a sample spell cost and the light partway", panelMp.cost.shown
     and panelMp.cost.value == param.SAMPLE.cost and panelMp.lit.shown and panelMp.timer.value == param.SAMPLE.light)
 check("while the live bar shows neither", not mp.cost.shown and not mp.lit.shown)
-XIVForeverDB.paramCost = nil
-XIVForeverDB.paramRegen = nil
+XIVForeverDB.paramCost = false
+XIVForeverDB.paramRegen = false
 param.changed()
 
 combat = true

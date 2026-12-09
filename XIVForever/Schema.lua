@@ -47,7 +47,7 @@ schema.TABS = {
     { key = "sounds", label = "Sounds",
         help = "Choose the sounds for menus, alerts and big moments." },
     { key = "addons", label = "Addons",
-        help = "Choose how XIV Forever works alongside other addons." },
+        help = "Choose how XIV Forever works alongside other addons, or reset every setting." },
 }
 schema.list = {}
 schema.byKey = {}
@@ -715,9 +715,8 @@ add({ key = "gamePreset", tab = "controls", section = "Preset", kind = "choice",
     text = "Sets up the Controls, Camera and Targeting tabs in one go. You can still adjust each setting afterwards.",
     values = {
         { value = "off", label = "Off", text = "Leaves movement, camera and targeting as they are." },
-        { value = "legacy", label = "Legacy", text = "Run where you point the stick, with the camera following behind you." },
-        { value = "standard", label = "Standard", text = "Face forward and strafe. The camera stays where you put it." },
-        { value = "wow", label = "Default", text = "The usual gamepad movement, camera and targeting." },
+        { value = "legacy", label = "XIV Forever", text = "Run where you point the stick; in a fight tanks backpedal, and healers and ranged face forward. The camera stays where you put it, and targeting stays on enemies fighting you." },
+        { value = "wow", label = "Game Default", text = "The game's usual gamepad movement, camera and targeting." },
         { value = "custom", label = "Custom", text = "Your own choices below." },
     } })
 add({ key = "gameMovement", tab = "controls", section = "Movement Settings", kind = "choice", label = "Movement type",
@@ -2075,6 +2074,17 @@ add({ key = "menuEntries", needs = needsMenuGuard, tab = "addons", section = "XI
 add({ key = "xhbMasque", tab = "addons", section = "Masque", kind = "toggle", label = "Let Masque skin the slots.",
     apply = viewChanged,
     text = "A Masque skin replaces the slot frames. Takes effect after a reload." })
+add({ id = "resetAll", tab = "addons", section = "Reset", kind = "action", label = "Reset all settings",
+    button = function()
+        return xiv.Options.resetArmed() and "Confirm" or "Reset"
+    end,
+    run = function()
+        xiv.Options.confirmReset("press Reset again")
+    end,
+    optionsRun = function()
+        xiv.Options.confirmReset("click Reset again")
+    end,
+    text = "Puts every XIV Forever setting back to its default and reloads the interface. Press it twice within 5 seconds. Your cross hotbar slots stay." })
 
 local WINDOW_SOUND_TIP = "The sound these windows make as they open and close. Windows in a group share one sound."
 
@@ -2103,6 +2113,13 @@ function schema.values(entry)
         return { { value = true, label = "On" }, { value = false, label = "Off" } }
     end
     return entry.values or {}
+end
+
+function schema.button(entry)
+    if type(entry.button) == "function" then
+        return entry.button()
+    end
+    return entry.button or "Run"
 end
 
 function schema.text(entry)
@@ -2197,13 +2214,11 @@ function schema.set(entry, value)
     local setting = xiv.Options and xiv.Options.settings[entry.key]
     if setting then
         setting:SetValue(value)
-        if xiv.db()[entry.key] ~= value then
-            xiv.db()[entry.key] = value
-            schema.apply(entry, value)
+        if schema.get(entry) == value then
+            return true
         end
-        return true
     end
-    xiv.db()[entry.key] = value
+    xiv.store(entry.key, value)
     schema.apply(entry, value)
     return true
 end

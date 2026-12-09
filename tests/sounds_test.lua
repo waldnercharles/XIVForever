@@ -11,7 +11,8 @@ PlaySoundFile = function(p, ch)
     return true, handles
 end
 StopSound = function(handle, fade) stopped[#stopped + 1] = { handle = handle, fade = fade } end
-local cvars = { Sound_MusicVolume = "0.4", Sound_AmbienceVolume = "0.6", Sound_SFXVolume = "1", Sound_DialogVolume = "0.8" }
+local cvars = { Sound_MusicVolume = "0.4", Sound_AmbienceVolume = "0.6", Sound_SFXVolume = "1", Sound_DialogVolume = "0.8",
+    Sound_EnableErrorSpeech = "1" }
 local temps = {}
 C_CVar = {
     GetCVar = function(name) if temps[name] ~= nil then return temps[name] end return cvars[name] end,
@@ -55,7 +56,7 @@ ns.loadFont = function() return true end
 ns.watchFonts = function() end
 load("Appearance.lua")
 ns.SOUND_BY_KEY = { logOut = { key = "logOut" }, featureUnlocked = { key = "featureUnlocked" }, winLot = { key = "winLot" }, openWindow = { key = "openWindow" }, closeWindow = { key = "closeWindow" },
-    decide = { key = "decide" }, cancel = { key = "cancel" }, error = { key = "error" }, cursor074 = { key = "cursor074" } }
+    decide = { key = "decide" }, cancel = { key = "cancel" }, error = { key = "error" }, cursor101 = { key = "cursor101" } }
 ns.soundPath = function(s) return s.key end
 load("Sounds.lua")
 local function fire(e, ...) frame.scripts.OnEvent(frame, e, ...) end
@@ -67,9 +68,24 @@ local function tick(t)
     end
     timers = keep
 end
+local function noVolumes()
+    for name in pairs(temps) do
+        if name ~= "Sound_EnableErrorSpeech" then
+            return false
+        end
+    end
+    return true
+end
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
 fire("ADDON_LOADED", "XIVForever")
 fire("PLAYER_LOGIN")
+check("our error sound mutes the game's error voice for this session only", temps.Sound_EnableErrorSpeech == "0"
+    and cvars.Sound_EnableErrorSpeech == "1")
+XIVForeverDB.sound_error = "game"
+ns.Sounds.applyMutes()
+check("Default gives the voice back", temps.Sound_EnableErrorSpeech == nil)
+XIVForeverDB.sound_error = nil
+ns.Sounds.applyMutes()
 check("loot toast file muted at login", muted[642829])
 check("teach files not muted at login", not muted[568274] and not muted[1416766])
 fire("TRAINER_SHOW")
@@ -137,7 +153,7 @@ ns.Sounds.accept()
 ns.Sounds.back()
 ns.Sounds.blocked()
 ns.Sounds.cursor()
-check("the menu sounds default to Decide, Cancel, Error and Cursor A", played[#played - 3] == "decide" and played[#played - 2] == "cancel" and played[#played - 1] == "error" and played[#played] == "cursor074")
+check("the menu sounds default to Decide, Cancel, Error and Cursor 3", played[#played - 3] == "decide" and played[#played - 2] == "cancel" and played[#played - 1] == "error" and played[#played] == "cursor101")
 local count = #played
 XIVForeverDB.soundBlocked = "none"
 ns.Sounds.blocked()
@@ -176,14 +192,14 @@ update(0.5)
 music = tonumber(C_CVar.GetCVar("Sound_MusicVolume"))
 check("and fades the game's sound back up", music > 0 and music < 0.4)
 update(1)
-check("until the temporary values are gone", next(temps) == nil and C_CVar.GetCVar("Sound_MusicVolume") == "0.4")
+check("until the temporary values are gone", noVolumes() and C_CVar.GetCVar("Sound_MusicVolume") == "0.4")
 
 fire("PLAYER_CAMPING")
 update(0.5)
 fire("PLAYER_LEAVING_WORLD")
-check("leaving the world puts every volume back at once", next(temps) == nil)
+check("leaving the world puts every volume back at once", noVolumes())
 update(2)
-check("and nothing fades after", next(temps) == nil)
+check("and nothing fades after", noVolumes())
 
 fire("PLAYER_CAMPING")
 update(0.7)
@@ -197,13 +213,13 @@ fire("PLAYER_LEAVING_WORLD")
 
 temps.Sound_MusicVolume = "0.00"
 fire("PLAYER_LOGIN")
-check("login clears volumes a lost session left quieted", next(temps) == nil)
+check("login clears volumes a lost session left quieted", noVolumes())
 
 XIVForeverDB.sound_camp = "none"
 count = #played
 fire("PLAYER_CAMPING")
 update(2)
-check("with the logout sound Silent nothing plays and nothing ducks", #played == count and next(temps) == nil)
+check("with the logout sound Silent nothing plays and nothing ducks", #played == count and noVolumes())
 XIVForeverDB.sound_camp = nil
 
 local daylight = { general = { sounds = true } }

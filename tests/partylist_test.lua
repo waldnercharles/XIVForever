@@ -474,10 +474,11 @@ XIVForeverDB.partySpacing, XIVForeverDB.partyGrow = nil, nil
 list.changed()
 check("and back", rows[2].points.TOPLEFT[4] == -40)
 
+check("hiding while solo is on by default", ns.DEFAULTS.partyHideSolo == true)
 XIVForeverDB.partyHideSolo = true
 list.changed()
 check("hiding while solo hands your row to a group state driver", rows[1].drivers.visibility == list.SELF_SOLO)
-XIVForeverDB.partyHideSolo = nil
+XIVForeverDB.partyHideSolo = false
 list.changed()
 check("and turning it off shows your row for good", rows[1].drivers.visibility == nil and rows[1].shown)
 

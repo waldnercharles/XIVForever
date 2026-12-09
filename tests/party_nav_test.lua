@@ -354,7 +354,8 @@ check("schema rows read the defaults", schema.byKey.navDpad.default == "spec" an
     and schema.byKey.navTargetSelect.label == "Switch target circle to target select.")
 
 check("on by default, as in FFXIV and the design doc", schema.byKey.nav.default == true)
-XIVForeverDB = { crossbar = true, nav = false, navKeyConfirm = "PAD1" }
+check("Keep the target circle is on by default", ns.DEFAULTS.navKeep == true)
+XIVForeverDB = { crossbar = true, nav = false, navKeyConfirm = "PAD1", navKeep = false, settingsVersion = ns.SETTINGS_VERSION }
 fire("ADDON_LOADED", "XIVForever")
 check("pad fields load from the settings", ns.Pad.NAV_UP == "PADDUP" and ns.Pad.NAV_MOD == "PADLSHOULDER" and ns.Pad.NAV_NEXT == "PADRSTICKRIGHT")
 local frameOf = party()
@@ -601,7 +602,7 @@ check("picking Change Hotbar Set's button swaps the two", XIVForeverDB.xhbKeySet
 check("Auto-Run now listens on R1 and the set key moved to L1", header().attrs["xiv-mod-index"] == 6
     and owner().PADRSHOULDER == "XIVForeverNavMod" and owner().PADLSHOULDER == "XIVForeverSetKey")
 set("navKeyMod", "PADLSHOULDER")
-check("and swapping back restores both", XIVForeverDB.xhbKeySet == "PADRSHOULDER" and owner().PADLSHOULDER == "XIVForeverNavMod")
+check("and swapping back restores both", ns.setting("xhbKeySet") == "PADRSHOULDER" and owner().PADLSHOULDER == "XIVForeverNavMod")
 set("navKeyConfirm", "PAD3")
 aimAt("boss")
 tap(down)

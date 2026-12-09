@@ -301,7 +301,11 @@ local function glowsMatch(text)
     return #text.glows == 8
 end
 
-XIVForeverDB = {}
+check("the status bar defaults to XIV+ edges, time left order, proportional digits and shadowed counts",
+    ns.DEFAULTS.statusEdges == "plus" and ns.DEFAULTS.statusSort == "time" and ns.DEFAULTS.statusDigits == "proportional"
+    and ns.DEFAULTS.statusCountEdge == "shadow")
+XIVForeverDB = { targetDots = false, statusEdges = "xiv", statusSort = "default", statusDigits = "fixed", statusCountEdge = "xiv",
+    settingsVersion = ns.SETTINGS_VERSION }
 fire("ADDON_LOADED", "XIVForever")
 fire("PLAYER_LOGIN")
 
@@ -487,7 +491,7 @@ check("Proportional switches every timer to Axis's proportional digits", buff.du
 XIVForeverDB.statusGloss = 0
 ns.TargetBar.restyleStatuses()
 check("and 0% turns the gloss off", shine[1].alpha == 0 and shine[2].alpha == 0)
-XIVForeverDB.statusGloss, XIVForeverDB.statusDigits = nil, nil
+XIVForeverDB.statusGloss, XIVForeverDB.statusDigits = nil, "fixed"
 ns.TargetBar.restyleStatuses()
 check("timers use FFXIV's seconds, minutes and hours", #buff.durationOptions.textFormat.components[1].formatter.breakpoints == 3)
 local pulse = buff.durationOptions.textColor
@@ -618,7 +622,7 @@ XIVForeverDB.targetDots = true
 bar.sample(stage)
 check("DoT damage left darkens the sample's HP bar", panel.target.shade.value == bar.PANEL.dots
     and panel.target.shade.max == 1 and panel.target.shade.points.TOPRIGHT.rel == panel.target.gauge.fill:GetStatusBarTexture())
-XIVForeverDB.targetDots = nil
+XIVForeverDB.targetDots = false
 XIVForeverDB.targetTot, XIVForeverDB.targetStatuses, XIVForeverDB.focusBar = false, "debuffs", false
 root, zoom = bar.sample(stage)
 check("it follows the settings", not panel.target.tot.frame.shown and not panel.slots[1].slot.shown
@@ -731,7 +735,7 @@ local function plusOn(on)
     end
     return mine.groups.buffs.enabled ~= on and mine.groups.debuffs.enabled ~= on
 end
-check("XIV edges by default: one buff group and one debuff group, dark outlines", XIVForeverDB.statusEdges == nil
+check("XIV edges: one buff group and one debuff group, dark outlines", ns.setting("statusEdges") == "xiv"
     and plusOn(false) and edgeOf(myBuff) == nil and not edgeOf(mine.enchants[0]).shown)
 check("XIV+ sorts buffs into a group per category by spell ID, built from game data",
     mine.groups.DRUID.options.candidateFilters.includeSpellIDs[1126] and mine.groups.PRIEST.options.candidateFilters.includeSpellIDs[1243]
@@ -792,7 +796,7 @@ check("and re-attaches each live debuff edge so the game picks the new colours u
     and #plusDebuff.dispels == 2 and plusDebuff.dispels[2].texture == edgeOf(plusDebuff))
 XIVForeverDB.colorSoftness, XIVForeverDB.colorBrightness = nil, nil
 info.repaint()
-XIVForeverDB.statusEdges = nil
+XIVForeverDB.statusEdges = "xiv"
 info.changed()
 check("and back", plusOn(false) and not edgeOf(mine.enchants[0]).shown)
 check("the game's buffs and debuffs are moved out of sight", BuffFrame.parent == info.veil and DebuffFrame.parent == info.veil
@@ -890,7 +894,7 @@ check("Time left orders every group by time left", mine.groups.buffs.sort == Aur
 XIVForeverDB.statusSort = "name"
 info.changed()
 check("Name orders them by name", mine.groups.debuffs.sort == AuraContainerSortMethod.NameOnly)
-XIVForeverDB.statusSort = nil
+XIVForeverDB.statusSort = "default"
 info.changed()
 
 local live = mine.groups.buffs.slot
@@ -943,7 +947,7 @@ check("Bottom right and a deeper shadow", liveRecord.count.points.BOTTOMRIGHT[1]
 XIVForeverDB.textEdge = "thick"
 bar.restyleStatuses()
 check("their own edge wins over Text outline", liveRecord.count.flags == "")
-XIVForeverDB.statusCountEdge = nil
+XIVForeverDB.statusCountEdge = "xiv"
 bar.restyleStatuses()
 check("while XIV follows it", liveRecord.count.flags == "THICKOUTLINE")
 XIVForeverDB.textEdge = nil
@@ -972,7 +976,7 @@ info.sample(stageFrame)
 check("filled from the left, it is inset from the stage's top left", drawn.points.TOPLEFT[2] == "TOPLEFT"
     and near(drawn.points.TOPLEFT[3] * drawn.scale, info.STAGE_PAD))
 XIVForeverDB.statusFill = nil
-XIVForeverDB.statusEdges = nil
+XIVForeverDB.statusEdges = "xiv"
 info.sample(stageFrame)
 check("its edges follow the setting", not set.edges[1].shown)
 
@@ -1018,7 +1022,7 @@ C_Timer.NewTicker = function() return { Cancel = function() end } end
 units.player = { name = "Xivtest", level = 60 }
 units.target = { name = "Kobold", level = 5, hp = 250, max = 300, hostile = true, guid = "Creature-kobold" }
 fire("PLAYER_TARGET_CHANGED")
-check("DoT damage left stays off by default", ns.DEFAULTS.targetDots == false and target.shade.value == 0)
+check("DoT damage left is on by default, and off here", ns.DEFAULTS.targetDots == true and target.shade.value == 0)
 XIVForeverDB.targetDots = true
 bar.refresh()
 ns.Dots.onSent("Kobold", "Cast-target", 8921)
@@ -1029,7 +1033,7 @@ check("on, your Moonfire darkens the target's bar back from the fill's end",
 check("the focus bar shows none while the focus has none", focus.shade.value == 0)
 unitEvent("UNIT_MAXHEALTH", "target")
 check("a new max HP keeps the damage left", target.shade.value == 12)
-XIVForeverDB.targetDots = nil
+XIVForeverDB.targetDots = false
 bar.refresh()
 check("off again, the shade empties", target.shade.value == 0 and not ns.Dots.wanted.target)
 

@@ -680,7 +680,7 @@ local function layoutControl(c, parent, item, x, cy)
         c.value:SetJustifyH("CENTER")
         c.value:SetWidth(width - 48)
         placeCenter(c.value, parent, x + width / 2, cy - view.TEXT_LIFT)
-        c.value:SetText(entry.button or "Run")
+        c.value:SetText(xiv.Schema.button(entry))
         c.value:Show()
         return
     end

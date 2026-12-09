@@ -96,7 +96,30 @@ local cvars = {
     floatingCombatTextPetSpellDamage_v2 = "1",
     nameplateShowEnemies = "1",
 }
-C_CVar = { GetCVar = function(name) return cvars[name] end, SetCVar = function(name, value) cvars[name] = tostring(value) end }
+local savedCVars = {}
+C_CVar = {
+    GetCVar = function(name) return cvars[name] end,
+    SetCVar = function(name, value)
+        if savedCVars[name] ~= nil then
+            savedCVars[name] = tostring(value)
+            return
+        end
+        cvars[name] = tostring(value)
+    end,
+    SetTempCVar = function(name, value)
+        if savedCVars[name] == nil then
+            savedCVars[name] = cvars[name]
+        end
+        cvars[name] = tostring(value)
+    end,
+    RemoveTempCVar = function(name)
+        if savedCVars[name] ~= nil then
+            cvars[name] = savedCVars[name]
+            savedCVars[name] = nil
+        end
+    end,
+}
+local function savedCVar(name) return savedCVars[name] or cvars[name] end
 local combat = false
 InCombatLockdown = function() return combat end
 local grouped = false
@@ -211,7 +234,8 @@ check("ours too", fly.face == FIGURES)
 check("the game's own numbers over enemies are off",
     cvars.floatingCombatTextCombatDamage_v2 == "0" and cvars.floatingCombatTextCombatHealing_v2 == "0"
     and cvars.floatingCombatTextPetMeleeDamage_v2 == "0" and cvars.floatingCombatTextPetSpellDamage_v2 == "0")
-check("and the player's values are remembered", XIVForeverDB.damageWorld == "1" and XIVForeverDB.damageWorldPetSpell == "1")
+check("only for this session: the saved values stay the player's", savedCVar("floatingCombatTextCombatDamage_v2") == "1"
+    and savedCVar("floatingCombatTextPetSpellDamage_v2") == "1" and XIVForeverDB.damageWorld == nil)
 check("it listens to nameplates, casts and the player", plates.events.UNIT_COMBAT == true and plates.events.NAME_PLATE_UNIT_REMOVED and plates.events.NAME_PLATE_UNIT_ADDED
     and plates.events.UNIT_SPELLCAST_SUCCEEDED == "player" and selves.events.UNIT_COMBAT == "player")
 check("the pool is made once at its bound", #fly.slots == fly.MAX)
@@ -389,16 +413,18 @@ plateA.GetCenter, plateA.GetTop = plateCenter, plateTop
 plateFor.nameplate1 = plateA
 clear()
 
+check("in groups ours stay by default", ns.setting("damageGroups") == "ffxiv")
+XIVForeverDB.damageGroups = "game"
 grouped = true
 fire("GROUP_ROSTER_UPDATE")
-check("in a group the game's numbers take over what you hit", not fly.dealt and plates.events.UNIT_COMBAT == nil
+check("with Default in groups the game's numbers take over what you hit", not fly.dealt and plates.events.UNIT_COMBAT == nil
     and cvars.floatingCombatTextCombatDamage_v2 == "1" and cvars.floatingCombatTextPetMeleeDamage_v2 == "1")
 check("in FFXIV's font", DAMAGE_TEXT_FONT == FIGURES)
 check("text about you stays ours", fly.incoming and selves.events.UNIT_COMBAT == "player")
 XIVForeverDB.damageGroups = "ffxiv"
 dmg.changed()
 check("FFXIV in groups keeps ours", fly.dealt and cvars.floatingCombatTextCombatDamage_v2 == "0")
-XIVForeverDB.damageGroups = nil
+XIVForeverDB.damageGroups = "game"
 dmg.changed()
 combat = true
 grouped = false
@@ -408,6 +434,7 @@ check("the game's switches wait for the fight to end", cvars.floatingCombatTextC
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 check("and then turn off", cvars.floatingCombatTextCombatDamage_v2 == "0")
+XIVForeverDB.damageGroups = nil
 
 cvars.nameplateShowEnemies = "0"
 fire("CVAR_UPDATE", "nameplateShowEnemies", "0")
@@ -526,9 +553,15 @@ XIVForeverDB.damageNumbers = "game"
 dmg.changed()
 check("Game's own puts everything back", DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF" and CombatTextFont.font[1] == "Fonts\\FRIZQT__.TTF"
     and cvars.floatingCombatTextFloatMode_v2 == "1" and cvars.floatingCombatTextCombatDamage_v2 == "1"
-    and XIVForeverDB.damageWorld == nil and XIVForeverDB.damageSpread == nil and dmg.note() == nil)
+    and next(savedCVars) == nil and dmg.note() == nil)
 XIVForeverDB.damageNumbers = nil
 dmg.changed()
+savedCVars.floatingCombatTextCombatDamage_v2 = nil
+cvars.floatingCombatTextCombatDamage_v2 = "0"
+XIVForeverDB.damageWorld = "1"
+dmg.changed()
+check("a value an earlier version saved goes back to the player's, once", savedCVar("floatingCombatTextCombatDamage_v2") == "1"
+    and cvars.floatingCombatTextCombatDamage_v2 == "0" and XIVForeverDB.damageWorld == nil)
 
 local daylight = { general = { ["sct.enabled"] = true } }
 local overrides, listeners = {}, {}

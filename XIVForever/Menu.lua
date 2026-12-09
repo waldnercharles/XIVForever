@@ -311,7 +311,7 @@ local function verb(entry)
         return schema.get(entry) and "Turn off" or "Turn on"
     end
     if entry.kind == "action" then
-        return entry.button or "Run"
+        return schema.button(entry)
     end
     if entry.kind == "binding" or entry.kind == "button" then
         return "Set button"

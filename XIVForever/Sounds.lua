@@ -36,10 +36,10 @@ sounds.EVENTS = {
     { key = "click", label = "Menu buttons and tabs", sound = "confirm", pool = "short", daylight = "clicks",
         files = { 567481, 567422 },
         kits = { 852, 853, 854, 855, 825, 841, 207760 } },
-    { key = "chat", label = "Chat opens", sound = "enterChat", pool = "short", gap = 0.5 },
-    { key = "whisper", label = "Whisper received", sound = "tell1", pool = "short", files = { 567421 }, daylight = "chat", gap = 1 },
-    { key = "invite", label = "Group invite", sound = "notification", pool = "short", files = { 567451 }, channel = "Master" },
-    { key = "ready", label = "Ready check, dungeon ready", sound = "notification", pool = "short", files = { 567478 }, channel = "Master" },
+    { key = "chat", label = "Chat opens", sound = "game", pool = "short", gap = 0.5 },
+    { key = "whisper", label = "Whisper received", sound = "notification", pool = "short", files = { 567421 }, daylight = "chat", gap = 1 },
+    { key = "invite", label = "Group invite", sound = "tell1", pool = "short", files = { 567451 }, channel = "Master" },
+    { key = "ready", label = "Ready check, dungeon ready", sound = "tell2", pool = "short", files = { 567478 }, channel = "Master" },
     { key = "error", label = "Error message", sound = "error", pool = "short", daylight = "errors", gap = 0.75 },
     { key = "loot", label = "Loot window", sound = "obtainItem", pool = "short", gap = 0.5 },
     { key = "gearSet", label = "Equipment set", sound = "gearSet", pool = "short" },
@@ -143,11 +143,7 @@ function sounds.variable(event)
 end
 
 function sounds.choice(event)
-    local value = xiv.db()[sounds.variable(event)]
-    if value == nil then
-        return event.sound
-    end
-    return value
+    return xiv.setting(sounds.variable(event))
 end
 
 function sounds.hasGameSound(event)
@@ -158,12 +154,16 @@ function sounds.windowVariable(group)
     return "soundWindow_" .. group.key
 end
 
+for _, event in ipairs(sounds.EVENTS) do
+    xiv.DEFAULTS[sounds.variable(event)] = event.sound
+end
+
+for _, group in ipairs(sounds.WINDOWS) do
+    xiv.DEFAULTS[sounds.windowVariable(group)] = group.default
+end
+
 function sounds.windowMode(group)
-    local value = xiv.db()[sounds.windowVariable(group)]
-    if value == nil then
-        return group.default
-    end
-    return value
+    return xiv.setting(sounds.windowVariable(group))
 end
 
 function sounds.choiceLabel(event, value)
@@ -290,18 +290,16 @@ end
 
 function sounds.syncSpeech()
     local db = xiv.db()
-    local event = sounds.byKey.error
-    if wantMuted(event) and not sounds.deferred(event) then
-        if db.errorSpeech == nil then
-            db.errorSpeech = xiv.readCVar("Sound_EnableErrorSpeech") or "1"
-        end
-        xiv.writeCVar("Sound_EnableErrorSpeech", "0")
-        return
-    end
     if db.errorSpeech ~= nil then
         xiv.writeCVar("Sound_EnableErrorSpeech", db.errorSpeech)
         db.errorSpeech = nil
     end
+    local event = sounds.byKey.error
+    if wantMuted(event) and not sounds.deferred(event) then
+        xiv.setTempCVar("Sound_EnableErrorSpeech", "0")
+        return
+    end
+    xiv.clearTempCVar("Sound_EnableErrorSpeech")
 end
 
 local function canMute()

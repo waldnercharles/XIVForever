@@ -547,10 +547,10 @@ check("the detail panel explains it", view.detailTitle.text == "Controls" and vi
 tap("left") tap("left")
 check("left twice wraps to Mixed", XIVForeverDB.xhbActivation == "mixed")
 tap("undo")
-check("undo puts back the value from when the menu opened", XIVForeverDB.xhbActivation == "hold")
+check("undo puts back the value from when the menu opened", ns.setting("xhbActivation") == "hold")
 tap("right")
 tap("reset")
-check("reset puts back the default", XIVForeverDB.xhbActivation == "hold")
+check("reset puts back the default", ns.setting("xhbActivation") == "hold")
 bumps = 0
 tap("reset")
 check("reset with nothing to reset plays the blocked sound", bumps == 1)
@@ -594,12 +594,12 @@ check("the L2 then R2 bar is a route", selected().key == "xhbLRBar")
 tap("activate")
 check("a choice with many values opens the picker", menu.state.picker ~= nil and view.picker.shown and not view.cursor.shown)
 cursors = 0
-tap("down") tap("down")
+tap("up") tap("up")
 check("moving through the picker ticks the cursor sound", cursors == 2)
 tap("activate")
-check("picking from it sets the value", XIVForeverDB.xhbLRBar == "UL" and menu.state.picker == nil and not view.picker.shown and view.cursor.shown)
+check("picking from it sets the value", XIVForeverDB.xhbLRBar == "DL" and menu.state.picker == nil and not view.picker.shown and view.cursor.shown)
 tap("activate") tap("down") tap("back")
-check("back closes the picker without a change", XIVForeverDB.xhbLRBar == "UL" and menu.state.picker == nil)
+check("back closes the picker without a change", XIVForeverDB.xhbLRBar == "DL" and menu.state.picker == nil)
 tap("nextSection") tap("nextSection")
 check("R2 reaches Set Selection", selected().key == "xhbAutoSwitch")
 tap("down") tap("down")
@@ -617,7 +617,7 @@ check("the row draws its eight boxes", boxes and boxes[3].on.shown and boxes[1].
 for _ = 1, 9 do tap("right") end
 check("the hotbar cursor stops at 8", menu.state.slot == 8)
 tap("reset")
-check("X puts back the default hotbars", XIVForeverDB.xhbSheathedSets == "128")
+check("X puts back the default hotbars", ns.setting("xhbSheathedSets") == "128")
 tap("down")
 check("a new row starts on its first part again", menu.state.slot == 1)
 
@@ -634,7 +634,14 @@ check("Control Settings opens on its preset", menu.state.tab == 4 and selected()
 local shownTabs = 0
 for _, button in ipairs(view.tabs) do if button.shown then shownTabs = shownTabs + 1 end end
 check("the tab row shows only Control Settings' tabs, as FFXIV's categories do", view.subtitle.text == "Control Settings" and shownTabs == 3)
-check("the game's settings are left alone by default", XIVForeverDB.gamePreset == nil and #cvarWrites == 0)
+local savedWrites = 0
+for _, write in ipairs(cvarWrites) do
+    if not write.temp then
+        savedWrites = savedWrites + 1
+    end
+end
+check("by default the XIV Forever preset changes the game's settings for this session only", ns.setting("gamePreset") == "legacy"
+    and XIVForeverDB.gamePreset == nil and savedWrites == 0)
 tap("nextSection") tap("nextSection")
 check("R2 twice reaches Button Configuration", selected().key == "xhbKeyLeft" and footer("Set button") ~= nil and footer("Reset") ~= nil)
 local function rowFor(label)
@@ -666,7 +673,7 @@ check("and the modifier follows Highlight Left Hotbar to RB", cvarValues.GamePad
 tap("reset")
 tap("up") tap("up")
 tap("reset")
-check("resetting both puts LT and RB back", XIVForeverDB.xhbKeyLeft == "PADLTRIGGER" and XIVForeverDB.xhbKeySet == "PADRSHOULDER" and cvarValues.GamePadEmulateShift == "PADLTRIGGER")
+check("resetting both puts LT and RB back", ns.setting("xhbKeyLeft") == "PADLTRIGGER" and ns.setting("xhbKeySet") == "PADRSHOULDER" and cvarValues.GamePadEmulateShift == "PADLTRIGGER")
 tap("nextSection")
 check("R2 reaches the shortcuts", selected().key == "keyLayer")
 tap("nextSection")
@@ -687,7 +694,7 @@ check("the menu keys come back after", mbind()["PADDUP"] == "XIVForeverMenuKey_u
 check("the new binding opens the menu", owner()["SHIFT-PADBACK"] == "XIVForeverMenuOpen" and owner()["PADBACK"] == nil)
 tap("activate")
 catcher.scripts.OnGamePadButtonDown(catcher, "PADFORWARD")
-check("Start can be bound back to the main menu", XIVForeverDB.menuKey == "PADFORWARD" and menu.state.capture == nil and owner()["PADFORWARD"] == "XIVForeverMenuOpen")
+check("Start can be bound back to the main menu", ns.setting("menuKey") == "PADFORWARD" and menu.state.capture == nil and owner()["PADFORWARD"] == "XIVForeverMenuOpen")
 tap("activate")
 shift = true
 catcher.scripts.OnGamePadButtonDown(catcher, "PADBACK")
@@ -766,7 +773,7 @@ tap("right")
 check("Level up steps to Game's own", XIVForeverDB.bannerLevelUp == "game" and bannerChanges > 0)
 local shownBanners = #bannerPreviews
 tap("left")
-check("back to XIV Forever redraws the side panel and plays nothing on screen", XIVForeverDB.bannerLevelUp == "ffxiv"
+check("back to XIV Forever redraws the side panel and plays nothing on screen", ns.setting("bannerLevelUp") == "ffxiv"
     and #bannerPreviews == shownBanners and bannerSampled == "levelUp" and view.stage.shown)
 tap("nextSection")
 check("the banner section starts with the time shown", selected().key == "bannerHold")
@@ -794,15 +801,15 @@ check("a binding change underneath while moving puts the menu's keys back on top
 tap("right") tap("right") tap("up")
 check("the D-pad moves it both ways by each row's step", XIVForeverDB.xhbX == 10 and XIVForeverDB.xhbY == 95)
 tap("back")
-check("B puts it back and returns to the list", menu.state.mode == "list" and tickers[#tickers].cancelled and XIVForeverDB.xhbX == 0
-    and XIVForeverDB.xhbY == 90 and not ns.MenuView.mover.shown and ns.CrossbarView.preview == false)
+check("B puts it back and returns to the list", menu.state.mode == "list" and tickers[#tickers].cancelled and ns.setting("xhbX") == 0
+    and ns.setting("xhbY") == 90 and not ns.MenuView.mover.shown and ns.CrossbarView.preview == false)
 tap("activate")
 tap("left") tap("down")
 tap("activate")
 check("A keeps where it is", menu.state.mode == "list" and XIVForeverDB.xhbX == -5 and XIVForeverDB.xhbY == 85)
 tap("activate")
 tap("reset")
-check("X moves it to where it starts", XIVForeverDB.xhbX == 0 and XIVForeverDB.xhbY == 90 and ns.setting("xhbAt") == "BOTTOM")
+check("X moves it to where it starts", ns.setting("xhbX") == 0 and ns.setting("xhbY") == 90 and ns.setting("xhbAt") == "BOTTOM")
 _G.XIVForeverMenu:Hide()
 check("a fight hiding the menu ends Move too", not menu.isOpen() and not ns.MenuView.mover.shown
     and tickers[#tickers].cancelled and ns.CrossbarView.preview == false)
@@ -907,7 +914,7 @@ check("down moves the strip to the next setting", view.strip.label.text == "Disp
 tap("right")
 check("right changes it from the strip", XIVForeverDB.xhbDisplayType == 2)
 tap("undo")
-check("undo works from the strip", XIVForeverDB.xhbDisplayType == 1)
+check("undo works from the strip", ns.setting("xhbDisplayType") == 1)
 tap("up")
 tap("back")
 check("B hands the controller back to the game", not menu.state.focus and menu.state.mode == "try" and mbind()["PADDUP"] == nil)

@@ -192,13 +192,14 @@ end
 local function settle() run(3) end
 local function y(b) return b.frame.points.TOPLEFT[5] end
 
-XIVForeverDB = {}
+check("XIV Forever's pop-ups are on by default", ns.DEFAULTS.obtained == "ffxiv")
+XIVForeverDB = { obtained = "game", settingsVersion = ns.SETTINGS_VERSION }
 fire("ADDON_LOADED", "XIVForever")
 fire("PLAYER_LOGIN")
 fire("PLAYER_ENTERING_WORLD")
 run(3.1)
 
-check("the game's own loot shows by default, nothing held", held["QoL.lootFeed"] == nil)
+check("Default leaves the game's own loot alone, nothing held", held["QoL.lootFeed"] == nil)
 loot(2589, "Linen Cloth", 1, 4)
 run(0.5)
 check("Game's own shows no pop-up", live() == 0 and not O.pending.open)

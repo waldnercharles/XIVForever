@@ -14,10 +14,10 @@ xiv.DEFAULTS = {
     arrowAuto = true,
     focusArrow = true,
     softRing = true,
-    ringDrop = 50,
-    ringScale = 100,
+    ringDrop = 30,
+    ringScale = 60,
     partyTarget = true,
-    crossbar = false,
+    crossbar = true,
     xhbActivation = "hold",
     xhbWX = false,
     xhbWX8 = false,
@@ -26,15 +26,15 @@ xiv.DEFAULTS = {
     xhbTapTicks = 2,
     xhbWXL = "8L",
     xhbWXR = "8R",
-    xhbLR = false,
-    xhbLRBar = "8L",
-    xhbRLBar = "8R",
+    xhbLR = true,
+    xhbLRBar = "X1",
+    xhbRLBar = "X1",
     xhbSetChange = true,
     xhbSetTap = "game",
     xhbTargetCycle = true,
     xhbAutoAttack = true,
     soundsMenus = true,
-    soundCursor = "cursor074",
+    soundCursor = "cursor101",
     soundAccept = "decide",
     soundBack = "cancel",
     soundBlocked = "error",
@@ -42,22 +42,22 @@ xiv.DEFAULTS = {
     xhbAttackHold = true,
     xhbRankUp = true,
     xhbAutoPlace = true,
-    xhbForms = true,
+    xhbForms = false,
     xhbShowTop = false,
     xhbLock = false,
     xhbAlways = true,
     xhbHelp = true,
     xhbGuide = true,
     xhbDuty = true,
-    xhbFadeIdle = 0,
+    xhbFadeIdle = 75,
     xhbFadeActive = 0,
-    xhbFadeInactive = 0,
+    xhbFadeInactive = 50,
     xhbSizeActive = 110,
     xhbSizeInactive = 85,
     xhbDisplayType = 1,
     xhbEdit = true,
     xhbPlaceEdit = true,
-    xhbAutoSwitch = true,
+    xhbAutoSwitch = false,
     xhbSheathedCustom = false,
     xhbSheathedSets = "128",
     xhbDrawnCustom = false,
@@ -109,7 +109,7 @@ xiv.DEFAULTS = {
     bannerZoneHold = 3,
     bannerRegion = true,
     bannerZoneSub = false,
-    bannerPvP = true,
+    bannerPvP = false,
     bannerZoneColor = "gold",
     bannerFont = "",
     countdown = "ffxiv",
@@ -117,7 +117,7 @@ xiv.DEFAULTS = {
     countdownSize = 100,
     countdownMessages = true,
     damageNumbers = "ffxiv",
-    damageGroups = "game",
+    damageGroups = "ffxiv",
     damageNames = true,
     damageIcon = "type",
     dutyList = "ffxiv",
@@ -174,7 +174,7 @@ xiv.DEFAULTS = {
     targetMark = true,
     targetCast = true,
     targetTot = true,
-    targetDots = false,
+    targetDots = true,
     targetStatuses = "all",
     targetStatusSize = 100,
     targetLength = 100,
@@ -187,19 +187,19 @@ xiv.DEFAULTS = {
     statusY = -12,
     statusScale = 100,
     statusAlpha = 0,
-    statusEdges = "xiv",
+    statusEdges = "plus",
     statusPerRow = 30,
     statusGap = 5,
     statusLine = 7,
     statusFill = "right",
-    statusSort = "default",
+    statusSort = "time",
     statusZoom = 0,
     statusTimer = true,
     statusTimerAt = "below",
     statusTimerSize = 100,
     statusCountSize = 100,
     statusCountAt = "corner",
-    statusCountEdge = "xiv",
+    statusCountEdge = "shadow",
     textFont = "xiv",
     numberFont = "xiv",
     textScale = 100,
@@ -211,19 +211,19 @@ xiv.DEFAULTS = {
     statusColorConsumable = "66e673",
     statusColorWorld = "ffcc33",
     statusColorOther = "99999e",
-    statusDigits = "fixed",
+    statusDigits = "proportional",
     nameplates = "ffxiv",
     plateScale = 100,
-    plateHeals = false,
-    plateShields = false,
-    plateDots = false,
+    plateHeals = true,
+    plateShields = true,
+    plateDots = true,
     focusBar = true,
     focusAt = "TOP",
     focusX = 518,
     focusY = -178,
     focusScale = 100,
     focusAlpha = 0,
-    obtained = "game",
+    obtained = "ffxiv",
     obtainedItems = true,
     obtainedMoney = true,
     obtainedXP = true,
@@ -239,7 +239,7 @@ xiv.DEFAULTS = {
     xhbKeyEdit = "PADBACK",
     eventLog = true,
 
-    gamePreset = "off",
+    gamePreset = "legacy",
     gameMovement = "auto",
     gameMovementRole = false,
     gameMoveAngle = 0,
@@ -252,7 +252,7 @@ xiv.DEFAULTS = {
     gameInvertX = false,
     gameInvertY = false,
     gameMaxZoom = 200,
-    gamePivotOff = false,
+    gamePivotOff = true,
     gamePivotDelay = 25,
     gamePivotSpeed = 100,
     gameCameraAdjust = "moving",
@@ -264,7 +264,7 @@ xiv.DEFAULTS = {
     gameSoftEnemy = 1,
     gameSoftFriend = 0,
     gameSoftForce = 0,
-    gameCombatLock = 0,
+    gameCombatLock = 2,
     gameKeepAttack = true,
     gameSelfCast = true,
     gameGroundCursor = 2,
@@ -277,7 +277,7 @@ xiv.DEFAULTS = {
     nav = true,
     navDpad = "spec",
     navTargetSelect = false,
-    navKeep = false,
+    navKeep = true,
     navPets = true,
     navRaid = true,
     navKeyUp = "PADDUP",
@@ -298,7 +298,7 @@ xiv.DEFAULTS = {
     partyAlpha = 0,
     partySpacing = 40,
     partyGrow = "down",
-    partyHideSolo = false,
+    partyHideSolo = true,
     partyColors = "xiv",
     partyHealth = "value",
     partyPower = "all",
@@ -321,10 +321,10 @@ xiv.DEFAULTS = {
     paramLabels = true,
     paramValues = true,
     paramFormMana = true,
-    paramShields = false,
-    paramHeals = false,
-    paramCost = false,
-    paramRegen = false,
+    paramShields = true,
+    paramHeals = true,
+    paramCost = true,
+    paramRegen = true,
     expBar = "ffxiv",
     expAt = "BOTTOM",
     expX = 0,
@@ -335,6 +335,48 @@ xiv.DEFAULTS = {
     expRested = true,
     expText = true,
     expAtMax = "show",
+}
+xiv.SETTINGS_VERSION = 1
+xiv.FORMER_DEFAULTS = {
+    ringDrop = 50,
+    ringScale = 100,
+    crossbar = false,
+    xhbLR = false,
+    xhbLRBar = "8L",
+    xhbRLBar = "8R",
+    soundCursor = "cursor074",
+    xhbForms = true,
+    xhbFadeIdle = 0,
+    xhbFadeInactive = 0,
+    xhbAutoSwitch = true,
+    bannerPvP = true,
+    damageGroups = "game",
+    targetDots = false,
+    statusEdges = "xiv",
+    statusSort = "default",
+    statusCountEdge = "xiv",
+    statusDigits = "fixed",
+    plateHeals = false,
+    plateShields = false,
+    plateDots = false,
+    obtained = "game",
+    gamePivotOff = false,
+    gameCombatLock = 0,
+    gamePreset = "off",
+    navKeep = false,
+    partyHideSolo = false,
+    paramShields = false,
+    paramHeals = false,
+    paramCost = false,
+    paramRegen = false,
+    plateOtherBar = "never",
+    plateHostileBar = "hurt",
+    plateHostileGuild = false,
+    plateNpcBar = "never",
+    sound_chat = "enterChat",
+    sound_whisper = "tell1",
+    sound_invite = "notification",
+    sound_ready = "notification",
 }
 xiv.QUIET_AFTER_LOGIN = 3
 
@@ -362,6 +404,35 @@ function xiv.setting(key)
         return xiv.DEFAULTS[key]
     end
     return value
+end
+
+function xiv.store(key, value)
+    if value == xiv.DEFAULTS[key] then
+        value = nil
+    end
+    xiv.db()[key] = value
+end
+
+function xiv.dropDefaults()
+    local db = xiv.db()
+    if db.settingsVersion == xiv.SETTINGS_VERSION then
+        return
+    end
+    for key, value in pairs(db) do
+        if value == xiv.DEFAULTS[key] or value == xiv.FORMER_DEFAULTS[key] then
+            db[key] = nil
+        end
+    end
+    db.settingsVersion = xiv.SETTINGS_VERSION
+end
+
+function xiv.resetSettings()
+    local db = xiv.db()
+    for key in pairs(db) do
+        if xiv.DEFAULTS[key] ~= nil then
+            db[key] = nil
+        end
+    end
 end
 
 function xiv.say(text)
@@ -450,6 +521,18 @@ function xiv.writeCVar(name, value)
         return
     end
     pcall(SetCVar, name, value)
+end
+
+function xiv.setTempCVar(name, value)
+    if xiv.readCVar(name) ~= nil then
+        C_CVar.SetTempCVar(name, value)
+    end
+end
+
+function xiv.clearTempCVar(name)
+    if xiv.readCVar(name) ~= nil then
+        C_CVar.RemoveTempCVar(name)
+    end
 end
 
 function xiv.daylight()
@@ -594,7 +677,7 @@ xiv.on("ADDON_LOADED", function(_, name)
     if name ~= addonName then
         return
     end
-    xiv.db()
+    xiv.dropDefaults()
     for _, fn in ipairs(xiv.loaders) do
         securecallfunction(fn)
     end

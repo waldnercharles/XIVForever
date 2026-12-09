@@ -43,8 +43,8 @@ WeakAuras:
   group of players, NPCs and enemies has its own name, gauge and color
   settings. An XIV+ option darkens the part of an enemy's HP that your DoTs
   will still take, on its plate and the target bar.
-- **Obtained pop-ups (option).** FFXIV's item, money and EXP pop-ups beside
-  your character.
+- **Obtained pop-ups.** FFXIV's item, money and EXP pop-ups beside your
+  character.
 - **Sleep to log out.** `/sleep` in an inn or a city plays a logout scene:
   the interface fades, the camera drifts in on your sleeping character over
   FFXIV's logout music, and the screen goes dark until you log out or wake.
@@ -53,17 +53,18 @@ WeakAuras:
   Forever's settings under System. The settings pages have Try it: test a
   change in game and come straight back.
 - **D-pad targeting.** FFXIV's party list cycling on the D-pad,
-  with target circles that send your next heal to a party member while your
+  with target circles that send your heals to a party member while your
   enemy stays targeted, a raid version on L1, and a frame-to-frame Healer
   D-pad. Works in combat and with any party or raid frames.
 - **Cross hotbar (test).** FFXIV's cross hotbar on L2 and R2: 8 sets, the
   W cross hotbar on a double tap, expanded hold, R1 set change, Set Selection
   and a set per form, kept in the game's own action slots. Its settings
-  mirror FFXIV's. Off until you turn it on with `/xiv crossbar`.
+  mirror FFXIV's. On by default; `/xiv crossbar` turns it off and on.
 
 Settings: `/xiv` or the XIV Forever button in the Esc menu opens XIV
 Forever's own settings menu, made for the controller (below). Options > AddOns > XIV Forever, or `/xiv options`, has
-the same settings in the game's panel.
+the same settings in the game's panel. `/xiv reset` puts every setting back
+to its default (see [Saving and resetting](#saving-and-resetting)).
 
 **Credits and license.** XIV Forever is a free, unofficial fan project;
 Square Enix and Blizzard don't make or endorse it. Its code is under the
@@ -350,11 +351,33 @@ under the title.
 | Nameplate Settings | Nameplates (on or off, size, incoming heals, shields and DoT damage left), Players and Enemies & NPCs (name, HP gauge, job icon, guild and color per group), Markers (target arrow, focus marker, soft target ring) |
 | HUD Layout | Every element's position, size and transparency: the cross hotbars and their fine-tuning, HP and MP bar, EXP bar, target and focus bars, party list, status bar, rested moon, cast bar, text about you, Obtained pop-ups, banners, zone title, countdown |
 | Sound Settings | Sounds |
-| Addon Settings | XIV Forever Menus, Masque. There's no DaylightUI section: each XIV Forever element takes over from DaylightUI's while it's on, and setting it to Default gives the job back |
+| Addon Settings | XIV Forever Menus, Masque, Reset (Reset all settings, below). There's no DaylightUI section: each XIV Forever element takes over from DaylightUI's while it's on, and setting it to Default gives the job back |
 
 FFXIV gives nameplates their own Character Configuration category and keeps
 positions in HUD Layout, so XIV Forever does too. A category's tab row fits
 about eight pages; UI Settings has eight.
+
+### Saving and resetting
+
+XIV Forever saves only the settings that differ from their defaults
+(`xiv.store`), so a setting you never changed follows its default when the
+default changes. The game's Options window (Options > AddOns > XIV Forever)
+reads and writes through XIV Forever the same way, so it no longer saves
+every default when it loads. The first load after this change cleans up once
+(`xiv.dropDefaults`, `settingsVersion`): it removes each saved value that
+equals its current default or the default it replaced, so earlier installs
+pick up the new defaults. Values you chose away from both stay.
+
+Addon Settings > Reset > Reset all settings, or `/xiv reset`, closes the
+menu and asks with the game's confirm dialog. Accepting takes XIV Forever's
+controls, camera and targeting values off the game's temporary layer and
+writes back any game values an earlier version saved (see [Controls, camera
+and targeting](#controls-camera-and-targeting)), puts XIV Forever's buttons
+back to their defaults the same way picking them does, so the game's Shift
+and Ctrl emulation follows the triggers back, clears every saved setting
+and reloads the interface. After the reload the default XIV Forever preset
+applies again. Your cross hotbar slots (kept per character) and the menu's
+last page and row stay. It won't run in a fight.
 
 ### Positions
 
@@ -406,28 +429,47 @@ has).
 
 ## Controls, camera and targeting
 
-XIV Forever can run the game's own gamepad movement, camera and targeting
-settings, FFXIV-style. It leaves them alone until you pick a preset under
-Controls > Preset:
+XIV Forever runs the game's own gamepad movement, camera and targeting
+settings, FFXIV-style. Controls > Preset picks how:
 
 | Preset | Movement | Camera | Targeting |
 | --- | --- | --- | --- |
-| Off (default) | The game's, or Controller Forever's | The game's | The game's |
-| Legacy | Run where the stick points | Swings behind you as you run | Soft target ahead, full auto-target |
-| Standard | Face forward and strafe | Stays where you put it | The same |
-| Default | The game's gamepad mix | The game's gamepad camera | The game's gamepad soft targeting |
+| XIV Forever (default) | Auto: run where the stick points; in a fight tanks backpedal, and healers and ranged face forward | Stays where you put it (camera pivot disabled) | Soft target ahead, full auto-target, stays on enemies fighting you |
+| Game Default | The game's gamepad mix | The game's gamepad camera | The game's gamepad soft targeting |
+| Off | The game's, or Controller Forever's | The game's | The game's |
 
 A preset is a starting point: every setting on the three tabs stays
-adjustable, and changing one turns the preset to Custom. Off puts back the
-values the game had before XIV Forever changed them. Labels follow FFXIV's
-Character Configuration where FFXIV has the setting (Movement Settings,
-Camera Speed (Stick), Disable camera pivot., Standard Type Camera
-Auto-adjustment, Enable full auto-target., Auto-target Priority, Target Type);
-the rest are additions (the menu no longer marks them; the design doc does).
+adjustable, and changing one turns the preset to Custom. Each setting
+defaults to the XIV Forever preset's value, so Disable camera pivot. starts
+on and Stay on enemies in the fight starts at Enemies fighting you. A preset
+sets all its values first and then writes the game's settings once, so the
+game never gets a half-applied preset (such as camera auto-adjustment
+written while the pivot setting still held its old value). A Standard preset
+saved by an earlier version becomes Custom, keeping its settings, and an
+install still on Off, the earlier default, moves to XIV Forever with the
+one-time cleanup (see [Saving and resetting](#saving-and-resetting)).
 
-- **Controls:** movement type (Legacy, Standard, WoW or your own strafe
-  angles and turning), facing where you go on mounts, in water and in the
-  air, and the run threshold.
+XIV Forever never writes these settings into the game's settings file.
+Every value it sets is a temporary one (`C_CVar.SetTempCVar`), on the same
+layer the game's own gamepad mode uses, and lasts until the game closes.
+Off and Reset all remove them (`RemoveTempCVar`), and with a controller in
+use put back the game's own gamepad values for the eight settings that
+layer shares (targeting and the pivot speed, `game.BLIZZARD`). Turning the
+camera pivot back on removes camera auto-adjustment's value the same way. So
+removing or disabling XIV Forever leaves the game's own settings as they
+were: they return the next time the game starts. An earlier version wrote
+its changes into the game's settings and kept your values (`gameSaved`);
+XIV Forever writes those back once, out of a fight, and drops them.
+
+Labels follow FFXIV's Character Configuration where FFXIV has the setting
+(Movement Settings, Camera Speed (Stick), Disable camera pivot., Standard
+Type Camera Auto-adjustment, Enable full auto-target., Auto-target Priority,
+Target Type); the rest are additions (the menu no longer marks them; the
+design doc does).
+
+- **Controls:** movement type (Tank, 360° Movement, 360° Movement (Face
+  Forward), Auto, or your own strafe angles and turning), facing where you
+  go on mounts, in water and in the air, and the run threshold.
 - **Camera:** horizontal and vertical stick speed, reversed axes, maximum
   zoom, the camera pivot with its return delay and speed, and Standard
   Type's auto-adjustment.
@@ -439,16 +481,17 @@ the rest are additions (the menu no longer marks them; the design doc does).
 
 Targeting and the pivot speed sit on the game's gamepad layer, which the
 game resets whenever the controller takes over, so XIV Forever writes them
-again right after. Targeting changes made during a fight wait until it
-ends; movement and camera changes apply at once. XIV Forever also swaps the
-movement settings itself when a fight starts and ends, because the game
-keeps its in-fight movement after your first fight until it restarts (Tank
-strafed and turned with the camera out of combat). So "When moving, fighting
-or casting" turns you while casting only in a fight. Not in yet: stick
-deadzones and the trigger press point (the game allows those only out of
-combat through its gamepad config), FFXIV's camera height and "Look at
-target when speaking." (they use the game's experimental camera settings),
-the target ring, and lock-on.
+only while a controller is in use, and again right after it takes over.
+Targeting changes made during a fight wait until it ends; movement and
+camera changes apply at once. XIV Forever also swaps the movement settings
+itself when a fight starts and ends, because the game keeps its in-fight
+movement after your first fight until it restarts (Tank strafed and turned
+with the camera out of combat). So "When moving, fighting or casting" turns
+you while casting only in a fight. Not in yet: stick deadzones and the
+trigger press point (the game allows those only out of combat through its
+gamepad config), FFXIV's camera height and "Look at target when speaking."
+(they use the game's experimental camera settings), the target ring, and
+lock-on.
 
 ## Shortcuts
 
@@ -574,8 +617,11 @@ any addon's LibSharedMedia font list.
 
 Every moment has a dropdown. "Default" leaves WoW alone, "Silent" mutes
 WoW's sound and plays nothing, and anything else plays that FFXIV sound
-(picking one plays a preview). `/xiv sounds` prints the current choices,
-`/xiv mute` turns them all off and back on, and `/xiv play <sound>` plays one.
+(picking one plays a preview). Moments with no game sound file for XIV
+Forever to mute, such as Chat opens, list Off in place of Default and
+Silent: XIV Forever plays nothing and leaves the game alone. `/xiv sounds`
+prints the current choices, `/xiv mute` turns them all off and back on, and
+`/xiv play <sound>` plays one.
 
 | Moment | Default | Game sound muted |
 | --- | --- | --- |
@@ -583,11 +629,11 @@ WoW's sound and plays nothing, and anything else plays that FFXIV sound
 | Combat starts | Aggro | none |
 | Window opens / closes | Open / Close Window | only the window groups set to FFXIV or Silent (below) |
 | Menu buttons and tabs | Confirm | game menu buttons, character tabs |
-| Chat opens | Enter Chat | none |
-| Whisper received | Incoming Tell 1 | the whisper chime |
-| Group invite | Notification | the invite chime |
-| Ready check, dungeon ready | Notification (Master channel) | the ready check chime (also the dungeon-ready one) |
-| Error message | Error | the error voice lines (`Sound_EnableErrorSpeech` off, restored when set back) |
+| Chat opens | Off (no sound) | none |
+| Whisper received | Notification | the whisper chime |
+| Group invite | Incoming Tell 1 (Master channel) | the invite chime |
+| Ready check, dungeon ready | Incoming Tell 2 (Master channel) | the ready check chime (also the dungeon-ready one) |
+| Error message | Error | the error voice lines (`Sound_EnableErrorSpeech` off as a temporary value for the session, removed when set back) |
 | Loot window | Obtain Item | none |
 | Equipment set, Screenshot | Change Gear Set, Screenshot | none |
 | Cross hotbar set changes | Change Hotbar | none |
@@ -626,9 +672,9 @@ plays the sound being chosen instead. The countdown tick plays with each big
 number from 5 to 1.
 
 XIV Forever's menus use four sounds, each picked in Sounds > General:
-Cursor sound; Accept sound (default Decide, 103) for choosing, opening a
-page, switching tabs, ticking a setting, and picking or moving a command in
-Edit Hotbar; Back sound (default Cancel, which matches FFXIV's 114) for
+Cursor sound (default Cursor 3, 101); Accept sound (default Decide, 103)
+for choosing, opening a page, switching tabs, ticking a setting, and picking
+or moving a command in Edit Hotbar; Back sound (default Cancel, which matches FFXIV's 114) for
 going back, closing a list, undoing and clearing a binding; and Blocked
 sound (default Error, which matches FFXIV's 049) for a press that does
 nothing: the end of a list, a value at its limit, Reset or Undo with nothing
@@ -678,9 +724,10 @@ files if another addon lifts them.
 
 ## Cross hotbar (test)
 
-The first piece of the all-in-one addon in the design doc. It is off until
-you type `/xiv crossbar`, and it remembers that. Turn Controller Forever off
-while you test: both take the triggers.
+The first piece of the all-in-one addon in the design doc. It is on by
+default; Cross Hotbar > Enable cross hotbar. or `/xiv crossbar` turns it
+off, and it remembers that. Turn Controller Forever off while it's on: both
+take the triggers.
 
 - **Using it.** Hold L2 or R2, then press a D-pad direction or face button.
   Slots fire as you press, not when you let go.
@@ -688,21 +735,21 @@ while you test: both take the triggers.
   double tap, then double tap L2 or R2 and hold the second press. It needs
   Hold controls. As in FFXIV, it brings up Cross Hotbar 8 on the face buttons
   by default; XHB Custom > W Cross Hotbar picks the bars and adds the D-pad.
-- **Expanded hold.** Turn on XHB Custom > Enable expanded controls with
-  L2+R2, then hold one trigger, then the other. L2 then R2 and R2 then L2 each
-  bring up a bar of 8 in the middle of the main row: Cross Hotbar 8 Left and
-  Right by default. Each can show any set's side, a side of the set after or
-  before yours (FFXIV's Cycle Up and Cycle Down), or one of two extra bars
-  WoW adds. It doesn't work with Toggle controls.
+- **Expanded hold.** Hold one trigger, then the other (XHB Custom > Enable
+  expanded controls with L2+R2, on by default). L2 then R2 and R2 then L2
+  each bring up a bar of 8 in the middle of the main row: both Extra bar 1
+  by default, one of two extra bars WoW adds. Each can show any set's side,
+  a side of the set after or before yours (FFXIV's Cycle Up and Cycle Down),
+  or either extra bar. It doesn't work with Toggle controls.
 - **Sets.** Hold R1: FFXIV's Change Set diagram shows which button picks each
   set (1 to 4 on the face buttons, 5 to 8 on the D-pad). A quick tap of R1 on
   its own does what R1 does in the game's key bindings, such as targeting the
   nearest enemy (target bindings and click bindings are run as a macro;
   anything else targets the nearest enemy). More Options > Tap R1: Next set
   makes a tap step to the next set that has abilities instead. With Sets
-  follow forms on, the forms that switch the game's own action bar (its
-  bonus bars 1 to 4, such as druid forms, rogue stealth and warrior
-  stances) use sets 5 to 8. Paladin auras are on the stance bar but don't
+  follow forms on (More Options, off by default), the forms that switch the
+  game's own action bar (its bonus bars 1 to 4, such as druid forms, rogue
+  stealth and warrior stances) use sets 5 to 8. Paladin auras are on the stance bar but don't
   switch the game's bar, so they leave the set alone; following `[form:N]`
   instead put a paladin on set 5 whenever an aura was up.
 - **Enemies.** While a trigger brings up a bar, R1 targets the next enemy,
@@ -713,8 +760,8 @@ while you test: both take the triggers.
   the rest as sheathed. Under XHB Custom > Set Selection, tick the hotbars a
   tap of R1 steps through (with Tap R1: Next set) while sheathed and while
   drawn. With auto switching
-  on, a fight's start and end switch to the first ticked hotbar with
-  abilities.
+  on (off by default), a fight's start and end switch to the first ticked
+  hotbar with abilities.
 - **Duty actions.** While a trigger brings up a bar, R3 uses the extra action
   button. Blizzard's code for this client says Forever has no extra action
   bar (`Camelot/ExtraActionBarOverrides.lua`), so this probably does nothing
@@ -787,7 +834,9 @@ while you test: both take the triggers.
   for them, plus Duty Action (R3), which FFXIV keeps fixed. Taking a button
   another function uses swaps the two, as in FFXIV; the D-pad and face
   buttons stay with the slots. The game treats each Highlight button as a
-  modifier (Shift, Ctrl), so that modifier moves with it.
+  modifier (Shift, Ctrl), so that modifier moves with it. That move changes
+  the game's own settings (`GamePadEmulateShift`, `GamePadEmulateCtrl`,
+  `GamePadEmulateAlt`), and they stay changed after XIV Forever is gone.
 - **The triggers and the game's own bar.** XIV Forever takes L2 and R2 over,
   because the game doesn't report its trigger emulation as Shift or Ctrl, so
   there's no other way to see them. The game's own (hidden) gamepad bar
@@ -815,9 +864,9 @@ while you test: both take the triggers.
   Action Bars on, hold Shift for either, as on the game's own bars. Slots
   can't change during a fight.
 
-**From the earlier test:** the double tap and expanded hold now default to
-set 8, as in FFXIV. The abilities of the earlier L2 + R2 bar are on Extra bar
-1; set XHB Custom > Display with: L2→R2 to Extra bar 1 to get them back.
+**From the earlier test:** the double tap defaults to set 8, as in FFXIV.
+Expanded hold defaults to Extra bar 1 for both orders, which holds the
+abilities of the earlier L2 + R2 bar.
 
 **The look** follows FFXIV's cross hotbar, measured from footage and FFXIV's
 UI data, drawn with FFXIV's own textures (`ActionCross`, `IconA_Frame`,
@@ -858,21 +907,22 @@ UI data, drawn with FFXIV's own textures (`ActionCross`, `IconA_Frame`,
   current action, FFXIV's moving dashed border on procs, and cooldown numbers.
 
 **Settings** mirror FFXIV's Character Configuration and HUD Layout, with
-FFXIV's names and defaults. The menu marks settings FFXIV doesn't have.
+FFXIV's names. Most defaults are FFXIV's; the table gives the others. The
+menu marks settings FFXIV doesn't have.
 
 | Tab | Section | Settings |
 | --- | --- | --- |
 | Cross Hotbar | General Settings | Enable cross hotbar, Always display cross hotbar, Display hotbar help, Enable duty action input, Enable edit mode, Place from windows in edit mode, Display control guide |
-| Cross Hotbar | Cross Hotbar Transparency | Standard, Active Set, Inactive Set: 0 to 100, fading the buttons only, not the plate, divider, labels or help |
+| Cross Hotbar | Cross Hotbar Transparency | Standard (75), Active Set, Inactive Set (50): 0 to 100, fading the buttons only, not the plate, divider, labels or help |
 | Cross Hotbar | Cross Hotbar Size | Active Set (110%) and Inactive Set (85%), each diamond around its own center. Not in FFXIV, where they're fixed |
 | Cross Hotbar | Cross Hotbar Controls | Hold, Toggle or Mixed |
 | Cross Hotbar | Cross Hotbar Display Type | D-pad + Action Buttons, or D-pad + D-pad |
 | Cross Hotbar | W Cross Hotbar Display Settings | Always display WXHB, Return to XHB after WXHB input, Position WXHB separately from XHB, WXHB input timer |
 | Cross Hotbar | Actions | Auto-attack with harmful actions, Attack never turns off, Upgrade spell ranks, Place new abilities |
-| Cross Hotbar | More Options | Change sets with R1, Tap R1, Cycle enemies with L2/R2 + R1, Sets follow forms, Lock hotbar |
-| XHB Custom | Expanded Hold Controls | Enable expanded controls with L2+R2, Display with: L2→R2, Display with: R2→L2 |
+| Cross Hotbar | More Options | Change sets with R1, Tap R1, Cycle enemies with L2/R2 + R1, Sets follow forms (off), Lock hotbar |
+| XHB Custom | Expanded Hold Controls | Enable expanded controls with L2+R2 (on), Display with: L2→R2 and Display with: R2→L2 (both Extra bar 1) |
 | XHB Custom | W Cross Hotbar | Enable WXHB with L2 and R2 double tap, only action buttons or D-pad and action buttons, Display with each double tap |
-| XHB Custom | Set Selection | Auto switching, customization for sheathed and for drawn, each with Hotbar 1 to 8 boxes (left and right pick a box, A ticks it) |
+| XHB Custom | Set Selection | Auto switching (off), customization for sheathed and for drawn, each with Hotbar 1 to 8 boxes (left and right pick a box, A ticks it) |
 | Hotbar Display | Hotbar Display Settings | Display recast times, Recast Timer Position (Type 1 bottom left or Type 2 centered), Recast sweep (FFXIV's or the game's) |
 | Addons | Masque | Let Masque skin the slots (off, since a skin replaces FFXIV's frames) |
 | HUD Layout | Cross Hotbar | Anchor, Horizontal, Vertical, Element Size (60 to 200% in steps of 20), Transparency. It starts anchored Bottom, 90 px up at 1080 lines. That puts its slots 32 px above the HP gauge's rim (FFXIV: 34) and SET 1 and its box about 14 px above it (FFXIV: 14.5), with the HP and MP bar and the EXP bar under it as in FFXIV's controller layout. An in-game shot scaled onto the official UI guide's screenshot lines the slots, both sides, the set label and both bars up to within a few pixels |
@@ -927,6 +977,7 @@ own gamepad bar is hidden while the cross hotbar is on.
 | `/xiv crossbar debug` | Prints every trigger press and release and every change of side and set |
 | `/xiv ranks` | Upgrades every cross hotbar slot to your best rank of its spell |
 | `/xiv mark <note>`, `/xiv log [count]`, `/xiv log clear` | Marks the event log, prints its latest entries, or empties it |
+| `/xiv reset` | Asks, then puts every XIV Forever setting back to its default and reloads; the cross hotbar slots stay ([Saving and resetting](#saving-and-resetting)) |
 
 Not in this test yet: targeting on the bare D-pad, FFXIV's pet hotbar (pet
 and mount actions), vehicle and possess bars (the game's bar doesn't come
@@ -937,7 +988,7 @@ back for them yet), and form bars for Forever's gamepad stance slots.
 Settings: the target arrow, its size, its height above the nameplate (on
 XIV Forever's nameplates, the default 4 px rests it on the name, and more
 raises it), the slide-in, color, the auto-attack marker, the focus marker, and the soft-target
-ring with its drop and size. `/xiv arrow` toggles the target arrow.
+ring with its offset (30 px by default) and size (60%). `/xiv arrow` toggles the target arrow.
 
 Everything uses FFXIV's own textures at FFXIV's own proportions to each other:
 a white edge over a glow that takes the color. The look and the motion were
@@ -972,8 +1023,8 @@ guessed:
   game to pick the new soft target, so it lands once instead of hopping.
 
 Placing the ring: the game tells addons only where a nameplate is, so the
-ring hangs below the nameplate by **Soft Ring Drop** (as Controller Forever's
-target brackets do). Set the drop for your camera so it lands on the body.
+ring hangs below the nameplate by **Ring offset** (as Controller Forever's
+target brackets do). Set the offset for your camera so it lands on the body.
 If the game hides nameplate positions, the ring fades in on the new target
 instead of gliding.
 
@@ -982,15 +1033,17 @@ it shrinks "simplified" ones (minor mobs, minions, friendly NPCs), grows your
 target's, and can shrink far-off ones. The markers ignore all of that, as
 DaylightUI's plates do, so a plate changing size never shrinks or moves them.
 
-Seeing the soft-target ring: it needs WoW's soft targeting, which
-CombatMode's Reticle Targeting turns on. Your soft enemy is then the enemy
-straight in front of your character (not always the one under the
-crosshair). While you have a target, the soft target stays on it, so the
+Seeing the soft-target ring: it needs WoW's soft targeting. The XIV Forever
+preset turns enemy soft targeting on while you use a controller (Targeting >
+Enemy soft target), and CombatMode's Reticle Targeting turns it on too. Your
+soft enemy is then the enemy straight in front of your character (not
+always the one under the crosshair). While you have a target, the soft target stays on it, so the
 ring hides. Clear your target while facing an enemy and the ring fades in;
 turn to another and it glides over; turn away, or select the enemy, and it
 grows and fades. The friendly ring needs friendly soft targeting
-(`SoftTargetFriend`), which CombatMode's preset leaves off; its Support Mode
-or its Reticle CVar editor turns it on.
+(`SoftTargetFriend`), which the XIV Forever preset and CombatMode's preset
+leave off; Targeting > Friendly soft target, or CombatMode's Support Mode or
+its Reticle CVar editor, turns it on.
 
 Notes:
 
@@ -1028,13 +1081,14 @@ UI Settings > Party List > Party list > XIV Forever (on by default) draws
 FFXIV's party list in place of the game's party frames: you in row 1, then
 each member's job icon, number, level, name, HP and MP bars, cast, and
 statuses. The rest of the page and HUD Layout's party rows change it, each
-defaulting to the original look. The side panel previews you and the four
-sample members as you change them: one leading with a shield, one casting,
-one low with a heal coming and a debuff you can remove, and one out of range.
+defaulting to the original look except Hide the list while you're solo. The
+side panel previews you and the four sample members as you change them: one
+leading with a shield, one casting, one low with a heal coming and a debuff
+you can remove, and one out of range.
 
 | Setting | Choices (default) | What it does |
 | --- | --- | --- |
-| Hide the list while you're solo. | off | Your own row shows only once you're in a group (a state driver, so it works in fights) |
+| Hide the list while you're solo. | on | Your own row shows only once you're in a group (a state driver, so it works in fights) |
 | Colors | XIV, XIV+ (XIV) | XIV+ gives each member's HP bar and words their class color, softened by Color softness and brightness |
 | HP | Value, Percent (Value) | Percent reads the game's own health percentage, so it works while Forever hides HP |
 | MP | All, Mana only, None (All) | Mana only hides the bar for rage and energy users, and follows shapeshifts |
@@ -1147,16 +1201,17 @@ L1 is taken only while you're in a raid, where it does nothing by itself, so
 the game's L1 targeting bar stays available everywhere else.
 
 **Target circle or target select.** Picking a party member puts FFXIV's
-target circle on them: the party list shows its soft glow, your next helpful
-action from the cross hotbar goes to them, and your target doesn't change.
+target circle on them: the party list shows its soft glow, your helpful
+actions from the cross hotbar go to them, and your target doesn't change.
 Harmful actions still go to your enemy, and macros decide for themselves. A
 makes the circled member your real target, B drops the circle. Unlike FFXIV,
 this holds with nothing targeted too: the game's interact button (X) only
 attacks the enemy in front of you while you have no friendly target, so the
 D-pad never gives you one unless you ask. FFXIV's "Switch target circle to
-target select." makes the D-pad always change your target, and Keep the target
-circle after an action. keeps it up for every heal, as Controller Forever's
-Healer D-pad does. Circles need the cross hotbar; with it off the D-pad
+target select." makes the D-pad always change your target. Keep the target
+circle after an action. (on by default) keeps it up for every heal, as
+Controller Forever's Healer D-pad does; with it off, the circle goes after
+one helpful action. Circles need the cross hotbar; with it off the D-pad
 always changes your target.
 
 **Healer mode.** D-pad mode picks Targeting (FFXIV's layout), Healer, or Per
@@ -1229,10 +1284,10 @@ marks a boss wipe, the moment the Boss fight failed sound already marks.
   height, size, time shown and an optional quest name or level under them
   (FFXIV shows only the banner); the zone title's height, size, time shown,
   the continent line, the area under the name, the PvP line (Contested
-  Territory and so on, in its color), gold or tinted by PvP status, and
-  the font. The side panel shows the banner or title as you change them.
-  Height, size and time shown also play it on screen, so hold Back on one
-  of those rows to adjust it while you watch.
+  Territory and so on, in its color; off by default), gold or tinted by PvP
+  status, and the font. The side panel shows the banner or title as you
+  change them. Height, size and time shown also play it on screen, so hold
+  Back on one of those rows to adjust it while you watch.
 
 **The game's own.** XIV Forever hides the game's zone and subzone text when
 they show (a hook on their OnShow, nothing replaced, so other addons can
@@ -1348,16 +1403,20 @@ or with which spell. So:
   nothing;
 - it needs enemy nameplates on (Forever's default is off); without them the
   game's own numbers show over what you hit, in Jupiter;
-- outside a group, other players' hits on an enemy you can see show too.
-  In groups the game's own numbers (only yours, in Jupiter) take over enemies
-  by default (In groups > Default); text about you stays FFXIV's.
+- other players' hits on an enemy you can see show too, your party's
+  included. In groups > Default hands enemies to the game's own numbers
+  (only yours, in Jupiter) while you're grouped; text about you stays
+  FFXIV's.
 
 The game's numbers over enemies are off while XIV Forever's draw, and your
 own values come back when you switch away (the switch waits out a fight).
 Styled keeps the game's numbers instead, in Jupiter, rising straight up
 (`floatingCombatTextCombatDamageDirectionalScale_v2` 0) with text about you
 drifting down (`floatingCombatTextFloatMode_v2` 2); the font changes after
-you log out and back in. `/xiv damage` shows a sample on screen.
+you log out and back in. XIV Forever and Styled change these game settings
+only as temporary values for the session, so the game's saved ones never
+change; copies of yours that an earlier version saved are written back once
+and dropped. `/xiv damage` shows a sample on screen.
 
 The rest of the page changes XIV Forever's numbers, each defaulting to the
 original look, and the side panel previews them as you change them: a named
@@ -1365,7 +1424,7 @@ hit, a crit, a miss, and with text about you on, a hit on you and a heal.
 
 | Setting | Choices (default) | What it does |
 | --- | --- | --- |
-| In groups | Default, XIV Forever (Default) | Default hands enemies to the game's numbers in Jupiter while you're grouped |
+| In groups | Default, XIV Forever (XIV Forever) | Default hands enemies to the game's numbers in Jupiter while you're grouped |
 | Ability names | on | Your ability's name before the number |
 | Icon | Damage type, Ability icon, None (Damage type) | The icon before a hit's number |
 | Text about you | on | Damage you take, heals you receive and attacks you avoid |
@@ -1434,11 +1493,12 @@ the top of the screen in place of the game's target frame:
   further, never stretching the art. The time left sits under each one in
   mint with a dark green edge, at 10 px so that "28m" (25 px wide in game)
   fits between neighbours, and stack counts at the top right. The timers use
-  AxisTimer, a cut of AXIS Medium: FFXIV's AXIS centres "1" in its digit
-  width, while the AXIS font files set it left, which at this size opened a
-  4-pixel gap in "13". AxisTimer moves the "1" to the centre. Timer digits >
-  Proportional switches to AxisTimerProportional, which uses AXIS's own
-  proportional figures (a "1" 404 units wide instead of 691). Both copy AXIS
+  AxisTimerProportional, a cut of AXIS Medium with AXIS's own proportional
+  figures (a "1" 404 units wide instead of 691). Timer digits > Fixed width
+  switches to AxisTimer, which keeps every digit one width: FFXIV's AXIS
+  centres "1" in its digit width, while the AXIS font files set it left,
+  which at this size opened a 4-pixel gap in "13", so AxisTimer moves the
+  "1" to the centre. Both copy AXIS
   Regular's line metrics so they sit where the old timers did, and
   `tools/timer_font.py` builds both (`python3 tools/timer_font.py
   XIVForever_Media/Fonts/AxisMedium.ttf
@@ -1464,7 +1524,8 @@ the cast bar's cream and gold glow, your focus's level and name, and a 191 by
 Transparency under HUD Layout, as in FFXIV, and shows a sample while you
 have no target or focus.
 
-UI Settings > Target holds the rest, each defaulting to the original look.
+UI Settings > Target holds the rest, each defaulting to the original look
+except the XIV+ DoT damage left.
 The side panel previews both bars as you change them (shrunk when the target
 bar is wider than the panel); so does Appearance.
 
@@ -1475,7 +1536,7 @@ bar is wider than the panel); so does Appearance.
 | Display the target's raid marker. | on | The marker before the name |
 | Display the target's casts. | on | The cast bar over the right end |
 | Display the target's target. | on | The arrows, name and small bar after the right end |
-| Display damage left on your DoTs. | off | XIV+: darkens the part of the target's and focus's HP bar your DoTs will still take ([DoT damage left](#dot-damage-left)) |
+| Display damage left on your DoTs. | on | XIV+: darkens the part of the target's and focus's HP bar your DoTs will still take ([DoT damage left](#dot-damage-left)) |
 | Status effects | All, Debuffs only, None (All) | Which statuses show under the bar; None stops reading them |
 | Display only detrimental effects you inflict on target. | off | Only your debuffs |
 | Status size | 50 to 200% (100%) | The statuses against the bar; they refit to whole pixels at their own size |
@@ -1539,8 +1600,8 @@ say where Status Info sits by default.
   screen pixels. Fill from Right (the default) starts statuses at the bar's
   right end; Left starts them at its left end, with the bar left where it is.
   Order is Gained (the game's own: yours first, then oldest first), Time left
-  (shortest first, untimed last) or Name; with XIV+ edges each buff group
-  keeps it.
+  (the default: shortest first, untimed last) or Name; with XIV+ edges each
+  buff group keeps it.
 
 UI Settings > Status > Status icons applies to every status icon, on this bar, the
 target bar and the party list:
@@ -1551,11 +1612,11 @@ target bar and the party list:
 | Gloss | 0 to 200% (100%) | The measured sheen; past 100% a second layer adds on |
 | Stack count size | 50 to 200% (100%) | The count's size |
 | Stack count position | Top right, Center, Bottom right (Top right) | Where the count sits on the art; Center overlaps a timer on the icon |
-| Stack count edge | XIV, Shadow, Outline, Thick outline (XIV) | XIV is the thin shadow and follows Text outline; the others are the count's own and win over it |
+| Stack count edge | XIV, Shadow, Outline, Thick outline (Shadow) | XIV is the thin shadow and follows Text outline; the others are the count's own and win over it |
 | Display time left | on | Off unbinds the timers from the game's aura buttons |
 | Time left position | Below, On the icon (Below) | On the icon centres the timer on the art |
 | Time left size | 50 to 200% (100%) | Scales the timers; Text size scales them too |
-| Timer digits | Fixed width, Proportional | AxisTimer or AxisTimerProportional |
+| Timer digits | Fixed width, Proportional (Proportional) | AxisTimer or AxisTimerProportional |
 | Running-out warning | on | Orange, pulsing timers for the last 5 seconds |
 
 The game's buff and debuff frames are moved under an invisible parent while
@@ -1569,9 +1630,9 @@ bars through its plugin API, and DaylightUI keeps the game's frames hidden.
 
 ### Edges: XIV and XIV+
 
-UI Settings > Status > Edges picks how each status is outlined. XIV,
-the default, keeps the dark outline of the original shapes. XIV+ colors the
-outline the way DaylightUI colors its buff borders:
+UI Settings > Status > Edges picks how each status on your bar is outlined.
+XIV keeps the dark outline of the original shapes. XIV+, the default, colors
+the outline the way DaylightUI colors its buff borders:
 
 - **Buffs by where they came from**: the caster's class color for class
   buffs (Mark of the Wild in druid orange, Power Word: Fortitude in priest
@@ -1639,16 +1700,17 @@ from the Display Name Settings palette.
 - **Enemy-list letters**: each enemy that joins your fight gets the next
   boxed letter, A to Z, right after its name, kept until the fight ends.
 - **HP gauge**: FFXIV's nameplate gauge (a 120 by 6 fill in a dark frame)
-  2 pixels under the text, centred under the text. By default enemies,
-  hostile players and party members show it once their HP drops below
-  100%, as FFXIV does by default. It works in fights, where the game hides
-  health from addons.
+  2 pixels under the text, centred under the text. By default party
+  members, other players, NPCs and enemies show it once their HP drops
+  below 100%, and hostile players always; FFXIV's defaults show it only on
+  enemies, hostile players and party members, once hurt. It works in
+  fights, where the game hides health from addons.
 - **Players**: the party list's job icon hanging left of the name, and the
   guild in «» after it. Party members are FFXIV's pale cyan, raid members
   outside your party green, friends orange, other players light blue.
 - **Hostile players** (ones you can attack) are red, apart from the mobs'
   yellow and pink, with "Lv" and their level, their job icon left of the
-  level and no guild. They get an enemy-list letter once they target you
+  level and their guild. They get an enemy-list letter once they target you
   or your group.
 - **Other faction**: players of the other faction you can't attack, such
   as those not flagged for PvP, have their own group. They are light blue
@@ -1688,9 +1750,9 @@ group picks:
 | Setting | Choices | Default |
 | --- | --- | --- |
 | Name | Always, In combat, Out of combat, When targeted, Never | Always |
-| HP gauge | Always, When hurt, Never | When hurt for party members, hostile players and enemies; Never for the rest |
+| HP gauge | Always, When hurt, Never | Always for hostile players; When hurt for party members, other players, NPCs and enemies; Never for raid members, friends and the other faction |
 | Job icon (players) | On, Off | On |
-| Guild (players) | On, Off | On, except hostile players |
+| Guild (players) | On, Off | On |
 | Color | XIV or any of the 24 Appearance colors | XIV |
 | Title (NPCs) | On, Off | On |
 | Quest markers (NPCs) | On, Off | On |
@@ -1747,7 +1809,7 @@ XIVForever_Media XIVForever/NpcArt.lua`).
 - Markers refresh 0.2 seconds after quest log changes, level-ups and quest
   data loading. With an empty quest log, enemies' tooltips aren't read.
 
-Nameplate Settings > Nameplates > HP gauge has three XIV+ extras, off by
+Nameplate Settings > Nameplates > HP gauge has three XIV+ extras, on by
 default: Incoming heals, a pale green stretch past the fill, and Shields,
 a gold stretch past the fill, both in the party list's colors; and Damage
 over time left on enemies (see [DoT damage left](#dot-damage-left)). Each is
@@ -1783,7 +1845,7 @@ have run so far.
 
 ## DoT damage left
 
-An XIV+ extra, off by default, in two places: Nameplate Settings >
+An XIV+ extra, on by default, in two places: Nameplate Settings >
 Nameplates > HP gauge > Damage over time left (enemy plates), and UI
 Settings > Target > Display damage left on your DoTs. (the target and focus
 bars). The part of the HP fill that your damage over time will still take
@@ -1933,10 +1995,10 @@ back.
 | Mana in forms | on | Off shows a shapeshifted druid only the form's power |
 | HP color | XIV, Class or a color (XIV) | Class and the colors tint the grey fill, softened by Color softness and brightness |
 | MP and TP colors | XIV, Game (XIV) | Game uses the game's blue mana, red rage and yellow energy |
-| Shields | off | XIV+: absorbs as a gold stretch past the HP fill, and a gold line along its top for any part past your max HP, as on the party list |
-| Incoming heals | off | XIV+: a pale green stretch past the shield |
-| Spell cost | off | XIV+: while you cast, what the spell will spend is shaded dark over the end of the MP or TP fill, from the game's spell cost (a hidden cost still draws). Another cast landing meanwhile (Auto Shot) leaves it |
-| Mana regen | off | XIV+: after a spell that costs mana, a soft light runs across the MP fill over the 5 seconds until Spirit regen comes back; another spell starts it over. The game animates it, and it never reads your mana, so it works in fights while mana is hidden |
+| Shields | on | XIV+: absorbs as a gold stretch past the HP fill, and a gold line along its top for any part past your max HP, as on the party list |
+| Incoming heals | on | XIV+: a pale green stretch past the shield |
+| Spell cost | on | XIV+: while you cast, what the spell will spend is shaded dark over the end of the MP or TP fill, from the game's spell cost (a hidden cost still draws). Another cast landing meanwhile (Auto Shot) leaves it |
+| Mana regen | on | XIV+: after a spell that costs mana, a soft light runs across the MP fill over the 5 seconds until Spirit regen comes back; another spell starts it over. The game animates it, and it never reads your mana, so it works in fights while mana is hidden |
 | Gauge length | 100 to 200% (100%) | Stretches each gauge; the numbers stay centred |
 | Anchor, Horizontal, Vertical, Element Size, Transparency (HUD Layout) | (Bottom, 0, 70 px, 100%, 0) | The bar's bottom edge from the screen's bottom middle; 70 centers the gauges at 80 |
 
@@ -1976,7 +2038,7 @@ fitted with.
 
 ## Obtained pop-ups
 
-UI Settings > Banners > Obtained pop-ups > FFXIV (off by default) shows what you loot,
+UI Settings > Banners > Obtained pop-ups > FFXIV (on by default) shows what you loot,
 the money you get and the experience you earn beside your character in
 FFXIV's style: an icon, count and name for each item, the coins for money,
 and "1234 EXP (+49%)" for experience, with the rested bonus when the game's
@@ -2077,6 +2139,7 @@ luajit tests/sounds_test.lua XIVForever
 luajit tests/crossbar_state_test.lua XIVForever
 luajit tests/crossbar_load_test.lua XIVForever
 luajit tests/menu_test.lua XIVForever
+luajit tests/settings_test.lua XIVForever
 luajit tests/banner_test.lua XIVForever
 luajit tests/game_settings_test.lua XIVForever
 luajit tests/obtained_test.lua XIVForever
@@ -2096,4 +2159,4 @@ luajit tests/layout_test.lua XIVForever
 luajit tests/dutylist_test.lua XIVForever
 ```
 
-`crossbar_state_test.lua` runs the cross hotbar's secure snippets through every trigger sequence: hold, double tap, both triggers in either order (including a lost second-trigger press), toggle, mixed, R1 set change, the L1 + R1 window layer in either order (R1 telling the game L1 was used, and R1 taking L1 from the game while it's held) and a window swallowing R1's release, Set Selection and auto switching, Cycle Up and Down routes, the 4-button WXHB, Return to XHB, form sets, and the guard taking L2, R2 and R1 back in fights from windows opened mid-fight. `crossbar_load_test.lua` loads the addon against stand-ins for the game: slot layout, expanded hold routing and display, the 110% and 85% scaling, transparency, the separate WXHB, moving the first test's abilities, drag and drop, game windows, fights, the commands, pointed-at targeting, the window layer's setup, the L3 and R3 shortcuts, placing from windows through the game editor's own Back, the edit window's glossy icon and rounded footer, the guard's keys, and the side panel's bar (a side held, the bar at rest, both WXHB halves, and four recasts restarting) without touching the live bar. `menu_test.lua` drives the settings menu: moving, changing values, the dropdown picker, Set Selection's hotbar boxes, undo and reset, tabs and sections, Try it and adjusting from the strip, setting the open button, the Esc-menu button, its bindings, remembering the row, Sit closing the menu once the game sits you, Log Out deciding again as ✕ goes down, the Main menu switch giving the open button back, HUD Layout's Move (the outline and samples, D-pad steps, B putting it back, A keeping it, X to the default, closing from it, coming back to the same Move row, and keeping its buttons through a binding change or a fight), repairing a menu stuck open with nothing on screen, closing when the whole interface hides and staying shut until it's back, Start closing it from Try it, a hotbar setting changed with a side locked leaving the buttons with the menu, the Start guard catching the game's radial, and fights. `game_settings_test.lua` checks the controls, camera and targeting settings against a stand-in for the game's settings: presets, Custom, the movement settings swapped as fights start and end, Auto movement from talent points and a dungeon role, Auto waiting out fights, the gamepad layer and switching back to it, fights (including Off and on again mid-fight), and Off putting the game's values back. `banner_test.lua` plays the banners against stand-ins for the game: the queue and its order, quests that count and quests that don't, duty commenced, complete and failed, zone and area titles, the drawn letters and their text fallback, hiding the game's zone text and level-up banner, Jupiter's small capitals and diamonds, taking over from DaylightUI and stepping aside for Horizon Suite, previews, the side panel's moments, quest banner and zone title (matching the live title's layout, with fonts that load or measure late), and reloads; then the countdown (notices, the 5 to 1 and START!, cancelling, secret seconds, hiding the game's numbers and leaving other timers alone, the side panel's digit and notice) and damage numbers (fonts, motion, putting the game's back, waiting out fights, DaylightUI). `obtained_test.lua` loots, earns and turns in against stand-ins for the game: the game's wording in other word orders, grouping into blocks, the six-line and four-block limits, the drift and fade, quality and the toggles, experience across a level-up and while it's hidden, the rested bonus, money from loot and quests, DaylightUI's loot feed, and the side panel's block dropping rows as the lowest quality rises. `castbar_test.lua` casts against stand-ins for the game: the fill, timer and labels, the icon's 4/64 crop, pushback, channels, completion, interrupts and their blink, a new spell mid-cast, casts whose times are hidden, keeping the game's bar invisible through its own alpha changes, Edit Mode, the settings (the parts, CASTING alone, XIV, palette and class colors and Color softness, a longer bar with the time and INTERRUPTED following, transparency through the fade), previews, the side panel's two bars and their zoom, DaylightUI and reloads. `flytext_test.lua` hits and gets hit against stand-ins for the game: one report per hit from nameplates only, secret amounts passed straight through, crits, words, the rise, stacking and fade, the 48-text limit, nameplates going away, pairing your casts with hits, groups and nameplates handing over to the game's numbers, waiting out fights, putting every game value back, the font fallbacks, DaylightUI, previews and size, critical hit size and mark, the glow colors, where text about you starts, and the side panel's sample lines and their zoom. `party_nav_test.lua` loads D-pad targeting against stand-ins for the game and runs its secure snippets the way the game nests them: the party list in frame order with pets last, landing on you first, wrapping, target circles and Confirm and Cancel (kept on top through binding changes), helpful, harmful, macro and item actions on the cross hotbar, Keep the target circle, no target and target select, the cross hotbar turned off, enemy cycling, a member leaving or joining mid-fight and roster changes waiting for the fight to end, raid stepping on L1, Per spec read from talent points and the Healer D-pad's frame-to-frame moves and wrapping, right-stick flicks, rebinding and Button Configuration swaps, and keeping the cross hotbar's slot keys on top. `placement_test.lua` learns spells against stand-ins for the game: a new rank replacing the one just below, a kept lower rank staying, new spells in the game's gamepad order, passives and Shoot skipped, no doubles, spell data that loads late, fights, the cursor, spec changes, the two toggles and `/xiv ranks`. `rested_test.lua` rests and leaves against stand-ins for the game: the moon showing and hiding, its place and size on its own and at the EXP bar's end, the preview, the side panel's moon, and turning it off. `windowcursor_test.lua` checks the hand's horizontal and vertical forms and the side panel's hand on a sample button, or the game's arrow for Default. `sleep_test.lua` sleeps at an inn against stand-ins for the game: only /sleep and only while resting, out of a fight and standing still, the interface fading and hiding, the camera's push and turn, the dark and the prompt, skipping, the Log Out binding choosing `/sleep` or `/logout`, logging out with the game's sound put back first, waking by B, moving, a fight or the interface coming back, the camera and sound returning, leaving the world, XIV Forever's own bindings changing mid-scene, a close camera, and the setting and a Silent sound. `targetbar_test.lua` targets against stand-ins for the game: colors by reaction and fight, the percentage taking the level's place and its hidden values, raid markers, casts and channels with hidden interruptibility, friendly casts, the target's target and its tick, the aura container's slots, shapes, crops, timers, cleanse bar and only-your-debuffs filter, the running-out pulse and turning it off after combat, the focus bar, size and transparency, previews, Default, waiting out fights to move the game's frames, DaylightUI's stand-ins, DoT damage left on the bar and in the side panel, and a chosen font that is still loading (the element keeps its own font until it loads, and gives up on one that never does); then the status bar: its groups and their order, the top right corner and the debuff row, the enchant slots, shapes, timers and cleanse bar, right-click cancelling, hiding the game's buff frames and their mouse, the controller's buff cursor, placement and samples, XIV+ edges (category groups from game data, class and category colors softened and dimmed, the dispel color curve, repainting after a fight, switching back and forth), the gloss layers and their strength, stack count position and edge (their own edge winning over Text outline), fixed and proportional timer digits, refitting slots, gaps and rows to whole pixels at 150%, Default in a fight, and DaylightUI's buff bars. `partylist_test.lua` runs the party list test against stand-ins for the game: waiting out a fight to start, your own row's hidden health, shields, power, casts, level and ready check, the sample rows' states and their order, status timers and spacing, the cleanse bar on samples and real debuffs, and stopping again; then your real party: units and joining mid-fight, a member whose class arrives after their row is read, putting the default party frames away and back, transparency, the test taking over and handing back, switching waiting out a fight, and the 5-second sample preview when you're solo; then each setting: row spacing and growing up, hiding while solo, XIV+ colors with their darker foot and Color softness, HP as a percent, MP for mana users only and after a shapeshift, casts off, the range fade, the status filters, cap and size, and the side panel's samples, including its target highlight and shrinking a list too tall for it. `party_nav_test.lua` also steps the D-pad through the test's sample rows, with target circles and Confirm on them. `nameplates_test.lua` adds and removes plates against stand-ins for the game: taking over after the game's driver, the game's plate moved out of sight with its soft-target icon and widgets kept, names hidden from addons, FFXIV's glyphs and rank icons, each category's default colors, enemy-list letters handed out and handed back after the fight, the HP gauge below 100%, the target arrow's anchor, raid markers, players' job icons and guilds, hostile players and the other faction, NPCs, each group's Name, HP gauge, job icon, guild and color settings (combat, target, and where clicks land with the name or gauge hidden), incoming heals and shields, DoT damage left, centring the text, where clicks land and keeping them, plates that only show widgets, plates arriving mid-fight, a plate leaving, Element Size, Default waiting for the fight to end and giving every plate back, DaylightUI's nameplates, NPC titles between their brackets, quest markers from a stand-in QuestieDB (quests to take, a few levels short, too high or grey, class quests, prerequisites, turn-ins waiting and ready, dungeon quests, quests not loaded yet) or without it from the tooltip, neutral townsfolk taking an NPC's plate until they fight you (from QuestieDB, or from a title in the tooltip without it) while neutral beasts and hostile merchants stay enemies, quest frames and your own counts on enemies, no tooltip reads with an empty log, and the side panel's plates (each group in three states, titles and quest marks, Element Size, the gauge's extras) and markers. `dots_test.lua` casts DoTs against stand-ins for the game: the damage left from spell data and spell power, one hit reported by three units counted once, two DoTs of one school ticking together, casts at the mouseover, resists right after or just before a cast, dodges never taking a spell DoT and making a bleed wait, ticks missed in sight and out of sight, a DoT lasting longer or shorter than its data, combo points, Agony's ramp, stacking, a refresh keeping its old beat, a projectile's late first tick, readable tick amounts, learning from the damage meter, dead mobs, and the shade. `parameterbar_test.lua` fills the HP and MP bar and the EXP bar against stand-ins for the game: which gauges a mana user, a warrior and a shapeshifted druid see and in which slots, hidden health and a hidden power type, the fills following an invisible status bar, shields, the overflow line and incoming heals, HP as a percent, palette, class and the game's power colors, spell costs (own cast, another cast landing, hidden costs and casts, an aura the cost needs, a warrior's Slam on TP) and the regen light (starting over, timing out, free spells), longer gauges, labels and numbers off, size and place, the side panel's three sample gauges, Default waiting out a fight to give the player frame and your pet's frame back, DaylightUI's stand-ins; then the EXP bar's track and its end caps, text, fill and rested bonus up to the level's end, a level-up, max level shown or hidden, length and text, its sample, and hiding and giving back the XP bars' manager with its bars still inside. `layout_test.lua` places elements against a stand-in screen: clearing the old positions once, each anchor's ranges on an ultrawide and a Steam Deck, placing by anchor and scale, keeping an element in place when its anchor changes, and the anchor a dropped element takes. `dutylist_test.lua` tracks quests against stand-ins for the game: stopping the game's tracker and keeping what's left see-through and click-through, turning Questie's tracker off and back on, names, kind icons and steps placed at the fitted pitches, the count moved to the end, done steps dimmed with a check, wrapping pushing the next quest down, finished, failed and objective-less quests, the quest cap, key items and their secure buttons waiting out fights, samples while placing and in the side panel, stepping aside for DaylightUI Quests without Questie, and Default; then the quest progress line: claiming only the game's quest messages, the sound, the fade, the game's suppressed moments, and giving the lines back.
+`sounds_test.lua` plays and mutes against stand-ins for the game: the error voice muted for this session only and Default giving it back, the loot toast and trainer files muted and unmuted at the right moments (a trainer or quest reward window, the 3-second linger, another addon lifting a mute), the window groups' defaults and their FFXIV, Default and Silent choices, the menu sounds and Menu sounds off, the logout music with the game's sound lowered as temporary values and brought back on cancelling, leaving the world or logging in, and handing window sounds between XIV Forever and DaylightUI. `crossbar_state_test.lua` runs the cross hotbar's secure snippets through every trigger sequence: hold, double tap, both triggers in either order (including a lost second-trigger press), toggle, mixed, R1 set change, the L1 + R1 window layer in either order (R1 telling the game L1 was used, and R1 taking L1 from the game while it's held) and a window swallowing R1's release, Set Selection and auto switching, Cycle Up and Down routes, the 4-button WXHB, Return to XHB, form sets, and the guard taking L2, R2 and R1 back in fights from windows opened mid-fight. `crossbar_load_test.lua` loads the addon against stand-ins for the game: slot layout, expanded hold routing and display, the 110% and 85% scaling, transparency, the separate WXHB, moving the first test's abilities, drag and drop, game windows, fights, the commands, pointed-at targeting, the window layer's setup, the L3 and R3 shortcuts, placing from windows through the game editor's own Back, the edit window's glossy icon and rounded footer, the guard's keys, and the side panel's bar (a side held, the bar at rest, both WXHB halves, and four recasts restarting) without touching the live bar. `menu_test.lua` drives the settings menu: moving, changing values, the dropdown picker, Set Selection's hotbar boxes, undo and reset, tabs and sections, Try it and adjusting from the strip, setting the open button, the Esc-menu button, its bindings, remembering the row, Sit closing the menu once the game sits you, Log Out deciding again as ✕ goes down, the Main menu switch giving the open button back, HUD Layout's Move (the outline and samples, D-pad steps, B putting it back, A keeping it, X to the default, closing from it, coming back to the same Move row, and keeping its buttons through a binding change or a fight), repairing a menu stuck open with nothing on screen, closing when the whole interface hides and staying shut until it's back, Start closing it from Try it, a hotbar setting changed with a side locked leaving the buttons with the menu, the Start guard catching the game's radial, and fights. `settings_test.lua` saves and resets against stand-ins for the game's Options window: the Options window registering every setting without writing a default, a change saved and a default dropped from the Options window, the menu and commands saving the same way, the one-time cleanup (old and current defaults dropped, chosen values and other saved state kept, running only once), and Reset all (waiting out a fight, closing the menu and asking first, clearing every setting, taking the game's settings off the temporary layer and writing back a value an earlier version saved, keeping the cross hotbar slots and the menu's place, reloading, and `/xiv reset` asking too). `game_settings_test.lua` checks the controls, camera and targeting settings against a stand-in for the game's settings: the XIV Forever preset on by default on the temporary layer only, Off clearing it, the game's saved values never changing, Game Default, Custom, the movement settings swapped as fights start and end, Auto movement from talent points and a dungeon role, Auto waiting out fights, auto-adjustment leaving the temporary layer when the pivot comes back on, the gamepad layer and switching back to it, fights (including Off and on again mid-fight), Off putting the game's own gamepad values back, a saved Standard preset becoming Custom, and values an earlier version saved going back once. `banner_test.lua` plays the banners against stand-ins for the game: the queue and its order, quests that count and quests that don't, duty commenced, complete and failed, zone and area titles, the drawn letters and their text fallback, hiding the game's zone text and level-up banner, Jupiter's small capitals and diamonds, taking over from DaylightUI and stepping aside for Horizon Suite, previews, the side panel's moments, quest banner and zone title (matching the live title's layout, with fonts that load or measure late), and reloads; then the countdown (notices, the 5 to 1 and START!, cancelling, secret seconds, hiding the game's numbers and leaving other timers alone, the side panel's digit and notice) and damage numbers (fonts, motion, putting the game's back, waiting out fights, DaylightUI). `obtained_test.lua` loots, earns and turns in against stand-ins for the game: the game's wording in other word orders, grouping into blocks, the six-line and four-block limits, the drift and fade, quality and the toggles, experience across a level-up and while it's hidden, the rested bonus, money from loot and quests, DaylightUI's loot feed, and the side panel's block dropping rows as the lowest quality rises. `castbar_test.lua` casts against stand-ins for the game: the fill, timer and labels, the icon's 4/64 crop, pushback, channels, completion, interrupts and their blink, a new spell mid-cast, casts whose times are hidden, keeping the game's bar invisible through its own alpha changes, Edit Mode, the settings (the parts, CASTING alone, XIV, palette and class colors and Color softness, a longer bar with the time and INTERRUPTED following, transparency through the fade), previews, the side panel's two bars and their zoom, DaylightUI and reloads. `flytext_test.lua` hits and gets hit against stand-ins for the game: one report per hit from nameplates only, secret amounts passed straight through, crits, words, the rise, stacking and fade, the 48-text limit, nameplates going away, pairing your casts with hits, groups and nameplates handing over to the game's numbers, waiting out fights, changing the game's settings for this session only and putting every one back, a value an earlier version saved going back once, the font fallbacks, DaylightUI, previews and size, critical hit size and mark, the glow colors, where text about you starts, and the side panel's sample lines and their zoom. `party_nav_test.lua` loads D-pad targeting against stand-ins for the game and runs its secure snippets the way the game nests them: the party list in frame order with pets last, landing on you first, wrapping, target circles and Confirm and Cancel (kept on top through binding changes), helpful, harmful, macro and item actions on the cross hotbar, Keep the target circle, no target and target select, the cross hotbar turned off, enemy cycling, a member leaving or joining mid-fight and roster changes waiting for the fight to end, raid stepping on L1, Per spec read from talent points and the Healer D-pad's frame-to-frame moves and wrapping, right-stick flicks, rebinding and Button Configuration swaps, and keeping the cross hotbar's slot keys on top. `placement_test.lua` learns spells against stand-ins for the game: a new rank replacing the one just below, a kept lower rank staying, new spells in the game's gamepad order, passives and Shoot skipped, no doubles, spell data that loads late, fights, the cursor, spec changes, the two toggles and `/xiv ranks`. `rested_test.lua` rests and leaves against stand-ins for the game: the moon showing and hiding, its place and size on its own and at the EXP bar's end, the preview, the side panel's moon, and turning it off. `windowcursor_test.lua` checks the hand's horizontal and vertical forms and the side panel's hand on a sample button, or the game's arrow for Default. `sleep_test.lua` sleeps at an inn against stand-ins for the game: only /sleep and only while resting, out of a fight and standing still, the interface fading and hiding, the camera's push and turn, the dark and the prompt, skipping, the Log Out binding choosing `/sleep` or `/logout`, logging out with the game's sound put back first, waking by B, moving, a fight or the interface coming back, the camera and sound returning, leaving the world, XIV Forever's own bindings changing mid-scene, a close camera, and the setting and a Silent sound. `targetbar_test.lua` targets against stand-ins for the game: colors by reaction and fight, the percentage taking the level's place and its hidden values, raid markers, casts and channels with hidden interruptibility, friendly casts, the target's target and its tick, the aura container's slots, shapes, crops, timers, cleanse bar and only-your-debuffs filter, the running-out pulse and turning it off after combat, the focus bar, size and transparency, previews, Default, waiting out fights to move the game's frames, DaylightUI's stand-ins, DoT damage left on the bar and in the side panel, and a chosen font that is still loading (the element keeps its own font until it loads, and gives up on one that never does); then the status bar: its groups and their order, the top right corner and the debuff row, the enchant slots, shapes, timers and cleanse bar, right-click cancelling, hiding the game's buff frames and their mouse, the controller's buff cursor, placement and samples, XIV+ edges (category groups from game data, class and category colors softened and dimmed, the dispel color curve, repainting after a fight, switching back and forth), the gloss layers and their strength, stack count position and edge (their own edge winning over Text outline), fixed and proportional timer digits, refitting slots, gaps and rows to whole pixels at 150%, Default in a fight, and DaylightUI's buff bars. `partylist_test.lua` runs the party list test against stand-ins for the game: waiting out a fight to start, your own row's hidden health, shields, power, casts, level and ready check, the sample rows' states and their order, status timers and spacing, the cleanse bar on samples and real debuffs, and stopping again; then your real party: units and joining mid-fight, a member whose class arrives after their row is read, putting the default party frames away and back, transparency, the test taking over and handing back, switching waiting out a fight, and the 5-second sample preview when you're solo; then each setting: row spacing and growing up, hiding while solo, XIV+ colors with their darker foot and Color softness, HP as a percent, MP for mana users only and after a shapeshift, casts off, the range fade, the status filters, cap and size, and the side panel's samples, including its target highlight and shrinking a list too tall for it. `party_nav_test.lua` also steps the D-pad through the test's sample rows, with target circles and Confirm on them. `nameplates_test.lua` adds and removes plates against stand-ins for the game: taking over after the game's driver, the game's plate moved out of sight with its soft-target icon and widgets kept, names hidden from addons, FFXIV's glyphs and rank icons, each category's default colors, enemy-list letters handed out and handed back after the fight, the HP gauge below 100%, the target arrow's anchor, raid markers, players' job icons and guilds, hostile players and the other faction, NPCs, each group's Name, HP gauge, job icon, guild and color settings (combat, target, and where clicks land with the name or gauge hidden), incoming heals and shields, DoT damage left, centring the text, where clicks land and keeping them, plates that only show widgets, plates arriving mid-fight, a plate leaving, Element Size, Default waiting for the fight to end and giving every plate back, DaylightUI's nameplates, NPC titles between their brackets, quest markers from a stand-in QuestieDB (quests to take, a few levels short, too high or grey, class quests, prerequisites, turn-ins waiting and ready, dungeon quests, quests not loaded yet) or without it from the tooltip, neutral townsfolk taking an NPC's plate until they fight you (from QuestieDB, or from a title in the tooltip without it) while neutral beasts and hostile merchants stay enemies, quest frames and your own counts on enemies, no tooltip reads with an empty log, and the side panel's plates (each group in three states, titles and quest marks, Element Size, the gauge's extras) and markers. `dots_test.lua` casts DoTs against stand-ins for the game: the damage left from spell data and spell power, one hit reported by three units counted once, two DoTs of one school ticking together, casts at the mouseover, resists right after or just before a cast, dodges never taking a spell DoT and making a bleed wait, ticks missed in sight and out of sight, a DoT lasting longer or shorter than its data, combo points, Agony's ramp, stacking, a refresh keeping its old beat, a projectile's late first tick, readable tick amounts, learning from the damage meter, dead mobs, and the shade. `parameterbar_test.lua` fills the HP and MP bar and the EXP bar against stand-ins for the game: which gauges a mana user, a warrior and a shapeshifted druid see and in which slots, hidden health and a hidden power type, the fills following an invisible status bar, shields, the overflow line and incoming heals, HP as a percent, palette, class and the game's power colors, spell costs (own cast, another cast landing, hidden costs and casts, an aura the cost needs, a warrior's Slam on TP) and the regen light (starting over, timing out, free spells), longer gauges, labels and numbers off, size and place, the side panel's three sample gauges, Default waiting out a fight to give the player frame and your pet's frame back, DaylightUI's stand-ins; then the EXP bar's track and its end caps, text, fill and rested bonus up to the level's end, a level-up, max level shown or hidden, length and text, its sample, and hiding and giving back the XP bars' manager with its bars still inside. `layout_test.lua` places elements against a stand-in screen: clearing the old positions once, each anchor's ranges on an ultrawide and a Steam Deck, placing by anchor and scale, keeping an element in place when its anchor changes, and the anchor a dropped element takes. `dutylist_test.lua` tracks quests against stand-ins for the game: stopping the game's tracker and keeping what's left see-through and click-through, turning Questie's tracker off and back on, names, kind icons and steps placed at the fitted pitches, the count moved to the end, done steps dimmed with a check, wrapping pushing the next quest down, finished, failed and objective-less quests, the quest cap, key items and their secure buttons waiting out fights, samples while placing and in the side panel, stepping aside for DaylightUI Quests without Questie, and Default; then the quest progress line: claiming only the game's quest messages, the sound, the fade, the game's suppressed moments, and giving the lines back.

@@ -207,7 +207,8 @@ local function fire(e, ...) events.scripts.OnEvent(events, e, ...) end
 local failed = false
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
 
-XIVForeverDB = { crossbar = true, xhbLR = true, xhbLRBar = "X1", xhbRLBar = "X2", xhbWXL = "2L" }
+XIVForeverDB = { crossbar = true, xhbLR = true, xhbLRBar = "X1", xhbRLBar = "X2", xhbWXL = "2L", xhbForms = true,
+    settingsVersion = ns.SETTINGS_VERSION }
 XIVForeverCharDB = { crossbar = { set = 1, sets = {
     [1] = { L = { [8] = { kind = "spell", id = 133 } }, R = { [1] = { kind = "spell", id = 116 } } },
     [4] = { R = { [1] = { kind = "item", id = 6948 } } },
@@ -283,8 +284,10 @@ ns.Crossbar.notify()
 check("holding R2 then L2 shows the R2-first bar in the main row's place", ns.CrossbarView.groups.both.shown and findSlot("both", 1).action == 230 and not ns.CrossbarView.groups.mainL.shown)
 check("and labels its bar", ns.CrossbarView.setText.text == "EXTRA" and ns.CrossbarView.setNumber.text == "2")
 XIVForeverDB.xhbLRBar, XIVForeverDB.xhbRLBar = nil, nil
+check("by default both orders show extra bar 1", ns.setting("xhbLRBar") == "X1" and ns.setting("xhbRLBar") == "X1")
+XIVForeverDB.xhbLRBar, XIVForeverDB.xhbRLBar = "8L", "8R"
 ns.Crossbar.refresh()
-check("by default the both-trigger bars show set 8's sides", header.attrs["xiv-ex-LR-1"] == header.attrs["xiv-slot-8L-1"]
+check("set 8's sides can show on the both-trigger bars", header.attrs["xiv-ex-LR-1"] == header.attrs["xiv-slot-8L-1"]
     and header.attrs["xiv-ex-RL-8"] == header.attrs["xiv-slot-8R-8"] and findSlot("both", 1).action == header.attrs["xiv-slot-8R-1"])
 XIVForeverDB.xhbLRBar, XIVForeverDB.xhbRLBar = "X1", "X2"
 ns.Crossbar.refresh()

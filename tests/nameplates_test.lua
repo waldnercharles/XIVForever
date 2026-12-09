@@ -329,6 +329,8 @@ local function iconAt(texture, index)
     return near(texture.coords[1], x / A.w) and near(texture.coords[3], y / A.h)
 end
 
+XIVForeverDB = { plateHeals = false, plateShields = false, plateDots = false, plateOtherBar = "never", plateHostileBar = "hurt",
+    plateHostileGuild = false, plateNpcBar = "never", settingsVersion = ns.SETTINGS_VERSION }
 fire("ADDON_LOADED", "XIVForever")
 check("on by default", plates.on and plates.shows())
 
@@ -586,10 +588,11 @@ end
 local widgets = add("nameplate4", { name = "Banner", widgets = true })
 check("plates that only show widgets stay the game's", plates.views[widgets] == nil and widgets.UnitFrame.parent == widgets)
 
-check("each group's settings default to the original look", ns.DEFAULTS.platePartyName == "always"
+check("each group's settings have their defaults", ns.DEFAULTS.platePartyName == "always"
     and ns.DEFAULTS.platePartyBar == "hurt" and ns.DEFAULTS.plateAllianceBar == "never" and ns.DEFAULTS.plateEnemyBar == "hurt"
-    and ns.DEFAULTS.plateHostileJob == true and ns.DEFAULTS.plateHostileGuild == false and ns.DEFAULTS.plateNpcJob == nil
-    and ns.DEFAULTS.plateColorUnengaged == "xiv" and ns.DEFAULTS.plateHeals == false and ns.DEFAULTS.plateShields == false
+    and ns.DEFAULTS.plateOtherBar == "hurt" and ns.DEFAULTS.plateHostileBar == "always" and ns.DEFAULTS.plateNpcBar == "hurt"
+    and ns.DEFAULTS.plateHostileJob == true and ns.DEFAULTS.plateHostileGuild == true and ns.DEFAULTS.plateNpcJob == nil
+    and ns.DEFAULTS.plateColorUnengaged == "xiv" and ns.DEFAULTS.plateHeals == true and ns.DEFAULTS.plateShields == true
     and ns.DEFAULTS.plateNpcTitle == true and ns.DEFAULTS.plateNpcQuests == true and ns.DEFAULTS.plateNpcBadge == nil
     and ns.DEFAULTS.plateEnemyQuests == true and ns.DEFAULTS.plateEnemyCount == false)
 
@@ -698,7 +701,7 @@ units.nameplate2.max = secret(100)
 units.nameplate2.absorb = secret(20)
 units.nameplate2.incoming = secret(15)
 fire("UNIT_HEAL_PREDICTION", "nameplate2")
-check("incoming heals and shields stay off by default", friend.bar.heal.value == 0 and friend.bar.shield.value == 0)
+check("with incoming heals and shields off, both stay empty", friend.bar.heal.value == 0 and friend.bar.shield.value == 0)
 XIVForeverDB.plateHeals = true
 XIVForeverDB.plateShields = true
 plates.changed()
@@ -713,8 +716,8 @@ check("both are clipped to the gauge and sit under the text", B.clip.parent == B
 units.nameplate2.incoming = nil
 fire("UNIT_HEAL_PREDICTION", "nameplate2")
 check("a heal landing empties its stretch", B.heal.value == 0 and secretOf(B.shield.value) == 20)
-XIVForeverDB.plateHeals = nil
-XIVForeverDB.plateShields = nil
+XIVForeverDB.plateHeals = false
+XIVForeverDB.plateShields = false
 plates.changed()
 check("off again, both stretches empty", B.heal.value == 0 and B.shield.value == 0)
 
@@ -722,7 +725,7 @@ local kobold = add("nameplate15", { name = "Kobold", level = 5, enemy = true, gu
     hp = secret(250), max = secret(300) })
 local koboldView = plates.views[kobold]
 local Shade = koboldView.bar.shade
-check("DoT damage left stays off by default", ns.DEFAULTS.plateDots == false and not ns.Dots.wanted.plates)
+check("DoT damage left is on by default, and off here", ns.DEFAULTS.plateDots == true and not ns.Dots.wanted.plates)
 XIVForeverDB.plateDots = true
 plates.changed()
 check("on, it follows your casts", ns.Dots.wanted.plates == true)
@@ -735,7 +738,7 @@ check("your Moonfire darkens the enemy's gauge back from the fill's end",
 check("and leaves other plates alone", friend.bar.shade.value == 0)
 fire("UNIT_HEALTH", "nameplate15")
 check("and keeps its size as the enemy loses HP", Shade.value == 12)
-XIVForeverDB.plateDots = nil
+XIVForeverDB.plateDots = false
 plates.changed()
 check("off again, the shade empties and stops listening", Shade.value == 0 and not ns.Dots.wanted.plates)
 units.mouseover = nil
@@ -851,12 +854,12 @@ plates.sample(stage)
 check("DoT left darkens the enemy's gauge, heals and shields stretch past the party member's",
     sampleFoe.bar.shade.value == plates.PANEL.dot and mate.bar.heal.value == plates.PANEL.heal
     and mate.bar.shield.value == plates.PANEL.shield and sampleFoe.bar.heal.value == 0 and mate.bar.shade.value == 0)
-XIVForeverDB.plateHeals = nil
+XIVForeverDB.plateHeals = false
 plates.changed()
 plates.sample(stage)
 check("each XIV+ toggle on its own", mate.bar.heal.value == 0 and mate.bar.shield.value == plates.PANEL.shield)
-XIVForeverDB.plateDots = nil
-XIVForeverDB.plateShields = nil
+XIVForeverDB.plateDots = false
+XIVForeverDB.plateShields = false
 plates.changed()
 plates.sample(stage)
 check("redrawing makes no new frames, textures or text", #frames == made and regions == drawn)
@@ -999,7 +1002,8 @@ check("the focus marker rests on the second name", mp.focus.frame.shown and mp.f
     and near(mp.focus.frame.height, arrow.PARTS.focusEdge[4] * s))
 check("and the soft target ring sits under the second plate", mp.ring.frame.shown
     and mp.ring.frame.points.CENTER[1] == mp.plates[2] and mp.ring.frame.points.CENTER[2] == "BOTTOM"
-    and near(mp.ring.frame.points.CENTER[4], -ns.DEFAULTS.ringDrop) and near(mp.ring.frame.width, arrow.PARTS.ringEdge[3] * s)
+    and near(mp.ring.frame.points.CENTER[4], -ns.DEFAULTS.ringDrop)
+    and near(mp.ring.frame.width, arrow.PARTS.ringEdge[3] * s * ns.DEFAULTS.ringScale / 100)
     and mp.plates[2].points.CENTER[1] == eyed.root and mp.plates[2].height == arrow.PLATE.h)
 check("By combat: red for the enemy in the fight, gold for the one not in it yet", glowIs(mp.target.glow, arrow.COLORS.hostile)
     and glowIs(mp.target.spinGlow, arrow.COLORS.hostile) and glowIs(mp.focus.glow, arrow.COLORS.neutral)
