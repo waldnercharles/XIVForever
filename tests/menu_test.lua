@@ -296,6 +296,8 @@ ns.Obtained = { note = function() return nil end, changed = function() end, prev
 ns.Rested = { refresh = function() end, preview = function() end, sample = function() return nil end }
 ns.DutyList = { MOST = 10, note = function() return nil end, changed = function() end, preview = function() end,
     sample = function() return nil end }
+local leftHudSelect = 0
+ns.DutyNav = { leave = function() leftHudSelect = leftHudSelect + 1 end, watchMenu = function() end }
 ns.QuestProgress = { changed = function() end, layout = function() end, preview = function() end,
     sample = function() return nil end }
 ns.WindowCursor = { paint = function() end, sample = function() return nil end }
@@ -954,6 +956,7 @@ check("the fade ends with the menu hidden", not _G.XIVForeverMenu.shown)
 check("it remembers the tab and row", XIVForeverDB.menu.tab == "crossbar" and XIVForeverDB.menu.rows.crossbar == "xhbActivation")
 SlashCmdList.XIVFOREVER("")
 check("/xiv opens the main menu where it was", menu.isOpen() and menu.state.mode == "home" and homeLabel() == "Hotbar Settings")
+check("opening the menu ends HUD Select so the menu keeps the pad", leftHudSelect > 0)
 tap("activate")
 check("and the page on its last row", selected().key == "xhbActivation")
 _G.XIVForeverMenu:Hide()

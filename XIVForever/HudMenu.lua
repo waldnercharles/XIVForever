@@ -257,3 +257,7 @@ function hudMenu.back()
     hudMenu.close()
     return "closed"
 end
+
+xiv.on("PLAYER_REGEN_DISABLED", function()
+    hudMenu.close()
+end)

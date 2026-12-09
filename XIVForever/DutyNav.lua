@@ -15,6 +15,8 @@ dutyNav.ACROSS = {
     { name = "XIVForeverDutyLeft", part = "item" },
     { name = "XIVForeverDutyRight", part = "title" },
 }
+dutyNav.KEY_ATTRIBUTES = { "xiv-key-up", "xiv-key-down", "xiv-key-left", "xiv-key-right", "xiv-key-confirm",
+    "xiv-key-cancel", "xiv-key-sub" }
 dutyNav.MENU_STEPS = {
     { name = "XIVForeverDutyMenuUp", dir = -1 },
     { name = "XIVForeverDutyMenuDown", dir = 1 },
@@ -59,6 +61,10 @@ local OPEN = [[
     if h:GetAttribute("xiv-mode") then
         h:SetAttribute("xiv-mode", nil)
         h:Run(h:GetAttribute("xiv-bind"))
+        return false
+    end
+    local menu = h:GetFrameRef("menu")
+    if menu and menu:IsShown() then
         return false
     end
     local count = h:GetAttribute("xiv-count") or 0
@@ -310,6 +316,19 @@ function dutyNav.show()
     xiv.DutyList.showCursor(row, part)
 end
 
+function dutyNav.watchMenu(menuHeader)
+    dutyNav.build()
+    dutyNav.header:SetFrameRef("menu", menuHeader)
+end
+
+function dutyNav.leave()
+    if not dutyNav.active() then
+        return
+    end
+    dutyNav.header:SetAttribute("xiv-mode", nil)
+    SecureHandlerExecute(dutyNav.header, BIND)
+end
+
 local function configure(header)
     header:SetAttribute("xiv-key-up", xiv.setting("navKeyUp"))
     header:SetAttribute("xiv-key-down", xiv.setting("navKeyDown"))
@@ -375,4 +394,21 @@ xiv.on("PLAYER_REGEN_ENABLED", function()
     if dutyNav.pending then
         xiv.DutyList.refresh()
     end
+end)
+
+local function heldByWindow(game, header)
+    for _, name in ipairs(dutyNav.KEY_ATTRIBUTES) do
+        local key = header:GetAttribute(name)
+        if key and game[xiv.Pad.baseKey(key)] ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+xiv.Binds.onCommit(function(game)
+    if not dutyNav.active() or heldByWindow(game, dutyNav.header) then
+        return
+    end
+    SecureHandlerExecute(dutyNav.header, BIND)
 end)

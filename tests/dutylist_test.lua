@@ -61,6 +61,8 @@ local function newObject(kind)
     function o:ClearBindings() self.bindings = {} end
     function o:SetBindingClick(_, key, target) assert(key, "binding a nil key") self.bindings[key] = target end
     function o:Run(body) return runBody(body, "self", self) end
+    function o:SetFrameRef(label, ref) self.refs = self.refs or {} self.refs[label] = ref end
+    function o:GetFrameRef(label) return self.refs and self.refs[label] end
     function o:CallMethod(name, ...) return self[name](self, ...) end
     function o:SetScript(k, fn) self.scripts[k] = fn end
     function o:HookScript(k, fn) self.scripts[k] = fn end
@@ -309,7 +311,11 @@ ns.Sounds = { byKey = { questReady = { key = "questReady" } }, fire = function(e
     cursor = function() fired[#fired + 1] = "cursor" end, accept = function() fired[#fired + 1] = "accept" end,
     back = function() fired[#fired + 1] = "back" end, blocked = function() fired[#fired + 1] = "blocked" end }
 local claims = {}
-ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end }
+local commitListeners = {}
+ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end,
+    onCommit = function(fn) commitListeners[#commitListeners + 1] = fn end }
+local function commit(game) for _, fn in ipairs(commitListeners) do fn(game or {}) end end
+ns.Pad = { baseKey = function(key) return (string.gsub(key, "^.*%-", "")) end }
 local function place(region, parent, x, y) region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y) end
 ns.MenuView = {
     PARTS = { cursor = { file = "Cursor", w = 128, h = 128, rect = { 20, 108, 30, 104 } }, frame = {}, list = { gold = {} },
@@ -326,8 +332,8 @@ ns.MenuView = {
 load("NpcArt.lua")
 load("QuestMarks.lua")
 load("DutyList.lua")
-load("DutyNav.lua")
 load("HudMenu.lua")
+load("DutyNav.lua")
 load("QuestProgress.lua")
 
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
@@ -883,6 +889,38 @@ check("B leaves the list and gives the buttons back", header:GetAttribute("xiv-m
 press("XIVForeverDutyOpen")
 press("XIVForeverDutyOpen")
 check("HUD Select again leaves too", header:GetAttribute("xiv-mode") == nil)
+press("XIVForeverDutyOpen")
+press("XIVForeverDutySub")
+ns.DutyNav.leave()
+check("opening the main menu ends HUD Select, its quest menu and its bindings", header:GetAttribute("xiv-mode") == nil
+    and next(header.bindings) == nil and not menu.isOpen() and not C.hand.shown)
+settle()
+check("and a refresh after doesn't take the buttons again", next(header.bindings) == nil)
+local mainMenu = CreateFrame("Frame")
+ns.DutyNav.watchMenu(mainMenu)
+mainMenu.shown = true
+press("XIVForeverDutyOpen")
+check("HUD Select stays off while the main menu is open, whatever button it's on", header:GetAttribute("xiv-mode") == nil
+    and next(header.bindings) == nil)
+mainMenu.shown = false
+press("XIVForeverDutyOpen")
+check("and works again once it's closed", header:GetAttribute("xiv-mode") == "list")
+header.bindings = {}
+commit()
+check("a binding change underneath puts the cursor's buttons back on top", header.bindings.PADDUP == "XIVForeverDutyUp"
+    and header.bindings.PAD1 == "XIVForeverDutyConfirm" and header.bindings.PAD2 == "XIVForeverDutyCancel")
+header.bindings = {}
+commit({ PADDUP = "QuestMapFrame", PAD1 = "QuestMapFrame" })
+check("but a game window that opens over it keeps its buttons", next(header.bindings) == nil)
+commit()
+check("and the cursor has them back once the window closes", header.bindings.PADDUP == "XIVForeverDutyUp")
+press("XIVForeverDutySub")
+fire("PLAYER_REGEN_DISABLED")
+check("a fight starting closes the quest menu and hands the buttons back to the list", not menu.isOpen()
+    and header:GetAttribute("xiv-mode") == "list" and header:GetAttribute("xiv-sub") == nil
+    and header.bindings.PAD1 == "XIVForeverDutyConfirm")
+fire("PLAYER_REGEN_ENABLED")
+press("XIVForeverDutyCancel")
 
 fire("PLAYER_REGEN_DISABLED")
 combat = true

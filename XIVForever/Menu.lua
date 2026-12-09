@@ -1663,6 +1663,7 @@ function menu.build()
     header:Hide()
     header:HookScript("OnHide", onHidden)
     menu.header = header
+    xiv.DutyNav.watchMenu(header)
     for _, nav in ipairs(menu.NAV) do
         local button = CreateFrame("Button", "XIVForeverMenuKey_" .. nav.action, header)
         button:SetSize(1, 1)
@@ -1749,6 +1750,7 @@ function menu.open()
         return false
     end
     xiv.Log.add("menu", "open")
+    xiv.DutyNav.leave()
     local state = menu.state
     local store = saved()
     state.tab = 1
