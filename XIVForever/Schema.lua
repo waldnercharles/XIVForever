@@ -743,7 +743,7 @@ add({ key = "gameTurnWithCamera", tab = "controls", section = "Movement Settings
     values = {
         { value = 0, label = "When moving" },
         { value = 1, label = "When moving or fighting" },
-        { value = 3, label = "When moving, fighting or casting" },
+        { value = 3, label = "When moving, fighting or casting", text = "Out of a fight, casting doesn't turn you." },
         { value = 2, label = "Always" },
     } })
 add({ key = "gameFaceMount", tab = "controls", section = "Movement Settings", kind = "toggle",

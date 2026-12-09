@@ -53,6 +53,9 @@ game.BLIZZARD = {
 }
 
 game.MOVE_KEYS = { gameMoveAngle = true, gameMoveAngleCombat = true, gameTurnWithCamera = true }
+game.TURN_OUT_OF_FIGHT = { [0] = 0, [1] = 0, [2] = 2, [3] = 0 }
+game.TURN_IN_FIGHT = { [0] = 0, [1] = 2, [2] = 2, [3] = 2 }
+game.fighting = false
 
 game.SMOOTH = { moving = 1, always = 2, never = 0 }
 
@@ -67,10 +70,19 @@ local function pivotOff()
     return xiv.setting("gamePivotOff") and true or false
 end
 
+local function moveAngle()
+    return tostring(xiv.setting(game.fighting and "gameMoveAngleCombat" or "gameMoveAngle"))
+end
+
+local function turnWithCamera(value)
+    local turns = game.fighting and game.TURN_IN_FIGHT or game.TURN_OUT_OF_FIGHT
+    return tostring(turns[value])
+end
+
 game.CVARS = {
-    { key = "gameMoveAngle", cvars = { "GamePadFaceMovementMaxAngle" }, fight = true },
-    { key = "gameMoveAngleCombat", cvars = { "GamePadFaceMovementMaxAngleCombat" }, fight = true },
-    { key = "gameTurnWithCamera", cvars = { "GamePadTurnWithCamera" }, fight = true },
+    { key = "gameMoveAngle", cvars = { "GamePadFaceMovementMaxAngle", "GamePadFaceMovementMaxAngleCombat" }, value = moveAngle,
+        fight = true, switch = true },
+    { key = "gameTurnWithCamera", cvars = { "GamePadTurnWithCamera" }, value = turnWithCamera, fight = true, switch = true },
     { key = "gameFaceMount", cvars = { "GamePadFaceMovementMount", "GamePadFaceMovementSwimming", "GamePadFaceMovementFreeFlying" } },
     { key = "gameRunThreshold", cvars = { "GamePadRunThreshold" }, scale = 0.01, fight = true },
     { key = "gameYawSpeed", cvars = { "GamePadCameraYawSpeed" }, scale = 0.01, fight = true },
@@ -150,6 +162,13 @@ local function write(name, value, temp)
     C_CVar.SetCVar(name, value)
 end
 
+local function writeEntry(entry)
+    local value = cvarValue(entry, xiv.setting(entry.key))
+    for _, name in ipairs(entry.cvars) do
+        write(name, value, entry.temp)
+    end
+end
+
 function game.apply()
     if not game.managed() then
         return
@@ -162,10 +181,19 @@ function game.apply()
         if fighting and not entry.fight then
             game.pending = true
         elseif (gamepad or not entry.temp) and (not entry.when or entry.when()) then
-            local value = cvarValue(entry, xiv.setting(entry.key))
-            for _, name in ipairs(entry.cvars) do
-                write(name, value, entry.temp)
-            end
+            writeEntry(entry)
+        end
+    end
+end
+
+function game.switchFight(fighting)
+    game.fighting = fighting
+    if not game.managed() then
+        return
+    end
+    for _, entry in ipairs(game.CVARS) do
+        if entry.switch then
+            writeEntry(entry)
         end
     end
 end
@@ -316,6 +344,7 @@ xiv.onLoad(function()
 end)
 
 xiv.on("PLAYER_ENTERING_WORLD", function()
+    game.fighting = InCombatLockdown()
     game.refreshAuto()
     soon()
 end)
@@ -325,7 +354,11 @@ xiv.on("PLAYER_TALENT_UPDATE", game.refreshAuto)
 xiv.on("ACTIVE_TALENT_GROUP_CHANGED", game.refreshAuto)
 xiv.on("PLAYER_ROLES_ASSIGNED", game.refreshAuto)
 xiv.on("INPUT_DEVICE_INTERFACE_TRANSITION", soon)
+xiv.on("PLAYER_REGEN_DISABLED", function()
+    game.switchFight(true)
+end)
 xiv.on("PLAYER_REGEN_ENABLED", function()
+    game.switchFight(false)
     if game.autoPending then
         game.refreshAuto()
     end
