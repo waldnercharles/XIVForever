@@ -1,0 +1,6 @@
+<Bindings>
+    <Binding name="XIVFOREVER_MENU" header="XIVFOREVER" category="ADDONS">
+        XIVForever.Menu.toggle()
+    </Binding>
+    <Binding name="CLICK XIVForeverLogOut:LeftButton" category="ADDONS"/>
+</Bindings>

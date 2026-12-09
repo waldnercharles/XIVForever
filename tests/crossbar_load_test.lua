@@ -1,0 +1,720 @@
+local dir = arg[1]
+local said = {}
+local overrides = {}
+local frames = {}
+local combat = false
+local timers = {}
+local cursor = nil
+local regions = 0
+local function noop() end
+local function newObject(kind, name)
+    local o = { kind = kind, name = name, attrs = {}, scripts = {}, shown = true, alpha = 1, children = {}, points = {} }
+    local mt = {}
+    mt.__index = function(t, k)
+        if type(k) ~= "string" or not k:match("^%u") then
+            return nil
+        end
+        return function(self, ...)
+            return nil
+        end
+    end
+    setmetatable(o, mt)
+    function o:SetAttribute(k, v) self.attrs[k] = v if rawget(self, "hook") then self.hook(self, k, v) end end
+    function o:GetAttribute(k) return self.attrs[k] end
+    function o:SetScript(k, fn) self.scripts[k] = fn end
+    function o:GetScript(k) return self.scripts[k] end
+    function o:HookScript(k, fn) if k == "OnAttributeChanged" then self.hook = fn end end
+    function o:CreateTexture() regions = regions + 1 return newObject("Texture") end
+    function o:CreateMaskTexture() regions = regions + 1 return newObject("MaskTexture") end
+    function o:AddMaskTexture(m) self.mask = m end
+    function o:RemoveMaskTexture(m) if self.mask == m then self.mask = nil end end
+    function o:CreateFontString() regions = regions + 1 return newObject("FontString") end
+    function o:Show() self.shown = true end
+    function o:Hide() self.shown = false end
+    function o:SetShown(v) self.shown = v and true or false end
+    function o:IsShown() return self.shown end
+    function o:IsVisible() return self.shown end
+    function o:SetAlpha(a) self.alpha = a end
+    function o:GetAlpha() return self.alpha end
+    function o:RegisterEvent(e) local list = rawget(self, "events") or {} rawset(self, "events", list) list[e] = true end
+    function o:SetText(t) self.text = t end
+    function o:GetFrameLevel() return 1 end
+    function o:SetParent(p) self.parent = p end
+    function o:GetParent() return self.parent end
+    function o:GetStringWidth() return #(tostring(self.text or "")) * 9 end
+    function o:SetScale(s) self.scale = s end
+    function o:GetEffectiveScale() return (self.scale or 1) * (self.parent and self.parent:GetEffectiveScale() or 1) end
+    function o:SetSize(w, h) self.width, self.height = w, h end
+    function o:GetWidth() return self.width or 0 end
+    function o:GetHeight() return self.height or 0 end
+    function o:SetPoint(point, rel, relPoint, x, y) self.points[point] = { rel, relPoint, x, y } end
+    function o:ClearAllPoints() self.points = {} end
+    function o:SetTexture(t) self.texture = t end
+    function o:SetTexCoord(...) self.coords = { ... } end
+    function o:SetFrameLevel(l) self.level = l end
+    function o:SetCooldown(start, duration) self.start, self.duration = start, duration end
+    function o:Clear() self.start, self.duration = nil, nil end
+    function o:SetHideCountdownNumbers(v) self.hideNumbers = v end
+    function o:SetCountdownFont(font) self.countdownFont = font end
+    function o:SetSwipeTexture(t) self.swipe = t end
+    return o
+end
+CreateFrame = function(kind, name, parent, template)
+    local o = newObject(kind, name)
+    if kind == "Cooldown" then
+        local countdown = newObject("FontString")
+        function o:GetCountdownFontString() return countdown end
+    end
+    o.template = template
+    o.parent = parent
+    if name then _G[name] = o end
+    frames[#frames + 1] = o
+    return o
+end
+UIParent = newObject("Frame", "UIParent")
+UIParent.width, UIParent.height = 1920, 1080
+GameTooltip = newObject("GameTooltip", "GameTooltip")
+GamepadMainActionBarFrame = newObject("Frame", "GamepadMainActionBarFrame")
+GamepadMainActionBarFrame.PageUnit = newObject("Frame", "GamepadMainActionBarFramePageUnit")
+GamepadMainActionBarFrame.PageUnit.events = { ACTIONBAR_SLOT_CHANGED = true }
+function GamepadMainActionBarFrame.PageUnit:UnregisterEvent(e) self.events[e] = nil end
+function GamepadMainActionBarFrame.PageUnit:InitializeGamepad() self:RegisterEvent("ACTIONBAR_SLOT_CHANGED") end
+local topButtons = {}
+for index = 1, 8 do
+    topButtons[index] = newObject("CheckButton", "GameTopBarButton" .. index)
+    topButtons[index].GetName = function(self) return self.name end
+end
+GamepadMainActionBarFrame.PageUnit.actionBars = { topBar = { GetActionButtonByIndex = function(_, index) return topButtons[index] end } }
+GamepadMainActionBarFrame.PageUnit.actionBars.shortcutsBar = { dpadLeftButton = { GetName = function() return "GameShortcutsLeft" end } }
+local padActions = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD3", "PAD4", "PAD2", "PAD1" }
+GetBindingKey = function(command)
+    local index = tonumber(string.match(command, "^GAMEPADACTIONBUTTON(%d)$"))
+    return index and padActions[index] or nil
+end
+GetTime = function() return 100 end
+GetBindingAction = function(key)
+    if key == "PAD2" and GamepadActionBarEditFrame.activeMode == "BIND_ACTION" then
+        return "CLICK InputFunctionBindingButton_PAD2:LeftButton"
+    end
+    return gameBindings and gameBindings[key] or ""
+end
+GAMEPAD_FACE_RIGHT = "PAD2"
+GamepadActionBarEditFrame = {
+    activeMode = "INACTIVE",
+    BindingInfoFrame = {
+        ActionIcon = { GetTexture = function() return 136048 end },
+        ActionName = { GetText = function() return "Lightning Bolt" end },
+    },
+}
+function GamepadActionBarEditFrame:SetAlpha(alpha) self.alpha = alpha end
+function GamepadActionBarEditFrame:EnterBindingMode() self.activeMode = "BIND_ACTION" end
+function GamepadActionBarEditFrame:ExitBindingMode() self.activeMode = "INACTIVE" self.exited = true end
+function GamepadActionBarEditFrame:BindSpellBookItem(slot, bank)
+    self.pickupFunc = function(s) cursor = { "spell", s, "spell", 403 } end
+    self.pickupParams = { slot, bank }
+    self:EnterBindingMode()
+end
+InCombatLockdown = function() return combat end
+securecallfunction = function(fn, ...) return fn(...) end
+hooksecurefunc = function(a, b, c)
+    if type(a) == "table" then
+        local orig = a[b]
+        a[b] = function(...) local r = { orig(...) } c(...) return unpack(r) end
+    end
+end
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+local function flushTimers() local t = timers timers = {} for _, fn in ipairs(t) do fn() end end
+SetOverrideBindingClick = function(owner, prio, key, target, button) overrides[owner.name] = overrides[owner.name] or {} overrides[owner.name][key] = target end
+SetOverrideBinding = function(owner, prio, key, command) overrides[owner.name] = overrides[owner.name] or {} overrides[owner.name][key] = command end
+ClearOverrideBindings = function(owner) overrides[owner.name] = {} end
+SecureHandlerWrapScript = function(frame, script, header, body) frame.wrapped = body end
+SecureHandlerExecute = function(frame, body) rawset(frame, "executed", (rawget(frame, "executed") or 0) + 1) end
+RegisterStateDriver = function(frame, state, value) local d = rawget(frame, "drivers") or {} rawset(frame, "drivers", d) d[state] = value end
+C_CVar = { GetCVar = function(name)
+    if name == "GamePadEmulateShift" then return "PADLTRIGGER" end
+    if name == "GamePadEmulateCtrl" then return "PADRTRIGGER" end
+    return "none"
+end }
+date = date or os.date
+GetBuildInfo = GetBuildInfo or function() return "1.60.1" end
+IsShiftKeyDown = IsShiftKeyDown or function() return false end
+IsControlKeyDown = IsControlKeyDown or function() return false end
+IsAltKeyDown = IsAltKeyDown or function() return false end
+C_GamePad = { ButtonBindingToIndex = function(key) if key == "PADLSHOULDER" then return 4 end if key == "PADLTRIGGER" then return 6 end if key == "PADRTRIGGER" then return 7 end return nil end, GetDeviceMappedState = function() return { buttons = padButtons or {} } end }
+local cvarWrites = {}
+CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+C_CVar.SetCVar = function(name, value) cvarWrites[#cvarWrites + 1] = { name = name, value = value } end
+C_CVar.SetTempCVar = function(name, value) cvarWrites[#cvarWrites + 1] = { name = name, value = value, temp = true } end
+InputUtil = { GetCurrentInterfaceStyle = function() return 1 end, IsGamepadUIEnabled = function() return true end }
+Enum = Enum or {}
+Enum.InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }
+Enum.BindingContext = { GamepadModeInGameCore = 9 }
+GamepadMode = { FrameControlsManager = { shown = 0 }, PopupHandler = { visiblePopups = {} } }
+function GamepadMode.FrameControlsManager:GetShownFrameCount() return self.shown end
+function GamepadMode.FrameControlsManager:FrameShown() end
+function GamepadMode.FrameControlsManager:FrameHidden() end
+GamepadRadial = { shown = false, IsShown = function(self) return self.shown end, HookScript = function() end }
+C_KeyBindings = { active = true }
+C_KeyBindings.IsBindingContextActive = function() return C_KeyBindings.active end
+C_KeyBindings.DeactivateBindingContext = function() C_KeyBindings.active = false end
+C_KeyBindings.ActivateBindingContext = function() C_KeyBindings.active = true end
+local stack = { bindingSetStack = {} }
+function stack:AddBindingSet(set) table.insert(self.bindingSetStack, set) end
+function stack:RemoveSet(set) for i, s in ipairs(self.bindingSetStack) do if s == set then table.remove(self.bindingSetStack, i) end end end
+function stack:ClearBindings() end
+GamepadSharedUtility = { InputBindingManager = stack }
+C_AddOns = { IsAddOnLoaded = function(name) return name == "ControllerForever" end }
+C_Spell = {
+    GetSpellName = function(id) return "Fireball" end,
+    GetSpellTexture = function(id) return 135812 end,
+    GetSpellCooldown = function(id) return { startTime = 0, duration = 0, modRate = 1 } end,
+    IsSpellUsable = function(id) return true, false end,
+    PickupSpell = function(id) cursor = { "spell", 1, "spell", id } end,
+}
+C_Item = { GetItemIconByID = function() return 1 end, GetItemCooldown = function() return 0, 0 end, PickupItem = function(id) cursor = { "item", id } end }
+GetCursorInfo = function() if cursor then return unpack(cursor) end return nil end
+ClearCursor = function() cursor = nil end
+local actions = {}
+C_GamepadUI = { GetFirstGamepadActionStorageSlotIndex = function() return 181 end }
+C_ActionBar = {
+    HasAction = function(a) return actions[a] ~= nil end,
+    GetActionTexture = function(a) return actions[a] and 135812 or nil end,
+    IsUsableAction = function() return true, false end,
+    IsActionInRange = function() return nil end,
+    GetActionDisplayCount = function() return "" end,
+    IsCurrentAction = function() return false end,
+}
+GetActionInfo = function(a) local c = actions[a] if c then return c[1], c[4] or c[2] end return nil end
+PlaceAction = function(a) local old = actions[a] actions[a] = cursor cursor = old end
+PickupAction = function(a) local old = actions[a] actions[a] = nil cursor = old end
+SlashCmdList = {}
+CreateFont = function(name) local o = newObject("Font", name) _G[name] = o return o end
+Settings = nil
+print = print
+local ns = {}
+ns.Sounds = { EVENTS = {}, WINDOWS = {}, byKey = {}, fire = function(event) soundFired = (soundFired or 0) + 1 end, ui = function(key) uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = key end, cursor = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "cursor" end, accept = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "accept" end, back = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "back" end, blocked = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "blocked" end }
+ns.Nameplates = { GROUPS = {} }
+ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = { 0.9, 0.12, 0.1 } },
+    healed = { glow = { 0.3, 0.9, 0.25 } } } }
+for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+    local chunk = assert(loadfile(dir .. "/" .. file))
+    chunk("XIVForever", ns)
+end
+ns.say = function(text) said[#said + 1] = text end
+local events = nil
+for _, f in ipairs(frames) do if f.scripts.OnEvent and not events then events = f end end
+local function fire(e, ...) events.scripts.OnEvent(events, e, ...) end
+local failed = false
+local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
+
+XIVForeverDB = { crossbar = true, xhbLR = true, xhbLRBar = "X1", xhbRLBar = "X2", xhbWXL = "2L" }
+XIVForeverCharDB = { crossbar = { set = 1, sets = {
+    [1] = { L = { [8] = { kind = "spell", id = 133 } }, R = { [1] = { kind = "spell", id = 116 } } },
+    [4] = { R = { [1] = { kind = "item", id = 6948 } } },
+} } }
+actions[194] = { "spell", 1, "spell", 5 }
+fire("ADDON_LOADED", "XIVForever")
+fire("PLAYER_LOGIN")
+local owner = overrides["XIVForeverBindOwner"] or {}
+check("login turns the cross hotbar on", ns.Crossbar.enabled)
+check("the triggers go to the cross hotbar, since the game doesn't report its trigger emulation as Shift or Ctrl",
+    owner["PADLTRIGGER"] == "XIVForeverTriggerL" and owner["CTRL-PADRTRIGGER"] == "XIVForeverTriggerR")
+check("R1 goes to the set key", owner["PADRSHOULDER"] == "XIVForeverSetKey" and owner["SHIFT-PADRSHOULDER"] == "XIVForeverSetKey")
+check("plain X presses the game bar's normal-page interact button, whatever page the game bar is stuck on", owner["PAD3"] == "GameTopBarButton5")
+check("and the other face buttons and D-pad press its normal-page buttons too", owner["PAD1"] == "GameTopBarButton8" and owner["PADDUP"] == "GameTopBarButton2")
+local header = _G.XIVForeverCrossbar
+local guard = _G.XIVForeverGuard
+local guarded = {}
+for n = 1, guard.attrs["xiv-keys"] do guarded[guard.attrs["xiv-key-" .. n]] = guard.attrs["xiv-click-" .. n] end
+check("a guard re-takes the triggers and R1 in fights, from windows opened mid-fight", guard.drivers.xivguard == "[combat] watch; idle"
+    and guarded["PADLTRIGGER"] == "XIVForeverTriggerL" and guarded["CTRL-PADRTRIGGER"] == "XIVForeverTriggerR"
+    and guarded["PADRSHOULDER"] == "XIVForeverSetKey" and guarded["PAD1"] == nil)
+check("slot keys carry the trigger chords", header.attrs["xiv-key-8-2"] == "SHIFT-PAD1" and header.attrs["xiv-key-8-4"] == "CTRL-SHIFT-PAD1" and header.attrs["xiv-nvar"] == 4)
+check("trigger indices are 1-based", header.attrs["xiv-lt-index"] == 7 and header.attrs["xiv-rt-index"] == 8)
+check("set 1 left uses the game bar's page 1 LT slots", header.attrs["xiv-slot-1L-8"] == 192 and header.attrs["xiv-slot-1L-2"] == 185)
+check("set 1 right uses its RT slots", header.attrs["xiv-slot-1R-1"] == 194 and header.attrs["xiv-slot-1R-8"] == 200)
+check("the L2-first bar uses page 1's LT+RT slots", header.attrs["xiv-ex-LR-1"] == 202 and header.attrs["xiv-ex-LR-8"] == 208)
+check("the R2-first bar uses page 2's LT+RT slots", header.attrs["xiv-ex-RL-1"] == 230 and header.attrs["xiv-ex-RL-8"] == 236)
+check("double tap L2 uses set 2 left", header.attrs["xiv-ex-WXL-8"] == 220)
+check("set 3 right is page 3", header.attrs["xiv-slot-3R-8"] == 256)
+check("set 4 starts on keyboard bar slot 13", header.attrs["xiv-slot-4L-1"] == 13 and header.attrs["xiv-slot-4R-1"] == 21)
+check("set 8 ends on keyboard bar slot 164", header.attrs["xiv-slot-8R-8"] == 164)
+check("eight press buttons act on key down", _G.XIVForeverPress8 and _G.XIVForeverPress8.attrs.type == "action" and _G.XIVForeverPress8.attrs.useOnKeyDown == true)
+local harm = _G.XIVForeverPress6.attrs["*macrotext-xivharm"]
+check("starting auto-attack first clicks the separate cast button, down then up, as Controller Forever's macros click",
+    harm == "/startattack [@target,harm,nodead]\n/click XIVForeverCast LeftButton 1\n/click XIVForeverCast LeftButton 0")
+check("and never the press button it runs from", harm:find("XIVForeverPress", 1, true) == nil)
+check("the cast button uses an action slot", _G.XIVForeverCast and _G.XIVForeverCast.attrs.type == "action")
+check("form driver set", rawget(header, "drivers") and header.drivers.xivform == ns.Crossbar.FORM_DRIVER)
+check("form sets follow the game's bonus bars, so a paladin's aura on the stance bar doesn't change the set", header.drivers.xivform:find("%[bonusbar:1%] 5") ~= nil and header.drivers.xivform:find("form:") == nil)
+check("modifier driver follows the triggers", header.drivers.xivmods == "[mod:shift,mod:ctrl] LR; [mod:shift] L; [mod:ctrl] R; none")
+check("the game bar is hidden while on", rawget(GamepadMainActionBarFrame, "alpha") == 0)
+local pageUnit = GamepadMainActionBarFrame.PageUnit
+check("the game bar stops re-checking its triggers on slot changes, so R2 held during a cast can't leave it on its R2 page", pageUnit.events.ACTIONBAR_SLOT_CHANGED == nil)
+pageUnit:InitializeGamepad()
+check("and stays that way when the game sets the gamepad up again", pageUnit.events.ACTIONBAR_SLOT_CHANGED == nil)
+check("view is shown", ns.CrossbarView.root and rawget(ns.CrossbarView.root, "shown"))
+local recastSlot = ns.CrossbarView.slots[1]
+ns.CrossbarView.refreshSlots()
+check("each icon is clipped to its frame's rounded corners", recastSlot.icon.mask == recastSlot.mask and recastSlot.mask ~= nil)
+check("FFXIV's recast sweep is on by default", recastSlot.recastStyle == true and rawget(recastSlot.recast, "shown"))
+XIVForeverDB.xhbRecastStyle = "game"
+ns.CrossbarView.refreshSlots()
+check("Game's own puts WoW's swipe back", recastSlot.recastStyle == false and not rawget(recastSlot.recast, "shown"))
+XIVForeverDB.xhbRecastStyle = nil
+ns.CrossbarView.refreshSlots()
+flushTimers()
+check("the first test's spell moves to set 1 left slot 8", actions[192] and actions[192][4] == 133)
+check("its item moves to set 4 right slot 1", actions[21] and actions[21][2] == 6948)
+check("a slot that already held something is left alone", actions[194][4] == 5)
+check("the move happens once", XIVForeverCharDB.crossbar.moved == true)
+check("and says so", said[#said] and said[#said]:find("moved 2") ~= nil and said[#said]:find("1 slots") ~= nil)
+check("the cursor is empty after moving", cursor == nil)
+
+local function findSlot(key, index)
+    for _, s in ipairs(ns.CrossbarView.slots) do if s.group.key == key and s.index == index then return s end end
+end
+local slot = findSlot("mainL", 7)
+check("main left slot 7 shows set 1 left's action slot", slot.action == 191)
+check("the both-trigger group shows the L2-first bar", findSlot("both", 1).action == 202)
+check("it stays hidden until both triggers are held", not ns.CrossbarView.groups.both.shown)
+header.attrs["xiv-mode"] = "RL"
+ns.Crossbar.notify()
+check("holding R2 then L2 shows the R2-first bar in the main row's place", ns.CrossbarView.groups.both.shown and findSlot("both", 1).action == 230 and not ns.CrossbarView.groups.mainL.shown)
+check("and labels its bar", ns.CrossbarView.setText.text == "EXTRA" and ns.CrossbarView.setNumber.text == "2")
+XIVForeverDB.xhbLRBar, XIVForeverDB.xhbRLBar = nil, nil
+ns.Crossbar.refresh()
+check("by default the both-trigger bars show set 8's sides", header.attrs["xiv-ex-LR-1"] == header.attrs["xiv-slot-8L-1"]
+    and header.attrs["xiv-ex-RL-8"] == header.attrs["xiv-slot-8R-8"] and findSlot("both", 1).action == header.attrs["xiv-slot-8R-1"])
+XIVForeverDB.xhbLRBar, XIVForeverDB.xhbRLBar = "X1", "X2"
+ns.Crossbar.refresh()
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+check("letting go brings the sides back", ns.CrossbarView.groups.mainL.shown and not ns.CrossbarView.groups.both.shown)
+local function lastLog(kind)
+    local store = XIVForeverLog
+    for back = 0, store.size - 1 do
+        local index = (store.head - back - 1) % store.size + 1
+        if store.k[index] == kind then
+            return store.v[index]
+        end
+    end
+    return nil
+end
+check("the event log starts a session", lastLog("session") ~= nil and lastLog("configure"):find("R2 is button 8") ~= nil)
+padButtons = { [8] = true }
+header:SetAttribute("xiv-mode", "R")
+check("it notes each bar with the pad's buttons held and the game bar's page", (lastLog("xiv-mode") or ""):find("^R buttons 8 %-%-%- game bar ") ~= nil)
+gameBindings = {}
+for i, key in ipairs(ns.Pad.SLOT_KEYS) do gameBindings[key] = "CLICK XIVForeverPress" .. i .. ":LeftButton" end
+gameBindings.PAD3 = "CLICK GameTopBarButton5:LeftButton"
+ns.Crossbar.watcher.scripts.OnUpdate(ns.Crossbar.watcher, 0.25)
+check("while a bar is up, the log notes a slot button that something else has taken", lastLog("lost") == "R PAD3>CLICK GameTopBarButton5:LeftButton")
+gameBindings.PAD3 = "CLICK XIVForeverPress6:LeftButton"
+ns.Crossbar.watcher.scripts.OnUpdate(ns.Crossbar.watcher, 0.25)
+check("and notes when it comes back", lastLog("lost") == "R ")
+gameBindings = nil
+local clock = 100
+local realTime = GetTime
+GetTime = function() return clock end
+padButtons = {}
+local executedBefore = rawget(header, "executed") or 0
+for _ = 1, 4 do
+    clock = clock + 0.25
+    ns.Crossbar.watcher.scripts.OnUpdate(ns.Crossbar.watcher, 0.25)
+end
+check("and a bar that stays up with its trigger let go", (lastLog("stuck") or ""):find("^R buttons  %-%-%- LT>.* RT>") ~= nil)
+check("out of a fight it puts that bar away", (rawget(header, "executed") or 0) == executedBefore + 1)
+header:SetAttribute("xiv-mode", "none")
+ns.Crossbar.watcher.scripts.OnUpdate(ns.Crossbar.watcher, 0.25)
+check("the watch stops when the bar goes", not ns.Crossbar.watcher.shown)
+local firedBefore = soundFired or 0
+local setBefore = header.attrs["xiv-set"]
+header:SetAttribute("xiv-set", setBefore == 3 and 4 or 3)
+check("changing sets plays FFXIV's Change Hotbar sound", (soundFired or 0) == firedBefore + 1)
+header:SetAttribute("xiv-set", header.attrs["xiv-set"])
+check("but not when the set stays the same", (soundFired or 0) == firedBefore + 1)
+header:SetAttribute("xiv-set", setBefore)
+GetTime = realTime
+check("a tap of R1 alone targets the enemy under the cursor, then the soft target with no live enemy targeted, then cycles",
+    header.attrs["xiv-r1-tap"] == "/target [@mouseover,harm,nodead]\n/stopmacro [@mouseover,harm,nodead]\n/targetenemy [harm,nodead]\n/stopmacro [harm,nodead]\n/target [@softenemy,harm,nodead]\n/stopmacro [@softenemy,harm,nodead]\n/targetenemy")
+check("L2/R2 + R1 targets the same way", header.attrs["xiv-target-next"] == header.attrs["xiv-r1-tap"])
+gameBindings = { PADRSHOULDER = "TARGETNEARESTENEMYPLAYER" }
+ns.Crossbar.refresh()
+check("and follows R1's game binding", header.attrs["xiv-r1-tap"] == ns.Keybinds.cycle("/targetenemyplayer")
+    and header.attrs["xiv-r1-tap"]:find("\n/targetenemyplayer %[harm,nodead%]\n") ~= nil and header.attrs["xiv-r1-tap"]:sub(-19) == "\n/targetenemyplayer")
+gameBindings = { PADRSHOULDER = "TARGETNEARESTFRIEND" }
+ns.Crossbar.refresh()
+check("a friend binding looks for friends the same way, dead ones too",
+    header.attrs["xiv-r1-tap"] == "/target [@mouseover,help]\n/stopmacro [@mouseover,help]\n/targetfriend [help]\n/stopmacro [help]\n/target [@softfriend,help]\n/stopmacro [@softfriend,help]\n/targetfriend")
+gameBindings = { PADRSHOULDER = "CLICK SomeButton:LeftButton" }
+ns.Crossbar.refresh()
+check("including a click binding", header.attrs["xiv-r1-tap"] == "/click SomeButton LeftButton")
+gameBindings = nil
+ns.Crossbar.refresh()
+check("L1 is ready to target the previous enemy while a trigger is held", header.attrs["xiv-target-cycle"] == 1 and header.attrs["xiv-prev-key-1"] == "PADLSHOULDER"
+    and _G.XIVForeverTargetPrev and _G.XIVForeverTargetPrev.attrs.macrotext == ns.Keybinds.cycle("/targetenemy 1"))
+check("cycling back keeps its direction", _G.XIVForeverTargetPrev.attrs.macrotext:find("\n/targetenemy %[harm,nodead%] 1\n") ~= nil
+    and _G.XIVForeverTargetPrev.attrs.macrotext:sub(-15) == "\n/targetenemy 1")
+XIVForeverDB.targetSmart = false
+ns.Crossbar.refresh()
+check("with smart targeting off, R1 and L1 cycle plainly", header.attrs["xiv-r1-tap"] == "/targetenemy" and header.attrs["xiv-target-next"] == "/targetenemy"
+    and _G.XIVForeverTargetPrev.attrs.macrotext == "/targetenemy 1")
+XIVForeverDB.targetSmart = nil
+ns.Crossbar.refresh()
+
+check("the L1 + R1 layer knows L1's button and every shortcut", header.attrs["xiv-layer"] == 1 and header.attrs["xiv-l1-index"] == 5
+    and header.attrs["xiv-nlayer"] == #ns.Keybinds.LAYER and header.attrs["xiv-layer-key-1"] == "PAD4" and header.attrs["xiv-layer-cmd-1"] == "TOGGLECHARACTER0")
+XIVForeverDB.keyLayer = false
+ns.Crossbar.refresh()
+check("turning the layer off leaves L1 + R1 to sets", header.attrs["xiv-layer"] == 0)
+XIVForeverDB.keyLayer = nil
+XIVForeverDB.xhbKeySet = "PADLSHOULDER"
+ns.Pad.load()
+ns.Crossbar.refresh()
+check("with Change Hotbar Set on L1 there is no layer", header.attrs["xiv-layer"] == 0)
+XIVForeverDB.xhbKeySet = nil
+ns.Pad.load()
+ns.Crossbar.refresh()
+
+local bound = overrides.XIVForeverBindOwner
+check("L3 draws and sheathes", bound.PADLSTICK == "TOGGLESHEATH")
+check("R3 targets anything under the cursor, then the soft enemy, then the soft friend", bound.PADRSTICK == "XIVForeverPoint"
+    and _G.XIVForeverPoint.attrs.type == "macro" and _G.XIVForeverPoint.attrs.macrotext == "/target [@mouseover,exists][@softenemy,harm,nodead][@softfriend,help]")
+XIVForeverDB.keyPoint = "friend"
+ns.Keybinds.claim()
+check("R3 can keep to friends", _G.XIVForeverPoint.attrs.macrotext == "/target [@mouseover,help][@softfriend,help]")
+XIVForeverDB.keyPoint = "game"
+XIVForeverDB.keySheathe = false
+ns.Keybinds.claim()
+bound = overrides.XIVForeverBindOwner
+check("or both stick clicks go back to the game", bound.PADLSTICK == nil and bound.PADRSTICK == nil)
+combat = true
+XIVForeverDB.keyPoint = nil
+XIVForeverDB.keySheathe = nil
+ns.Keybinds.claim()
+check("a change in a fight waits for the fight to end", overrides.XIVForeverBindOwner.PADLSTICK == nil and ns.Keybinds.pending)
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+check("and then applies", overrides.XIVForeverBindOwner.PADLSTICK == "TOGGLESHEATH" and overrides.XIVForeverBindOwner.PADRSTICK == "XIVForeverPoint")
+local editor = ns.CrossbarEdit
+header.attrs["xiv-mode"] = "L"
+ns.Crossbar.notify()
+check("holding a side shows the Edit prompt over the divider", editor.prompt and editor.prompt.shown)
+check("Back on its own reaches the editor while a side is held, even when the triggers aren't Shift or Ctrl",
+    header.attrs["xiv-edit-key-1"] == "PADBACK" and header.attrs["xiv-nedit"] == #ns.Pad.variants("PADBACK"))
+_G.XIVForeverEditKey.scripts.OnClick(_G.XIVForeverEditKey)
+check("its button starts edit mode", editor.active and header.attrs["xiv-editing"] == 1 and editor.window.shown and editor.overlay.shown)
+check("with FFXIV's Open Window sound", uiSounds[#uiSounds] == "openWindow")
+check("the rest of the screen dims and the bar rises above it", rawget(ns.CrossbarView.root, "strata") == "DIALOG" or editor.strata == "DIALOG")
+check("Back alone ends it again while editing", (overrides["XIVForeverBindOwner"] or {})["PADBACK"] == "XIVForeverEditKey")
+local from = header.attrs["xiv-slot-1L-8"]
+local to = header.attrs["xiv-slot-1L-6"]
+local carried = actions[from]
+actions[to] = nil
+_G.XIVForeverEdit6.scripts.OnClick(_G.XIVForeverEdit6)
+check("an empty slot can't be picked up, and says so with the blocked sound", editor.source == nil and uiSounds[#uiSounds] == "blocked")
+_G.XIVForeverEdit8.scripts.OnClick(_G.XIVForeverEdit8)
+check("pressing a slot's buttons picks its command", editor.source == from and editor.window.prompt.text:find("new slot") ~= nil)
+_G.XIVForeverEdit6.scripts.OnClick(_G.XIVForeverEdit6)
+check("another slot moves it there", actions[to] == carried and actions[from] == nil and editor.source == nil and cursor == nil)
+check("picking and moving each play the accept sound", uiSounds[#uiSounds] == "accept" and uiSounds[#uiSounds - 1] == "accept")
+actions[from] = { "spell", 1, "spell", 9 }
+local other = actions[from]
+_G.XIVForeverEdit6.scripts.OnClick(_G.XIVForeverEdit6)
+_G.XIVForeverEdit8.scripts.OnClick(_G.XIVForeverEdit8)
+check("an occupied slot swaps the two", actions[from] == carried and actions[to] == other)
+_G.XIVForeverEdit8.scripts.OnClick(_G.XIVForeverEdit8)
+_G.XIVForeverEdit8.scripts.OnClick(_G.XIVForeverEdit8)
+check("the same slot asks before deleting", editor.dialog ~= nil and editor.dialogFrame.shown and (overrides["XIVForeverBindOwner"] or {})["PAD1"] == "XIVForeverEditConfirm")
+_G.XIVForeverEditRight.scripts.OnClick(_G.XIVForeverEditRight)
+_G.XIVForeverEditRight.scripts.OnClick(_G.XIVForeverEditRight)
+check("right past No plays the blocked sound", uiSounds[#uiSounds] == "blocked" and editor.dialog.choice == 2)
+_G.XIVForeverEditConfirm.scripts.OnClick(_G.XIVForeverEditConfirm)
+check("No keeps it and goes back to choosing a slot for it", actions[from] == carried and editor.dialog == nil and editor.source == from)
+check("the question opens with a window sound, the cursor ticks and No plays the back sound", uiSounds[#uiSounds] == "back"
+    and uiSounds[#uiSounds - 2] == "cursor" and uiSounds[#uiSounds - 3] == "openWindow")
+_G.XIVForeverEdit8.scripts.OnClick(_G.XIVForeverEdit8)
+_G.XIVForeverEditConfirm.scripts.OnClick(_G.XIVForeverEditConfirm)
+check("Yes deletes it", actions[from] == nil and editor.source == nil and cursor == nil)
+check("with FFXIV's Remove Item sound", uiSounds[#uiSounds] == "removeItem")
+actions[from] = carried
+_G.XIVForeverEditKey.scripts.OnClick(_G.XIVForeverEditKey)
+check("Back ends edit mode", not editor.active and uiSounds[#uiSounds] == "closeWindow")
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+local gameEditor = _G.GamepadActionBarEditFrame
+gameEditor:BindSpellBookItem(7, 0)
+check("placing from the spellbook opens our edit mode over the game's bar editor, which goes out of sight", not gameEditor.exited
+    and gameEditor.alpha == 0 and editor.active and editor.outside and header.attrs["xiv-editing"] == 1)
+check("showing the spell and FFXIV's prompt", editor.window.icon.shown and editor.window.name.text == "Lightning Bolt"
+    and editor.window.prompt.text:find("Select a slot") ~= nil)
+check("the icon sits in the slot's glossy frame, clipped to its rounded corners", editor.window.gloss.shown
+    and editor.window.icon.mask ~= nil)
+check("the footer is a rounded box", #editor.window.foot.pieces == 9 and editor.window.foot.edge > 0)
+check("the triggers press the game editor's own Back, so the game closes it", overrides.XIVForeverBindOwner.PADLTRIGGER == "InputFunctionBindingButton_PAD2"
+    and overrides.XIVForeverBindOwner.PADRTRIGGER == "InputFunctionBindingButton_PAD2")
+local raised = rawget(header, "executed") or 0
+padButtons = { [7] = true }
+gameEditor:ExitBindingMode()
+padButtons = {}
+check("once it closes with L2 held, the triggers come back and the same press brings the cross hotbar up", editor.active
+    and gameEditor.alpha == 1 and overrides.XIVForeverBindOwner.PADLTRIGGER == "XIVForeverTriggerL" and rawget(header, "executed") > raised)
+header.attrs["xiv-mode"] = "L"
+ns.Crossbar.notify()
+local target = header.attrs["xiv-slot-1L-2"]
+actions[target] = { "spell", 1, "spell", 9 }
+_G.XIVForeverEdit2.scripts.OnClick(_G.XIVForeverEdit2)
+check("a trigger and a slot's buttons place it there, replacing what was there", actions[target] and actions[target][4] == 403 and cursor == nil)
+check("and edit mode closes, as the game's editor does", not editor.active and editor.outside == nil)
+check("with one accept sound, not a closing sound on top", uiSounds[#uiSounds] == "accept")
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+gameEditor.exited = nil
+gameEditor:BindSpellBookItem(8, 0)
+gameEditor:ExitBindingMode()
+check("B, the game editor's own Back, drops it", not editor.active and cursor == nil and gameEditor.alpha == 1)
+gameEditor:BindSpellBookItem(8, 0)
+_G.XIVForeverEditKey.scripts.OnClick(_G.XIVForeverEditKey)
+check("Back drops it and hands the game's editor back", not editor.active and gameEditor.alpha == 1 and gameEditor.activeMode == "BIND_ACTION")
+gameEditor:ExitBindingMode()
+XIVForeverDB.xhbPlaceEdit = false
+gameEditor.exited = nil
+gameEditor:BindSpellBookItem(8, 0)
+check("with Place from windows off, the game's editor keeps it", not gameEditor.exited and gameEditor.activeMode == "BIND_ACTION" and not editor.active)
+gameEditor.activeMode = "INACTIVE"
+XIVForeverDB.xhbPlaceEdit = nil
+fire("PLAYER_REGEN_DISABLED")
+check("a fight ends edit mode, and B goes back to the game bar's normal-page button", not editor.active and header.attrs["xiv-editing"] == nil and not editor.window.shown and (overrides["XIVForeverBindOwner"] or {})["PAD2"] == "GameTopBarButton7")
+fire("PLAYER_REGEN_ENABLED")
+XIVForeverDB.xhbLock = true
+editor.start()
+check("the padlock keeps edit mode closed", not editor.active)
+XIVForeverDB.xhbLock = nil
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+check("the Edit prompt hides when no side is held", not editor.prompt.shown)
+local geo = ns.CrossbarView.geo
+check("the default layout matches FFXIV's spacing", geo.size == 40 and geo.diamondW == 124 and geo.sideW == 263
+    and geo.mainW == 547 and math.abs(geo.diamondH - 87.5) < 0.01)
+local view = ns.CrossbarView
+XIVForeverDB.xhbShowTop = true
+XIVForeverDB.xhbFadeInactive = 40
+header.attrs["xiv-mode"] = "L"
+ns.Crossbar.notify()
+check("the held side grows to 110%", view.groups.mainL.growTarget == 1.1 and view.groups.mainR.growTarget == 0.85 and view.groups.topL.growTarget == 0.85)
+check("Inactive Set transparency fades only the other slots", findSlot("mainR", 1).alpha == 0.6 and findSlot("mainL", 1).alpha == 1 and view.divider.alpha ~= 0.6)
+check("the 4-button WXHB shows only its face buttons", not view.groups.topL.clusters[1].shown and view.groups.topL.clusters[2].shown)
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+check("letting go snaps back to full size", view.groups.mainL.grow == 1 and view.groups.mainL.plateAlpha == 0)
+XIVForeverDB.xhbWXSeparate = true
+ns.Crossbar.notify()
+check("Position WXHB separately moves the halves to their own elements", view.tops.L:GetParent() == UIParent)
+XIVForeverDB.xhbWXSeparate = nil
+XIVForeverDB.xhbShowTop = nil
+XIVForeverDB.xhbFadeInactive = nil
+ns.Crossbar.notify()
+check("and back onto the cross hotbar", view.tops.L:GetParent() == view.root)
+XIVForeverDB.xhbButton = 60
+XIVForeverDB.xhbDiamondGap = 40
+ns.CrossbarView.refresh()
+geo = ns.CrossbarView.geo
+check("button size and spacing come from the settings", geo.size == 60 and geo.diamondW == 184 and geo.sideW == 408)
+XIVForeverDB.xhbButton = nil
+XIVForeverDB.xhbDiamondGap = nil
+ns.CrossbarView.refresh()
+cursor = { "spell", 12, "spell", 77 }
+slot.scripts.OnReceiveDrag(slot)
+check("dropping a spell places it in that action slot", actions[191] and actions[191][4] == 77 and cursor == nil)
+check("the slot shows it", slot.filled and slot.icon.shown)
+slot.scripts.OnDragStart(slot)
+check("dragging it off picks it up", actions[191] == nil and cursor and cursor[4] == 77)
+slot.scripts.OnReceiveDrag(slot)
+XIVForeverDB.xhbLock = true
+slot.scripts.OnDragStart(slot)
+check("a locked bar keeps it", actions[191] and cursor == nil)
+XIVForeverDB.xhbLock = nil
+
+local set = { name = "SmartNavigationBindings_3", bindings = { PAD1 = {}, PADDUP = {} } }
+SmartNavigation = { activeInfo = { frame = { IsVisible = function() return true end } } }
+stack:AddBindingSet(set)
+check("the log notes which keys a game window takes", XIVForeverLog.k[XIVForeverLog.head] == "game-keys"
+    and XIVForeverLog.v[XIVForeverLog.head] == "+SmartNavigationBindings_3 PAD1 PADDUP")
+combat = true
+stack:RemoveSet(set)
+check("and says when that happens in a fight", XIVForeverLog.v[XIVForeverLog.head] == "-SmartNavigationBindings_3 in a fight PAD1 PADDUP")
+combat = false
+stack:AddBindingSet(set)
+flushTimers()
+check("a game window marks the slot keys as the game's", header.attrs["xiv-window"] == 1)
+stack:RemoveSet(set)
+flushTimers()
+check("closing it gives them back", header.attrs["xiv-window"] == nil)
+
+local win = { name = "FrameControlsManagerBindings", bindings = { PADLTRIGGER = {}, PADRTRIGGER = {} } }
+GamepadMode.FrameControlsManager.focusedFrame = { IsVisible = function() return true end }
+stack:AddBindingSet(win)
+flushTimers()
+owner = overrides["XIVForeverBindOwner"]
+check("a window paging with L2/R2 gets them", owner["PADLTRIGGER"] == nil)
+fire("PLAYER_REGEN_DISABLED")
+owner = overrides["XIVForeverBindOwner"]
+check("in a fight the cross hotbar takes them back", owner["PADLTRIGGER"] == "XIVForeverTriggerL")
+combat = true
+fire("PLAYER_REGEN_ENABLED")
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+owner = overrides["XIVForeverBindOwner"]
+check("after the fight the window has them again", owner["PADLTRIGGER"] == nil)
+stack:RemoveSet(win)
+flushTimers()
+
+SlashCmdList.XIVFOREVER("crossbar status")
+check("status prints five lines", #said >= 5)
+said = {}
+XIVForeverDB.xhbWX = true
+SlashCmdList.XIVFOREVER("crossbar mixed")
+check("crossbar mixed sets the activation", XIVForeverDB.xhbActivation == "mixed" and header.attrs["xiv-activation"] == "mixed")
+check("the WXHB double tap needs Hold, expanded hold works in Mixed", header.attrs["xiv-wxhb"] == 0 and header.attrs["xiv-lrbar"] == 1)
+SlashCmdList.XIVFOREVER("crossbar toggle")
+check("expanded hold can't be used with Toggle", header.attrs["xiv-lrbar"] == 0)
+SlashCmdList.XIVFOREVER("crossbar hold")
+check("both come back with Hold", header.attrs["xiv-wxhb"] == 1 and header.attrs["xiv-lrbar"] == 1)
+XIVForeverDB.xhbWX = nil
+ns.Crossbar.refresh()
+SlashCmdList.XIVFOREVER("crossbar scale 140")
+check("scale 140 sizes the bar", XIVForeverDB.xhbScale == 140)
+SlashCmdList.XIVFOREVER("crossbar both")
+check("crossbar both turns the both-trigger bars off", XIVForeverDB.xhbLR == false and header.attrs["xiv-lrbar"] == 0 and not ns.CrossbarView.groups.both.shown)
+SlashCmdList.XIVFOREVER("crossbar tap 3")
+check("tap 3 sets three checks", header.attrs["xiv-dtticks"] == 3)
+SlashCmdList.XIVFOREVER("crossbar")
+check("crossbar toggles it off and frees the triggers", not ns.Crossbar.enabled and (overrides["XIVForeverBindOwner"] or {})["PADLTRIGGER"] == nil)
+check("the game bar comes back", rawget(GamepadMainActionBarFrame, "alpha") == 1)
+check("and listens for slot changes again", GamepadMainActionBarFrame.PageUnit.events.ACTIONBAR_SLOT_CHANGED == true)
+check("and gets its plain buttons back", (overrides["XIVForeverBindOwner"] or {})["PAD3"] == nil)
+SlashCmdList.XIVFOREVER("crossbar")
+check("and on again, warning about Controller Forever", ns.Crossbar.enabled and said[#said - 1] and said[#said - 1]:find("ControllerForever") ~= nil)
+
+local function near(a, b) return math.abs(a - b) < 0.001 end
+local function fills(root, zoom) return near(math.max(root.width * zoom / (788 - 32), root.height * zoom / (340 - 32)), 1) end
+local function fits(root, zoom) return root.width * zoom <= 788 - 32 + 0.01 and root.height * zoom <= 340 - 32 + 0.01 end
+local function copy(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end
+local function same(a, b)
+    for k, v in pairs(a) do if b[k] ~= v then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+XIVForeverDB.xhbScale = nil
+UIParent:SetScale(0.75)
+view.refresh()
+view.root:Hide()
+local liveSlots, liveMain, liveAnims = #view.slots, view.groups.mainL, copy(view.anims)
+local stage = CreateFrame("Frame", nil, UIParent)
+stage:SetSize(788, 340)
+local root, zoom = view.sample(stage)
+local made, drawn = #frames, regions
+local panel = view.panel
+local held, idle, recasts = panel.held, panel.idle, panel.recasts
+local mainL, mainR = held.groups.mainL, held.groups.mainR
+local g = view.measure()
+check("the side panel draws the cross hotbar with L2 held, grown on its plate, and R2's side set back",
+    root == panel.root and root.parent == stage and held.main.shown and not idle.main.shown and not recasts.main.shown
+    and mainL.grow == 1.1 and mainL.plate[1].shown and mainL.levelBase == 1 + view.LEVEL_ACTIVE
+    and mainR.grow == 0.85 and not mainR.plate[1].shown and not held.tops.L.shown)
+check("its slots hold sample abilities, named over the held side, with the control guide in the middle",
+    mainL.slots[1].icon.texture == 135812 and not mainL.slots[1].empty.shown and mainL.helpFrame.shown
+    and mainL.help[1].text.text == "Fireball" and mainL.clusters[1].guideFrame.shown and not mainR.helpFrame.shown)
+check("under the divider sit the open padlock, the set and its R1 box", held.divider.shown and held.setText.text == "SET"
+    and held.setNumber.text == "1" and held.box.left.shown and held.lock.coords[1] == view.CROSS.unlocked[1] / view.CROSS.w)
+check("the help names reach past the bar, and it still fits", root.width > g.mainW + 150
+    and fits(root, zoom) and near(root:GetEffectiveScale(), zoom * view.root:GetEffectiveScale()))
+check("the live bar stays hidden and keeps its own slots", not view.root.shown and #view.slots == liveSlots
+    and view.groups.mainL == liveMain and next(view.fades) == nil)
+XIVForeverDB.xhbHelp = false
+XIVForeverDB.xhbGuide = false
+root, zoom = view.sample(stage)
+check("without help names the bar fits at its own size", zoom == 1 and not mainL.helpFrame.shown
+    and not mainL.clusters[1].guideFrame.shown)
+XIVForeverDB.xhbFadeActive = 30
+XIVForeverDB.xhbFadeInactive = 60
+XIVForeverDB.xhbSizeActive = 130
+XIVForeverDB.xhbSizeInactive = 50
+view.sample(stage)
+check("the held side takes Active Set's size and transparency, the other side Inactive Set's", mainL.grow == 1.3
+    and near(mainL.slots[1].alpha, 0.7) and mainR.grow == 0.5 and near(mainR.slots[8].alpha, 0.4))
+XIVForeverDB.xhbDisplayType = 2
+view.sample(stage)
+check("D-pad + D-pad moves the held side's face buttons past the divider, under a second plate", mainL.split
+    and mainL.plate2[1].shown and mainL.centers[2] == g.sideW + g.sideGap + g.diamondW / 2)
+view.sample(stage, "wide")
+check("the W cross hotbar's preview shows both halves even when they aren't always displayed",
+    held.tops.L.shown and held.tops.R.shown)
+view.sample(stage)
+check("the others leave them out", not held.tops.L.shown and not held.tops.R.shown)
+XIVForeverDB.xhbShowTop = true
+root, zoom = view.sample(stage)
+local topL = held.groups.topL
+check("Always display WXHB adds both halves above, set back like the other side, with only face buttons",
+    held.tops.L.shown and held.tops.R.shown and topL.grow == 0.5 and near(held.groups.topR.slots[5].alpha, 0.4)
+    and not topL.clusters[1].shown and topL.clusters[2].shown and fits(root, zoom)
+    and held.tops.L.points.CENTER[3] == g.topL[1] and held.tops.R.points.CENTER[3] == g.topR[1])
+XIVForeverDB.xhbWX8 = true
+view.sample(stage)
+check("or all eight", topL.clusters[1].shown)
+XIVForeverDB.xhbLock = true
+XIVForeverDB.xhbSetChange = false
+view.sample(stage)
+check("Lock hotbar closes the padlock, and the R1 box goes when R1 doesn't change sets",
+    held.lock.coords[1] == view.CROSS.locked[1] / view.CROSS.w and not held.box.left.shown and not held.boxText.shown)
+XIVForeverDB.xhbFadeIdle = 20
+root, zoom = view.sample(stage, "fade")
+local resting = idle.groups.mainL
+check("the transparency preview adds the bar at rest, at Standard transparency, above the held one", idle.main.shown
+    and held.main.shown and near(resting.slots[1].alpha, 0.8) and resting.grow == 1 and not resting.plate[1].shown
+    and idle.main.points.TOPLEFT[4] > held.main.points.TOPLEFT[4] and fills(root, zoom))
+XIVForeverDB.xhbAlways = false
+view.sample(stage, "fade")
+check("a bar hidden at rest leaves only the held one", not idle.main.shown and held.main.shown)
+root, zoom = view.sample(stage, "recast")
+local slots = recasts.groups.mainL.slots
+check("the recast preview shows one side up close", recasts.main.shown and not held.main.shown and not idle.main.shown
+    and zoom == 2 and near(slots[1].alpha, 1) and recasts.groups.mainL.grow == 1)
+check("with recasts at different points", slots[2].cooldown.start == 98 and slots[2].cooldown.duration == 8
+    and slots[8].cooldown.start == 52 and slots[8].cooldown.duration == 480 and slots[1].cooldown.start == nil)
+check("in XIV Forever's style, lighting back up clockwise", slots[2].recastStyle == true and slots[2].recast.shown
+    and slots[2].recast.start == 98 and slots[2].cooldown.swipe == view.RECAST.dark)
+check("with recast times in the corner", slots[2].cooldown.hideNumbers == false
+    and slots[2].cooldown.countdownFont == "XIVForeverRecastFont" and slots[2].countdown.points.BOTTOMLEFT ~= nil)
+GetTime = function() return 130 end
+slots[5].cooldown.scripts.OnCooldownDone(slots[5].cooldown)
+GetTime = realTime
+check("a recast that runs out starts over", slots[5].cooldown.start == 130 and slots[5].cooldown.duration == 15
+    and slots[5].recast.start == 130 and next(view.fades) == nil)
+XIVForeverDB.xhbCooldownText = false
+XIVForeverDB.xhbRecastPos = "center"
+XIVForeverDB.xhbRecastStyle = "game"
+view.sample(stage, "recast")
+check("and follows the recast settings", slots[2].cooldown.hideNumbers == true
+    and slots[2].cooldown.countdownFont == "XIVForeverRecastFontLarge" and slots[2].countdown.points.CENTER ~= nil
+    and slots[2].recastStyle == false and not slots[2].recast.shown and slots[2].cooldown.swipe == view.SWIPE)
+XIVForeverDB.xhbScale = 60
+root, zoom = view.sample(stage, "recast")
+check("a smaller hotbar zooms in further, up to 3X", zoom == 3 and near(root:GetEffectiveScale(), 3 * 0.6 * 0.75))
+check("drawing again in every state makes nothing new", #frames == made and regions == drawn)
+check("and never shows or animates the live bar", not view.root.shown and #view.slots == liveSlots and same(liveAnims, view.anims))
+local wasOn = XIVForeverDB.crossbar
+XIVForeverDB.crossbar = false
+check("no preview while the cross hotbar is off", view.sample(stage) == nil and view.sample(stage, "recast") == nil)
+XIVForeverDB.crossbar = wasOn
+for _, key in ipairs({ "xhbScale", "xhbHelp", "xhbGuide", "xhbFadeActive", "xhbFadeInactive", "xhbFadeIdle", "xhbSizeActive",
+    "xhbSizeInactive", "xhbDisplayType", "xhbShowTop", "xhbWX8", "xhbLock", "xhbSetChange", "xhbAlways",
+    "xhbCooldownText", "xhbRecastPos", "xhbRecastStyle" }) do
+    XIVForeverDB[key] = nil
+end
+
+print(failed and "SOME FAILED" or "ALL PASSED")
+if failed then
+    os.exit(1)
+end

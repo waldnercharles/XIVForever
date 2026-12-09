@@ -1,0 +1,205 @@
+local _, xiv = ...
+
+xiv.FONTS = {
+    { name = "XIV Axis", file = "AxisRegular.ttf" },
+    { name = "XIV Axis Medium", file = "AxisMedium.ttf" },
+    { name = "XIV Miedinger", file = "MiedingerMedium.ttf" },
+    { name = "XIV Eurostile Extended", file = "EurostileExtended.ttf" },
+    { name = "XIV Eurostile Extended Black", file = "EurostileExtendedBlack.ttf" },
+    { name = "XIV Eurostile Bold", file = "EurostileBold.ttf" },
+    { name = "XIV Eurostile Oblique", file = "EurostileOblique.ttf" },
+    { name = "XIV EuroStyle", file = "EuroStyleNormal.ttf" },
+    { name = "XIV Maven Pro", file = "MavenPro-Regular.ttf" },
+    { name = "XIV Maven Pro Medium", file = "MavenPro-Medium.ttf" },
+    { name = "XIV Maven Pro Bold", file = "MavenPro-Bold.ttf" },
+    { name = "XIV Maven Pro Black", file = "MavenPro-Black.ttf" },
+    { name = "XIV Cinzel", file = "Cinzel-Regular.ttf" },
+    { name = "XIV Jupiter", file = "Jupiter Pro Regular.otf" },
+    { name = "XIV Jupiter Figures", file = "Jupiter Pro Figures.otf" },
+}
+
+xiv.TIMER_FONTS = {
+    fixed = xiv.MEDIA .. "Fonts\\AxisTimer.ttf",
+    proportional = xiv.MEDIA .. "Fonts\\AxisTimerProportional.ttf",
+}
+
+xiv.SOUNDS = {
+    { key = "switchTarget", label = "Switch Target", file = "FFXIV_Switch_Target.mp3", pool = "short" },
+    { key = "untarget", label = "Untarget", file = "FFXIV_Untarget.mp3", pool = "short" },
+    { key = "confirm", label = "Confirm", file = "FFXIV_Confirm.mp3", pool = "short" },
+    { key = "cancel", label = "Cancel", file = "FFXIV_Cancel.mp3", pool = "short" },
+    { key = "openWindow", label = "Open Window", file = "FFXIV_Open_Window.mp3", pool = "short" },
+    { key = "closeWindow", label = "Close Window", file = "FFXIV_Close_Window.mp3", pool = "short" },
+    { key = "obtainItem", label = "Obtain Item", file = "FFXIV_Obtain_Item.mp3", pool = "short" },
+    { key = "removeItem", label = "Remove Item", file = "FFXIV_Remove_Item.mp3", pool = "short" },
+    { key = "changeHotbar", label = "Change Hotbar", file = "FFXIV_Change_Hotbar.mp3", pool = "short" },
+    { key = "gearSet", label = "Change Gear Set", file = "FFXIV_Change_Gear_Set.mp3", pool = "short" },
+    { key = "screenshot", label = "Screenshot", file = "FFXIV_Screenshot.mp3", pool = "short" },
+    { key = "cameraMode", label = "Camera Mode", file = "FFXIV_Camera_Mode.mp3", pool = "short" },
+    { key = "enterChat", label = "Enter Chat", file = "FFXIV_Enter_Chat.mp3", pool = "short" },
+    { key = "registerDuty", label = "Register Duty", file = "FFXIV_Register_Duty.mp3", pool = "short" },
+    { key = "notification", label = "Notification", file = "FFXIV_Notification.mp3", pool = "short" },
+    { key = "aggro", label = "Aggro", file = "FFXIV_Aggro.mp3", pool = "short" },
+    { key = "error", label = "Error", file = "FFXIV_Error.mp3", pool = "short" },
+    { key = "tell1", label = "Incoming Tell 1", file = "FFXIV_Incoming_Tell_1.mp3", pool = "short" },
+    { key = "tell2", label = "Incoming Tell 2", file = "FFXIV_Incoming_Tell_2.mp3", pool = "short" },
+    { key = "tell3", label = "Incoming Tell 3", file = "FFXIV_Incoming_Tell_3.mp3", pool = "short" },
+    { key = "linkshell", label = "Linkshell Transmission", file = "FFXIV_Linkshell_Transmission.mp3", pool = "short" },
+    { key = "gaugeFull", label = "Gauge Full", file = "FFXIV_Gauge_Full.ogg", pool = "short" },
+    { key = "lbUnlocked", label = "Limit Break Unlocked", file = "FFXIV_Limit_Break_Unlocked.mp3", pool = "short" },
+    { key = "questAccepted", label = "Quest Accepted", file = "FFXIV_Quest_Accepted.ogg", pool = "accept" },
+    { key = "questAcceptedHW", label = "Quest Accepted (Heavensward)", file = "FFXIV_Quest_Accepted_HW.ogg", pool = "accept" },
+    { key = "questAcceptedSB", label = "Quest Accepted (Stormblood)", file = "FFXIV_Quest_Accepted_SB.ogg", pool = "accept" },
+    { key = "questAcceptedShB", label = "Quest Accepted (Shadowbringers)", file = "FFXIV_Quest_Accepted_ShB.ogg", pool = "accept" },
+    { key = "questAcceptedEW", label = "Quest Accepted (Endwalker)", file = "FFXIV_Quest_Accepted_EW.ogg", pool = "accept" },
+    { key = "questAcceptedDT", label = "Quest Accepted (Dawntrail)", file = "FFXIV_Quest_Accepted_DT.mp3", pool = "accept" },
+    { key = "questAcceptedIsland", label = "Quest Accepted (Island)", file = "FFXIV_Quest_Accepted_Island.ogg", pool = "accept" },
+    { key = "questAcceptedTribal", label = "Quest Accepted (Tribal)", file = "FFXIV_Quest_Accepted_Tribal.ogg", pool = "accept" },
+    { key = "questComplete", label = "Quest Complete", file = "FFXIV_Quest_Complete.ogg", pool = "complete" },
+    { key = "questCompleteHW", label = "Quest Complete (Heavensward)", file = "FFXIV_Quest_Complete_HW.ogg", pool = "complete" },
+    { key = "questCompleteSB", label = "Quest Complete (Stormblood)", file = "FFXIV_Quest_Complete_SB.ogg", pool = "complete" },
+    { key = "questCompleteShB", label = "Quest Complete (Shadowbringers)", file = "FFXIV_Quest_Complete_ShB.ogg", pool = "complete" },
+    { key = "questCompleteEW", label = "Quest Complete (Endwalker)", file = "FFXIV_Quest_Complete_EW.ogg", pool = "complete" },
+    { key = "questCompleteDT", label = "Quest Complete (Dawntrail)", file = "FFXIV_Quest_Complete_DT.mp3", pool = "complete" },
+    { key = "questCompleteIsland", label = "Quest Complete (Island)", file = "FFXIV_Quest_Complete_Island.ogg", pool = "complete" },
+    { key = "levelUp", label = "Level Up", file = "FFXIV_Level_Up.mp3", pool = "fanfare" },
+    { key = "featureUnlocked", label = "Feature Unlocked", file = "FFXIV_Feature_Unlocked.mp3", pool = "fanfare" },
+    { key = "huntingLog", label = "Hunting Log Complete", file = "FFXIV_Hunting_Log_Complete.mp3", pool = "fanfare" },
+    { key = "winLot", label = "Win Lot", file = "FFXIV_Win_Lot.mp3", pool = "fanfare" },
+    { key = "fullParty", label = "Full Party", file = "FFXIV_Full_Party.mp3", pool = "fanfare" },
+    { key = "enterInstance", label = "Enter Instance", file = "FFXIV_Enter_Instance.mp3", pool = "fanfare" },
+    { key = "instanceFailed", label = "Instance Failed", file = "FFXIV_Instance_Failed.mp3", pool = "fanfare" },
+    { key = "fateStart", label = "FATE Start", file = "FFXIV_FATE01_Start.mp3", pool = "fanfare" },
+    { key = "fateComplete", label = "FATE Complete", file = "FFXIV_FATE01_Complete.mp3", pool = "fanfare" },
+    { key = "bossFateStart", label = "Boss FATE Start", file = "FFXIV_FATE02_Start.mp3", pool = "fanfare" },
+    { key = "bossFateComplete", label = "Boss FATE Complete", file = "FFXIV_FATE02_Complete.mp3", pool = "fanfare" },
+    { key = "leveStart", label = "Guildleve Commenced", file = "FFXIV_Guildleve_Commenced.mp3", pool = "fanfare" },
+    { key = "leveComplete", label = "Guildleve Complete", file = "FFXIV_Guildleve_Complete.mp3", pool = "fanfare" },
+    { key = "lbCharged", label = "Limit Break Charged", file = "FFXIV_Limit_Break_Charged.mp3", pool = "fanfare" },
+    { key = "lbActivated", label = "Limit Break Activated", file = "FFXIV_Limit_Break_Activated.mp3", pool = "fanfare" },
+    { key = "logOut", label = "Log Out", file = "FFXIV_Log_Out.mp3", pool = "fanfare" },
+    { key = "startGame", label = "Start Game", file = "FFXIV_Start_Game.mp3", pool = "fanfare" },
+    { key = "enlistMaelstrom", label = "Enlist: Maelstrom", file = "FFXIV_Enlist_Maelstrom.mp3", pool = "fanfare" },
+    { key = "enlistTwinAdders", label = "Enlist: Twin Adders", file = "FFXIV_Enlist_Twin_Adders.mp3", pool = "fanfare" },
+    { key = "enlistFlames", label = "Enlist: Immortal Flames", file = "FFXIV_Enlist_Immortal_Flames.mp3", pool = "fanfare" },
+    { key = "promoMaelstrom", label = "Promotion: Maelstrom", file = "FFXIV_Maelstrom_Promotion.mp3", pool = "fanfare" },
+    { key = "promoTwinAdders", label = "Promotion: Twin Adders", file = "FFXIV_Twin_Adders_Promotion.mp3", pool = "fanfare" },
+    { key = "promoFlames", label = "Promotion: Immortal Flames", file = "FFXIV_Immortal_Flames_Promotion.mp3", pool = "fanfare" },
+    { key = "decide", label = "Decide", file = "FFXIV_UI_103.ogg", pool = "short" },
+    { key = "cursor074", label = "Cursor 1", file = "FFXIV_UI_074.ogg", pool = "cursor" },
+    { key = "cursor122", label = "Cursor 2", file = "FFXIV_UI_122.ogg", pool = "cursor" },
+    { key = "cursor101", label = "Cursor 3", file = "FFXIV_UI_101.ogg", pool = "cursor" },
+    { key = "tick140", label = "Tick 1", file = "FFXIV_UI_140.ogg", pool = "tick" },
+    { key = "tick088", label = "Tick 2", file = "FFXIV_UI_088.ogg", pool = "tick" },
+}
+
+xiv.SOUND_BY_KEY = {}
+for _, sound in ipairs(xiv.SOUNDS) do
+    xiv.SOUND_BY_KEY[sound.key] = sound
+end
+
+function xiv.fontPath(font)
+    return xiv.MEDIA .. "Fonts\\" .. font.file
+end
+
+function xiv.soundPath(sound)
+    return xiv.MEDIA .. "Sounds\\" .. sound.file
+end
+
+function xiv.sharedMedia()
+    if type(LibStub) ~= "table" then
+        return nil
+    end
+    return LibStub("LibSharedMedia-3.0", true)
+end
+
+function xiv.registerMedia()
+    local lsm = xiv.sharedMedia()
+    if not lsm then
+        return
+    end
+    for _, font in ipairs(xiv.FONTS) do
+        pcall(lsm.Register, lsm, "font", font.name, xiv.fontPath(font))
+    end
+    for _, sound in ipairs(xiv.SOUNDS) do
+        pcall(lsm.Register, lsm, "sound", "XIV " .. sound.label, xiv.soundPath(sound))
+    end
+end
+
+xiv.registerMedia()
+
+local shelf = CreateFrame("Frame", nil, UIParent)
+shelf:SetSize(1, 1)
+shelf:SetPoint("TOPLEFT")
+shelf:SetAlpha(0)
+
+local shut = CreateFrame("Frame")
+shut:Hide()
+local probe = shut:CreateFontString(nil, "BACKGROUND")
+
+xiv.FONT_STEP = 0.2
+xiv.FONT_TIME = 10
+xiv.fontLoads = {}
+xiv.fontWaits = {}
+xiv.fontWatchers = {}
+xiv.fontTicking = false
+
+local function loaded(path)
+    return probe:SetFont(path, 12, "") ~= false
+end
+
+local function checkFonts()
+    xiv.fontTicking = false
+    local now = GetTime()
+    local done = {}
+    for path, deadline in pairs(xiv.fontWaits) do
+        if loaded(path) then
+            done[#done + 1] = path
+        elseif now >= deadline then
+            xiv.fontWaits[path] = nil
+        end
+    end
+    for _, path in ipairs(done) do
+        xiv.fontWaits[path] = nil
+    end
+    for _, path in ipairs(done) do
+        for _, fn in ipairs(xiv.fontWatchers) do
+            fn(path)
+        end
+    end
+    if next(xiv.fontWaits) then
+        xiv.fontTicking = true
+        C_Timer.After(xiv.FONT_STEP, checkFonts)
+    end
+end
+
+function xiv.watchFonts(fn)
+    xiv.fontWatchers[#xiv.fontWatchers + 1] = fn
+end
+
+function xiv.loadFont(path)
+    if loaded(path) then
+        return true
+    end
+    if xiv.fontLoads[path] then
+        return false
+    end
+
+    local holder = shelf:CreateFontString(nil, "BACKGROUND")
+    holder:SetPoint("TOPLEFT")
+    holder:SetFont(path, 12, "")
+    xiv.fontLoads[path] = holder
+    xiv.fontWaits[path] = GetTime() + xiv.FONT_TIME
+    if not xiv.fontTicking then
+        xiv.fontTicking = true
+        C_Timer.After(xiv.FONT_STEP, checkFonts)
+    end
+    return false
+end
+
+for _, font in ipairs(xiv.FONTS) do
+    xiv.loadFont(xiv.fontPath(font))
+end
+for _, path in pairs(xiv.TIMER_FONTS) do
+    xiv.loadFont(path)
+end

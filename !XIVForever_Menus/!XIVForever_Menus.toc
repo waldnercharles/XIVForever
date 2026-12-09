@@ -1,0 +1,8 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: XIV Forever Menus
+## Notes: Keeps other addons' entries out of the game's menus while you play with a controller, so the controller can move through them. It loads before other addons.
+## Author: waldnercharles
+## Version: @project-version@
+## X-License: MIT
+
+Menus.lua

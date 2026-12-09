@@ -1,0 +1,594 @@
+local src = io.open(arg[1] .. "/Crossbar.lua"):read("*a")
+local snippets = {}
+for name, body in src:gmatch("local ([%u_]+) = %[%[(.-)%]%]") do snippets[name] = body end
+local held = {}
+local LT, RT = 7, 8
+local function handle(name)
+    local h = { name = name, attrs = {} }
+    function h:GetAttribute(k) return self.attrs[k] end
+    function h:SetAttribute(k, v) self.attrs[k] = v end
+    return h
+end
+local header = handle("XIVForeverCrossbar")
+header.bindings = {}
+header.refs = {}
+function header:ClearBindings() self.bindings = {} end
+function header:SetBindingClick(_, key, target) self.bindings[key] = target end
+function header:SetBinding(_, key, command) self.bindings[key] = command end
+function header:GetFrameRef(name) return self.refs[name] end
+local presses = {}
+for i = 1, 8 do
+    presses[i] = handle("XIVForeverPress" .. i)
+    header.refs["xiv-press-" .. i] = presses[i]
+end
+local cast = handle("XIVForeverCast")
+header.refs["xiv-cast"] = cast
+local env = {}
+local function run(body, selfHandle, ...)
+    local fn = assert(loadstring("local self, button, down, newstate = ...\n" .. body))
+    setfenv(fn, env)
+    return fn(selfHandle, ...)
+end
+function header:RunAttribute(name, ...)
+    local fn = assert(loadstring("return function(self, ...)\n" .. self.attrs[name] .. "\nend"))()
+    setfenv(fn, env)
+    return fn(self, ...)
+end
+env.owner = header
+env.GetGamePadState = function() local b = {} for k, v in pairs(held) do b[k] = v end return { buttons = b } end
+env.newtable = function(...) return { ... } end
+env.PlayerInCombat = function() return false end
+env.ipairs, env.pairs, env.tonumber = ipairs, pairs, tonumber
+local spells, harmful, harmTarget = {}, {}, false
+env.GetActionInfo = function(action) if spells[action] then return "spell", spells[action] end return nil end
+env.IsSpellHarmful = function(id) return harmful[id] or false end
+env.SecureCmdOptionParse = function(text) assert(text == "[@target,harm,nodead,nostealth] 1; 0") return harmTarget and "1" or "0" end
+local function slotNumber(set, side, i) return set * 100 + (side == "L" and 0 or 50) + i end
+local function bothNumber(i) return 900 + i end
+local function otherNumber(i) return 950 + i end
+local defaults = {
+    ["xiv-mode"] = "none", ["xiv-mods"] = "none", ["xiv-set"] = 1, ["xiv-formset"] = 0, ["xiv-activation"] = "hold",
+    ["xiv-wxhb"] = 1, ["xiv-lrbar"] = 1, ["xiv-setchange"] = 1, ["xiv-dtticks"] = 2, ["xiv-holdticks"] = 3,
+    ["xiv-lt-index"] = LT, ["xiv-rt-index"] = RT,
+    ["xiv-nkeys"] = 8, ["xiv-nvar"] = 4,
+}
+local KEYS = { "PADDUP", "PADDLEFT", "PADDRIGHT", "PADDDOWN", "PAD4", "PAD3", "PAD2", "PAD1" }
+local PREFIX = { "", "SHIFT-", "CTRL-", "CTRL-SHIFT-" }
+local function reset(extra)
+    held = {}
+    header.attrs = { ["xiv-apply"] = snippets.APPLY, ["xiv-sync"] = snippets.SYNC, ["xiv-trigger"] = snippets.TRIGGER_CORE,
+        ["xiv-unpick"] = snippets.UNPICK }
+    header.bindings = {}
+    for i = 1, 8 do presses[i].attrs = {} end
+    for k, v in pairs(defaults) do header.attrs[k] = v end
+    for i, key in ipairs(KEYS) do for v, p in ipairs(PREFIX) do header.attrs["xiv-key-" .. i .. "-" .. v] = p .. key end end
+    for set = 1, 8 do
+        for _, side in ipairs({ "L", "R" }) do
+            for i = 1, 8 do header.attrs["xiv-slot-" .. set .. side .. "-" .. i] = slotNumber(set, side, i) end
+        end
+    end
+    for i = 1, 8 do
+        header.attrs["xiv-ex-WXL-" .. i] = slotNumber(2, "L", i)
+        header.attrs["xiv-ex-WXR-" .. i] = slotNumber(2, "R", i)
+        header.attrs["xiv-ex-LR-" .. i] = bothNumber(i)
+        header.attrs["xiv-ex-RL-" .. i] = otherNumber(i)
+    end
+    for k, v in pairs(extra or {}) do header.attrs[k] = v end
+end
+local triggers = { L = handle("XIVForeverTriggerL"), R = handle("XIVForeverTriggerR") }
+triggers.L.attrs["xiv-side"] = "L"
+triggers.R.attrs["xiv-side"] = "R"
+local PICK = { 5, 8, 6, 7, 1, 4, 2, 3 }
+local function hold(side, down) held[side == "L" and LT or RT] = down or nil end
+local function press(side) hold(side, true) run(snippets.TRIGGER, triggers[side], "LeftButton", true) end
+local function release(side) hold(side, false) run(snippets.TRIGGER, triggers[side], "LeftButton", false) end
+local function tick()
+    if header.attrs["state-xivtick"] == "tick" then
+        header.attrs["state-xivtick"] = "idle"
+        run(snippets.TICK, header, nil, nil, "idle")
+    end
+end
+local function mods(state) run(snippets.MODS, header, nil, nil, state) end
+local function use(i) run(snippets.PRESS, presses[i], "LeftButton", true) end
+local setKey = handle("XIVForeverSetKey")
+local function r1(down) run(snippets.SETKEY, setKey, "LeftButton", down) end
+local layerKey = handle("XIVForeverLayerKey")
+local function l1(down) run(snippets.LAYER_KEY, layerKey, "LeftButton", down) end
+local function pick(i) local h = handle("XIVForeverPick" .. i) h.attrs["xiv-pick"] = PICK[i] run(snippets.PICK, h, "LeftButton", true) end
+local failed = false
+local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
+local function mode() return header.attrs["xiv-mode"] end
+local function bound(key) return header.bindings[key] end
+local function action(i) return presses[i].attrs.action end
+
+reset()
+press("L")
+check("hold: L2 down sends the slot keys to the press buttons", mode() == "L" and bound("SHIFT-PAD1") == "XIVForeverPress8" and bound("PADDUP") == "XIVForeverPress1")
+check("hold: the press buttons use set 1 left's action slots", action(8) == slotNumber(1, "L", 8) and action(1) == slotNumber(1, "L", 1) and presses[1].attrs.type == "action")
+release("L")
+check("hold: L2 up clears the slot keys", mode() == "none" and next(header.bindings) == nil)
+check("hold: a quick tap arms double tap", header.attrs["xiv-armed-L"] == 2)
+press("L")
+check("double tap: second press shows the top row (set 2 left)", mode() == "WXL" and action(8) == slotNumber(2, "L", 8))
+release("L")
+check("double tap: release goes back to nothing", mode() == "none" and header.attrs["xiv-armed-L"] == nil)
+
+reset()
+press("L") release("L") tick() tick()
+check("double tap window runs out after its checks", header.attrs["xiv-armed-L"] == nil)
+press("L")
+check("after the window a press is a plain L2", mode() == "L")
+release("L")
+
+reset()
+press("L") use(3) release("L")
+check("a press that used a slot does not arm double tap", header.attrs["xiv-armed-L"] == nil)
+
+reset()
+press("L") tick() tick() tick() release("L")
+check("a long hold does not arm double tap", header.attrs["xiv-armed-L"] == nil)
+
+reset()
+press("L") press("R")
+check("both triggers: L2 then R2 shows the L2-first bar", mode() == "LR" and bound("CTRL-SHIFT-PAD4") == "XIVForeverPress5" and action(5) == bothNumber(5))
+release("R")
+check("letting go of R2 goes back to L2", mode() == "L" and action(7) == slotNumber(1, "L", 7))
+release("L")
+check("and letting go of L2 clears it", mode() == "none")
+press("R") press("L")
+check("both triggers: R2 then L2 shows the R2-first bar", mode() == "RL" and action(8) == otherNumber(8))
+release("R")
+check("letting go of R2 first leaves L2's side", mode() == "L")
+release("L")
+check("no double tap armed after L2 + R2", header.attrs["xiv-armed-L"] == nil and header.attrs["xiv-armed-R"] == nil)
+
+reset()
+press("L")
+hold("R", true)
+mods("LR")
+check("a lost R2 press: the held modifiers still bring up the L2-first bar", mode() == "LR" and action(1) == bothNumber(1))
+hold("R", false)
+mods("L")
+check("a lost R2 release: back to L2", mode() == "L")
+hold("L", false)
+mods("none")
+check("a lost L2 release keeps L2 until the next check", mode() == "L")
+tick()
+check("the next check puts it away", mode() == "none" and next(header.bindings) == nil)
+
+reset()
+press("L")
+hold("R", true)
+tick()
+check("without emulated modifiers the check finds both triggers", mode() == "LR")
+hold("R", false)
+tick()
+check("and finds R2 let go", mode() == "L")
+release("L")
+
+reset()
+press("R")
+hold("L", true)
+mods("LR")
+check("a lost L2 press after R2 brings up the R2-first bar", mode() == "RL" and action(3) == otherNumber(3))
+hold("L", false)
+mods("R")
+check("and its release goes back to R2", mode() == "R")
+release("R")
+
+reset()
+press("L")
+hold("R", true)
+use(2)
+check("a slot press with both triggers held uses the L2-first bar", mode() == "LR" and action(2) == bothNumber(2))
+release("R") release("L")
+
+reset({ ["xiv-lrbar"] = 0 })
+press("L") press("R")
+check("L2 + R2 bar off: L2 then R2 stays on L2", mode() == "L")
+mods("LR") tick()
+check("and the modifiers and checks leave it alone", mode() == "L")
+release("R") release("L")
+
+reset({ ["xiv-lt-index"] = 0, ["xiv-rt-index"] = 0 })
+press("L") tick()
+check("unknown trigger buttons never put a held side away", mode() == "L")
+release("L")
+
+reset({ ["xiv-activation"] = "toggle", ["xiv-wxhb"] = 0 })
+press("L") release("L")
+check("toggle: a press keeps L2's side up", mode() == "L" and header.attrs["xiv-latch"] == "L")
+tick()
+check("toggle: the check leaves a locked side alone", mode() == "L")
+press("L") release("L")
+check("toggle: a second press puts it away", mode() == "none" and header.attrs["xiv-latch"] == nil)
+press("L") release("L") press("R") release("R")
+check("toggle: R2 switches to the right side", mode() == "R" and header.attrs["xiv-latch"] == "R")
+press("R") release("R")
+check("toggle: R2 again puts it away", mode() == "none")
+press("L") press("R")
+check("toggle: both held shows the L2-first bar", mode() == "LR")
+release("R")
+check("toggle: letting go goes back to the locked side", mode() == "L")
+release("L")
+check("toggle: and the lock stays", mode() == "L" and header.attrs["xiv-latch"] == "L")
+
+reset({ ["xiv-activation"] = "mixed", ["xiv-wxhb"] = 0 })
+press("L") release("L")
+check("mixed: a quick tap keeps L2's side up", mode() == "L" and header.attrs["xiv-latch"] == "L")
+press("L") release("L")
+check("mixed: tapping again puts it away", mode() == "none" and header.attrs["xiv-latch"] == nil)
+press("L") tick() tick() tick() release("L")
+check("mixed: a hold works like Hold", mode() == "none" and header.attrs["xiv-latch"] == nil)
+press("R") use(1) release("R")
+check("mixed: a press that used a slot doesn't lock", mode() == "none")
+
+reset()
+r1(true)
+check("R1 down: set picking", mode() == "PICK" and bound("PAD4") == "XIVForeverPick5" and bound("PADDUP") == "XIVForeverPick1")
+pick(7)
+r1(false)
+check("R1 + circle picks set 2 and R1 up goes back", header.attrs["xiv-set"] == 2 and mode() == "none")
+press("R")
+check("R2 then shows set 2 right", action(8) == slotNumber(2, "R", 8))
+release("R")
+hold("L", true) hold("R", true)
+r1(true) r1(false)
+check("R1 up with both triggers held goes to the bar of the first trigger", mode() == "LR")
+release("L") release("R")
+reset()
+press("R") press("L")
+r1(true) r1(false)
+check("R1 up after R2 then L2 goes to the R2-first bar", mode() == "RL")
+
+reset({ ["xiv-formset"] = 6 })
+press("L")
+check("in a form, L2 shows that form's set", action(8) == slotNumber(6, "L", 8))
+release("L")
+
+reset({ ["xiv-window"] = 1 })
+press("L")
+check("a game window keeps the slot keys out of combat", mode() == "L" and next(header.bindings) == nil)
+release("L")
+reset({ ["xiv-window"] = 1, ["xiv-editing"] = 1 })
+press("L")
+check("edit mode takes the slot keys even with a game window open, so the spellbook can place", bound("PADDUP") == "XIVForeverEdit1")
+release("L")
+
+local function lists(extra)
+    local attrs = {
+        ["xiv-cycle-all-n"] = 3, ["xiv-cycle-all-1"] = 1, ["xiv-cycle-all-2"] = 2, ["xiv-cycle-all-3"] = 5,
+        ["xiv-cycle-drawn-n"] = 2, ["xiv-cycle-drawn-1"] = 2, ["xiv-cycle-drawn-2"] = 5,
+        ["xiv-cycle-sheathed-n"] = 2, ["xiv-cycle-sheathed-1"] = 1, ["xiv-cycle-sheathed-2"] = 5,
+        ["xiv-r1-index"] = 5, ["xiv-r1-step"] = 1,
+    }
+    for k, v in pairs(extra or {}) do attrs[k] = v end
+    return attrs
+end
+
+reset(lists({ ["xiv-autoswitch"] = 1, ["xiv-drawn-custom"] = 1, ["xiv-sheathed-custom"] = 1 }))
+press("L")
+run(snippets.FIGHT, header, nil, nil, 1)
+check("drawing switches to the first drawn hotbar, even with L2 held", header.attrs["xiv-set"] == 2 and action(8) == slotNumber(2, "L", 8))
+run(snippets.FIGHT, header, nil, nil, 0)
+check("sheathing switches to the first sheathed hotbar", header.attrs["xiv-set"] == 1 and action(8) == slotNumber(1, "L", 8))
+release("L")
+reset(lists({ ["xiv-autoswitch"] = 1, ["xiv-sheathed-custom"] = 1, ["xiv-set"] = 5 }))
+run(snippets.FIGHT, header, nil, nil, 1)
+check("without drawn customization a fight keeps the set", header.attrs["xiv-set"] == 5)
+reset(lists({ ["xiv-drawn-custom"] = 1 }))
+run(snippets.FIGHT, header, nil, nil, 1)
+check("auto switching off keeps the set", header.attrs["xiv-set"] == 1)
+
+reset(lists())
+r1(true) r1(false)
+check("a tap of R1 moves to the next set with abilities", header.attrs["xiv-set"] == 2 and mode() == "none")
+r1(true) r1(false)
+check("and skips the empty ones", header.attrs["xiv-set"] == 5)
+r1(true) r1(false)
+check("and wraps around", header.attrs["xiv-set"] == 1)
+r1(true) pick(7) r1(false)
+check("picking a set while holding R1 doesn't also step", header.attrs["xiv-set"] == 2)
+r1(true)
+held[5] = true
+tick() tick() tick()
+held[5] = nil
+r1(false)
+check("a long R1 hold without a pick doesn't step", header.attrs["xiv-set"] == 2)
+reset(lists({ ["xiv-sheathed-custom"] = 1 }))
+r1(true) r1(false)
+check("sheathed customization steps only through its hotbars", header.attrs["xiv-set"] == 5)
+r1(true) r1(false)
+check("and wraps within them", header.attrs["xiv-set"] == 1)
+env.PlayerInCombat = function() return true end
+reset(lists({ ["xiv-drawn-custom"] = 1 }))
+r1(true) r1(false)
+check("in a fight, drawn customization starts from its first hotbar", header.attrs["xiv-set"] == 2)
+r1(true) r1(false)
+check("and steps through its hotbars", header.attrs["xiv-set"] == 5)
+env.PlayerInCombat = function() return false end
+reset({ ["xiv-r1-index"] = 5, ["xiv-r1-step"] = 1 })
+r1(true) r1(false)
+check("with no sets that have abilities, a tap does nothing", header.attrs["xiv-set"] == 1)
+
+reset(lists({ ["xiv-r1-step"] = 0, ["xiv-r1-tap"] = "/targetenemy" }))
+r1(true)
+check("R1 down picks no action of its own", setKey.attrs.type == nil and setKey.attrs.useOnKeyDown == false)
+r1(false)
+check("a quick tap of R1 alone runs the game's R1 binding on release", setKey.attrs.type == "macro"
+    and setKey.attrs.macrotext == "/targetenemy" and setKey.attrs.useOnKeyDown == false)
+check("and leaves the set alone", header.attrs["xiv-set"] == 1 and mode() == "none")
+r1(true) pick(7) r1(false)
+check("holding R1 and pressing a button still picks a set, without targeting", header.attrs["xiv-set"] == 2 and setKey.attrs.type == nil)
+r1(true)
+held[5] = true
+tick() tick() tick()
+held[5] = nil
+r1(false)
+check("a long hold without a pick does neither", header.attrs["xiv-set"] == 2 and setKey.attrs.type == nil)
+
+reset(lists({ ["xiv-r1-step"] = 0, ["xiv-target-cycle"] = 1, ["xiv-target-next"] = "/targetenemy", ["xiv-nprev"] = 2, ["xiv-prev-key-1"] = "PADLSHOULDER", ["xiv-prev-key-2"] = "SHIFT-PADLSHOULDER" }))
+press("L")
+check("with a trigger held, L1 targets the previous enemy", bound("PADLSHOULDER") == "XIVForeverTargetPrev" and bound("SHIFT-PADLSHOULDER") == "XIVForeverTargetPrev")
+r1(true)
+check("and R1 targets the next enemy on the press, as in FFXIV", setKey.attrs.type == "macro" and setKey.attrs.macrotext == "/targetenemy"
+    and setKey.attrs.useOnKeyDown == true and mode() == "L")
+r1(false)
+check("without opening set picking or changing the set", mode() == "L" and header.attrs["xiv-set"] == 1 and setKey.attrs.type == nil)
+release("L")
+check("letting go gives L1 back", bound("PADLSHOULDER") == nil)
+reset(lists({ ["xiv-target-cycle"] = 1, ["xiv-editing"] = 1, ["xiv-nprev"] = 1, ["xiv-prev-key-1"] = "PADLSHOULDER" }))
+press("L")
+check("in edit mode L1 stays free", bound("PADLSHOULDER") == nil)
+r1(true)
+check("and R1 still changes sets", mode() == "PICK" and setKey.attrs.type == nil)
+r1(false)
+check("stepping to the next set", header.attrs["xiv-set"] == 2 and mode() == "L")
+release("L")
+reset(lists({ ["xiv-target-cycle"] = 0 }))
+press("L")
+r1(true)
+check("with enemy cycling off, R1 with a trigger held picks sets as before", mode() == "PICK" and setKey.attrs.type == nil)
+r1(false)
+release("L")
+
+local L1, R1 = 4, 5
+local LAYER = { { "PAD4", "TOGGLECHARACTER0" }, { "PAD2", "OPENALLBAGS" }, { "PADLSTICK", "TOGGLEAUTORUN" }, { "PADFORWARD", "OPENRADIAL" } }
+local function layered(extra)
+    local attrs = { ["xiv-layer"] = 1, ["xiv-l1-index"] = L1, ["xiv-r1-index"] = R1, ["xiv-nlayer"] = #LAYER,
+        ["xiv-r1-step"] = 0, ["xiv-r1-tap"] = "/targetenemy", ["xiv-consume"] = "/click GameShortcutsLeft",
+        ["xiv-nmod"] = 2, ["xiv-mod-key-1"] = "PADLSHOULDER", ["xiv-mod-key-2"] = "SHIFT-PADLSHOULDER" }
+    for n, entry in ipairs(LAYER) do
+        attrs["xiv-layer-key-" .. n] = entry[1]
+        attrs["xiv-layer-cmd-" .. n] = entry[2]
+    end
+    for k, v in pairs(extra or {}) do attrs[k] = v end
+    return lists(attrs)
+end
+reset(layered())
+held[L1], held[R1] = true, true
+r1(true)
+check("L1 held as R1 goes down brings up the window layer", mode() == "PICK" and bound("PAD4") == "TOGGLECHARACTER0" and bound("PAD2") == "OPENALLBAGS"
+    and bound("PADLSTICK") == "TOGGLEAUTORUN" and bound("PADFORWARD") == "OPENRADIAL")
+check("in place of the set picks", bound("PADDUP") == nil and bound("PAD1") == nil and bound("SHIFT-PAD4") == nil)
+check("the press tells the game L1 was used, so its release can't pick an ally", setKey.attrs.type == "macro"
+    and setKey.attrs.macrotext == "/click GameShortcutsLeft" and setKey.attrs.useOnKeyDown == true)
+check("and L1 stays with the game, so its release reaches the game", bound("PADLSHOULDER") == nil)
+held[R1] = nil
+r1(false)
+check("letting go neither targets nor changes sets", setKey.attrs.type == nil and header.attrs["xiv-set"] == 1 and mode() == "none" and next(header.bindings) == nil)
+held[L1] = nil
+reset(layered())
+held[R1] = true
+r1(true)
+check("R1 alone still picks sets", bound("PAD4") == "XIVForeverPick5" and bound("PAD1") == "XIVForeverPick8")
+held[L1] = true
+tick()
+check("L1 pressed while R1 is held brings up the layer at the next check", bound("PAD4") == "TOGGLECHARACTER0" and bound("PAD1") == nil)
+held[L1] = nil
+tick()
+check("letting L1 go first goes back to set picking", bound("PAD4") == "XIVForeverPick5" and bound("PADLSTICK") == nil)
+held[R1] = nil
+r1(false)
+check("and the release doesn't target, since the layer was used", setKey.attrs.type == nil and header.attrs["xiv-set"] == 1)
+reset(layered())
+held[R1] = true
+r1(true)
+check("R1 alone tells the game nothing", setKey.attrs.type == nil)
+check("and takes L1 from the game while it's held", bound("PADLSHOULDER") == "XIVForeverLayerKey" and bound("SHIFT-PADLSHOULDER") == "XIVForeverLayerKey")
+held[L1] = true
+l1(true)
+check("L1 then brings up the layer at once", bound("PAD4") == "TOGGLECHARACTER0" and bound("PADLSHOULDER") == "XIVForeverLayerKey")
+held[L1] = nil
+l1(false)
+check("letting L1 go goes back to set picking and keeps L1", bound("PAD4") == "XIVForeverPick5" and bound("PADLSHOULDER") == "XIVForeverLayerKey")
+held[R1] = nil
+r1(false)
+check("the release doesn't target, since the layer was used", setKey.attrs.type == nil and header.attrs["xiv-set"] == 1)
+check("and L1 goes back to the game", mode() == "none" and bound("PADLSHOULDER") == nil and header.attrs["xiv-l1-ours"] == nil)
+reset(layered())
+held[R1] = true
+r1(true)
+held[L1] = true
+l1(true)
+held[R1] = nil
+r1(false)
+check("letting R1 go first gives L1 back while it's held", bound("PADLSHOULDER") == nil and header.attrs["xiv-l1-ours"] == nil)
+held[R1] = true
+r1(true)
+check("R1 again with that L1 still held tells the game and leaves L1 alone", setKey.attrs.type == "macro" and bound("PADLSHOULDER") == nil
+    and bound("PAD4") == "TOGGLECHARACTER0")
+held[R1], held[L1] = nil, nil
+r1(false)
+reset(layered({ ["xiv-layer"] = 0 }))
+held[R1] = true
+r1(true)
+held[L1] = true
+l1(true)
+check("with the layer off, R1 + L1 keeps L1 from the game and keeps picking sets", bound("PADLSHOULDER") == "XIVForeverLayerKey"
+    and bound("PAD4") == "XIVForeverPick5")
+held[L1] = nil
+l1(false)
+held[R1] = nil
+r1(false)
+reset(layered({ ["xiv-layer"] = 0 }))
+held[L1], held[R1] = true, true
+r1(true)
+tick()
+check("with the layer off, L1 + R1 picks sets as before", bound("PAD1") == "XIVForeverPick8" and bound("PAD4") == "XIVForeverPick5")
+held[R1] = nil
+r1(false)
+held[L1] = nil
+reset(layered({ ["xiv-window"] = 1 }))
+held[L1], held[R1] = true, true
+r1(true)
+check("the layer works while a game window has the pad, so another window can follow", bound("PAD4") == "TOGGLECHARACTER0")
+held[R1] = nil
+r1(false)
+held[L1] = nil
+reset(layered())
+held[L1], held[R1] = true, true
+r1(true)
+tick()
+held[R1] = nil
+tick()
+check("a window that takes R1 swallows its release, and the next check turns the layer off", mode() == "none" and next(header.bindings) == nil
+    and header.attrs["xiv-layer-on"] == nil)
+held[L1] = nil
+reset(layered())
+held[R1] = true
+r1(true)
+held[R1] = nil
+tick()
+check("without the layer, one check waits for a late release", mode() == "PICK")
+r1(false)
+check("and a late release still taps", setKey.attrs.type == "macro" and mode() == "none")
+reset(layered())
+held[R1] = true
+r1(true)
+held[R1] = nil
+tick()
+tick()
+check("a release that never comes leaves set picking after two checks, without a tap", mode() == "none" and setKey.attrs.type == nil
+    and header.attrs["xiv-set"] == 1 and next(header.bindings) == nil)
+reset(layered())
+held[R1], held[RT] = true, true
+r1(true)
+held[R1] = nil
+tick()
+tick()
+check("and goes back to the trigger still held", mode() == "R")
+held[RT] = nil
+
+reset({ ["xiv-wx8"] = 0 })
+press("L") release("L") press("L")
+check("the 4-button WXHB binds only the face buttons", mode() == "WXL" and bound("PAD1") == "XIVForeverPress8" and bound("PADDUP") == nil)
+release("L")
+reset({ ["xiv-wx8"] = 1 })
+press("L") release("L") press("L")
+check("the 8-button WXHB binds the d-pad too", bound("PADDUP") == "XIVForeverPress1" and action(1) == slotNumber(2, "L", 1))
+release("L")
+
+local function after(message)
+    local fn = assert(loadstring("local self, message, button, down = ...\n" .. snippets.PRESS_AFTER))
+    setfenv(fn, env)
+    fn(presses[8], message, "LeftButton", true)
+end
+reset({ ["xiv-wxonce"] = 1 })
+press("L") release("L") press("L")
+local _, message = run(snippets.PRESS, presses[8], "LeftButton", true)
+after(message)
+check("Return to XHB: one WXHB action goes back to the held side", message == "WXL" and mode() == "L" and action(8) == slotNumber(1, "L", 8))
+release("L")
+reset()
+press("L") release("L") press("L")
+local _, kept = run(snippets.PRESS, presses[8], "LeftButton", true)
+check("without it the WXHB stays up", kept == nil and mode() == "WXL")
+release("L")
+
+reset({ ["xiv-ex-LR-cycle"] = 1, ["xiv-ex-LR-side"] = "R", ["xiv-set"] = 8 })
+press("L") press("R")
+check("a cycle route uses the next set from the current one", mode() == "LR" and action(8) == slotNumber(1, "R", 8))
+release("R") release("L")
+reset({ ["xiv-ex-LR-cycle"] = -1, ["xiv-ex-LR-side"] = "L", ["xiv-set"] = 1 })
+press("L") press("R")
+check("and the previous set wraps to 8", action(8) == slotNumber(8, "L", 8))
+release("R") release("L")
+
+reset({ ["xiv-editing"] = 1, ["xiv-edit"] = 1, ["xiv-nedit"] = 2, ["xiv-edit-key-1"] = "PADBACK", ["xiv-edit-key-2"] = "SHIFT-PADBACK" })
+press("L")
+check("in edit mode, slot buttons go to the editor instead of firing", bound("SHIFT-PAD1") == "XIVForeverEdit8" and bound("PADDUP") == "XIVForeverEdit1")
+check("trigger + Back reaches the editor", bound("SHIFT-PADBACK") == "XIVForeverEditKey" and bound("PADBACK") == "XIVForeverEditKey")
+release("L")
+check("letting go gives Back back to the game", bound("PADBACK") == nil)
+env.PlayerInCombat = function() return true end
+reset({ ["xiv-editing"] = 1 })
+press("L")
+check("a fight always sends slot buttons to their actions", bound("SHIFT-PAD1") == "XIVForeverPress8")
+release("L")
+env.PlayerInCombat = function() return false end
+reset({ ["xiv-duty"] = 1, ["xiv-nduty"] = 2, ["xiv-duty-key-1"] = "PADRSTICK", ["xiv-duty-key-2"] = "SHIFT-PADRSTICK" })
+press("L")
+check("with a trigger held, R3 uses the extra action", bound("SHIFT-PADRSTICK") == "ExtraActionButton1" and bound("PADRSTICK") == "ExtraActionButton1")
+release("L")
+check("and lets R3 go with the trigger", bound("SHIFT-PADRSTICK") == nil)
+r1(true)
+check("not while picking a set", bound("PADRSTICK") == nil)
+r1(false)
+
+
+reset({ ["xiv-autoattack"] = 1, ["xiv-attackhold"] = 1, ["xiv-hold-6603"] = "xivattack", ["xiv-hold-5019"] = "xivshoot",
+    ["xiv-calm-6603"] = 1, ["xiv-calm-5019"] = 1, ["xiv-calm-6770"] = 1 })
+press("R")
+local slot8 = action(8)
+spells[slot8], harmful[133], harmTarget = 133, true, true
+cast.attrs.action = nil
+check("a harmful spell on an enemy starts auto-attack first, as in FFXIV", run(snippets.PRESS, presses[8], "LeftButton", true) == "xivharm")
+check("and hands its action to the separate cast button, so the macro never clicks the button it runs from", cast.attrs.action == slot8)
+harmTarget = false
+check("not without an enemy target", run(snippets.PRESS, presses[8], "LeftButton", true) == nil)
+harmTarget = true
+spells[slot8], harmful[6770] = 6770, true
+check("not for spells that break on damage, like Sap", run(snippets.PRESS, presses[8], "LeftButton", true) == nil)
+spells[slot8] = 2061
+check("not for helpful spells", run(snippets.PRESS, presses[8], "LeftButton", true) == nil)
+spells[slot8], harmful[6603] = 6603, true
+check("Attack only ever starts the swing", run(snippets.PRESS, presses[8], "LeftButton", true) == "xivattack")
+spells[slot8] = 5019
+check("and Shoot only ever starts shooting", run(snippets.PRESS, presses[8], "LeftButton", true) == "xivshoot")
+header.attrs["xiv-attackhold"] = 0
+spells[slot8] = 6603
+check("with that off, Attack toggles as in the game, without starting the swing twice", run(snippets.PRESS, presses[8], "LeftButton", true) == nil)
+header.attrs["xiv-autoattack"] = 0
+spells[slot8] = 133
+check("and with auto-attack off, spells cast as they are", run(snippets.PRESS, presses[8], "LeftButton", true) == nil)
+release("R")
+reset({ ["xiv-autoattack"] = 1, ["xiv-wxonce"] = 1 })
+press("R") release("R") press("R")
+spells[action(8)] = 133
+local remap, message = run(snippets.PRESS, presses[8], "LeftButton", true)
+check("a WXHB press still sends its one-press message alongside", remap == "xivharm" and message == "WXR")
+release("R")
+
+local guard = handle("XIVForeverGuard")
+guard.bindings = {}
+function guard:SetBindingClick(_, key, target) self.bindings[key] = target end
+function guard:ClearBinding(key) self.bindings[key] = nil end
+guard.attrs = { ["xiv-keys"] = 2, ["xiv-key-1"] = "PADLTRIGGER", ["xiv-click-1"] = "XIVForeverTriggerL",
+    ["xiv-key-2"] = "PADRSHOULDER", ["xiv-click-2"] = "XIVForeverSetKey" }
+run(snippets.GUARD, guard, nil, nil, "watch")
+check("in a fight the guard takes the triggers and R1 back from any window opened since",
+    guard.bindings.PADLTRIGGER == "XIVForeverTriggerL" and guard.bindings.PADRSHOULDER == "XIVForeverSetKey")
+check("and asks to run again at the next state check", guard.attrs["state-xivguard"] == "next")
+guard.bindings.PADLTRIGGER = nil
+run(snippets.GUARD, guard, nil, nil, "next")
+check("its own reschedule does nothing", guard.bindings.PADLTRIGGER == nil)
+run(snippets.GUARD, guard, nil, nil, "watch")
+check("the next check takes them again", guard.bindings.PADLTRIGGER == "XIVForeverTriggerL")
+run(snippets.GUARD, guard, nil, nil, "idle")
+check("after the fight it lets go, so windows get the triggers again", next(guard.bindings) == nil)
+
+print(failed and "SOME FAILED" or "ALL PASSED")
+if failed then
+    os.exit(1)
+end

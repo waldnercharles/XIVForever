@@ -1,0 +1,68 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: XIV Forever
+## Notes: XIV Forever's HUD: banners, cast bar, HP, MP and EXP bars, target and focus bars, status effects, nameplates, Duty List, flying text, obtained pop-ups, target markers, party list, main menu, D-pad targeting, cross hotbar, fonts and sounds.
+## Author: waldnercharles
+## Version: @project-version@
+## X-License: MIT
+## X-Curse-Project-ID: 1862881
+## IconTexture: Interface\AddOns\XIVForever_Media\Textures\Icon
+## SavedVariables: XIVForeverDB, XIVForeverLog
+## SavedVariablesPerCharacter: XIVForeverCharDB
+## Dependencies: XIVForever_Media
+## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
+Libs\LibSharedMedia-3.0\lib.xml
+
+Core.lua
+Log.lua
+Media.lua
+Appearance.lua
+GlowText.lua
+Layout.lua
+Sounds.lua
+Target.lua
+Party.lua
+TitleGlyphs.lua
+Banner.lua
+Countdown.lua
+FlyText.lua
+Damage.lua
+Obtained.lua
+CastBar.lua
+DotSpells.lua
+Dots.lua
+TargetBar.lua
+BuffCategories.lua
+StatusInfo.lua
+PartyList.lua
+ParameterBar.lua
+ExpBar.lua
+NamePlateGlyphs.lua
+NpcArt.lua
+QuestMarks.lua
+NpcTitles.lua
+Nameplates.lua
+DutyList.lua
+QuestProgress.lua
+Rested.lua
+Pad.lua
+Binds.lua
+Keybinds.lua
+Crossbar.lua
+Placement.lua
+CrossbarView.lua
+GameSettings.lua
+PartyNav.lua
+Schema.lua
+Options.lua
+MainMenu.lua
+MenuView.lua
+Menu.lua
+StartGuard.lua
+CrossbarEdit.lua
+Sleep.lua
+Addons.lua
+WindowCursor.lua
+Popups.lua

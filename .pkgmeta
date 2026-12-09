@@ -1,0 +1,13 @@
+package-as: XIVForever
+
+move-folders:
+  XIVForever/XIVForever: XIVForever
+  XIVForever/!XIVForever_Menus: "!XIVForever_Menus"
+
+ignore:
+  - README.md
+  - tools
+  - tests
+
+required-dependencies:
+  - xiv-forever-media

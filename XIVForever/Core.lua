@@ -1,0 +1,609 @@
+local addonName, xiv = ...
+XIVForever = xiv
+
+xiv.NAME = addonName
+xiv.MEDIA = "Interface\\AddOns\\XIVForever_Media\\"
+xiv.ICON_CROP = 4 / 64
+xiv.DEFAULTS = {
+    sounds = true,
+    arrow = true,
+    arrowSize = 72,
+    arrowHeight = 4,
+    arrowSlide = true,
+    arrowColor = "ffxiv",
+    arrowAuto = true,
+    focusArrow = true,
+    softRing = true,
+    ringDrop = 50,
+    ringScale = 100,
+    partyTarget = true,
+    crossbar = false,
+    xhbActivation = "hold",
+    xhbWX = false,
+    xhbWX8 = false,
+    xhbWXOnce = false,
+    xhbWXSeparate = false,
+    xhbTapTicks = 2,
+    xhbWXL = "8L",
+    xhbWXR = "8R",
+    xhbLR = false,
+    xhbLRBar = "8L",
+    xhbRLBar = "8R",
+    xhbSetChange = true,
+    xhbSetTap = "game",
+    xhbTargetCycle = true,
+    xhbAutoAttack = true,
+    soundsMenus = true,
+    soundCursor = "cursor074",
+    soundAccept = "decide",
+    soundBack = "cancel",
+    soundBlocked = "error",
+    countdownTick = "tick140",
+    xhbAttackHold = true,
+    xhbRankUp = true,
+    xhbAutoPlace = true,
+    xhbForms = true,
+    xhbShowTop = false,
+    xhbLock = false,
+    xhbAlways = true,
+    xhbHelp = true,
+    xhbGuide = true,
+    xhbDuty = true,
+    xhbFadeIdle = 0,
+    xhbFadeActive = 0,
+    xhbFadeInactive = 0,
+    xhbSizeActive = 110,
+    xhbSizeInactive = 85,
+    xhbDisplayType = 1,
+    xhbEdit = true,
+    xhbPlaceEdit = true,
+    xhbAutoSwitch = true,
+    xhbSheathedCustom = false,
+    xhbSheathedSets = "128",
+    xhbDrawnCustom = false,
+    xhbDrawnSets = "12",
+    xhbCooldownText = true,
+    xhbRecastPos = "corner",
+    xhbRecastStyle = "ffxiv",
+    xhbMasque = false,
+    xhbAt = "BOTTOM",
+    xhbX = 0,
+    xhbY = 90,
+    xhbScale = 100,
+    xhbAlpha = 0,
+    xhbWXLAt = "BOTTOM",
+    xhbWXLX = -280,
+    xhbWXLY = 225,
+    xhbWXLScale = 100,
+    xhbWXLAlpha = 0,
+    xhbWXRAt = "BOTTOM",
+    xhbWXRX = 280,
+    xhbWXRY = 225,
+    xhbWXRScale = 100,
+    xhbWXRAlpha = 0,
+    xhbButton = 40,
+    xhbButtonGap = 2,
+    xhbDiamondGap = 15,
+    xhbSideGap = 21,
+    xhbTopSpread = 100,
+    xhbTopRise = 7,
+    menuKey = "PADFORWARD",
+    mainMenu = "ffxiv",
+    menuEntries = true,
+    windowCursor = "ffxiv",
+    banners = true,
+    bannerQuestAccept = "ffxiv",
+    bannerQuestComplete = "ffxiv",
+    bannerLevelUp = "ffxiv",
+    bannerZone = "ffxiv",
+    bannerArea = "ffxiv",
+    bannerDutyStart = "ffxiv",
+    bannerDutyComplete = "ffxiv",
+    bannerDutyFailed = "ffxiv",
+    bannerY = 30,
+    bannerSize = 100,
+    bannerHold = 3,
+    bannerDetail = false,
+    bannerZoneY = 20,
+    bannerZoneSize = 100,
+    bannerZoneHold = 3,
+    bannerRegion = true,
+    bannerZoneSub = false,
+    bannerPvP = true,
+    bannerZoneColor = "gold",
+    bannerFont = "",
+    countdown = "ffxiv",
+    countdownY = 48,
+    countdownSize = 100,
+    countdownMessages = true,
+    damageNumbers = "ffxiv",
+    damageGroups = "game",
+    damageNames = true,
+    damageIcon = "type",
+    dutyList = "ffxiv",
+    dutyCount = 5,
+    dutyItems = true,
+    dutyAt = "TOPRIGHT",
+    dutyX = -24,
+    dutyY = -300,
+    dutyScale = 100,
+    dutyAlpha = 0,
+    questProgress = true,
+    progressAt = "CENTER",
+    progressX = 0,
+    progressY = 83,
+    progressScale = 100,
+    restedMoon = true,
+    restedSize = 100,
+    restedAt = "BOTTOM",
+    restedX = 250,
+    restedY = 28,
+    sleepScene = true,
+    damageIncoming = true,
+    damageSize = 100,
+    damageCritSize = 130,
+    damageCritMark = true,
+    damageColorDealt = "xiv",
+    damageColorTaken = "xiv",
+    damageColorHealed = "xiv",
+    damageSelfX = 40,
+    damageSelfY = 476,
+    castBar = "ffxiv",
+    castBarAt = "BOTTOM",
+    castBarX = 0,
+    castBarY = 290,
+    castBarScale = 100,
+    castBarIcon = true,
+    castBarName = true,
+    castBarTimer = true,
+    castBarInterrupt = true,
+    castBarLabel = true,
+    castBarColor = "xiv",
+    castBarLength = 100,
+    castBarAlpha = 0,
+    targetBar = "ffxiv",
+    statusExpiring = true,
+    targetPercent = true,
+    targetMine = false,
+    targetAt = "TOP",
+    targetX = 35,
+    targetY = -96,
+    targetScale = 100,
+    targetAlpha = 0,
+    targetColors = "xiv",
+    targetMark = true,
+    targetCast = true,
+    targetTot = true,
+    targetDots = false,
+    targetStatuses = "all",
+    targetStatusSize = 100,
+    targetLength = 100,
+    targetThickness = 7,
+    focusHead = true,
+    focusLength = 100,
+    statusInfo = "ffxiv",
+    statusAt = "TOPRIGHT",
+    statusX = -270,
+    statusY = -12,
+    statusScale = 100,
+    statusAlpha = 0,
+    statusEdges = "xiv",
+    statusPerRow = 30,
+    statusGap = 5,
+    statusLine = 7,
+    statusFill = "right",
+    statusSort = "default",
+    statusZoom = 0,
+    statusTimer = true,
+    statusTimerAt = "below",
+    statusTimerSize = 100,
+    statusCountSize = 100,
+    statusCountAt = "corner",
+    statusCountEdge = "xiv",
+    textFont = "xiv",
+    numberFont = "xiv",
+    textScale = 100,
+    textEdge = "xiv",
+    colorSoftness = 15,
+    colorBrightness = 95,
+    statusGloss = 100,
+    statusColorWeapon = "4cc7eb",
+    statusColorConsumable = "66e673",
+    statusColorWorld = "ffcc33",
+    statusColorOther = "99999e",
+    statusDigits = "fixed",
+    nameplates = "ffxiv",
+    plateScale = 100,
+    plateHeals = false,
+    plateShields = false,
+    plateDots = false,
+    focusBar = true,
+    focusAt = "TOP",
+    focusX = 518,
+    focusY = -178,
+    focusScale = 100,
+    focusAlpha = 0,
+    obtained = "game",
+    obtainedItems = true,
+    obtainedMoney = true,
+    obtainedXP = true,
+    obtainedQuality = 1,
+    obtainedSize = 100,
+    obtainedX = 140,
+    obtainedY = 40,
+
+    xhbKeyLeft = "PADLTRIGGER",
+    xhbKeyRight = "PADRTRIGGER",
+    xhbKeySet = "PADRSHOULDER",
+    xhbKeyDuty = "PADRSTICK",
+    xhbKeyEdit = "PADBACK",
+    eventLog = true,
+
+    gamePreset = "off",
+    gameMovement = "auto",
+    gameMovementRole = false,
+    gameMoveAngle = 0,
+    gameMoveAngleCombat = 0,
+    gameTurnWithCamera = 0,
+    gameFaceMount = true,
+    gameRunThreshold = 50,
+    gameYawSpeed = 130,
+    gamePitchSpeed = 100,
+    gameInvertX = false,
+    gameInvertY = false,
+    gameMaxZoom = 200,
+    gamePivotOff = false,
+    gamePivotDelay = 25,
+    gamePivotSpeed = 100,
+    gameCameraAdjust = "moving",
+    gameCameraY = false,
+    gameFullAuto = true,
+    gameAutoTarget = true,
+    gameAutoPriority = 1,
+    gameTargetType = 1,
+    gameSoftEnemy = 1,
+    gameSoftFriend = 0,
+    gameSoftForce = 0,
+    gameCombatLock = 0,
+    gameKeepAttack = true,
+    gameSelfCast = true,
+    gameGroundCursor = 2,
+
+    keyLayer = true,
+    keySheathe = true,
+    keyPoint = "both",
+    targetSmart = true,
+
+    nav = true,
+    navDpad = "spec",
+    navTargetSelect = false,
+    navKeep = false,
+    navPets = true,
+    navRaid = true,
+    navKeyUp = "PADDUP",
+    navKeyDown = "PADDDOWN",
+    navKeyLeft = "PADDLEFT",
+    navKeyRight = "PADDRIGHT",
+    navKeyMod = "PADLSHOULDER",
+    navKeyConfirm = "",
+    navKeyCancel = "PAD2",
+    navKeyNext = "PADRSTICKRIGHT",
+    navKeyPrev = "PADRSTICKLEFT",
+
+    partyList = "ffxiv",
+    partyAt = "TOPLEFT",
+    partyX = 24,
+    partyY = -300,
+    partyScale = 100,
+    partyAlpha = 0,
+    partySpacing = 40,
+    partyGrow = "down",
+    partyHideSolo = false,
+    partyColors = "xiv",
+    partyHealth = "value",
+    partyPower = "all",
+    partyCasts = true,
+    partyRange = 55,
+    partyStatuses = "all",
+    partyDispellable = false,
+    partyStatusMax = 5,
+    partyStatusSize = 100,
+    paramBar = "ffxiv",
+    paramAt = "BOTTOM",
+    paramX = 0,
+    paramY = 70,
+    paramScale = 100,
+    paramAlpha = 0,
+    paramLength = 100,
+    paramHpColor = "xiv",
+    paramPowerColors = "xiv",
+    paramHpText = "value",
+    paramLabels = true,
+    paramValues = true,
+    paramFormMana = true,
+    paramShields = false,
+    paramHeals = false,
+    paramCost = false,
+    paramRegen = false,
+    expBar = "ffxiv",
+    expAt = "BOTTOM",
+    expX = 0,
+    expY = 48.5,
+    expScale = 100,
+    expAlpha = 0,
+    expLength = 100,
+    expRested = true,
+    expText = true,
+    expAtMax = "show",
+}
+xiv.QUIET_AFTER_LOGIN = 3
+
+xiv.handlers = {}
+xiv.loaders = {}
+xiv.quietUntil = math.huge
+
+function xiv.db()
+    if type(XIVForeverDB) ~= "table" then
+        XIVForeverDB = {}
+    end
+    return XIVForeverDB
+end
+
+function xiv.charDB()
+    if type(XIVForeverCharDB) ~= "table" then
+        XIVForeverCharDB = {}
+    end
+    return XIVForeverCharDB
+end
+
+function xiv.setting(key)
+    local value = xiv.db()[key]
+    if value == nil then
+        return xiv.DEFAULTS[key]
+    end
+    return value
+end
+
+function xiv.say(text)
+    print("|cff9fc6ffXIV Forever|r: " .. text)
+end
+
+function xiv.isSecret(value)
+    if type(issecretvalue) ~= "function" then
+        return false
+    end
+    local ok, secret = pcall(issecretvalue, value)
+    return not ok or secret and true or false
+end
+
+xiv.TALENT_ROLE = {
+    [257] = "TANK",
+    [267] = "TANK",
+    [56] = "HEALER",
+    [374] = "HEALER",
+    [573] = "HEALER",
+    [594] = "HEALER",
+    [613] = "HEALER",
+}
+
+function xiv.talentLine()
+    local configID = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(C_SpecializationInfo.GetActiveSpecGroup())
+    if not configID then
+        return nil
+    end
+    local config = C_Traits.GetConfigInfo(configID)
+    if not config then
+        return nil
+    end
+    local groups = C_Traits.GetGroupDisplayInfoByTreeID(config.treeIDs[1])
+
+    local ids = {}
+    local lines = {}
+    for i, group in ipairs(groups) do
+        ids[i] = group.groupID
+        lines[group.groupID] = group.skillLineID
+    end
+
+    local best, most = nil, 0
+    for _, info in ipairs(C_Traits.GetGroupCurrencyInfo(configID, ids)) do
+        local currency = info.currencyInfos[1]
+        if currency and currency.spent > most then
+            best, most = lines[info.traitNodeGroupID], currency.spent
+        end
+    end
+    return best
+end
+
+function xiv.role()
+    return xiv.TALENT_ROLE[xiv.talentLine()] or "DAMAGER"
+end
+
+function xiv.ask(fn, ...)
+    if type(fn) ~= "function" then
+        return nil
+    end
+    local ok, value = pcall(fn, ...)
+    if not ok or xiv.isSecret(value) then
+        return nil
+    end
+    return value
+end
+
+function xiv.readCVar(name)
+    if C_CVar and C_CVar.GetCVar then
+        local ok, value = pcall(C_CVar.GetCVar, name)
+        if ok then
+            return value
+        end
+        return nil
+    end
+    local ok, value = pcall(GetCVar, name)
+    if ok then
+        return value
+    end
+    return nil
+end
+
+function xiv.writeCVar(name, value)
+    if C_CVar and C_CVar.SetCVar then
+        pcall(C_CVar.SetCVar, name, value)
+        return
+    end
+    pcall(SetCVar, name, value)
+end
+
+function xiv.daylight()
+    local dui = rawget(_G, "DaylightUI")
+    if type(dui) ~= "table" or type(dui.API) ~= "table" then
+        return nil
+    end
+    return dui.API
+end
+
+xiv.daylightHolds = {}
+xiv.daylightYielded = {}
+
+local function holdKey(scope, path)
+    return scope .. "\1" .. path
+end
+
+function xiv.daylightSetting(scope, path)
+    local api = xiv.daylight()
+    if not api then
+        return nil
+    end
+    return xiv.ask(api.GetSetting, scope, path)
+end
+
+function xiv.daylightHeld(scope, path)
+    return xiv.daylightHolds[holdKey(scope, path)] ~= nil
+end
+
+function xiv.forgetYield(scope, path)
+    xiv.daylightYielded[holdKey(scope, path)] = nil
+end
+
+function xiv.holdDaylight(scope, path, value, want)
+    local api = xiv.daylight()
+    if not api or type(api.For) ~= "function" then
+        return
+    end
+    local key = holdKey(scope, path)
+    local held = xiv.daylightHolds[key]
+    want = want and not xiv.daylightYielded[key]
+    if want and not held then
+        local handle = xiv.ask(api.For(xiv.NAME).Override, scope, path, value)
+        if handle then
+            xiv.daylightHolds[key] = { handle = handle, value = value }
+        end
+    elseif held and not want then
+        xiv.daylightHolds[key] = nil
+        pcall(api.Off, held.handle)
+    end
+end
+
+xiv.standIns = {}
+
+function xiv.standIn(what, want)
+    local api = xiv.daylight()
+    if not api or type(api.For) ~= "function" then
+        return
+    end
+    local held = xiv.standIns[what]
+    if want and not held then
+        xiv.standIns[what] = xiv.ask(api.For(xiv.NAME).StandIn, what)
+    elseif held and not want then
+        xiv.standIns[what] = nil
+        pcall(api.Off, held)
+    end
+end
+
+xiv.homes = {}
+
+function xiv.park(frame, parent)
+    if not xiv.homes[frame] then
+        xiv.homes[frame] = frame:GetParent()
+    end
+    frame:SetParent(parent)
+end
+
+function xiv.unpark(frame)
+    local home = xiv.homes[frame]
+    if not home then
+        return
+    end
+    xiv.homes[frame] = nil
+    frame:SetParent(home)
+end
+
+function xiv.watchDaylight()
+    local api = xiv.daylight()
+    if not api or type(api.On) ~= "function" then
+        return
+    end
+    pcall(api.On, "SettingChanged", function(scope, path, value)
+        if type(scope) ~= "string" or type(path) ~= "string" then
+            return
+        end
+        local key = holdKey(scope, path)
+        local held = xiv.daylightHolds[key]
+        if held and value ~= held.value then
+            xiv.daylightHolds[key] = nil
+            xiv.daylightYielded[key] = true
+        end
+    end, xiv.NAME)
+end
+
+function xiv.quiet()
+    return GetTime() < xiv.quietUntil
+end
+
+local events = CreateFrame("Frame")
+
+xiv.hiddenParent = CreateFrame("Frame", nil, UIParent)
+xiv.hiddenParent:Hide()
+
+function xiv.on(event, fn)
+    local list = xiv.handlers[event]
+    if not list then
+        if not pcall(events.RegisterEvent, events, event) then
+            return false
+        end
+        list = {}
+        xiv.handlers[event] = list
+    end
+    list[#list + 1] = fn
+    return true
+end
+
+function xiv.onLoad(fn)
+    xiv.loaders[#xiv.loaders + 1] = fn
+end
+
+events:SetScript("OnEvent", function(_, event, ...)
+    local list = xiv.handlers[event]
+    if not list then
+        return
+    end
+    for _, fn in ipairs(list) do
+        securecallfunction(fn, event, ...)
+    end
+end)
+
+xiv.on("ADDON_LOADED", function(_, name)
+    if name ~= addonName then
+        return
+    end
+    xiv.db()
+    for _, fn in ipairs(xiv.loaders) do
+        securecallfunction(fn)
+    end
+end)
+
+xiv.on("PLAYER_ENTERING_WORLD", function()
+    xiv.quietUntil = GetTime() + xiv.QUIET_AFTER_LOGIN
+end)
+
+xiv.on("PLAYER_LOGIN", function()
+    xiv.watchDaylight()
+end)
