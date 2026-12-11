@@ -20,15 +20,28 @@ local function newObject(kind, name)
     setmetatable(o, mt)
     function o:SetAttribute(k, v) self.attrs[k] = v end
     function o:GetAttribute(k) return self.attrs[k] end
+    function o:SetFrameRef(k, f) self.attrs["frameref-" .. k] = f end
+    function o:GetFrameRef(k) return self.attrs["frameref-" .. k] end
     function o:SetScript(k, fn) self.scripts[k] = fn end
     function o:GetScript(k) return self.scripts[k] end
     function o:HookScript(k, fn) rawset(self, "hook_" .. k, fn) end
-    function o:CreateTexture() return newObject("Texture") end
+    function o:CreateTexture()
+        local texture = newObject("Texture")
+        texture.parent = self
+        return texture
+    end
     function o:CreateMaskTexture() return newObject("MaskTexture") end
     function o:AddMaskTexture(m) self.mask = m end
     function o:RemoveMaskTexture(m) if self.mask == m then self.mask = nil end end
-    function o:CreateFontString() return newObject("FontString") end
+    function o:CreateFontString(_, _, template)
+        local label = newObject("FontString")
+        label.font = template
+        return label
+    end
+    function o:SetFont(path, size) self.font = path self.size = size return true end
+    function o:SetFontObject(font) self.font = font end
     function o:Show() self.shown = true end
+    function o:SetAlpha(a) self.alpha = a end
     function o:Hide()
         local was = self.shown
         self.shown = false
@@ -46,14 +59,28 @@ local function newObject(kind, name)
     function o:GetParent() return self.parent end
     function o:IsShown() return self.shown end
     function o:IsVisible() return self.shown end
-    function o:SetText(t) self.text = t end
+    function o:SetText(t)
+        if self.kind == "FontString" and not self.font then
+            error("FontString:SetText(): Font not set", 2)
+        end
+        self.text = t
+    end
     function o:GetText() return self.text end
     function o:GetName() return self.name end
     function o:GetStringWidth() return #(tostring(self.text or "")) * 9 end
     function o:GetStringHeight() return 20 end
     function o:GetWidth() return 1920 end
     function o:GetHeight() return 1080 end
-    function o:GetFrameLevel() return 1 end
+    function o:SetFrameLevel(level) self.level = level end
+    function o:SetAllPoints(rel) self.allPoints = rel end
+    function o:ClearAllPoints() self.allPoints = nil end
+    function o:GetFrameLevel() return self.level or 1 end
+    function o:SetSize(w, h) self.width, self.height = w, h end
+    function o:GetEffectiveScale() return 1 end
+    function o:GetRect()
+        local r = rawget(self, "rect")
+        if r then return r[1], r[2], r[3], r[4] end
+    end
     function o:RegisterEvent(e) local list = rawget(self, "events") or {} rawset(self, "events", list) list[e] = true end
     return o
 end
@@ -61,11 +88,13 @@ CreateFrame = function(kind, name, parent, template)
     local o = newObject(kind, name)
     o.template = template
     o.parent = parent
+    o.level = parent and parent:GetFrameLevel() + 1 or 1
     if name then _G[name] = o end
     frames[#frames + 1] = o
     return o
 end
 UIParent = newObject("Frame", "UIParent")
+CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = newObject("GameTooltip", "GameTooltip")
 GetTime = function() return now end
 UnitClass = function() return "Mage", "MAGE" end
@@ -131,6 +160,7 @@ local baseGetCVar = C_CVar.GetCVar
 C_CVar.GetCVar = function(name) if cvarValues[name] ~= nil then return cvarValues[name] end return baseGetCVar(name) end
 C_CVar.SetCVar = function(name, value) cvarWrites[#cvarWrites + 1] = { name = name, value = value } cvarValues[name] = value end
 C_CVar.SetTempCVar = function(name, value) cvarWrites[#cvarWrites + 1] = { name = name, value = value, temp = true } end
+C_CVar.RemoveTempCVar = function() end
 InputUtil = { GetCurrentInterfaceStyle = function() return 1 end, IsGamepadUIEnabled = function() return true end }
 Enum = Enum or {}
 Enum.InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }
@@ -233,14 +263,17 @@ ns.soundPath = function(sound) return "sound/" .. sound.key end
 local previews = {}
 local cursors = 0
 local bumps = 0
+local switches = 0
 ns.Sounds = {
-    EVENTS = { { key = "target", label = "Target selected", sound = "aggro", pool = "short", files = { 1 } } },
+    EVENTS = { { key = "target", label = "Target selected", sound = "aggro", pool = "short", files = { 1 } },
+        { key = "open", label = "Window opens", sound = "openWindow", pool = "short" } },
     WINDOWS = {},
     byKey = {},
     fire = function() end,
     ui = function(key) played[#played + 1] = key end,
     cursor = function() cursors = cursors + 1 end,
     accept = function() end,
+    switch = function() switches = switches + 1 end,
     back = function() end,
     blocked = function() bumps = bumps + 1 end,
     windowVariable = function(group) return "soundWindow_" .. group.key end,
@@ -273,7 +306,10 @@ ns.sharedMedia = function() return nil end
 ns.Countdown = { note = function() return nil end, changed = function() end, preview = function() end,
     sample = function() return nil end }
 local damageSample, castSample = nil, nil
-ns.Damage = { note = function() return nil end, changed = function() end, preview = function() end,
+local loginNote, sinceLogin = nil, {}
+ns.Damage = { note = function() return nil end, loginNote = function() return loginNote end,
+    changedSinceLogin = function(key) return sinceLogin[key] == true end, changed = function() end,
+    preview = function() end,
     sample = function(stage)
         damageSample = damageSample or CreateFrame("Frame", nil, stage)
         return damageSample, 2
@@ -301,6 +337,8 @@ ns.DutyNav = { leave = function() leftHudSelect = leftHudSelect + 1 end, watchMe
 ns.QuestProgress = { changed = function() end, layout = function() end, preview = function() end,
     sample = function() return nil end }
 ns.WindowCursor = { paint = function() end, sample = function() return nil end }
+ns.ControlGuide = { changed = function() end, layout = function() end, preview = function() end,
+    sample = function() return nil end }
 ns.CastBar = { note = function() return nil end, changed = function() end, preview = function() end,
     FILL_COLOR = { 0.71, 0.2, 0.45 }, CLASS = "class",
     sample = function(stage)
@@ -334,7 +372,7 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         targetSample = targetSample or CreateFrame("Frame", nil, stage)
         return targetSample, 1
     end }
-for _, file in ipairs({ "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end
 local crossbarSampled, crossbarSample = nil, nil
@@ -397,6 +435,10 @@ check("with Start up, the radial opens as usual", not radialShows() and not menu
 padHeld[10] = true
 check("when Start opens the radial anyway, the guard hides it and opens the main menu", radialShows() and menu.isOpen())
 check("and Start closes the menu the same way", radialShows() and not menu.isOpen())
+check("the guard holds the cross hotbar's header", guard.frame:GetFrameRef("xiv-crossbar") == ns.Crossbar.header)
+ns.Crossbar.header:SetAttribute("xiv-layer-on", 1)
+check("with L1 + R1 held, Start's radial stays and the menu stays shut", not radialShows() and not menu.isOpen())
+ns.Crossbar.header:SetAttribute("xiv-layer-on", nil)
 now = now + 0.2
 menu.driver.scripts.OnUpdate(menu.driver, 0.2)
 fire("PLAYER_REGEN_DISABLED")
@@ -412,6 +454,7 @@ end
 local function tap(action) key(action, true) key(action, false) end
 local function mbind() return overrides["XIVForeverMenu"] or {} end
 local function selected() local rows = menu.rows() return rows[menu.state.selected].entry end
+local function onTab(key) return schema.TABS[menu.state.tab].key == key end
 local function tick(seconds) now = now + seconds menu.driver.scripts.OnUpdate(menu.driver, seconds) end
 local function footer(label)
     for _, slot in ipairs(view.footerLeft) do
@@ -445,8 +488,11 @@ local doer = _G.XIVForeverMenuDo
 check("A on Character clicks the game's own Character button through a secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and mbind()["ENTER"] == "XIVForeverMenuDo" and doer.attrs.type == "click" and doer.attrs.clickbutton == micro.CharacterMicroButton)
 check("the menu's own code never clicks it", micro.CharacterMicroButton.clicks == 0)
 bumps = 0
+cursors = 0
 tap("left")
-check("left from the first category stays and plays the blocked sound", menu.state.category == 1 and bumps == 1)
+check("left from the first category wraps around to System", menu.state.category == 7 and bumps == 0 and cursors == 1)
+tap("right")
+check("and right from the last wraps back to Character, on the same entry", menu.state.category == 1 and homeLabel() == "Character")
 cursors = 0
 tap("up") tap("up")
 check("up twice selects Talents", homeLabel() == "Talents")
@@ -473,14 +519,18 @@ SitStandOrDescendStart()
 check("sitting some other way leaves the menu open on another entry", sits == 2 and menu.isOpen() and homeLabel() == "Spellbook")
 tap("up") tap("up")
 check("Stance has nothing to open, so the menu runs it itself", homeLabel() == "Stance" and mbind()["PAD1"] == "XIVForeverMenuKey_activate")
+tap("up")
+check("up from the first entry wraps around to the last", homeLabel() == "Toggle PvP")
+tap("down")
+check("and down from the last wraps back to the first", homeLabel() == "Stance")
 tap("activate")
 check("it sheathes and closes the menu", sheathes == 1 and not menu.isOpen())
 tick(0.2)
 _G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
 for _ = 1, 6 do tap("down") end
 check("Bags clicks the game's backpack button", homeLabel() == "Bags" and doer.attrs.clickbutton == MainMenuBarBackpackButton)
-tap("left")
-check("left at the first category stays there", menu.state.category == 1)
+tap("left") tap("right")
+check("wrapping out of Character and back keeps Bags", menu.state.category == 1 and homeLabel() == "Bags")
 tap("right")
 check("Duty starts on the Quest Log", homeLabel() == "Quest Log" and homeItems() == "Quest Log,Group Finder,Adventure Guide,Calendar")
 tap("right") tap("right")
@@ -506,12 +556,95 @@ leader = false
 tick(0.2)
 _G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
 tap("right") tap("right")
-check("System starts on Hotbar Settings", menu.state.category == 7 and homeLabel() == "Hotbar Settings" and view.homeHelp.text:find("cross hotbar") ~= nil)
-check("XIV Forever's settings sit in System, as FFXIV's Character Configuration does", homeItems():find("Hotbar Settings,Control Settings,UI Settings,Nameplate Settings,HUD Layout,Sound Settings,Addon Settings,Edit Mode") ~= nil)
+check("System starts on XIV Forever Settings", menu.state.category == 7 and homeLabel() == "XIV Forever Settings"
+    and view.homeHelp.text:find("hotbars") ~= nil)
+check("XIV Forever has two entries in System: its settings, then HUD Layout", homeItems():find("XIV Forever Settings,HUD Layout,Edit Mode") ~= nil)
+local function homeRow(label)
+    for _, item in ipairs(view.homeItems) do
+        if item.shown and item.label.text == label then return item end
+    end
+    return nil
+end
+check("XIV Forever's own entries carry the Aetheryte mark, the game's don't", homeRow("XIV Forever Settings").mark.shown
+    and homeRow("HUD Layout").mark.shown and homeRow("XIV Forever Settings").markGlow.shown and not homeRow("Edit Mode").mark.shown)
+local mark = homeRow("XIV Forever Settings").mark
+local resting = mark.points.CENTER[4]
+tick(1)
+check("the mark bobs beside its label", mark.points.CENTER[2] == "RIGHT" and mark.points.CENTER[3] == view.MARK.gap
+    and mark.points.CENTER[4] ~= resting and math.abs(mark.points.CENTER[4]) <= view.MARK.bob)
 check("the footer says A opens it", footer("Open") ~= nil)
+local function section()
+    return menu.groupOf(schema.TABS[menu.state.tab].key).label
+end
 tap("activate")
-check("A opens the page", menu.state.mode == "list" and view.page.shown and not view.home.shown)
-check("the first setting is selected", selected().key == "crossbar")
+check("A opens the settings window on its first section, with the column in focus", menu.state.mode == "window"
+    and menu.state.area == "column" and view.page.shown and not view.home.shown and section() == "Control Settings")
+check("the window shows its title and a tile for each of the eight sections, the current one glowing",
+    view.windowTitle.text == "XIV Forever Settings" and view.tiles[8].shown and view.tiles[1].tile.glow.shown
+    and not view.tiles[2].tile.glow.shown)
+check("the section's name floats over its tile", view.columnLabel.shown and view.columnLabel.text == "Control Settings")
+check("the hand points at the tile, with no row lit", view.cursor.shown and not view.highlight.shown)
+check("the help line describes the tab", view.help.text == schema.TABS[menu.state.tab].help)
+check("the hint bar offers Section, Open and Back, with Apply grey until something changes", footer("Section") ~= nil
+    and footer("Open") ~= nil and footer("Back") ~= nil and footer("Apply").label.alpha == 0.35)
+check("help in paragraphs keeps the first on the help line and sends the rest to the side panel",
+    view.renderHelp("Short.\n\nA note.\n\nAnother.") == "A note.\n\nAnother." and view.help.text == "Short.")
+check("one paragraph that fits stays on the help line alone", view.renderHelp("Short.") == nil and view.help.text == "Short.")
+local tooLong = string.rep("Far too long for the help line. ", 60)
+check("help too long for the help line moves to the side panel whole",
+    view.renderHelp(tooLong .. "\n\nA note.") == tooLong .. "\n\nA note." and view.help.text == "")
+local detailHeight = view.detailText.GetStringHeight
+local stageFrame = CreateFrame("Frame")
+local function staged() return stageFrame, 1 end
+local function detailWith(height, sample)
+    view.detailText.GetStringHeight = function(self) return height(self.size) end
+    view.renderDetail({ title = "Fit", text = "Fit", values = {}, sample = sample })
+    view.detailText.GetStringHeight = detailHeight
+    return view.detailSize
+end
+check("side panel text that fits keeps its size", detailWith(function() return 20 end) == view.DETAIL_SIZE)
+check("side panel text too tall steps down until it fits",
+    detailWith(function(size) return size > 19 and 2000 or 20 end) == 19)
+check("and stops at the smallest size", detailWith(function() return 2000 end) == view.DETAIL_MIN)
+local reachesPreview = function(size) return size > 19 and view.detailEndStaged or 20 end
+check("text that would reach the Preview steps down while one shows, and keeps its size without one",
+    detailWith(reachesPreview, staged) == 19 and detailWith(reachesPreview) == view.DETAIL_SIZE)
+local function choicesWith(bodyHeight)
+    local lines = view.detailValues
+    local bodyHeights = {}
+    for index, line in ipairs(lines) do
+        bodyHeights[index] = line.body.GetStringHeight
+        line.body.GetStringHeight = function() return bodyHeight end
+    end
+    view.renderDetail({ title = "Fit", values = {
+        { label = "One", text = "First." },
+        { label = "Two", text = "Second.", current = true },
+        { label = "Three", text = "Third." },
+    } })
+    for index, line in ipairs(lines) do
+        line.body.GetStringHeight = bodyHeights[index]
+    end
+    return view.detailSize, lines[1].body:IsShown(), lines[2].body:IsShown(), lines[3].body:IsShown()
+end
+local size, first, second, third = choicesWith(100)
+check("choices that fit each keep their description", size == view.DETAIL_SIZE and first and second and third)
+size, first, second, third = choicesWith(300)
+check("choices too tall even at the smallest size describe only the chosen one, at full size",
+    size == view.DETAIL_SIZE and not first and second and not third)
+cursors = 0
+tap("down") tap("down") tap("down")
+check("down moves through the sections, showing each one's page at once", section() == "Hotbar Settings"
+    and onTab("display") and menu.state.area == "column" and view.columnLabel.text == "Hotbar Settings" and cursors == 3)
+for _ = 1, 4 do tap("down") end
+bumps = 0
+tap("down")
+check("the column ends at HUD Layout and goes no further", section() == "HUD Layout" and bumps == 1)
+for _ = 1, 4 do tap("up") end
+tap("activate")
+check("A moves into Hotbar Settings on Display, the original's first tab", menu.state.area == "page" and onTab("display")
+    and selected().key == "xhbCooldownText" and view.highlight.shown and not view.columnLabel.shown)
+tap("nextTab")
+check("R1 goes to Cross, on its first setting", onTab("crossbar") and selected().key == "crossbar")
 check("and the side panel previews the cross hotbar with a side held", view.stage.shown and crossbarSample.shown
     and crossbarSampled == "held")
 check("the hand cursor is shown", view.cursor.shown)
@@ -530,12 +663,17 @@ tick(0)
 check("it rests 9% of its width back from the row and touches it at the poke's peak",
     math.abs(touching - cursorX() - view.POKE.reach * view.CURSOR_W) < 1e-6)
 check("the footer names what A does", footer("Turn off") ~= nil)
+check("a toggle has no left and right hint, since only A flips it", footer("Change") == nil)
+bumps = 0
+tap("right")
+check("right leaves a toggle as it is", ns.setting("crossbar") == true and bumps == 1)
 cursors = 0
 tap("nextSection") tap("nextSection") tap("nextSection")
 check("R2 reaches Controls, past the section headers", selected().key == "xhbActivation")
 check("which has no preview", not view.stage.shown)
 check("jumping a section ticks the cursor sound", cursors == 3)
-check("the footer says A picks the next value", footer("Next") ~= nil and footer("Reset").label.alpha ~= 0.35)
+check("the footer says A picks the next value, with Reset grey at the default", footer("Next") ~= nil
+    and footer("Reset").label.alpha == 0.35)
 cursors = 0
 tap("right")
 check("right changes Trigger mode to Toggle", XIVForeverDB.xhbActivation == "toggle")
@@ -545,14 +683,14 @@ local row = nil
 for _, r in ipairs(view.rows) do if r.label.shown and r.label.text == "Controls" then row = r end end
 check("the row says what it was", row and row.was.shown and row.was.text == "was Hold")
 check("and shows the changed dot", row.dot.shown)
-check("the detail panel explains it", view.detailTitle.text == "Controls" and view.detailNote.text:find("Changed this visit from Hold") ~= nil)
+check("the detail panel explains it", view.detailTitle.text == "Controls" and view.detailNote.text:find("Changed from Hold; Apply keeps it") ~= nil)
+check("with its name at the top and no trail of where it lives", view.detailPath == nil and view.detailTitle.points.TOPLEFT[4] == -view.DETAIL_TITLE_Y)
+check("with a change made, Apply lights up", footer("Apply").label.alpha ~= 0.35)
 tap("left") tap("left")
 check("left twice wraps to Mixed", XIVForeverDB.xhbActivation == "mixed")
-tap("undo")
-check("undo puts back the value from when the menu opened", ns.setting("xhbActivation") == "hold")
-tap("right")
 tap("reset")
 check("reset puts back the default", ns.setting("xhbActivation") == "hold")
+check("which is where it started, so Apply is grey again", footer("Apply").label.alpha == 0.35)
 bumps = 0
 tap("reset")
 check("reset with nothing to reset plays the blocked sound", bumps == 1)
@@ -588,13 +726,29 @@ tap("prevSection")
 check("and again, to Display Type", selected().key == "xhbDisplayType")
 tap("prevSection")
 check("and back to Controls", selected().key == "xhbActivation")
+local function shownRow(label)
+    for _, r in ipairs(view.rows) do if r.label.shown and r.label.text == label then return r end end
+    return nil
+end
+for _, item in ipairs(schema.byKey.xhbActivation.values) do item.kept = item.label item.label = "A value far too long for any field" end
+menu.render()
+local fitted = shownRow("Controls").control.value
+check("a value too long for its field steps its text down, to the smallest size at most", fitted.size == view.VALUE_MIN)
+for _, item in ipairs(schema.byKey.xhbActivation.values) do item.label = item.kept item.kept = nil end
+menu.render()
+check("and a value that fits keeps the usual size", fitted.size == view.VALUE_SIZE)
 
 tap("nextTab")
-check("R1 goes to the XHB Custom tab", menu.state.tab == 2 and selected().key == "xhbLR")
+check("R1 goes to the Custom tab, with FFXIV's switch sound", onTab("custom") and selected().key == "xhbLR"
+    and switches > 0)
 tap("down")
 check("the L2 then R2 bar is a route", selected().key == "xhbLRBar")
 tap("activate")
 check("a choice with many values opens the picker", menu.state.picker ~= nil and view.picker.shown and not view.cursor.shown)
+local widestPick = 0
+for _, item in ipairs(menu.state.picker.items) do widestPick = math.max(widestPick, #item.label * 9) end
+check("the list is at least as wide as its field and holds its longest value", view.picker.width >= view.controlWidth
+    and view.picker.width >= widestPick + view.PICK_TEXT_ROOM)
 cursors = 0
 tap("up") tap("up")
 check("moving through the picker ticks the cursor sound", cursors == 2)
@@ -624,18 +778,22 @@ tap("down")
 check("a new row starts on its first part again", menu.state.slot == 1)
 
 tap("nextTab")
-check("R1 goes to the Hotbar Display tab", menu.state.tab == 3 and selected().key == "xhbCooldownText")
+check("R1 wraps within Hotbar Settings, back to Display", onTab("display") and selected().key == "xhbCooldownText")
+check("Display holds the lock and Masque", schema.byKey.xhbLock.tab == "display" and schema.byKey.xhbMasque.tab == "display")
 tap("nextTab")
-check("R1 wraps within Hotbar Settings, back to Cross Hotbar", menu.state.tab == 1 and selected().key == "xhbActivation")
+check("and on to Cross, back on its row", onTab("crossbar") and selected().key == "xhbActivation")
 check("the footer's B goes back", footer("Back") ~= nil)
 tap("back")
-check("B goes back to the main menu on Hotbar Settings", menu.isOpen() and menu.state.mode == "home" and menu.state.category == 7 and homeLabel() == "Hotbar Settings" and view.home.shown and not view.page.shown)
-tap("down")
+check("B goes back to the column on Hotbar Settings", menu.state.mode == "window" and menu.state.area == "column"
+    and section() == "Hotbar Settings" and view.columnLabel.shown and not view.highlight.shown)
+for _ = 1, 3 do tap("up") end
+check("Control Settings comes first", section() == "Control Settings")
 tap("activate")
-check("Control Settings opens on its preset", menu.state.tab == 4 and selected().key == "gamePreset")
+check("Control Settings opens on its preset", onTab("controls") and selected().key == "gamePreset")
 local shownTabs = 0
 for _, button in ipairs(view.tabs) do if button.shown then shownTabs = shownTabs + 1 end end
-check("the tab row shows only Control Settings' tabs, as FFXIV's categories do", view.subtitle.text == "Control Settings" and shownTabs == 3)
+check("the tab row shows only Control Settings' tabs, as the original's sections do", shownTabs == 2
+    and view.listTop == view.LIST_TOP_TABS)
 local savedWrites = 0
 for _, write in ipairs(cvarWrites) do
     if not write.temp then
@@ -645,7 +803,22 @@ end
 check("by default the XIV Forever preset changes the game's settings for this session only", ns.setting("gamePreset") == "legacy"
     and XIVForeverDB.gamePreset == nil and savedWrites == 0)
 tap("nextSection") tap("nextSection")
-check("R2 twice reaches Button Configuration", selected().key == "xhbKeyLeft" and footer("Set button") ~= nil and footer("Reset") ~= nil)
+check("R2 twice reaches the camera, which General holds as in the original", selected().key == "gameYawSpeed")
+tap("nextTab")
+check("R1 goes to Target", onTab("targeting") and selected().key == "gameFullAuto")
+check("Target holds every auto-attack row and enemy cycling", schema.byKey.xhbAutoAttack.tab == "targeting"
+    and schema.byKey.xhbAttackHold.tab == "targeting" and schema.byKey.xhbTargetCycle.tab == "targeting"
+    and schema.byKey.xhbAutoAttack.needs ~= nil)
+tap("nextTab")
+check("R1 wraps within Control Settings", onTab("controls"))
+tap("back")
+for _ = 1, 5 do tap("down") end
+check("Gamepad Settings follows Sound Settings, as in the original's System Configuration", section() == "Gamepad Settings")
+check("with one tab it has no tab row, and its list starts higher", not view.tabs[1].shown and not view.tabs[2].shown
+    and view.listTop == view.LIST_TOP_PLAIN)
+tap("activate")
+check("Gamepad Settings opens on Button Configuration", onTab("gamepad") and selected().key == "xhbKeyLeft" and footer("Set button") ~= nil and footer("Reset") ~= nil)
+check("HUD Select sits with the other buttons", schema.byKey.dutyKeyNav.tab == "gamepad" and schema.byKey.dutyKeyNav.section == "Button Configuration")
 local function rowFor(label)
     for _, r in ipairs(view.rows) do if r.label.shown and r.label.text == label then return r end end
     return nil
@@ -725,46 +898,68 @@ catcher.scripts.OnGamePadButtonDown(catcher, "PADBACK")
 check("Back alone opens the menu with any trigger held", XIVForeverDB.menuKey == "PADBACK" and owner()["PADBACK"] == "XIVForeverMenuOpen" and owner()["CTRL-SHIFT-PADBACK"] == "XIVForeverMenuOpen")
 
 tap("nextTab")
-check("R1 goes to Camera", menu.state.tab == 5 and selected().key == "gameYawSpeed")
-tap("nextTab")
-check("R1 goes to Targeting", menu.state.tab == 6 and selected().key == "gameFullAuto")
-tap("nextTab")
-check("R1 wraps within Control Settings", menu.state.tab == 4)
+check("a page with one tab stays on it", onTab("gamepad"))
 tap("back")
-check("back on Control Settings", homeLabel() == "Control Settings")
-tap("down")
+check("back on Gamepad Settings", section() == "Gamepad Settings" and menu.state.area == "column")
+for _ = 1, 4 do tap("up") end
 tap("activate")
-check("UI Settings opens on Appearance", menu.state.tab == 7 and selected().key == "textFont")
+check("UI Settings opens on General, with Appearance first", onTab("appearance") and selected().key == "textFont")
 check("Appearance previews the target bar in the side panel", view.stage.shown and targetSampled == view.stage
-    and targetSample.shown and view.stage.caption.text == "PREVIEW")
+    and targetSample.shown and view.stage.caption.text == "Preview")
 local function shownTabCount()
     local count = 0
     for _, button in ipairs(view.tabs) do if button.shown then count = count + 1 end end
     return count
 end
-check("its tab row shows UI Settings' nine pages", view.subtitle.text == "UI Settings" and shownTabCount() == 9)
+check("its tab row shows UI Settings' eight tabs", shownTabCount() == 8)
+local function tabsHoldLabels()
+    local padding = view.TAB_EDGE_LEFT + view.TAB_EDGE_RIGHT + 2 * view.TAB_PAD
+    for _, button in ipairs(view.tabs) do
+        if button.shown and button.width < button.label:GetStringWidth() + padding - 0.01 then
+            return false
+        end
+    end
+    return true
+end
+check("every tab holds its label with room on both sides", tabsHoldLabels())
+view.renderTabs({ { label = "General", index = 1 }, { label = "A label far too long for the usual tab", index = 2 } }, 1)
+check("a long label widens its own tab and leaves the other at the usual width", view.tabs[1].width == view.TAB_W
+    and view.tabs[2].width > view.TAB_W and tabsHoldLabels())
+local crowded = {}
+for index = 1, 8 do crowded[index] = { label = "Ten chars!", index = index } end
+view.renderTabs(crowded, 1)
+local tabsLeft = view.listLeft + view.TABS_INSET
+local lastTab = view.tabs[8]
+check("eight tabs narrow to fit the row and still hold their labels", view.tabs[1].width < view.TAB_W and tabsHoldLabels()
+    and lastTab.points.TOPLEFT[3] + lastTab.width <= view.PANEL_RIGHT - view.TAB_END + 0.01)
+for index = 1, 8 do crowded[index] = { label = "A label far too long for any row of eight", index = index } end
+view.renderTabs(crowded, 1)
+check("labels too long for the row shrink their text, down to the smallest size", view.tabs[1].size == view.TAB_MIN_SIZE)
+menu.render()
+check("and the section's own tabs go back to the usual size", view.tabs[1].size == view.TAB_SIZE and shownTabCount() == 8
+    and tabsHoldLabels())
 tap("nextTab")
-check("R1 goes to the HP & EXP page, which previews the HP and MP bar", menu.state.tab == 8
+check("R1 goes to the HP & EXP page, which previews the HP and MP bar", onTab("params")
     and selected().key == "paramBar" and view.stage.shown and paramSample.shown and not targetSample.shown)
 tap("nextSection")
 check("and its EXP bar section the EXP bar", selected().key == "expBar" and expSample.shown and not paramSample.shown)
 tap("nextTab")
-check("R1 goes to the Target page", menu.state.tab == 9 and selected().key == "targetBar")
+check("R1 goes to the Target page", onTab("target") and selected().key == "targetBar")
 check("the Target page previews the target and focus bars", view.stage.shown and targetSample.shown)
 tap("nextTab") tap("nextTab")
-check("the Status page shows a live preview in the side panel", menu.state.tab == 11 and selected().key == "statusInfo"
+check("the Status page shows a live preview in the side panel", onTab("status") and selected().key == "statusInfo"
     and view.stage.shown and view.stage.caption.shown and sampled == view.stage and stageSample.shown
-    and view.stage.caption.text == "PREVIEW  2X" and not targetSample.shown)
+    and view.stage.caption.text == "Preview  2X" and not targetSample.shown)
 tap("prevTab")
-check("the Party List page swaps in its own preview", menu.state.tab == 10 and view.stage.shown and partySample.shown
-    and not stageSample.shown and view.stage.caption.text == "PREVIEW")
+check("the Party List page swaps in its own preview", onTab("party") and view.stage.shown and partySample.shown
+    and not stageSample.shown and view.stage.caption.text == "Preview")
 tap("nextTab") tap("nextTab")
-check("the Combat page previews the damage numbers", menu.state.tab == 12 and selected().key == "damageNumbers"
+check("the Combat page previews the damage numbers", onTab("combat") and selected().key == "damageNumbers"
     and view.stage.shown and damageSample.shown and not partySample.shown)
 tap("nextSection")
 check("and its Cast bar section the cast bar", selected().key == "castBar" and castSample.shown and not damageSample.shown)
 tap("nextTab")
-check("the Banners tab, with no preview", menu.state.tab == 13 and selected().key == "banners" and not view.stage.shown
+check("the Banners tab, with no preview", onTab("banners") and selected().key == "banners" and not view.stage.shown
     and not castSample.shown)
 tap("nextSection")
 check("the banner moments section previews its own banner", selected().key == "bannerQuestAccept"
@@ -784,14 +979,22 @@ check("which moves in half seconds", XIVForeverDB.bannerHold == 3.5)
 tap("nextSection")
 check("the zone title section", selected().key == "bannerZoneHold")
 tap("back")
-check("back on UI Settings", homeLabel() == "UI Settings")
+check("back on UI Settings", section() == "UI Settings")
 tap("down")
-check("Nameplate Settings follows", homeLabel() == "Nameplate Settings")
-tap("down")
+check("Nameplate Settings follows", section() == "Nameplate Settings")
+for _ = 1, 5 do tap("down") end
+check("HUD Layout comes last, as its own entry does in the original", section() == "HUD Layout")
 tap("activate")
-check("HUD Layout opens on Move for the cross hotbar", menu.state.tab == 20 and selected().label == "Move"
-    and selected().kind == "action" and shownTabCount() == 1)
-tap("activate")
+check("HUD Layout opens on Move for the cross hotbar", onTab("hudHotbars") and selected().label == "Move"
+    and selected().kind == "action" and shownTabCount() == 5)
+ns.Layout.frames.xhb.rect = { 700, 960, 520, 100 }
+local secret = {}
+issecretvalue = function(value) return value == secret end
+local fill = newObject("Texture")
+fill.rect = { 700, 960, secret, 100 }
+rawset(ns.Layout.frames.xhb, "GetRegions", function() return fill end)
+local placed = pcall(tap, "activate")
+check("a part of the bar whose size the game keeps secret, such as an HP fill, is left out of the dodge", placed)
 check("Move hides the menu and outlines the bar, showing every bar", menu.state.mode == "place"
     and ns.MenuView.mover.shown and ns.CrossbarView.preview == true and not ns.MenuView.canvas.shown)
 check("and keeps the samples showing while you move it", tickers[#tickers] ~= nil and not tickers[#tickers].cancelled)
@@ -800,30 +1003,48 @@ ns.Binds.commit()
 check("a binding change underneath while moving puts the menu's keys back on top",
     mbind()["PADDUP"] == "XIVForeverMenuKey_up" and mbind()["PAD2"] == "XIVForeverMenuKey_back"
     and mbind()["PADFORWARD"] == "XIVForeverMenuKey_close")
+check("with the bar at the top, the strip starts at the bottom", view.stripBottom and view.strip.points.BOTTOM ~= nil)
+ns.Layout.frames.xhb.rect = { 700, 40, 520, 100 }
 tap("right") tap("right") tap("up")
 check("the D-pad moves it both ways by each row's step", XIVForeverDB.xhbX == 10 and XIVForeverDB.xhbY == 95)
+check("once the bar is under the strip, the strip moves back to the top", not view.stripBottom and view.strip.points.TOP ~= nil)
+ns.Layout.frames.xhb.rect = nil
+rawset(ns.Layout.frames.xhb, "GetRegions", nil)
+issecretvalue = nil
 tap("back")
-check("B puts it back and returns to the list", menu.state.mode == "list" and tickers[#tickers].cancelled and ns.setting("xhbX") == 0
+check("B puts it back and returns to the list", menu.state.mode == "window" and tickers[#tickers].cancelled and ns.setting("xhbX") == 0
     and ns.setting("xhbY") == 90 and not ns.MenuView.mover.shown and ns.CrossbarView.preview == false)
 tap("activate")
 tap("left") tap("down")
 tap("activate")
-check("A keeps where it is", menu.state.mode == "list" and XIVForeverDB.xhbX == -5 and XIVForeverDB.xhbY == 85)
+check("A keeps where it is", menu.state.mode == "window" and XIVForeverDB.xhbX == -5 and XIVForeverDB.xhbY == 85)
 tap("activate")
 tap("reset")
 check("X moves it to where it starts", ns.setting("xhbX") == 0 and ns.setting("xhbY") == 90 and ns.setting("xhbAt") == "BOTTOM")
 _G.XIVForeverMenu:Hide()
 check("a fight hiding the menu ends Move too", not menu.isOpen() and not ns.MenuView.mover.shown
     and tickers[#tickers].cancelled and ns.CrossbarView.preview == false)
+check("and leaves the unapplied changes waiting", menu.state.session and XIVForeverDB.xhbTapTicks == 5)
 menu.open()
-tap("activate")
+check("so the menu opens straight back into the window", menu.state.mode == "window" and menu.state.area == "page"
+    and onTab("hudHotbars") and selected().id == "xhbMove" and view.page.shown and not view.home.shown)
 tap("activate")
 tap("close")
-check("closing the menu from Move ends it", menu.state.mode == "closed" and not ns.MenuView.mover.shown)
-menu.open()
+check("Start from Move ends it and asks about the changes first", menu.state.mode == "window" and menu.state.ask ~= nil
+    and not ns.MenuView.mover.shown and view.ask.blocker.shown and view.canvas.shown)
+check("Yes is chosen to begin with", menu.state.ask.focus == 1)
 tap("activate")
-check("the menu comes back on HUD Layout, on the cross hotbar's Move", menu.state.mode == "list" and menu.state.tab == 20
-    and selected().id == "xhbMove")
+check("Yes keeps the changes and closes the menu", menu.state.mode == "closed" and not menu.state.session
+    and XIVForeverDB.xhbTapTicks == 5 and menu.state.ask == nil)
+tick(0.2)
+menu.open()
+check("with nothing waiting, the menu opens on the main menu again", menu.state.mode == "home"
+    and homeLabel() == "XIV Forever Settings")
+tap("down")
+tap("activate")
+check("the HUD Layout entry opens HUD Layout where it was, on the cross hotbar's Move", menu.state.mode == "window"
+    and section() == "HUD Layout" and onTab("hudHotbars") and selected().id == "xhbMove")
+tap("right")
 for _ = 1, 10 do
     if selected().key == "xhbX" then break end
     tap("down")
@@ -837,16 +1058,22 @@ tap("right")
 check("and changing it moves the bar", XIVForeverDB.xhbX == 5)
 key("try", true) key("try", false)
 check("back in the menu the preview ends", ns.CrossbarView.preview == false and not ns.CrossbarView.groups.topL.shown)
-check("every element's position, size and transparency sits in HUD Layout", schema.byKey.targetX.tab == "layout"
-    and schema.byKey.focusAlpha.tab == "layout" and schema.byKey.partyScale.tab == "layout"
-    and schema.byKey.statusX.tab == "layout" and schema.byKey.statusAt.tab == "layout" and schema.byKey.castBarY.tab == "layout"
-    and schema.byKey.obtainedX.tab == "layout" and schema.byKey.countdownSize.tab == "layout")
+local function inHudLayout(key)
+    return menu.groupOf(schema.byKey[key].tab).label == "HUD Layout"
+end
+check("every element's position, size and transparency sits in HUD Layout", inHudLayout("targetX") and inHudLayout("focusAlpha")
+    and inHudLayout("partyScale") and inHudLayout("statusX") and inHudLayout("statusAt") and inHudLayout("castBarY")
+    and inHudLayout("obtainedX") and inHudLayout("countdownSize") and inHudLayout("dutyX") and inHudLayout("restedSize"))
+tap("nextTab") tap("nextTab")
+check("R1 twice reaches Target & Party", onTab("hudTarget"))
 for _ = 1, 80 do
     if selected().key == "targetX" then break end
     tap("down")
 end
 tap("right")
 check("a HUD Layout range applies at once", selected().key == "targetX" and XIVForeverDB.targetX == 40 and targetPreviews > 0)
+tap("nextTab") tap("nextTab")
+check("and twice more Text & Banners", onTab("hudText"))
 for _ = 1, 80 do
     if selected().key == "bannerY" then break end
     tap("down")
@@ -855,15 +1082,15 @@ tap("right")
 check("a banner's height applies and shows a sample", selected().key == "bannerY" and XIVForeverDB.bannerY == 31
     and bannerPreviews[#bannerPreviews] == "questAccept")
 tap("back")
-tap("down")
+for _ = 1, 3 do tap("up") end
 tap("activate")
-check("the Sounds page", menu.state.tab == 21 and selected().key == "sounds")
+check("Sound Settings opens on General", onTab("sounds") and selected().key == "sounds")
 check("a row without a sound offers no Play", footer("Play") == nil)
 bumps = 0
 tap("play")
 check("and R3 there bumps", bumps == 1)
-tap("nextSection")
-check("the moments section", selected().key == "sound_target")
+tap("nextTab")
+check("R1 goes to Moments", onTab("moments") and selected().key == "sound_target" and selected().section == "Targets and combat")
 check("a sound row offers R3 to play it", footer("Play") ~= nil)
 local heard = #previews
 tap("play")
@@ -881,24 +1108,53 @@ check("R3 there plays the highlighted sound again", #previews == heard + 1 and p
     and menu.state.picker ~= nil)
 tap("back")
 tap("nextTab")
-check("a category with one page stays on it", menu.state.tab == 21)
+check("R1 goes to Windows", onTab("windows") and selected().key == "sound_open")
+check("the countdown tick sits with the group's moments", schema.byKey.countdownTick.tab == "moments"
+    and schema.byKey.countdownTick.section == "Group")
 tap("back")
-tap("down")
+for _ = 1, 2 do tap("down") end
 tap("activate")
-check("Addon Settings opens on XIV Forever Menus, with no DaylightUI section", menu.state.tab == 22
-    and selected().key == "menuEntries" and schema.byKey.targetBarOverride == nil)
-check("Masque and XIV Forever Menus have sections there too", schema.byKey.xhbMasque.tab == "addons"
-    and schema.byKey.menuEntries.tab == "addons")
-tap("back")
-for _ = 1, 6 do tap("up") end
-check("back on Hotbar Settings", homeLabel() == "Hotbar Settings")
+check("Other Settings opens on Troubleshooting, with no DaylightUI section", onTab("other")
+    and selected().key == "eventLog" and schema.byKey.targetBarOverride == nil)
+local resetRow = nil
+for _, entry in ipairs(schema.list) do if entry.id == "resetAll" then resetRow = entry end end
+check("XIV Forever Menus and Reset sit there too", schema.byKey.menuEntries.tab == "other" and resetRow.tab == "other")
 tap("activate")
-check("Hotbar Settings remembers Cross Hotbar", menu.state.tab == 1)
+check("A flips a toggle", XIVForeverDB.eventLog == false)
+tap("activate")
+for _ = 1, 10 do
+    if selected().id == "resetAll" then break end
+    tap("down")
+end
+tap("activate")
+check("Reset all asks in the window's own box, with No chosen to begin with", menu.state.ask ~= nil
+    and menu.state.ask.focus == 2 and view.ask.blocker.shown and view.ask.text.text == resetRow.ask)
+tap("left")
+check("left picks Yes", menu.state.ask.focus == 1)
+tap("right")
+tap("activate")
+check("No leaves every setting as it was", menu.state.ask == nil and not view.ask.blocker.shown
+    and XIVForeverDB.xhbTapTicks == 5 and ns.setting("eventLog") == true)
+for _ = 1, 10 do
+    if selected().key == "eventLog" then break end
+    tap("up")
+end
+key("left", true)
+tick(0.4)
+tick(0.1)
+key("left", false)
+check("left on a toggle goes back to the column as B does, and holding it moves no further", menu.state.mode == "window"
+    and menu.state.area == "column" and section() == "Other Settings" and ns.setting("eventLog") == true)
+for _ = 1, 3 do tap("up") end
+check("back on Hotbar Settings", section() == "Hotbar Settings")
+tap("activate")
+check("Hotbar Settings remembers Cross", onTab("crossbar"))
 check("a page comes back to its row", selected().key == "xhbActivation")
 
 tap("right")
 key("try", true)
 check("Back starts Try it: the strip shows, the menu hides", menu.state.mode == "try" and view.strip.shown and not view.canvas.shown)
+check("the strip sits at the top, clear of the cross hotbar at the bottom", not view.stripBottom and view.strip.points.TOP ~= nil)
 check("only Back stays the menu's", mbind()["PADBACK"] == "XIVForeverMenuKey_try" and mbind()["PADDUP"] == nil)
 check("the strip shows the setting and its old value", view.strip.label.text == "Controls" and view.strip.control.value.text == "Toggle" and view.strip.was.text == "was Hold")
 key("try", false)
@@ -915,14 +1171,14 @@ tap("down")
 check("down moves the strip to the next setting", view.strip.label.text == "Display type")
 tap("right")
 check("right changes it from the strip", XIVForeverDB.xhbDisplayType == 2)
-tap("undo")
-check("undo works from the strip", ns.setting("xhbDisplayType") == 1)
+tap("apply")
+check("Y applies from the strip", menu.state.before.xhbDisplayType == 2 and view.strip.was.text == "")
 tap("up")
 tap("back")
 check("B hands the controller back to the game", not menu.state.focus and menu.state.mode == "try" and mbind()["PADDUP"] == nil)
 key("try", true)
 key("try", false)
-check("tapping Back returns to the same row", menu.state.mode == "list" and selected().key == "xhbActivation" and view.canvas.shown and mbind()["PADDUP"] == "XIVForeverMenuKey_up")
+check("tapping Back returns to the same row", menu.state.mode == "window" and selected().key == "xhbActivation" and view.canvas.shown and mbind()["PADDUP"] == "XIVForeverMenuKey_up")
 key("try", true)
 key("try", false)
 key("try", true)
@@ -930,11 +1186,11 @@ tick(0.5)
 tap("down")
 key("try", false)
 key("try", true)
-check("from the focused strip, Back goes straight to the menu on the strip's setting", menu.state.mode == "list" and selected().key == "xhbDisplayType")
+check("from the focused strip, Back goes straight to the menu on the strip's setting", menu.state.mode == "window" and selected().key == "xhbDisplayType")
 key("try", false)
-check("the release stays in the menu", menu.state.mode == "list")
+check("the release stays in the menu", menu.state.mode == "window")
 tap("up")
-tap("undo")
+tap("reset")
 key("try", true)
 tick(0.5)
 check("holding Back in the menu goes straight to the focused strip", menu.state.mode == "try" and menu.state.focus)
@@ -942,7 +1198,7 @@ key("try", false)
 check("and stays there after the release", menu.state.focus)
 key("try", true)
 key("try", false)
-check("Back from there returns to the menu", menu.state.mode == "list")
+check("Back from there returns to the menu", menu.state.mode == "window")
 
 local before = mbind()["PADDUP"]
 overrides["XIVForeverMenu"] = {}
@@ -950,15 +1206,44 @@ ns.Binds.commit()
 check("a binding change underneath puts the menu's keys back on top", mbind()["PADDUP"] == before)
 
 tap("close")
-check("Start closes it and frees the pad at once", not menu.isOpen() and next(mbind()) == nil)
+check("Start with unapplied changes asks first, in the window's own box", menu.isOpen() and menu.state.ask ~= nil
+    and view.ask.blocker.shown and view.ask.text.text == menu.LEAVE_ASK and menu.state.ask.focus == 1)
+check("the hint bar offers Choose, OK and Cancel, and the window's hand gives way to the box's", footer("OK") ~= nil
+    and footer("Cancel") ~= nil and not view.cursor.shown)
+check("the box's hand draws above Yes and No", view.ask.cursor.parent:GetFrameLevel() > view.ask.buttons[1]:GetFrameLevel())
+tap("back")
+check("B cancels it and stays in the window", menu.state.ask == nil and menu.state.mode == "window"
+    and not view.ask.blocker.shown and view.cursor.shown)
+tap("close")
+tap("right")
+check("right picks No", menu.state.ask.focus == 2)
+local kept = {}
+for key, value in pairs(menu.state.before) do kept[key] = value end
+tap("activate")
+local restored = true
+for _, entry in ipairs(schema.list) do
+    if entry.key and schema.get(entry) ~= kept[entry.key] then restored = false end
+end
+check("No puts every setting back to the last Apply, then closes and frees the pad", restored and not menu.isOpen()
+    and next(mbind()) == nil and ns.setting("xhbActivation") == "toggle" and ns.setting("xhbDisplayType") == 2)
 tick(0.2)
 check("the fade ends with the menu hidden", not _G.XIVForeverMenu.shown)
-check("it remembers the tab and row", XIVForeverDB.menu.tab == "crossbar" and XIVForeverDB.menu.rows.crossbar == "xhbActivation")
+check("it remembers the tab and row", XIVForeverDB.menu.groups["Hotbar Settings"] == "crossbar"
+    and XIVForeverDB.menu.rows.crossbar == "xhbActivation")
 SlashCmdList.XIVFOREVER("")
-check("/xiv opens the main menu where it was", menu.isOpen() and menu.state.mode == "home" and homeLabel() == "Hotbar Settings")
+check("/xiv opens the main menu where it was", menu.isOpen() and menu.state.mode == "home" and homeLabel() == "HUD Layout")
 check("opening the menu ends HUD Select so the menu keeps the pad", leftHudSelect > 0)
+tap("up")
 tap("activate")
-check("and the page on its last row", selected().key == "xhbActivation")
+check("XIV Forever Settings reopens the last section other than HUD Layout, on its tab and row",
+    section() == "Hotbar Settings" and onTab("crossbar") and selected().key == "xhbActivation")
+for _ = 1, 4 do tap("down") end
+tap("back")
+tap("activate")
+check("passing through a section counts: leaving from HUD Layout reopens on the section shown before it",
+    section() == "Other Settings")
+for _ = 1, 3 do tap("up") end
+check("back on Hotbar Settings", section() == "Hotbar Settings")
 _G.XIVForeverMenu:Hide()
 check("a fight hiding it closes it cleanly", not menu.isOpen())
 combat = true
@@ -1033,12 +1318,13 @@ tick(0.2)
 menu.open()
 for category in ipairs(ns.MainMenu.CATEGORIES) do
     for index, item in ipairs(menu.homeItems(category)) do
-        if item.settings == menu.groupIndex("crossbar") then
+        if item.settings == true then
             menu.state.category, menu.state.item = category, index
         end
     end
 end
 tap("activate")
+tap("right")
 key("try", true)
 key("try", false)
 check("a tap of Back tries the setting while you play", menu.state.mode == "try" and not menu.state.focus)
@@ -1079,6 +1365,171 @@ check("changing a hotbar setting with a side locked leaves the menu's keys on to
 SetOverrideBindingClick, SecureHandlerExecute = bindClick, execute
 tap("close")
 tick(0.2)
+
+local function openSettings()
+    menu.open()
+    for category in ipairs(ns.MainMenu.CATEGORIES) do
+        for index, item in ipairs(menu.homeItems(category)) do
+            if item.settings == true then
+                menu.state.category, menu.state.item = category, index
+            end
+        end
+    end
+    tap("activate")
+end
+
+local function tabAtDefaults()
+    for _, row in ipairs(menu.rows()) do
+        if row.entry and row.entry.key and schema.get(row.entry) ~= row.entry.default then return false end
+    end
+    return true
+end
+
+openSettings()
+tap("right")
+check("the window comes back on Cross's Controls", onTab("crossbar") and selected().key == "xhbActivation")
+tap("right")
+check("a change lights up Apply", ns.setting("xhbActivation") == "hold" and menu.state.before.xhbActivation == "mixed"
+    and footer("Apply").label.alpha ~= 0.35)
+for _ = 1, 60 do
+    if menu.state.area == "footer" then break end
+    tap("down")
+end
+check("down past the last row moves to the footer, onto Apply while there are changes", menu.state.area == "footer"
+    and menu.state.button == view.BUTTON_APPLY and view.buttons[2].glow.left.shown and not view.highlight.shown)
+check("the hand draws above the footer buttons, so Apply never covers it on its way to Close",
+    view.cursor.parent:GetFrameLevel() > view.buttons[2]:GetFrameLevel() and view.cursor.parent:GetFrameLevel() < view.ask.blocker:GetFrameLevel())
+check("the help line says what the button does", view.help.text == menu.BUTTON_HELP[view.BUTTON_APPLY])
+check("and the hint bar names it", footer("Button") ~= nil and footer("Apply") ~= nil)
+bumps = 0
+tap("down")
+check("the footer is the bottom", bumps == 1 and menu.state.area == "footer")
+tap("right")
+bumps = 0
+tap("right")
+check("right moves to Close and stops there", menu.state.button == view.BUTTON_CLOSE and bumps == 1)
+tap("left") tap("left")
+check("left goes back through Apply to Default", menu.state.button == view.BUTTON_DEFAULT
+    and view.help.text == menu.BUTTON_HELP[view.BUTTON_DEFAULT])
+tap("activate")
+check("Default puts the tab's settings back to their defaults, unapplied", tabAtDefaults()
+    and menu.state.before.xhbActivation == "mixed" and ns.setting("xhbActivation") == "hold")
+tap("right")
+tap("activate")
+check("Apply keeps the changes and moves on to Close", menu.state.before.xhbActivation == "hold"
+    and menu.state.button == view.BUTTON_CLOSE and footer("Apply").label.alpha == 0.35)
+tap("left")
+check("left skips the grey Apply", menu.state.button == view.BUTTON_DEFAULT)
+tap("up")
+check("up returns to the list", menu.state.area == "page" and view.highlight.shown)
+tap("up") tap("up") tap("up")
+key("down", true)
+for _ = 1, 6 do tick(0.1) end
+key("down", false)
+check("a held D-pad stops at the last row instead of running on into the footer", menu.state.area == "page")
+
+schema.set(schema.byKey.xhbActivation, "toggle")
+menu.render()
+view.closeButton.scripts.OnClick(view.closeButton, "LeftButton")
+check("the window's × asks too", menu.state.ask ~= nil and menu.state.ask.text == menu.LEAVE_ASK)
+view.ask.buttons[1].scripts.OnClick(view.ask.buttons[1], "LeftButton")
+check("clicking Yes keeps the change and goes back to the main menu, on the entry that opened the window",
+    menu.state.mode == "home" and ns.setting("xhbActivation") == "toggle" and not menu.state.session
+    and homeLabel() == "XIV Forever Settings")
+tap("activate")
+schema.set(schema.byKey.xhbActivation, "mixed")
+_G.XIVForeverMenu:Hide()
+check("a fight closing the window keeps the change waiting", not menu.isOpen() and menu.state.session
+    and XIVForeverDB.xhbActivation == "mixed")
+fire("PLAYER_LOGOUT")
+check("logging out with it still waiting saves the last applied value", XIVForeverDB.xhbActivation == "toggle")
+
+XIVForeverDB.settingsColumn = "names"
+openSettings()
+check("with nothing waiting after the logout, the main menu opened first", menu.state.mode == "window" and not menu.state.ask)
+check("Icons and names puts each section's name by its tile and moves the list over", view.tiles[1].name.shown
+    and view.tiles[1].name.text == "Control" and view.tiles[4].name.text == "Hotbars"
+    and view.dividerX > view.DIVIDER_X and not view.columnLabel.shown)
+
+local reloads = 0
+ReloadUI = function() reloads = reloads + 1 end
+view.tiles[7].scripts.OnClick(view.tiles[7], "LeftButton")
+check("clicking a tile shows its section", section() == "Other Settings" and menu.state.area == "column")
+tap("right")
+for _ = 1, 10 do
+    if selected().id == "resetAll" then break end
+    tap("down")
+end
+schema.set(schema.byKey.xhbTapTicks, 3)
+tap("activate")
+tap("left")
+tap("activate")
+check("Yes on Reset all ends the session, puts every setting back and reloads", reloads == 1
+    and not menu.state.session and XIVForeverDB.settingsColumn == nil and XIVForeverDB.xhbTapTicks == nil)
+fire("PLAYER_LOGOUT")
+check("so the logout that follows writes nothing back", XIVForeverDB.xhbTapTicks == nil
+    and XIVForeverDB.xhbActivation == nil)
+
+if menu.isOpen() then
+    menu.close()
+    tick(0.2)
+end
+openSettings()
+view.tiles[2].scripts.OnClick(view.tiles[2], "LeftButton")
+tap("right")
+for _ = 1, 12 do
+    if onTab("combat") then break end
+    tap("nextTab")
+end
+for _ = 1, 30 do
+    if selected().key == "damageHideXP" then break end
+    tap("up")
+end
+check("the Combat tab lists Hide XP over kills", onTab("combat") and selected().key == "damageHideXP")
+schema.set(schema.byKey.damageHideXP, false)
+loginNote, sinceLogin.damageHideXP = "The game's XP number stays hidden until you log out.", true
+menu.render()
+local xpRow = rowFor("Hide XP over kills")
+check("before Apply the row says what it was", xpRow.was.shown and xpRow.was.text == "was On")
+check("the side panel leads with the logout note in gold", view.detailNote.text:find(view.GOLD_CODE .. loginNote, 1, true) == 1)
+tap("apply")
+check("applying a change that waits for a login asks to log out, with No chosen", menu.state.ask ~= nil
+    and menu.state.ask.logout and menu.state.ask.focus == 2 and view.ask.text.text == loginNote .. " " .. menu.LOGOUT_ASK)
+check("a mouse click on Yes lands on the secure log out", doer.allPoints == view.ask.buttons[1]
+    and doer.attrs.type1 == "macro" and doer.attrs.type == nil and doer.attrs.macrotext == "/logout")
+check("A stays the menu's own while No is chosen", mbind()["PAD1"] == "XIVForeverMenuKey_activate")
+tap("left")
+check("on Yes, A and Enter run the secure log out", menu.state.ask.focus == 1 and mbind()["PAD1"] == "XIVForeverMenuDo"
+    and mbind()["ENTER"] == "XIVForeverMenuDo")
+doer.scripts.OnEnter(doer)
+check("hovering the secure Yes keeps Yes chosen", menu.state.ask.focus == 1)
+tap("right")
+check("back on No, A is the menu's again", mbind()["PAD1"] == "XIVForeverMenuKey_activate")
+tap("activate")
+check("No keeps the change, stays in the window and puts the secure button away", menu.state.ask == nil
+    and menu.state.mode == "window" and ns.setting("damageHideXP") == false and doer.attrs.type1 == nil and doer.allPoints == nil)
+xpRow = rowFor("Hide XP over kills")
+check("the row now says a logout applies it", xpRow.was.shown and xpRow.was.text == menu.LOGIN_TAG)
+loginNote = nil
+menu.render()
+check("with nothing waiting for a login, the row says nothing", not rowFor("Hide XP over kills").was.shown)
+loginNote = "The game's XP number stays hidden until you log out."
+sinceLogin.damageHideXP = nil
+menu.render()
+check("a row unchanged since login gets no tag", not rowFor("Hide XP over kills").was.shown)
+schema.set(schema.byKey.xhbTapTicks, 3)
+tap("apply")
+check("applying something else asks nothing", menu.state.ask == nil)
+sinceLogin.damageHideXP = true
+schema.set(schema.byKey.damageHideXP, true)
+tap("close")
+tap("activate")
+check("Yes on leaving asks about the logout before it goes", menu.isOpen() and menu.state.ask ~= nil and menu.state.ask.logout)
+tap("activate")
+check("No then leaves as asked", not menu.isOpen() and not menu.state.session and ns.setting("damageHideXP") == true)
+tick(0.2)
+loginNote, sinceLogin = nil, {}
+schema.set(schema.byKey.xhbTapTicks, schema.byKey.xhbTapTicks.default)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

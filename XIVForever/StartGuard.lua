@@ -11,6 +11,10 @@ guard.SNIPPET = [[
     if self:GetAttribute("xiv-guard") ~= 1 then
         return
     end
+    local crossbar = self:GetFrameRef("xiv-crossbar")
+    if crossbar and crossbar:GetAttribute("xiv-layer-on") == 1 then
+        return
+    end
     local pad = GetGamePadState()
     local held = pad and pad.buttons
     if not (held and held[self:GetAttribute("xiv-start-index") or 0]) then
@@ -32,6 +36,9 @@ function guard.refresh()
     end
     guard.frame:SetAttribute("xiv-guard", guard.active() and 1 or 0)
     guard.frame:SetAttribute("xiv-start-index", xiv.Pad.index(guard.KEY) or 0)
+    if xiv.Crossbar.header then
+        guard.frame:SetFrameRef("xiv-crossbar", xiv.Crossbar.header)
+    end
 end
 
 local function build()
@@ -47,7 +54,8 @@ end
 function guard.check()
     local caught = guard.frame:GetAttribute("xiv-caught") or 0
     if caught == guard.seen then
-        if guard.frame:GetAttribute("xiv-guard") == 1 and GamepadRadial:IsShown() then
+        local layer = xiv.Crossbar.header and xiv.Crossbar.header:GetAttribute("xiv-layer-on") == 1
+        if guard.frame:GetAttribute("xiv-guard") == 1 and GamepadRadial:IsShown() and not layer then
             xiv.Log.add("start", "the game's radial opened past the guard")
         end
         return

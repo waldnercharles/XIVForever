@@ -26,7 +26,9 @@ local function newObject(kind, name, parent)
     function o:SetShown(v) self.shown = v and true or false end
     function o:IsShown() return self.shown end
     function o:SetAlpha(a) self.alpha = a end
+    function o:GetAlpha() return self.alpha end
     function o:SetScale(s) self.scale = s end
+    function o:GetScale() return self.scale or 1 end
     function o:GetEffectiveScale()
         if self.parent then return (self.scale or 1) * self.parent:GetEffectiveScale() end
         return self.scale or 1
@@ -54,7 +56,9 @@ local function newObject(kind, name, parent)
     function o:SetFont(path, size, flags) self.font, self.size, self.flags = path, size, flags return true end
     function o:SetText(t) assert(self.font, "FontString:SetText(): Font not set") self.text = t end
     function o:GetStringWidth()
-        assert(not issecretvalue(self.text), "measured a secret")
+        if issecretvalue(self.text) then
+            return secret(#self.text.v * self.size * 0.5)
+        end
         return #tostring(self.text) * self.size * 0.5
     end
     function o:SetTextColor(r, g, b, a) self.color = { r, g, b, a } end
@@ -185,6 +189,17 @@ C_QuestLog = {
     GetQuestTagInfo = function(id) return questTags[id] end,
     RequestLoadQuestByID = function(id) requested[id] = true end,
     UnitIsRelatedToActiveQuest = function(u) return unitOf(u).related == true end,
+}
+local itemReach, unitYards, itemsLoaded = {}, {}, {}
+C_Item = {
+    RequestLoadItemDataByID = function(id) itemsLoaded[id] = true end,
+    IsItemInRange = function(id, u)
+        local yards = unitYards[u]
+        if not yards or not itemReach[id] then
+            return nil
+        end
+        return yards <= itemReach[id]
+    end,
 }
 C_TooltipInfo = { GetUnit = function(u)
     tipReads = tipReads + 1
@@ -446,7 +461,7 @@ check("NPCs show just their name, in FFXIV's pale green, without a gauge", not k
 local A = ns.Appearance
 local cap = A.scaled(plates.CAP_HEIGHT)
 local M = ns.TargetBar.CAP * A.scaled(plates.NAME_SIZE)
-local drop = plates.TITLE.pitch * cap
+local drop = (1 + plates.TITLE.gap) * cap
 local art = ns.NPC_ART
 local function questAt(texture, kind, state)
     local cell, Q = art.quest.cells[kind][state], art.quest
@@ -474,6 +489,34 @@ check("a quest to take puts the side quest's ! over the name, its foot on the ti
     questAt(inn.quest, "side", "offer") and inn.quest.points.BOTTOM[1] == inn.root
     and near(inn.quest.points.BOTTOM[4], -drop - plates.QUEST.sink * cap))
 check("the clicks reach down over the title", near(inn.bounds.points.BOTTOMRIGHT[4], -(plates.HIT_PAD + drop)))
+local B = plates.BAR
+XIVForeverDB.plateNpcBar = "hurt"
+plates.changed()
+check("with a gauge the title stays under the name, and the gauge goes under the title",
+    near(inn.title.fs.points.CENTER[4], M - drop) and inn.bar.frame.shown
+    and near(inn.bar.frame.points.TOP[4], -(drop + B.drop))
+    and near(inn.bounds.points.BOTTOMRIGHT[4], -(plates.HIT_PAD + drop + B.drop + B.h)))
+XIVForeverDB.plateNpcTitleSize = 80
+plates.changed()
+local small = (0.8 + plates.TITLE.gap) * cap
+local glyphSize = plates.GLYPH_SCALE * ns.setting("textScale") / 100
+check("Title size shrinks the title and its brackets, and moves it up to keep its gap under the name",
+    near(inn.title.fs.size, A.scaled(plates.NAME_SIZE) * 0.8) and near(inn.title.fs.points.CENTER[4], M * 0.8 - small)
+    and near(inn.open.core.width, glyphs.glyphs.open.core[3] * glyphSize * 0.8)
+    and near(inn.bar.frame.points.TOP[4], -(small + B.drop))
+    and near(inn.quest.points.BOTTOM[4], -small - plates.QUEST.sink * cap))
+XIVForeverDB.plateNpcTitleColor = "d9b380"
+plates.changed()
+local tan = { ns.Appearance.soften(ns.Appearance.color("d9b380")) }
+check("Title color paints the title and its brackets and leaves the name alone", colored(inn.title.fs, tan)
+    and colored(inn.open.core, tan) and colored(inn.close.core, tan) and colored(inn.name.fs, COLORS.npc.core))
+XIVForeverDB.plateNpcTitleSize = nil
+XIVForeverDB.plateNpcTitleColor = nil
+XIVForeverDB.plateNpcBar = "never"
+plates.changed()
+check("XIV puts the title back at the name's size and color", near(inn.title.fs.size, A.scaled(plates.NAME_SIZE))
+    and near(inn.open.core.width, glyphs.glyphs.open.core[3] * glyphSize) and colored(inn.title.fs, COLORS.npc.core)
+    and near(inn.bar.frame.points.TOP[4], -(drop + B.drop)))
 check("and no icon left of the name", not inn.job.shown)
 
 questData[101].requiredLevel = 61
@@ -530,12 +573,56 @@ check("an enemy your quest needs gets the quest's empty frame over its name", ra
     and near(rat2.quest.points.BOTTOM[4], -plates.QUEST.sink * cap) and not rat2.count.fs.shown)
 local frameTop = -plates.QUEST.sink * cap + (1 - art.quest.cells.side.target[3]) * plates.QUEST.size * cap
 check("a raid marker on it floats above the frame", near(rat2.mark.points.BOTTOM[4], frameTop + plates.MARK.rise))
+local hidden = plates.views[add("nameplate26", { name = secret("Sewer Rat"), level = 58, enemy = true, hp = 1, max = 1,
+    guid = "Creature-0-1-2-3-500-00007", tip = units.nameplate25.tip })]
+check("a quest enemy whose name the game keeps secret still gets its frame, spaced as if the name were gauge-wide",
+    issecretvalue(hidden.name.fs.text) and questAt(hidden.quest, "side", "target") and hidden.quest.points.BOTTOM ~= nil)
+remove("nameplate26")
 XIVForeverDB.plateEnemyCount = true
 plates.changed()
 local size = plates.QUEST.size * cap
+local target = art.quest.cells.side.target
 check("XIV+ quest progress: your own count beside the frame, not a party member's", rat2.count.fs.shown
     and rat2.count.fs.text == "4/10" and rat2.count.fs.points.LEFT[1] == rat2.quest
-    and near(rat2.count.fs.points.LEFT[3], plates.QUEST.right * size))
+    and near(rat2.count.fs.points.LEFT[3], (target[5] - 0.5) * size)
+    and near(rat2.count.fs.points.LEFT[4], (2 - target[3] - target[6]) / 2 * size))
+
+local function shownIn(region, view)
+    local parent = region:GetParent()
+    while parent and parent ~= view.root do
+        if not parent.shown then return false end
+        parent = parent:GetParent()
+    end
+    return region.shown and parent == view.root
+end
+XIVForeverDB.plateEnemyName = "never"
+plates.changed()
+check("the frame stays when the name is hidden, where the name would be", not rat2.words.shown
+    and shownIn(rat2.quest, rat2) and shownIn(rat2.count.fs, rat2)
+    and near(rat2.quest.points.BOTTOM[3], 0) and near(rat2.quest.points.BOTTOM[4], -plates.QUEST.sink * cap))
+check("and a raid marker still floats above it", near(rat2.mark.points.BOTTOM[4], frameTop + plates.MARK.rise))
+XIVForeverDB.plateEnemyName = nil
+
+local gauge = plates.BAR.w / 2 + plates.FRAME.inset * plates.HR
+local middle = (2 - target[3] - target[6]) / 2 * size
+XIVForeverDB.plateEnemyQuestSpot = "barLeft"
+XIVForeverDB.plateEnemyQuestX = -4
+XIVForeverDB.plateEnemyQuestY = 2
+plates.changed()
+check("Left of the HP gauge puts the frame's right edge a gap before the gauge, on its middle, then nudges it",
+    near(rat2.quest.points.BOTTOM[3], -gauge - plates.QUEST.gap - (target[5] - 0.5) * size - 4)
+    and near(rat2.quest.points.BOTTOM[4], -plates.BAR.drop - plates.BAR.h / 2 - middle + 2))
+check("and the count moves to the frame's outer side", rat2.count.fs.points.RIGHT ~= nil
+    and rat2.count.fs.points.RIGHT[1] == rat2.quest and near(rat2.count.fs.points.RIGHT[3], (target[4] - 0.5) * size))
+check("the raid marker stays over the name", near(rat2.mark.points.BOTTOM[4], math.max(cap, 0) + plates.MARK.rise))
+XIVForeverDB.plateEnemyQuestSpot = "below"
+XIVForeverDB.plateEnemyQuestX = nil
+XIVForeverDB.plateEnemyQuestY = nil
+plates.changed()
+check("Below the HP gauge hangs it a gap under the gauge", near(rat2.quest.points.BOTTOM[3], 0)
+    and near(rat2.quest.points.BOTTOM[4] + (1 - target[3]) * size, -plates.BAR.drop - plates.BAR.h - plates.QUEST.gap))
+XIVForeverDB.plateEnemyQuestSpot = nil
+plates.changed()
 units.nameplate25.tip.lines[7].leftText = "Rats: 10/10"
 questsChange()
 check("a finished objective takes the frame away", not rat2.quest.shown and not rat2.count.fs.shown)
@@ -593,7 +680,8 @@ check("each group's settings have their defaults", ns.DEFAULTS.platePartyName ==
     and ns.DEFAULTS.plateOtherBar == "hurt" and ns.DEFAULTS.plateHostileBar == "always" and ns.DEFAULTS.plateNpcBar == "hurt"
     and ns.DEFAULTS.plateHostileJob == true and ns.DEFAULTS.plateHostileGuild == true and ns.DEFAULTS.plateNpcJob == nil
     and ns.DEFAULTS.plateColorUnengaged == "xiv" and ns.DEFAULTS.plateHeals == true and ns.DEFAULTS.plateShields == true
-    and ns.DEFAULTS.plateNpcTitle == true and ns.DEFAULTS.plateNpcQuests == true and ns.DEFAULTS.plateNpcBadge == nil
+    and ns.DEFAULTS.plateNpcTitle == true and ns.DEFAULTS.plateNpcTitleSize == 100
+    and ns.DEFAULTS.plateNpcTitleColor == "xiv" and ns.DEFAULTS.plateNpcQuests == true and ns.DEFAULTS.plateNpcBadge == nil
     and ns.DEFAULTS.plateEnemyQuests == true and ns.DEFAULTS.plateEnemyCount == false)
 
 local hostile = add("nameplate12", { name = "Garrosh", level = 60, player = true, enemy = true, class = "PRIEST",
@@ -1113,6 +1201,128 @@ check("and moves to the game plate's top once XIV Forever's names step aside", l
     and live.points.BOTTOM[1] == healer and live.points.BOTTOM[2] == "TOP"
     and near(live.points.BOTTOM[4], ns.DEFAULTS.arrowHeight))
 XIVForeverDB.nameplates = nil
+
+local foeRoot = plates.views[plateFor.nameplate7 or healer].root
+check("plates sit on the game plate's centre by default", foeRoot.points.CENTER[1] ~= nil and near(foeRoot.points.CENTER[4], 0))
+XIVForeverDB.plateY = -20
+XIVForeverDB.plateScale = 150
+plates.refresh()
+check("Plates up / down moves them in screen pixels, whatever their size", near(foeRoot.points.CENTER[4] * 1.5, -20)
+    and near(foeRoot.scale, plates.scale()))
+XIVForeverDB.plateY, XIVForeverDB.plateScale = nil, nil
+plates.refresh()
+
+local logged = {}
+ns.Log = { add = function(kind, value) logged[#logged + 1] = kind .. ": " .. value end }
+local zoomNow = 10
+GetCameraZoom = function() return zoomNow end
+local spots = { player = { 0, 0 } }
+local squares = {}
+UnitDistanceSquared = function(u)
+    local squared = squares[u]
+    if not squared then
+        return 0, false
+    end
+    return squared, true
+end
+UnitPosition = function(u)
+    local spot = spots[u]
+    if not spot then
+        return nil
+    end
+    return spot[1], spot[2], 0, 0
+end
+
+local foe = add("nameplate11", { name = "Boar", level = 5, enemy = true, reaction = 2, guid = "Creature-boar" })
+units.softenemy = units.nameplate11
+plateFor.softenemy = foe
+local ring = arrow.softEnemy
+local base = arrow.PARTS.ringEdge[3] * s * ns.DEFAULTS.ringScale / 100
+spots.softenemy = { 6, 8 }
+arrow.retarget(ring)
+check("10 yards away with the camera 10 yards back, the ring keeps its set size and offset", ring.state == "enter"
+    and near(ring.reach, 1) and near(ring.frame.width, base) and near(ring.frame.points.CENTER[4], -ns.DEFAULTS.ringDrop))
+zoomNow = 0
+ring.step(nil, 1)
+check("with the camera at the eyes it is twice the size and twice as far below the plate", ring.state == "shown"
+    and near(ring.reach, 2) and near(ring.frame.width, 2 * base) and near(ring.frame.points.CENTER[4], -2 * ns.DEFAULTS.ringDrop))
+zoomNow = 10
+spots.softenemy = { 18, 24 }
+ring.step(nil, 0.016)
+check("it keeps following once landed: 30 yards away it is half the size", ring.frame.scripts.OnUpdate == ring.step
+    and near(ring.reach, 0.5) and near(ring.frame.width, base / 2))
+zoomNow = 0
+spots.softenemy = { 0, 1 }
+ring.step(nil, 0.016)
+check("right up close it stops growing at four times", near(ring.reach, arrow.REACH.most))
+zoomNow = 10
+spots.softenemy = nil
+ring.step(nil, 0.016)
+check("where the game stops giving a position the ring holds its last reading", near(ring.reach, 20 / 11))
+spots.softenemy = { 6, 8 }
+arrow.tracing = true
+ring.step(nil, 0.016)
+check("a ring trace logs the distance, the camera zoom and the nearness", logged[#logged]
+    and logged[#logged] == "trace: softenemy npc enemy, yards 10.0 (position), zoom 10.0, nearness 1.00")
+local traced = #logged
+ring.step(nil, 0.1)
+check("at most twice a second", #logged == traced)
+arrow.tracing = nil
+units.softenemy = nil
+arrow.retarget(ring)
+ring.step(nil, 1)
+local hardTarget = units.target
+units.target = nil
+local pal = add("nameplate12", { name = "Moonwhisper", level = 5, player = true, reaction = 5, guid = "Player-pal" })
+units.softfriend = units.nameplate12
+spots.softfriend = { 0, 30 }
+check("/xiv ring falls back to the soft friend",
+    arrow.probe() == "softfriend player friend, yards 30.0 (position), zoom 10.0, nearness 0.50")
+spots.softfriend = nil
+squares.softfriend = 900
+check("where the game gives no position, the distance it gives stands in",
+    arrow.probe() == "softfriend player friend, yards 30.0 (distance), zoom 10.0, nearness 0.50")
+squares.softfriend = nil
+check("and with neither the ring keeps its set size", arrow.probe() == "softfriend player friend, yards ? (none), zoom 10.0, nearness 1.00")
+fire("PLAYER_LOGIN")
+check("the range items load at login", itemsLoaded[17626] and itemsLoaded[18904] and itemsLoaded[13289])
+for _, band in ipairs(arrow.BANDS) do
+    itemReach[band.items[1]] = band.yards + 3
+end
+unitYards.softfriend = 20
+check("then items in range of the friend place them between two steps, each reaching 3 yards past its range",
+    arrow.probe() == "softfriend player friend, yards 20.5 (range), zoom 10.0, nearness 0.66")
+unitYards.softfriend = 50
+check("and past the last step a little beyond it", arrow.probe():find("yards 43.0 %(range%)") ~= nil)
+unitYards.softfriend = 3
+check("and inside the first between it and you", arrow.probe():find("yards 6.5 %(range%)") ~= nil)
+
+local ally = arrow.softFriend
+plateFor.softfriend = pal
+units.softfriend = units.nameplate12
+unitYards.softfriend = 30
+arrow.retarget(ally)
+check("a ring on a stranger starts at the step's middle", near(ally.yards, 30.5) and near(ally.reach, 20 / 40.5))
+unitYards.softfriend = 12
+ally.step(nil, 0.25)
+ally.step(nil, 0.1)
+local partWay = ally.yards
+check("and eases to the next step instead of jumping", partWay < 30.5 and partWay > 6.5)
+for _ = 1, 30 do
+    ally.step(nil, 0.1)
+end
+check("arriving there", math.abs(ally.yards - 6.5) < 0.01)
+unitYards.softfriend = nil
+for _ = 1, 5 do
+    ally.step(nil, 0.1)
+end
+check("when the checks go quiet, as in a fight, it holds the last reading", math.abs(ally.yards - 6.5) < 0.01)
+units.softfriend = nil
+arrow.retarget(ally)
+ally.step(nil, 1)
+units.softfriend = nil
+check("and says when there is nothing to read", arrow.probe() == "no target or soft target")
+units.target = hardTarget
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

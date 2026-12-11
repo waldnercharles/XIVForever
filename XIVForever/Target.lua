@@ -49,6 +49,18 @@ arrow.RING_LEAVE_TIME = 0.18
 arrow.RING_LEAVE_SCALE = 1.45
 arrow.RING_FLASH = 0.9
 arrow.RING_FLASH_TIME = 0.3
+arrow.REACH = { yards = 20, least = 0.25, most = 4, still = 0.004, ease = 0.3 }
+arrow.BANDS = {
+    { yards = 10, items = { 17626, 17689, 10699 } },
+    { yards = 15, items = { 1251, 4559 } },
+    { yards = 20, items = { 21519, 10645, 1191, 4388 } },
+    { yards = 25, items = { 13289 } },
+    { yards = 30, items = { 17202, 7734, 835, 2091 } },
+    { yards = 35, items = { 18904, 1399, 1402 } },
+}
+arrow.BAND_REACH = 3
+arrow.BAND_BEYOND = 5
+arrow.BAND_EVERY = 0.2
 arrow.SETTLE_TIME = 0.1
 arrow.AUTO_ATTACK = 6603
 arrow.PARTY_SIZE = 4
@@ -142,7 +154,8 @@ local function newMarker(parent, glowPart, edgePart, unit, name)
 end
 
 local function newRing(parent, unit, name)
-    local ring = { unit = unit, state = "hidden", plate = nil, elapsed = 0, size = 1, color = arrow.COLORS.white }
+    local ring = { unit = unit, state = "hidden", plate = nil, elapsed = 0, size = 1, reach = 1, placed = 1,
+        yards = nil, aim = nil, bandWait = 0, color = arrow.COLORS.white }
     local frame = CreateFrame("Frame", name, parent)
     frame:Hide()
     frame:EnableMouse(false)
@@ -416,11 +429,111 @@ local function ringBase()
     return arrow.PARTS.ringEdge[3] * scale() * xiv.setting("ringScale") / 100
 end
 
+local function exactYards(unit)
+    local py, px = UnitPosition("player")
+    local uy, ux = UnitPosition(unit)
+    if plainNumbers(py, px, uy, ux) then
+        return math.sqrt((px - ux) ^ 2 + (py - uy) ^ 2), "position"
+    end
+    local squared, checked = UnitDistanceSquared(unit)
+    if not xiv.isSecret(checked) and checked and plainNumbers(squared) then
+        return math.sqrt(squared), "distance"
+    end
+    return nil, "none"
+end
+
+local function itemSays(items, unit)
+    for _, item in ipairs(items) do
+        local answer = C_Item.IsItemInRange(item, unit)
+        if answer ~= nil and not xiv.isSecret(answer) then
+            return answer
+        end
+    end
+    return nil
+end
+
+local function bandYards(unit)
+    local below = nil
+    for _, band in ipairs(arrow.BANDS) do
+        local answer = itemSays(band.items, unit)
+        local edge = band.yards + arrow.BAND_REACH
+        if answer == true then
+            return ((below or 0) + edge) / 2
+        end
+        if answer == false then
+            below = edge
+        end
+    end
+    return below and below + arrow.BAND_BEYOND
+end
+
+local function freshYards(unit)
+    local yards, source = exactYards(unit)
+    if yards then
+        return yards, source
+    end
+    yards = bandYards(unit)
+    return yards, yards and "range" or "none"
+end
+
+local function nearness(yards)
+    if not yards then
+        return 1
+    end
+    local R = arrow.REACH
+    return math.max(R.least, math.min(R.most, R.yards / (yards + GetCameraZoom())))
+end
+
+local function track(ring, elapsed)
+    local yards = exactYards(ring.unit)
+    if yards then
+        ring.yards, ring.aim = yards, nil
+        return
+    end
+    ring.bandWait = ring.bandWait - elapsed
+    if ring.bandWait <= 0 then
+        ring.bandWait = arrow.BAND_EVERY
+        ring.aim = bandYards(ring.unit) or ring.aim
+    end
+    if ring.aim then
+        ring.yards = lerp(ring.yards or ring.aim, ring.aim, math.min(1, elapsed / arrow.REACH.ease))
+    end
+end
+
+local function reading(unit)
+    local yards, source = freshYards(unit)
+    local who = xiv.ask(UnitIsPlayer, unit) and "player" or "npc"
+    local side = xiv.ask(UnitCanAttack, "player", unit) and "enemy" or "friend"
+    return string.format("%s %s %s, yards %s (%s), zoom %.1f, nearness %.2f", unit, who, side,
+        yards and string.format("%.1f", yards) or "?", source, GetCameraZoom(), nearness(yards))
+end
+
+arrow.TRACE_EVERY = 0.5
+
+local function trace(ring, elapsed)
+    ring.traceWait = (ring.traceWait or 0) - elapsed
+    if ring.traceWait > 0 then
+        return
+    end
+    ring.traceWait = arrow.TRACE_EVERY
+    xiv.Log.add("trace", reading(ring.unit))
+end
+
+function arrow.probe()
+    local unit = (UnitExists("target") and "target") or (UnitExists("softenemy") and "softenemy") or "softfriend"
+    if not UnitExists(unit) then
+        return "no target or soft target"
+    end
+    return reading(unit)
+end
+
 local function placeRing(ring, dx, dy)
+    local reach = ring.reach
     ring.frame:ClearAllPoints()
-    ring.frame:SetPoint("CENTER", ring.plate, "BOTTOM", dx, dy - xiv.setting("ringDrop"))
-    local size = ringBase() * ring.size
+    ring.frame:SetPoint("CENTER", ring.plate, "BOTTOM", dx, dy - xiv.setting("ringDrop") * reach)
+    local size = ringBase() * ring.size * reach
     ring.frame:SetSize(size, size)
+    ring.placed = reach
 end
 
 local function tintRing(ring, color)
@@ -447,6 +560,9 @@ local function attachRing(ring, plate)
     ring.frame:SetParent(plate)
     ring.frame:SetFrameLevel(plate:GetFrameLevel() + arrow.LEVEL_ABOVE)
     fitScale(ring.frame, plate)
+    ring.yards, ring.aim, ring.bandWait = nil, nil, 0
+    track(ring, 0)
+    ring.reach = nearness(ring.yards)
 end
 
 local function arrive(ring)
@@ -460,6 +576,11 @@ end
 
 local function ringStep(ring, elapsed)
     ring.elapsed = ring.elapsed + elapsed
+    track(ring, elapsed)
+    ring.reach = nearness(ring.yards)
+    if arrow.tracing then
+        trace(ring, elapsed)
+    end
     if ring.state == "enter" then
         local p = math.min(1, ring.elapsed / arrow.RING_ENTER_TIME)
         ring.frame:SetAlpha(easeOut(p))
@@ -478,7 +599,7 @@ local function ringStep(ring, elapsed)
         end
         local e = easeOut(p)
         local from = ring.from
-        ring.size = lerp(from.size * from.k / nk, 1, e)
+        ring.size = lerp(from.size * from.k / nk / ring.reach, 1, e)
         tintRing(ring, {
             lerp(from.color[1], ring.goal[1], e),
             lerp(from.color[2], ring.goal[2], e),
@@ -500,8 +621,8 @@ local function ringStep(ring, elapsed)
     end
     local left = math.max(0, 1 - ring.elapsed / arrow.RING_FLASH_TIME)
     ring.flash:SetAlpha(arrow.RING_FLASH * left)
-    if left <= 0 then
-        ring.frame:SetScript("OnUpdate", nil)
+    if math.abs(ring.reach - ring.placed) > arrow.REACH.still then
+        placeRing(ring, 0, 0)
     end
 end
 
@@ -541,11 +662,11 @@ local function glideRing(ring, plate)
     ring.helper:SetParent(plate)
     fitScale(ring.helper, plate)
     ring.helper:ClearAllPoints()
-    ring.helper:SetPoint("CENTER", plate, "BOTTOM", 0, -xiv.setting("ringDrop"))
+    ring.helper:SetPoint("CENTER", plate, "BOTTOM", 0, -xiv.setting("ringDrop") * nearness((freshYards(ring.unit))))
     if not screenPoint(ring.helper) then
         return false
     end
-    ring.from = { x = sx, y = sy, k = sk, size = ring.size, alpha = ring.frame:GetAlpha(), color = ring.color }
+    ring.from = { x = sx, y = sy, k = sk, size = ring.size * ring.reach, alpha = ring.frame:GetAlpha(), color = ring.color }
     ring.goal = colorOf(ring.unit)
     attachRing(ring, plate)
     ring.flash:SetAlpha(arrow.RING_FLASH)
@@ -879,6 +1000,14 @@ end)
 
 xiv.on("PLAYER_SOFT_FRIEND_CHANGED", function()
     retargetSoon(softFriend)
+end)
+
+xiv.on("PLAYER_LOGIN", function()
+    for _, band in ipairs(arrow.BANDS) do
+        for _, item in ipairs(band.items) do
+            C_Item.RequestLoadItemDataByID(item)
+        end
+    end
 end)
 
 xiv.on("PLAYER_ENTERING_WORLD", function()

@@ -31,9 +31,17 @@ plates.DIGITS = 3
 plates.LETTERS = 26
 plates.MARK = { size = 22, rise = 6 }
 plates.HIT_PAD = 4
-plates.QUEST = { size = 7.9, sink = 0.42, right = 0.16, middle = 0.3 }
+plates.QUEST = { size = 7.9, sink = 0.42, gap = 3, nudge = 60 }
+plates.QUEST_SPOTS = {
+    { value = "name", label = "Above the name", text = "Over the name, as in XIV." },
+    { value = "nameLeft", label = "Left of the name", text = "Beside the name, before the level and icons." },
+    { value = "nameRight", label = "Right of the name", text = "Beside the name, after the letter and guild." },
+    { value = "barLeft", label = "Left of the HP gauge", text = "Beside the HP gauge, on its left." },
+    { value = "barRight", label = "Right of the HP gauge", text = "Beside the HP gauge, on its right." },
+    { value = "below", label = "Below the HP gauge", text = "Under the HP gauge, or under the title when there is one." },
+}
 plates.QUEST_ART = xiv.MEDIA .. "Textures\\QuestMarks"
-plates.TITLE = { pitch = 1.67 }
+plates.TITLE = { gap = 0.67 }
 plates.EXTRAS = { "title", "quests", "count" }
 plates.COLORS = {
     party = { core = rgb(229, 255, 252), edge = rgb(10, 24, 32), frame = rgb(9, 78, 148) },
@@ -150,6 +158,20 @@ for _, group in ipairs(plates.GROUPS) do
             xiv.DEFAULTS[group.extraKeys[extra]] = group[extra]
         end
     end
+    if group.quests ~= nil then
+        group.questSpotKey = stem .. "QuestSpot"
+        group.questXKey = stem .. "QuestX"
+        group.questYKey = stem .. "QuestY"
+        xiv.DEFAULTS[group.questSpotKey] = "name"
+        xiv.DEFAULTS[group.questXKey] = 0
+        xiv.DEFAULTS[group.questYKey] = 0
+    end
+    if group.title ~= nil then
+        group.titleSizeKey = stem .. "TitleSize"
+        group.titleColorKey = stem .. "TitleColor"
+        xiv.DEFAULTS[group.titleSizeKey] = 100
+        xiv.DEFAULTS[group.titleColorKey] = xiv.Appearance.XIV
+    end
     for _, category in ipairs(group.colors) do
         local key = "plateColor" .. capital(category)
         plates.GROUP_OF[category] = group.key
@@ -158,7 +180,8 @@ for _, group in ipairs(plates.GROUPS) do
         xiv.DEFAULTS[key] = xiv.Appearance.XIV
     end
     plates.rules[group.key] = { name = "always", bar = group.bar, job = group.job == true, guild = group.guild == true,
-        title = group.title == true, quests = group.quests == true, count = group.count == true }
+        title = group.title == true, quests = group.quests == true, count = group.count == true, titleSize = 1,
+        titleColor = nil, questSpot = "name", questX = 0, questY = 0 }
 end
 
 local targetBar = xiv.TargetBar
@@ -191,15 +214,27 @@ end
 
 plates.missing = missingCurve()
 
+local function pickedColor(picked)
+    local r, g, b = xiv.Appearance.soften(xiv.Appearance.color(picked))
+    local P = plates.PICKED
+    return { core = { r, g, b }, edge = { r * P.edge, g * P.edge, b * P.edge },
+        frame = { r * P.frame, g * P.frame, b * P.frame } }
+end
+
 local function colorOf(category)
     local picked = xiv.setting(plates.COLOR_KEYS[category])
     if picked == xiv.Appearance.XIV then
         return plates.COLORS[category]
     end
-    local r, g, b = xiv.Appearance.soften(xiv.Appearance.color(picked))
-    local P = plates.PICKED
-    return { core = { r, g, b }, edge = { r * P.edge, g * P.edge, b * P.edge },
-        frame = { r * P.frame, g * P.frame, b * P.frame } }
+    return pickedColor(picked)
+end
+
+local function titleColorOf(group)
+    local picked = xiv.setting(group.titleColorKey)
+    if picked == xiv.Appearance.XIV then
+        return nil
+    end
+    return pickedColor(picked)
 end
 
 local function configure()
@@ -214,6 +249,15 @@ local function configure()
         for _, extra in ipairs(plates.EXTRAS) do
             local key = group.extraKeys[extra]
             rule[extra] = key ~= nil and xiv.setting(key)
+        end
+        if group.questSpotKey then
+            rule.questSpot = xiv.setting(group.questSpotKey)
+            rule.questX = xiv.setting(group.questXKey)
+            rule.questY = xiv.setting(group.questYKey)
+        end
+        if group.titleSizeKey then
+            rule.titleSize = xiv.setting(group.titleSizeKey) / 100
+            rule.titleColor = titleColorOf(group)
         end
         plates.byTarget = plates.byTarget or rule.name == "target"
         plates.byCombat = plates.byCombat or rule.name == "combat" or rule.name == "peace"
@@ -238,24 +282,25 @@ local function newGlyph(root)
     return { core = core, edge = edge, cells = nil, advance = 0 }
 end
 
-local function cut(texture, cell)
+local function cut(texture, cell, S)
     local G = xiv.NAMEPLATE_GLYPHS
-    local S = glyphScale()
     texture:SetTexCoord(cell[1] / G.width, (cell[1] + cell[3]) / G.width, cell[2] / G.height,
         (cell[2] + cell[4]) / G.height)
     texture:SetSize(cell[3] * S, cell[4] * S)
 end
 
-local function setGlyph(glyph, name)
+local function setGlyph(glyph, name, size)
     local cells = xiv.NAMEPLATE_GLYPHS.glyphs[name]
-    cut(glyph.core, cells.core)
-    cut(glyph.edge, cells.edge)
+    glyph.size = size or 1
+    local S = glyphScale() * glyph.size
+    cut(glyph.core, cells.core, S)
+    cut(glyph.edge, cells.edge, S)
     glyph.cells = cells
-    glyph.advance = cells.advance * glyphScale()
+    glyph.advance = cells.advance * S
 end
 
 local function placeGlyph(glyph, anchor, point, pen)
-    local S, M = glyphScale(), mid()
+    local S, M = glyphScale() * glyph.size, mid() * glyph.size
     local core, edge = glyph.cells.core, glyph.cells.edge
     glyph.core:ClearAllPoints()
     glyph.core:SetPoint("TOPLEFT", anchor, point, pen + core[5] * S, core[6] * S - M)
@@ -265,7 +310,7 @@ end
 
 local function gapOf(glyph)
     local core = glyph.cells.core
-    return glyph.advance - (core[3] + 2 * core[5]) * glyphScale()
+    return glyph.advance - (core[3] + 2 * core[5]) * glyphScale() * glyph.size
 end
 
 local function paintGlyph(glyph, color)
@@ -348,8 +393,8 @@ local function newView(parent)
     root:Hide()
 
     local view = { root = root, unit = nil, plate = nil, category = nil, group = nil, form = nil, player = false,
-        townsfolk = false, tagShown = false, jobShown = false, titleShown = false, questShown = false,
-        countShown = false, questTop = 0, rank = nil, digitCount = 0, letter = nil, labelShown = false, barMode = nil, stale = true,
+        townsfolk = false, tagShown = false, jobShown = false, titleShown = false, titleSize = 1, questShown = false,
+        countShown = false, questCell = nil, questLeft = 0, questRight = 0, questBottom = 0, questCeiling = 0, rank = nil, digitCount = 0, letter = nil, labelShown = false, barMode = nil, stale = true,
         dotKey = nil }
     view.bar = newBar(root)
     view.bar.frame:Hide()
@@ -366,7 +411,12 @@ local function newView(parent)
     view.unknown = targetBar.newText(words, targetBar.NAME_FONT, plates.NAME_SIZE, alpha, A.NUMBER)
     targetBar.setText(view.unknown, "??")
     view.title = targetBar.newText(words, targetBar.NAME_FONT, plates.NAME_SIZE, alpha, A.TEXT)
-    view.count = targetBar.newText(words, targetBar.NAME_FONT, plates.NAME_SIZE, alpha, A.NUMBER)
+
+    local badge = CreateFrame("Frame", nil, root)
+    badge:SetSize(1, 1)
+    badge:SetPoint("CENTER", root, "CENTER", 0, 0)
+    badge:SetFrameLevel(words:GetFrameLevel())
+    view.count = targetBar.newText(badge, targetBar.NAME_FONT, plates.NAME_SIZE, alpha, A.NUMBER)
 
     view.lv = newGlyph(words)
     setGlyph(view.lv, "lv")
@@ -390,7 +440,7 @@ local function newView(parent)
     view.job:SetSize(plates.JOB.size, plates.JOB.size)
     view.job:Hide()
 
-    view.quest = words:CreateTexture(nil, "ARTWORK")
+    view.quest = badge:CreateTexture(nil, "ARTWORK")
     view.quest:SetTexture(plates.QUEST_ART)
     view.quest:Hide()
 
@@ -416,7 +466,6 @@ local function viewFor(plate)
     view = newView(plate)
     view.plate = plate
     view.root:SetIgnoreParentScale(true)
-    view.root:SetPoint("CENTER", plate, "CENTER", 0, 0)
     plates.views[plate] = view
     return view
 end
@@ -556,7 +605,7 @@ local function setQuest(view, kind, state)
     end
     local art = xiv.NPC_ART.quest
     local cell = art.cells[kind][state]
-    view.questTop = cell[3]
+    view.questCell = cell
     view.quest:SetTexCoord(cell[1] / art.width, (cell[1] + art.cell) / art.width, cell[2] / art.height,
         (cell[2] + art.cell) / art.height)
 end
@@ -614,13 +663,14 @@ end
 local function paint(view, category)
     view.category = category
     local c = plates.palette[category]
+    local t = plates.rules[plates.GROUP_OF[category]].titleColor or c
     targetBar.paintText(view.name, c.core, c.edge)
     targetBar.paintText(view.tag, c.core, c.edge)
     targetBar.paintText(view.unknown, c.core, c.edge)
-    targetBar.paintText(view.title, c.core, c.edge)
+    targetBar.paintText(view.title, t.core, t.edge)
     targetBar.paintText(view.count, c.core, c.edge)
-    paintGlyph(view.open, c)
-    paintGlyph(view.close, c)
+    paintGlyph(view.open, t)
+    paintGlyph(view.close, t)
     paintGlyph(view.lv, c)
     for _, digit in ipairs(view.digits) do
         paintGlyph(digit, c)
@@ -658,6 +708,14 @@ local function leadOf(view)
     return levelWidth(view) + xiv.NAMEPLATE_GLYPHS.space * glyphScale()
 end
 
+local function nameWidth(view)
+    local width = view.name.fs:GetStringWidth()
+    if xiv.isSecret(width) then
+        return plates.BAR.w
+    end
+    return width
+end
+
 local function letterSpan(view)
     if not view.letter then
         return 0
@@ -666,11 +724,28 @@ local function letterSpan(view)
 end
 
 local function titleDrop(view)
-    local drop = plates.TITLE.pitch * capHeight()
-    if view.barMode ~= "never" then
-        drop = drop + plates.BAR.drop + plates.BAR.h
+    return (view.titleSize + plates.TITLE.gap) * capHeight()
+end
+
+local function sizeTitle(view, size)
+    if view.titleSize == size then
+        return
     end
-    return drop
+    view.titleSize = size
+    local A = xiv.Appearance
+    local text = view.title
+    A.face(text.fs, targetBar.NAME_FONT, plates.NAME_SIZE * size, A.TEXT)
+    for _, glow in ipairs(text.glows) do
+        A.face(glow, targetBar.NAME_FONT, plates.NAME_SIZE * size, A.TEXT)
+    end
+    setGlyph(view.open, "open", size)
+    setGlyph(view.close, "close", size)
+end
+
+local function placeBar(view, drop)
+    local frame = view.bar.frame
+    frame:ClearAllPoints()
+    frame:SetPoint("TOP", view.root, "CENTER", 0, -drop)
 end
 
 local function bound(view, first, last, below)
@@ -689,6 +764,50 @@ local function bound(view, first, last, below)
     end
     bounds:SetPoint("TOPLEFT", view.root, "CENTER", 0, 0)
     bounds:SetPoint("BOTTOMRIGHT", view.root, "CENTER", 0, 0)
+end
+
+local function placeQuest(view, rule, count, base, bar, rowLeft, rowRight)
+    local Q, B, cell = plates.QUEST, plates.BAR, view.questCell
+    local size = Q.size * capHeight()
+    local left, right = (cell[4] - 0.5) * size, (cell[5] - 0.5) * size
+    local bottom, ceiling = (1 - cell[6]) * size, (1 - cell[3]) * size
+    local middle = (bottom + ceiling) / 2
+    local gauge = B.w / 2 + plates.FRAME.inset * plates.HR
+    local spot = rule.questSpot
+
+    local x, y = 0, base - Q.sink * capHeight()
+    if spot == "nameLeft" then
+        x, y = rowLeft - Q.gap - right, mid() - middle
+    elseif spot == "nameRight" then
+        x, y = rowRight + Q.gap - left, mid() - middle
+    elseif spot == "barLeft" then
+        x, y = -gauge - Q.gap - right, -bar - B.h / 2 - middle
+    elseif spot == "barRight" then
+        x, y = gauge + Q.gap - left, -bar - B.h / 2 - middle
+    elseif spot == "below" then
+        y = -bar - B.h - Q.gap - ceiling
+    end
+    x, y = x + rule.questX, y + rule.questY
+
+    view.quest:SetSize(size, size)
+    view.quest:ClearAllPoints()
+    view.quest:SetPoint("BOTTOM", view.root, "CENTER", x, y)
+    view.questLeft, view.questRight = x + left, x + right
+    view.questBottom, view.questCeiling = y + bottom, y + ceiling
+    if not count then
+        return
+    end
+
+    local fs = view.count.fs
+    local width = fs:GetStringWidth()
+    fs:ClearAllPoints()
+    if spot == "nameLeft" or spot == "barLeft" then
+        fs:SetPoint("RIGHT", view.quest, "BOTTOM", left, middle)
+        view.questLeft = view.questLeft - width
+        return
+    end
+    fs:SetPoint("LEFT", view.quest, "BOTTOM", right, middle)
+    view.questRight = view.questRight + width
 end
 
 local function arrange(view)
@@ -757,30 +876,34 @@ local function arrange(view)
     end
 
     local B = plates.BAR
-    local below, base = B.drop + B.h, 0
+    local below, base, bar = B.drop + B.h, 0, B.drop
     if title then
+        sizeTitle(view, rule.titleSize)
         local drop = titleDrop(view)
         local line = view.title.fs
         line:ClearAllPoints()
-        line:SetPoint("CENTER", view.root, "CENTER", 0, M - drop)
+        line:SetPoint("CENTER", view.root, "CENTER", 0, M * view.titleSize - drop)
         placeGlyph(view.open, line, "LEFT", -view.open.advance)
         placeGlyph(view.close, line, "RIGHT", gapOf(view.close))
-        below, base = math.max(below, drop), -drop
+        bar = drop + B.drop
+        below, base = drop, -drop
+        if view.barMode ~= "never" then
+            below = bar + B.h
+        end
     end
+    placeBar(view, bar)
     local top = 0
     if quest then
-        local Q = plates.QUEST
-        local size = Q.size * capHeight()
-        local foot = base - Q.sink * capHeight()
-        view.quest:SetSize(size, size)
-        view.quest:ClearAllPoints()
-        view.quest:SetPoint("BOTTOM", view.root, "CENTER", 0, foot)
-        if view.labelShown then
-            top = foot + (1 - view.questTop) * size
+        local rowLeft = (lead - trail) / 2 - nameWidth(view) / 2 - lead
+        if job then
+            rowLeft = rowLeft - plates.JOB.gap - plates.JOB.size
+        elseif enemy and view.rank then
+            rowLeft = rowLeft - plates.ICON.size + plates.ICON.reach
         end
-        if count then
-            view.count.fs:ClearAllPoints()
-            view.count.fs:SetPoint("LEFT", view.quest, "BOTTOM", Q.right * size, Q.middle * size)
+        local rowRight = (lead - trail) / 2 + nameWidth(view) / 2 + trail
+        placeQuest(view, rule, count, base, bar, rowLeft, rowRight)
+        if rule.questSpot == "name" then
+            top = view.questCeiling
         end
     end
     liftMark(view, top)
@@ -985,6 +1108,12 @@ end
 
 plates.scale = scale
 
+local function placeRoot(view)
+    view.root:SetScale(scale())
+    view.root:ClearAllPoints()
+    view.root:SetPoint("CENTER", view.plate, "CENTER", 0, xiv.setting("plateY") * 100 / xiv.setting("plateScale"))
+end
+
 local function claimClicks(plate, view)
     if not plate:CanChangeHitTestPoints() then
         return
@@ -1043,7 +1172,7 @@ local function attach(unit)
     local view = viewFor(plate)
     view.unit = unit
     plates.byUnit[unit] = view
-    view.root:SetScale(scale())
+    placeRoot(view)
     read(view)
     hideGame(plate)
     claimClicks(plate, view)
@@ -1101,7 +1230,7 @@ end
 
 function plates.refresh()
     for _, view in pairs(plates.byUnit) do
-        view.root:SetScale(scale())
+        placeRoot(view)
     end
     local on = plates.shows()
     xiv.Dots.want("plates", plates.dots and on)
@@ -1148,7 +1277,7 @@ end
 plates.newView = newView
 
 local function reach(view)
-    local block = leadOf(view) + view.name.fs:GetStringWidth() + letterSpan(view)
+    local block = leadOf(view) + nameWidth(view) + letterSpan(view)
     if view.tagShown then
         block = block + plates.TAG_GAP + view.tag.fs:GetStringWidth()
     end
@@ -1164,7 +1293,12 @@ local function reach(view)
         line = view.title.fs:GetStringWidth() + view.open.advance + view.close.advance
     end
     local half = math.max(gauge, block / 2, line / 2)
-    return math.max(half, block / 2 + hang), half
+    local left, right = math.max(half, block / 2 + hang), half
+    if view.questShown and plates.rules[view.group].quests then
+        left = math.max(left, -view.questLeft)
+        right = math.max(right, view.questRight)
+    end
+    return left, right
 end
 
 local function extent(view)
@@ -1172,12 +1306,14 @@ local function extent(view)
     local rule = plates.rules[view.group]
     local above, below = P.above, P.below
     if rule.title and view.titleShown then
-        below = math.max(below, titleDrop(view) + P.below - plates.BAR.drop - plates.BAR.h)
+        below = titleDrop(view) + P.below
+        if view.barMode == "never" then
+            below = below - plates.BAR.drop - plates.BAR.h
+        end
     end
     if rule.quests and view.questShown then
-        local base = rule.title and view.titleShown and -titleDrop(view) or 0
-        local Q = plates.QUEST
-        above = math.max(above, base + ((1 - view.questTop) * Q.size - Q.sink) * capHeight())
+        above = math.max(above, view.questCeiling)
+        below = math.max(below, -view.questBottom)
     end
     return above, below
 end
@@ -1342,8 +1478,8 @@ end
 local function rescale()
     for _, view in pairs(plates.views) do
         setGlyph(view.lv, "lv")
-        setGlyph(view.open, "open")
-        setGlyph(view.close, "close")
+        setGlyph(view.open, "open", view.titleSize)
+        setGlyph(view.close, "close", view.titleSize)
         placeMarks(view)
     end
     for _, view in pairs(plates.byUnit) do

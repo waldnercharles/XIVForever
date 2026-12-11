@@ -35,13 +35,6 @@ IsInInstance = function() return false, "none" end
 UnitGroupRolesAssigned = function() return "NONE" end
 InCombatLockdown = function() return combat end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
-local function flush()
-    local list = timers
-    timers = {}
-    for _, fn in ipairs(list) do
-        fn()
-    end
-end
 local clock = 0
 GetTime = function() return clock end
 securecallfunction = function(fn, ...) return fn(...) end
@@ -115,14 +108,13 @@ ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = {
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
-local renders = 0
 local rebinds = {}
 ns.Pad = {
     KEY_SETTINGS = { LEFT_TRIGGER = "xhbKeyLeft", RIGHT_TRIGGER = "xhbKeyRight", SET_KEY = "xhbKeySet", DUTY_KEY = "xhbKeyDuty",
         EDIT_KEY = "xhbKeyEdit" },
     rebind = function(key) rebinds[key] = ns.setting(key) end,
 }
-ns.Menu = { isOpen = function() return true end, render = function() renders = renders + 1 end }
+ns.Menu = { isOpen = function() return true end }
 for _, file in ipairs({ "Core.lua", "Appearance.lua", "Layout.lua", "GameSettings.lua", "Schema.lua", "Options.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
@@ -132,6 +124,8 @@ for _, name in ipairs({ "CastBar", "Countdown", "Damage", "DutyList", "Nameplate
     ns[name].note = function() return nil end
 end
 ns.DutyList.polestarNote = function() return nil end
+ns.Damage.loginNote = function() return nil end
+ns.Damage.changedSinceLogin = function() return false end
 local schema = ns.Schema
 local options = ns.Options
 local function set(key, value) return schema.set(schema.byKey[key], value) end
@@ -166,20 +160,25 @@ check("and save nothing at the default", XIVForeverDB.arrow == nil)
 
 XIVForeverDB = {
     crossbar = false, statusSort = "default", xhbFadeIdle = 75, paramX = 0, xhbAlways = false, xhbFadeActive = 10,
-    menu = { tab = "duty" }, gameSaved = { cameraSmoothStyle = "2" }, layoutVersion = 3,
+    menu = { section = "UI Settings" }, gameSaved = { cameraSmoothStyle = "2" }, layoutVersion = 3,
 }
 ns.dropDefaults()
 check("a file from before drops values equal to the old defaults", XIVForeverDB.crossbar == nil and XIVForeverDB.statusSort == nil)
 check("and values equal to the current defaults", XIVForeverDB.xhbFadeIdle == nil and XIVForeverDB.paramX == nil)
 check("so the new defaults show", ns.setting("crossbar") == true and ns.setting("statusSort") == "time")
 check("values chosen away from both stay", XIVForeverDB.xhbAlways == false and XIVForeverDB.xhbFadeActive == 10)
-check("other saved state stays", XIVForeverDB.menu.tab == "duty" and XIVForeverDB.gameSaved.cameraSmoothStyle == "2"
+check("other saved state stays", XIVForeverDB.menu.section == "UI Settings" and XIVForeverDB.gameSaved.cameraSmoothStyle == "2"
     and XIVForeverDB.layoutVersion == 3)
 XIVForeverDB.crossbar = false
 ns.dropDefaults()
 check("it runs once, so an old default picked later stays", XIVForeverDB.crossbar == false)
+XIVForeverDB = { crossbar = false, soundCursor = "cursor074", soundAccept = "decide", settingsVersion = 1 }
+ns.dropDefaults()
+check("a newer version drops only the defaults changed since, so earlier picks stay", XIVForeverDB.crossbar == false
+    and XIVForeverDB.soundCursor == "cursor074" and XIVForeverDB.soundAccept == nil and ns.setting("soundAccept") == "confirm"
+    and XIVForeverDB.settingsVersion == ns.SETTINGS_VERSION)
 
-XIVForeverDB = { menu = { tab = "duty" }, settingsVersion = ns.SETTINGS_VERSION }
+XIVForeverDB = { menu = { section = "UI Settings" }, settingsVersion = ns.SETTINGS_VERSION }
 XIVForeverCharDB = { crossbar = { sets = { [1] = { "slot" } } } }
 set("gamePreset", "wow")
 check("a preset puts the game's settings on the temporary layer", temps.GamePadTurnWithCamera ~= nil
@@ -198,21 +197,20 @@ for _, entry in ipairs(schema.list) do
     end
 end
 combat = true
-resetRow.run()
+resetRow.optionsRun()
 check("Reset all waits out a fight", not options.resetArmed() and #said == 1 and reloads == 0)
 combat = false
-resetRow.run()
-check("the first press only asks for a second", options.resetArmed() and reloads == 0 and #said == 2
-    and said[2]:find("press Reset again within 5 seconds", 1, true) ~= nil and XIVForeverDB.statusSort == "name")
-check("and the row's button says Confirm", schema.button(resetRow) == "Confirm")
+resetRow.optionsRun()
+check("in the Options window the first click only asks for a second", options.resetArmed() and reloads == 0 and #said == 2
+    and said[2]:find("click Reset again within 5 seconds", 1, true) ~= nil and XIVForeverDB.statusSort == "name")
+check("the menu asks in its own box instead, so the row's button always says Reset", schema.button(resetRow) == "Reset"
+    and resetRow.ask ~= nil)
 clock = 6
-check("5 seconds later it says Reset again", not options.resetArmed() and schema.button(resetRow) == "Reset")
-flush()
-check("and the open menu redraws to show it", renders == 1)
-resetRow.run()
-check("so the next press asks again", options.resetArmed() and reloads == 0)
+check("5 seconds later the first click has lapsed", not options.resetArmed())
+resetRow.optionsRun()
+check("so the next click asks again", options.resetArmed() and reloads == 0)
 clock = 9
-resetRow.run()
+resetRow.optionsRun()
 local left = {}
 for key in pairs(XIVForeverDB) do
     if ns.DEFAULTS[key] ~= nil then
@@ -223,7 +221,7 @@ check("accepting clears every setting", #left == 0 and ns.setting("statusSort") 
 check("and takes the game's settings off the temporary layer", next(temps) == nil
     and cvars.GamePadTurnWithCamera == original.GamePadTurnWithCamera)
 check("and puts back a value an earlier version saved", cvars.cameraSmoothStyle == "2" and XIVForeverDB.gameSaved == nil)
-check("the menu's place and the cross hotbar slots stay", XIVForeverDB.menu.tab == "duty"
+check("the menu's place and the cross hotbar slots stay", XIVForeverDB.menu.section == "UI Settings"
     and XIVForeverCharDB.crossbar.sets[1][1] == "slot")
 check("moved trigger buttons go back through the rebind, so the game's modifier emulation follows",
     rebinds.xhbKeyLeft == "PADLTRIGGER" and XIVForeverDB.xhbKeyLeft == nil)

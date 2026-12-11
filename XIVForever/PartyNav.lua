@@ -95,6 +95,9 @@ local STEP = [[
     if not cur then
         cur = test
     end
+    if not cur and SecureCmdOptionParse("[nocombat,@softfriend,help] 1; 0") == "1" then
+        cur = h:GetAttribute("xiv-facing")
+    end
     if not cur and SecureCmdOptionParse("[@target,help] 1; 0") == "1" then
         cur = last
     end
@@ -621,6 +624,31 @@ function nav.write(entries, party, raid)
     header:SetAttribute("xiv-test", nil)
 end
 
+local function entryOf(header, unit)
+    if not xiv.ask(UnitExists, unit) then
+        return nil
+    end
+    for e = 1, header:GetAttribute("xiv-n") or 0 do
+        if not header:GetAttribute("xiv-s-" .. e) and xiv.ask(UnitIsUnit, unit, header:GetAttribute("xiv-u-" .. e)) then
+            return e
+        end
+    end
+    return nil
+end
+
+function nav.follow()
+    if not nav.built or InCombatLockdown() then
+        return
+    end
+    local header = nav.header
+    header:SetAttribute("xiv-facing", entryOf(header, "softfriend"))
+
+    local targeted = entryOf(header, "target")
+    if targeted then
+        header:SetAttribute("xiv-last", targeted)
+    end
+end
+
 function nav.wrapPresses()
     local crossbar = xiv.Crossbar
     if nav.wrapped or not crossbar.built then
@@ -670,6 +698,7 @@ function nav.refresh()
     end
     nav.configure()
     nav.write(nav.layout())
+    nav.follow()
     nav.wrapPresses()
     xiv.Binds.claim(nav.CLAIM, nav.keys(), true)
     return true
@@ -761,8 +790,14 @@ end)
 xiv.on("PLAYER_REGEN_ENABLED", function()
     if nav.pending then
         nav.refresh()
+        return
     end
+    nav.follow()
 end)
+
+xiv.on("PLAYER_TARGET_CHANGED", nav.follow)
+
+xiv.on("PLAYER_SOFT_FRIEND_CHANGED", nav.follow)
 
 xiv.on("TRAIT_CONFIG_LIST_UPDATED", relayout)
 

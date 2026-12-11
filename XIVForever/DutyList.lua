@@ -11,7 +11,40 @@ duty.FONT = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
 duty.ATLAS = xiv.MEDIA .. "Textures\\DutyList"
 duty.ATLAS_SIZE = { 256, 64 }
 duty.CHIPS = { next = { 0, 0, 24, 24 }, done = { 32, 0, 24, 24 } }
-duty.PILLS = { glow = { 64, 0, 80, 40 }, ring = { 152, 0, 80, 40 } }
+duty.RUN = {
+    header = "Duty Information",
+    defeat = "Defeat %s: %d/1",
+    progress = "Duty Progress: %d/%d",
+    hidden = "???",
+    kinds = { party = true, raid = true },
+    most = 8,
+    listed = 6,
+    icon = { 152, 0, 24, 24 },
+    track = { 184, 0, 42, 10 },
+    fill = { 184, 16, 36, 4 },
+    filled = 0.33,
+    glow = 3,
+    named = 27,
+    gap = 7,
+    rule = { under = 11.7, over = 18.3, thick = 2, reach = 17, alpha = 0.17 },
+    timer = {
+        size = 18,
+        palette = { core = rgb(150, 193, 221), glow = rgb(22, 86, 114) },
+        below = 28.5,
+        after = 21.3,
+        clock = { 0, 32, 24, 24 },
+        clockSize = 23,
+        dungeon = { 32, 32, 32, 32 },
+        dungeonSize = 16,
+        gap = 17,
+        apart = 8,
+        every = 1,
+        resume = 3600,
+    },
+    leave = { time = 0.35, rise = 0.5, fade = 0.6 },
+}
+duty.NO_DEAD = {}
+duty.PILLS = { glow = { 64, 0, 80, 40 } }
 duty.PILL_CAP = 20
 duty.PILL_PAD = { x = 8, y = 3 }
 duty.HOVER = 0.45
@@ -44,7 +77,8 @@ duty.PERCENT = "^(%d+%%) (.+)$"
 duty.FRACTION = "(%d+)/(%d+)"
 duty.EVENTS = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_WATCH_UPDATE", "QUEST_ACCEPTED",
     "QUEST_REMOVED", "QUEST_TURNED_IN", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED",
-    "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE" }
+    "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE", "ENCOUNTER_END" }
+duty.RUN_EVENT = "DUNGEON_RUN_CHANGED"
 duty.PROGRESS_EVENTS = { "QUEST_WATCH_UPDATE", "QUEST_ACCEPTED" }
 duty.DAYLIGHT = "tracker"
 duty.DAYLIGHT_ADDON = "DaylightUI_Quests"
@@ -56,7 +90,17 @@ duty.TRAVEL_EVERY = 10
 duty.SUGGESTED = 5
 duty.CATEGORIES = { "Leveling", "Class", "Professions", "Reputation", "Exploration", "Legacy", "Collectibles",
     "Miscellaneous" }
+duty.DUNGEON_CALLS = { "IsEnabled", "Load", "List", "EnemyCapital", "PickupPlan", "HandinPlan", "PickUp", "HandIn",
+    "GuideTo", "Open" }
+duty.SIDES = { Alliance = "A", Horde = "H" }
+duty.NO_PLAN = {}
+duty.GUIDE_FAILS = {
+    tabs = "Polestar has six guides open, its limit. Close one to open another.",
+    nothing = "Polestar found nothing left to do for that dungeon.",
+}
 duty.HAND = 24
+duty.HAND_GAP = 3
+duty.SLIDE = 0.07
 duty.SAMPLE_ITEM = "Interface\\Icons\\INV_Misc_Bag_10"
 duty.SAMPLES = {
     { title = "Kobold Camp Cleanup", kind = "side", level = 7, zone = "Elwynn Forest", party = 1,
@@ -71,10 +115,13 @@ duty.SAMPLES = {
         steps = { { text = "Speak with Harry Burlguard in Stormwind." } } },
 }
 duty.SAMPLE_GUIDE = { title = "Marshal Dughan", seconds = 150 }
+duty.SAMPLE_RUN = { name = "The Deadmines", defeated = { "Rhahk'Zor", "Sneed's Shredder" }, next = "Gilnid", hidden = 3,
+    quest = 3, elapsed = 754 }
+duty.SAMPLE_RAID = { name = "Molten Core", defeated = { "Lucifron", "Magmadar", "Gehennas" }, next = "Garr", hidden = 6,
+    elapsed = 2843 }
 
 duty.records = {}
 duty.picked = {}
-duty.entries = {}
 duty.ids = {}
 duty.info = {}
 duty.logOrder = {}
@@ -86,7 +133,6 @@ duty.previewUntil = 0
 duty.ready = {}
 duty.readyNext = {}
 duty.primed = false
-duty.marked = nil
 duty.guided = nil
 duty.target = nil
 duty.travel = { seconds = nil, key = nil, at = -math.huge }
@@ -100,7 +146,15 @@ duty.placing = false
 duty.panel = nil
 duty.sort = { here = false, last = false, mode = "game", frozen = nil }
 duty.navRows = {}
-duty.cursor = { row = nil, part = nil, hand = nil, entry = nil }
+duty.cursor = { row = nil, step = nil, part = nil, hand = nil, entry = nil, x = 0, y = 0, fromX = 0, fromY = 0, slideAt = 0 }
+duty.run = { shown = false, name = "", count = 0, rows = {}, questCount = 0, quests = {}, held = {}, entered = nil }
+duty.bosses = { key = nil, entered = nil, seen = {}, last = nil, shownLast = nil, shownText = nil, primed = false,
+    shown = {} }
+duty.leaving = { at = nil, order = 0, text = "", done = true, counted = true, share = 1, fresh = {} }
+duty.blockShown = false
+duty.ticker = nil
+duty.sampleQuest = {}
+duty.sampleRun = { shown = true, name = duty.SAMPLE_RUN.name, count = 0, rows = {} }
 
 local A = xiv.Appearance
 local G = xiv.GlowText
@@ -251,8 +305,6 @@ end
 local function newRow(view)
     local parent = view.root
     local row = { steps = {}, used = 0, itemShown = false, palette = newPalette(), size = 0, id = 0 }
-    row.ring = newPill(parent, "BACKGROUND", 2)
-    cutPill(row.ring, "ring")
     row.glow = newPill(parent, "BACKGROUND", 1)
     cutPill(row.glow, "glow")
     tintPill(row.glow, 1, duty.HOVER)
@@ -280,7 +332,7 @@ local function newHeader(parent)
 end
 
 local function newView(root, live)
-    local view = { root = root, live = live, rows = {}, headers = {}, rowsUsed = 0, headersUsed = 0 }
+    local view = { root = root, live = live, rows = {}, headers = {}, entries = {}, rowsUsed = 0, headersUsed = 0 }
     view.backdrop = newPill(root, "BACKGROUND", 0)
     cutPill(view.backdrop, "glow")
     tintPill(view.backdrop, 0, duty.BACKDROP.alpha)
@@ -330,9 +382,83 @@ local function sizeText(holder, text, size, width)
     end
 end
 
+local function setCell(texture, cell)
+    local S = duty.ATLAS_SIZE
+    texture:SetTexCoord(cell[1] / S[1], (cell[1] + cell[3]) / S[1], cell[2] / S[2], (cell[2] + cell[4]) / S[2])
+end
+
 local function setChip(chip, kind)
-    local cell, S = duty.CHIPS[kind], duty.ATLAS_SIZE
-    chip:SetTexCoord(cell[1] / S[1], (cell[1] + cell[3]) / S[1], cell[2] / S[2], (cell[2] + cell[4]) / S[2])
+    setCell(chip, duty.CHIPS[kind])
+end
+
+local function atlasPart(root, layer, cell)
+    local texture = root:CreateTexture(nil, layer)
+    texture:SetTexture(duty.ATLAS)
+    setCell(texture, cell)
+    return texture
+end
+
+local function newObjective(root)
+    local row = newStep(root)
+    row.track = atlasPart(root, "ARTWORK", duty.RUN.track)
+    row.fill = atlasPart(root, "OVERLAY", duty.RUN.fill)
+    row.fill:SetAlpha(duty.RUN.filled)
+    row.order, row.paint, row.base = 0, duty.STEP.palette, 1
+    return row
+end
+
+local function newBlock(root)
+    local R = duty.RUN
+    local block = { rows = {}, used = 0, timed = false }
+    block.header = { text = G.new(root, duty.FONT, duty.TITLE.size, duty.RINGS, A.TEXT), size = 0 }
+    block.name = { text = G.new(root, duty.FONT, duty.TITLE.size, duty.RINGS, A.TEXT), size = 0 }
+    block.timer = { text = G.new(root, duty.FONT, R.timer.size, duty.RINGS, A.TEXT), size = 0 }
+    G.set(block.header.text, R.header)
+    G.paint(block.header.text, duty.TITLE.palette)
+    G.paint(block.name.text, duty.TITLE.palette)
+    G.paint(block.timer.text, R.timer.palette)
+    block.icon = atlasPart(root, "OVERLAY", R.icon)
+    block.clock = atlasPart(root, "OVERLAY", R.timer.clock)
+    block.dungeon = atlasPart(root, "OVERLAY", R.timer.dungeon)
+    block.ghost = newObjective(root)
+    local core = duty.TITLE.palette.core
+    block.rule = root:CreateTexture(nil, "ARTWORK")
+    block.rule:SetColorTexture(core[1], core[2], core[3], R.rule.alpha)
+    return block
+end
+
+local function objectiveAt(block, j, root)
+    local row = block.rows[j]
+    if not row then
+        row = newObjective(root)
+        block.rows[j] = row
+    end
+    return row
+end
+
+local function hideObjective(row)
+    G.show(row.text, false)
+    row.chip:Hide()
+    row.track:Hide()
+    row.fill:Hide()
+end
+
+local function showTimer(block, on)
+    G.show(block.timer.text, on)
+    block.clock:SetShown(on)
+    block.dungeon:SetShown(on)
+end
+
+local function hideBlock(block)
+    G.show(block.header.text, false)
+    G.show(block.name.text, false)
+    showTimer(block, false)
+    block.icon:Hide()
+    block.rule:Hide()
+    hideObjective(block.ghost)
+    for _, row in ipairs(block.rows) do
+        hideObjective(row)
+    end
 end
 
 local function setMark(mark, kind, state)
@@ -346,7 +472,6 @@ local function hideRow(row)
     G.show(row.title, false)
     row.mark:Hide()
     row.item:Hide()
-    showPill(row.ring, false)
     showPill(row.glow, false)
     if row.hit then
         row.hit:Hide()
@@ -447,6 +572,92 @@ local function fillRow(view, row, rec, width)
     end
 end
 
+local function elapsedOf(run)
+    if run.elapsed then
+        return run.elapsed
+    end
+    return math.max(0, GetServerTime() - run.entered)
+end
+
+local function clockText(seconds)
+    return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+local function fadeObjective(row, alpha)
+    G.paint(row.text, row.paint, row.base * alpha)
+    row.chip:SetAlpha(row.base * alpha)
+    row.track:SetAlpha(row.base * alpha)
+    row.fill:SetAlpha(duty.RUN.filled * alpha)
+end
+
+local function fillObjective(row, data, width, stepScale)
+    sizeText(row, row.text, duty.STEP.size * stepScale, width)
+    row.paint, row.base = stepPalette(row, data)
+    G.set(row.text, data.text)
+    G.show(row.text, true)
+    setChip(row.chip, data.done and "done" or "next")
+    row.chip:SetSize(duty.CHIP * stepScale, duty.CHIP * stepScale)
+    row.chip:Show()
+    row.share = data.share
+    row.track:SetShown(data.counted)
+    row.fill:SetShown(data.counted and data.share > 0)
+    fadeObjective(row, 1)
+end
+
+local function fillTimer(block, run, nameScale)
+    local T = duty.RUN.timer
+    block.timed = run.entered ~= nil or run.elapsed ~= nil
+    showTimer(block, block.timed)
+    if not block.timed then
+        return
+    end
+    local size = T.size * nameScale
+    if block.timer.size ~= size then
+        block.timer.size = size
+        G.resize(block.timer.text, duty.FONT, size, A.TEXT)
+    end
+    G.set(block.timer.text, clockText(elapsedOf(run)))
+    block.clock:SetSize(T.clockSize * nameScale, T.clockSize * nameScale)
+    block.dungeon:SetSize(T.dungeonSize * nameScale, T.dungeonSize * nameScale)
+end
+
+local function fillBlock(view, run, width)
+    local block = view.block
+    if not block then
+        block = newBlock(view.root)
+        view.block = block
+    end
+    local nameScale, stepScale = scales()
+    local titleSize = duty.TITLE.size * nameScale
+    local iconSize = duty.RUN.icon[3] * nameScale
+    sizeText(block.header, block.header.text, titleSize, width)
+    sizeText(block.name, block.name.text, titleSize, width)
+    G.set(block.name.text, run.name)
+    G.show(block.header.text, true)
+    G.show(block.name.text, true)
+    block.icon:SetSize(iconSize, iconSize)
+    block.icon:Show()
+    fillTimer(block, run, nameScale)
+
+    block.used = run.count
+    for j = 1, run.count do
+        local data = run.rows[j]
+        local row = objectiveAt(block, j, view.root)
+        row.order = data.order
+        fillObjective(row, data, width, stepScale)
+    end
+    for j = run.count + 1, #block.rows do
+        hideObjective(block.rows[j])
+    end
+
+    local leaving = duty.leaving
+    if view.live and leaving.at then
+        fillObjective(block.ghost, leaving, width, stepScale)
+    else
+        hideObjective(block.ghost)
+    end
+end
+
 local function lines(text)
     return math.max(1, text.fs:GetNumLines())
 end
@@ -478,6 +689,7 @@ local function placeRow(view, row, y, layout)
         local step = row.steps[j]
         step.text.fs:ClearAllPoints()
         step.text.fs:SetPoint("TOPRIGHT", root, "TOPRIGHT", textRight, y + duty.ASCENT * stepSize)
+        step.capMiddle = y + duty.CAP * stepSize / 2
         step.chip:ClearAllPoints()
         step.chip:SetPoint("CENTER", root, "TOPRIGHT", column, y + duty.X_HEIGHT * stepSize / 2)
         widest = math.max(widest, math.min(layout.width, step.text.fs:GetStringWidth()) - textRight)
@@ -488,9 +700,7 @@ local function placeRow(view, row, y, layout)
     local pad = duty.PILL_PAD
     local width = widest + pad.x * 2
     local height = top - bottom + pad.y * 2
-    placePill(row.ring, root, pad.x, top + pad.y, width, height, height / 2)
     placePill(row.glow, root, pad.x, top + pad.y, width, height, height / 2)
-    showPill(row.ring, view.marked ~= nil and row.id == view.marked)
     if row.hit then
         row.hit:ClearAllPoints()
         row.hit:SetPoint("TOPRIGHT", root, "TOPRIGHT", 0, top)
@@ -498,6 +708,123 @@ local function placeRow(view, row, y, layout)
         row.hit:SetShown(view.mouse)
     end
     return y, widest
+end
+
+local function placeObjective(root, row, y, right, layout)
+    local R, stepScale, stepSize = duty.RUN, layout.stepScale, layout.stepSize
+    local middle = y + duty.X_HEIGHT * stepSize / 2
+    if row.track:IsShown() then
+        local glow = R.glow * stepScale
+        local barWidth = (R.track[3] - 2 * R.glow) * stepScale
+        row.track:ClearAllPoints()
+        row.track:SetSize(R.track[3] * stepScale, R.track[4] * stepScale)
+        row.track:SetPoint("RIGHT", root, "TOPRIGHT", right + glow, middle)
+        row.fill:ClearAllPoints()
+        row.fill:SetSize(barWidth * row.share, (R.track[4] - 2 * R.glow) * stepScale)
+        row.fill:SetPoint("LEFT", root, "TOPRIGHT", right - barWidth, middle)
+        right = right - barWidth - R.gap * stepScale
+    end
+    row.text.fs:ClearAllPoints()
+    row.text.fs:SetPoint("TOPRIGHT", root, "TOPRIGHT", right, y + duty.ASCENT * stepSize)
+    row.chip:ClearAllPoints()
+    row.chip:SetPoint("CENTER", root, "TOPRIGHT", layout.column, middle)
+    return math.min(layout.width, row.text.fs:GetStringWidth()) - right
+end
+
+local function placeTimer(root, block, y, layout)
+    local T = duty.RUN.timer
+    local size, nameScale = layout.timerSize, layout.nameScale
+    local fs = block.timer.text.fs
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPRIGHT", root, "TOPRIGHT", layout.textRight, y + duty.ASCENT * size)
+    local lift = duty.CAP * size / 2 - duty.ASCENT * size + fs:GetHeight() / 2
+    block.clock:ClearAllPoints()
+    block.clock:SetPoint("RIGHT", fs, "LEFT", -T.gap * nameScale, lift)
+    block.dungeon:ClearAllPoints()
+    block.dungeon:SetPoint("RIGHT", block.clock, "LEFT", -T.apart * nameScale, 0)
+    local icons = (T.gap + T.clockSize + T.apart + T.dungeonSize) * nameScale
+    return fs:GetStringWidth() + icons - layout.textRight
+end
+
+local function leaveProgress()
+    local t = (GetTime() - duty.leaving.at) / duty.RUN.leave.time
+    if t >= 1 then
+        return 1
+    end
+    return 1 - (1 - t) * (1 - t)
+end
+
+local function placeBlock(view, layout, ruled)
+    local root, block, R = view.root, view.block, duty.RUN
+    local titleSize, stepSize, textRight = layout.titleSize, layout.stepSize, layout.textRight
+    local y = -duty.ASCENT * titleSize
+
+    local header = block.header.text.fs
+    header:ClearAllPoints()
+    header:SetPoint("TOPRIGHT", root, "TOPRIGHT", textRight, y + duty.ASCENT * titleSize)
+    block.icon:ClearAllPoints()
+    block.icon:SetPoint("CENTER", root, "TOPRIGHT", layout.column, y + duty.CAP * titleSize / 2)
+    local widest = math.min(layout.width, header:GetStringWidth()) - textRight
+
+    y = y - layout.named
+    local name = block.name.text.fs
+    name:ClearAllPoints()
+    name:SetPoint("TOPRIGHT", root, "TOPRIGHT", textRight, y + duty.ASCENT * titleSize)
+    widest = math.max(widest, math.min(layout.width, name:GetStringWidth()) - textRight)
+    y = y - (lines(block.name.text) - 1) * duty.PITCH.line * titleSize
+
+    local first = layout.first
+    if block.timed then
+        y = y - layout.timed
+        widest = math.max(widest, placeTimer(root, block, y, layout))
+        first = layout.after
+    end
+
+    local leaving = duty.leaving
+    local moving = view.live and leaving.at ~= nil
+    local e = moving and leaveProgress() or 1
+    local shift = layout.between * (1 - e)
+    local slot, lastFresh = nil, false
+    for j = 1, block.used do
+        y = y - (j == 1 and first or layout.between)
+        local row = block.rows[j]
+        local drawn = y
+        lastFresh = false
+        if moving then
+            if slot == nil and row.order > leaving.order then
+                slot = y
+            end
+            if leaving.fresh[row.order] then
+                lastFresh = true
+                fadeObjective(row, e)
+            elseif row.order > leaving.order then
+                drawn = y - shift
+            end
+        end
+        widest = math.max(widest, placeObjective(root, row, drawn, textRight, layout))
+        y = y - (lines(row.text) - 1) * duty.PITCH.line * stepSize
+    end
+
+    if moving then
+        slot = slot or y - (block.used == 0 and first or layout.between)
+        local ghost = block.ghost
+        fadeObjective(ghost, math.max(0, 1 - e / R.leave.fade))
+        placeObjective(root, ghost, slot + layout.between * R.leave.rise * e, textRight, layout)
+        if not lastFresh then
+            y = y - shift
+        end
+    end
+
+    block.rule:SetShown(ruled)
+    if not ruled then
+        return y, widest
+    end
+    local reach = widest + R.rule.reach * layout.stepScale
+    y = y - layout.under
+    block.rule:ClearAllPoints()
+    block.rule:SetSize(reach, R.rule.thick * layout.stepScale)
+    block.rule:SetPoint("RIGHT", root, "TOPRIGHT", 0, y)
+    return y, reach
 end
 
 local function layoutOf(view)
@@ -512,22 +839,38 @@ local function layoutOf(view)
     layout.first = A.scaled(duty.PITCH.first * mix)
     layout.between = A.scaled(duty.PITCH.step * stepScale)
     layout.apart = A.scaled(duty.PITCH.quest * mix)
+    layout.named = A.scaled(duty.RUN.named * nameScale)
+    layout.timerSize = A.scaled(duty.RUN.timer.size * nameScale)
+    layout.timed = A.scaled(duty.RUN.timer.below * nameScale)
+    layout.after = A.scaled(duty.RUN.timer.after * mix)
+    layout.under = A.scaled(duty.RUN.rule.under * stepScale)
+    layout.over = A.scaled(duty.RUN.rule.over * nameScale)
     layout.textRight = -(duty.COLUMN * nameScale + duty.ICON * nameScale / 2)
     layout.column = -duty.ICON * nameScale / 2
     layout.width = xiv.setting("dutyWidth")
     return layout
 end
 
-local function arrange(view, entries, count)
+local function arrange(view, count)
     local layout = layoutOf(view)
     local root = view.root
     local widest = duty.ICON * layout.nameScale
     local y, last = 0, nil
     for i = 1, count do
-        local entry = entries[i]
-        if entry.kind == "header" then
+        local entry = view.entries[i]
+        if entry.kind == "run" then
+            local blockWidest
+            y, blockWidest = placeBlock(view, layout, i < count)
+            widest = math.max(widest, blockWidest)
+        elseif entry.kind == "header" then
             local size = layout.stepSize
-            y = (last == nil and -duty.ASCENT * size) or y - layout.apart
+            if last == nil then
+                y = -duty.ASCENT * size
+            elseif last == "run" then
+                y = y - layout.over - duty.CAP * size
+            else
+                y = y - layout.apart
+            end
             local text = entry.header.text
             text.fs:ClearAllPoints()
             text.fs:SetPoint("TOPRIGHT", root, "TOPRIGHT", layout.textRight, y + duty.ASCENT * size)
@@ -535,6 +878,8 @@ local function arrange(view, entries, count)
         else
             if last == nil then
                 y = -duty.ASCENT * layout.titleSize
+            elseif last == "run" then
+                y = y - layout.over - duty.CAP * layout.titleSize
             elseif last == "header" then
                 y = y - layout.first
             else
@@ -554,15 +899,17 @@ local function arrange(view, entries, count)
     return widest, height
 end
 
-local function draw(view, entries, count, marked)
+local function draw(view, count)
     local width = xiv.setting("dutyWidth")
     local _, stepScale = scales()
     view.mouse = view.live and (xiv.setting("dutyTips") or xiv.setting("dutyClicks"))
-    view.marked = marked
-    local rows, headers = 0, 0
+    local rows, headers, ran = 0, 0, false
     for i = 1, count do
-        local entry = entries[i]
-        if entry.kind == "header" then
+        local entry = view.entries[i]
+        if entry.kind == "run" then
+            ran = true
+            fillBlock(view, entry.rec, width)
+        elseif entry.kind == "header" then
             headers = headers + 1
             local header = headerAt(view, headers)
             sizeText(header, header.text, duty.STEP.size * stepScale, width)
@@ -582,8 +929,11 @@ local function draw(view, entries, count, marked)
     for i = headers + 1, #view.headers do
         G.show(view.headers[i].text, false)
     end
+    if not ran and view.block then
+        hideBlock(view.block)
+    end
     view.rowsUsed, view.headersUsed = rows, headers
-    return arrange(view, entries, count)
+    return arrange(view, count)
 end
 
 local function counted(text)
@@ -681,7 +1031,7 @@ local function readQuest(rec, id, rank, here)
     rec.state = rec.complete and "report" or "offer"
     rec.level = info and info.level or 0
     rec.zone = info and info.zone or ""
-    rec.here = rec.zone == here
+    rec.here = rec.zone == here or duty.run.held[id] == true
     rec.recent = xiv.charDB().dutyRecent and xiv.charDB().dutyRecent[id] or 0
     rec.distance = math.huge
     if duty.sort.mode == "near" then
@@ -743,11 +1093,18 @@ end
 
 local function gatherIds(here)
     local ids, filter = duty.ids, xiv.setting("dutyFilter")
+    local run = duty.run
     local count = 0
+    for i = 1, run.questCount do
+        count = count + 1
+        ids[count] = run.quests[i]
+    end
     if filter == "log" then
         for _, id in ipairs(duty.logOrder) do
-            count = count + 1
-            ids[count] = id
+            if not run.held[id] then
+                count = count + 1
+                ids[count] = id
+            end
         end
     else
         local watched = C_QuestLog.GetNumQuestWatches()
@@ -755,7 +1112,7 @@ local function gatherIds(here)
             for i = 1, watched do
                 local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
                 local info = id and duty.info[id]
-                if info and (filter == "tracked" or info.zone == here) then
+                if info and not run.held[id] and (filter == "tracked" or info.zone == here) then
                     count = count + 1
                     ids[count] = id
                 end
@@ -829,6 +1186,264 @@ local function polestarCore()
     return polestar
 end
 
+local function polestarRun()
+    local polestar = rawget(_G, "Polestar")
+    if type(polestar) ~= "table" or type(polestar.CharState) ~= "function" or type(polestar.Dungeons) ~= "table" then
+        return nil
+    end
+    local D = polestar.Dungeons
+    if type(D.Run) ~= "table" or type(D.Run.Key) ~= "function" or type(D.Run.Model) ~= "function"
+        or type(D.Get) ~= "function" or type(D.Bosses) ~= "function" then
+        return nil
+    end
+    return polestar
+end
+
+local function addObjective(run, text, done, counted, order, share)
+    run.count = run.count + 1
+    local row = run.rows[run.count]
+    if not row then
+        row = {}
+        run.rows[run.count] = row
+    end
+    row.text, row.done, row.counted, row.order, row.share = text, done, counted, order, share
+end
+
+local function noteKills(B, bosses, dead)
+    for _, boss in ipairs(bosses) do
+        local order = boss.order
+        if boss.role == nil and dead[order] and not B.seen[order] then
+            B.seen[order] = true
+            if B.primed or B.last == nil or order > B.last then
+                B.last = order
+            end
+        end
+    end
+end
+
+local function bossStyle(total, raid)
+    local style = xiv.setting(raid and "dutyRaidBosses" or "dutyDungeonBosses")
+    if style == "count" then
+        return total <= duty.RUN.listed and "all" or "progress"
+    end
+    return style
+end
+
+local function startLeaving(B, run)
+    local leaving = duty.leaving
+    leaving.at, leaving.order, leaving.text = GetTime(), B.shownLast, B.shownText
+    wipe(leaving.fresh)
+    for j = 1, run.count do
+        local order = run.rows[j].order
+        if not B.shown[order] then
+            leaving.fresh[order] = true
+        end
+    end
+end
+
+local function listLast(run, bosses, dead, upcoming)
+    local R, B = duty.RUN, duty.bosses
+    local hidden = R.most - (upcoming and 1 or 0) - (B.last and 1 or 0)
+    local lastText = nil
+    for _, boss in ipairs(bosses) do
+        local order = boss.order
+        if boss.role == nil then
+            if order == B.last then
+                lastText = string.format(R.defeat, boss.name, 1)
+                addObjective(run, lastText, true, true, order, 1)
+            elseif order == upcoming then
+                addObjective(run, string.format(R.defeat, boss.name, 0), false, true, order, 0)
+            elseif not dead[order] and hidden > 0 then
+                hidden = hidden - 1
+                addObjective(run, R.hidden, false, false, order, 0)
+            end
+        end
+    end
+
+    if B.primed and B.shownLast ~= nil and B.shownLast ~= B.last then
+        startLeaving(B, run)
+    end
+    wipe(B.shown)
+    for j = 1, run.count do
+        B.shown[run.rows[j].order] = true
+    end
+    B.shownLast, B.shownText, B.primed = B.last, lastText, true
+end
+
+local function stopLeaving(B)
+    if duty.leaving.at then
+        duty.leaving.at = nil
+        duty.animator:Hide()
+    end
+    wipe(B.shown)
+    B.shownLast, B.shownText, B.primed = B.last, nil, true
+end
+
+local function listProgress(run, bosses, upcoming, killed, total)
+    local R = duty.RUN
+    if total == 0 then
+        return
+    end
+    addObjective(run, string.format(R.progress, killed, total), upcoming == nil, true, 0, killed / total)
+    for _, boss in ipairs(bosses) do
+        if boss.order == upcoming then
+            addObjective(run, string.format(R.defeat, boss.name, 0), false, true, boss.order, 0)
+        end
+    end
+end
+
+local function listAll(run, bosses, dead, upcoming, killed)
+    local R = duty.RUN
+    local room = R.most - (upcoming and 1 or 0)
+    local skip = math.max(0, killed - room)
+    local hidden = room - (killed - skip)
+    for _, boss in ipairs(bosses) do
+        local order = boss.order
+        if boss.role == nil then
+            if dead[order] then
+                if skip > 0 then
+                    skip = skip - 1
+                else
+                    addObjective(run, string.format(R.defeat, boss.name, 1), true, true, order, 1)
+                end
+            elseif order == upcoming then
+                addObjective(run, string.format(R.defeat, boss.name, 0), false, true, order, 0)
+            elseif hidden > 0 then
+                hidden = hidden - 1
+                addObjective(run, R.hidden, false, false, order, 0)
+            end
+        end
+    end
+end
+
+local function readBosses(run, polestar, key, raid)
+    local B = duty.bosses
+    local state = polestar.CharState().dungeonRun
+    local current = state.key == key
+    local dead = current and state.dead or duty.NO_DEAD
+    local entered = current and state.entered or nil
+    if B.key ~= key or B.entered ~= entered or (B.last and not dead[B.last]) then
+        B.key, B.entered, B.last, B.shownLast, B.primed = key, entered, nil, nil, false
+        wipe(B.seen)
+        wipe(B.shown)
+    end
+    local bosses = polestar.Dungeons.Bosses(key)
+    noteKills(B, bosses, dead)
+
+    local upcoming, killed, total = nil, 0, 0
+    for _, boss in ipairs(bosses) do
+        if boss.role == nil then
+            total = total + 1
+            if dead[boss.order] then
+                killed = killed + 1
+            elseif upcoming == nil then
+                upcoming = boss.order
+            end
+        end
+    end
+
+    local style = bossStyle(total, raid)
+    if style == "last" then
+        listLast(run, bosses, dead, upcoming)
+        return
+    end
+    stopLeaving(B)
+    if style == "progress" then
+        listProgress(run, bosses, upcoming, killed, total)
+    else
+        listAll(run, bosses, dead, upcoming, killed)
+    end
+end
+
+local function readRunQuests(run, polestar)
+    local model = polestar.Dungeons.Run.Model()
+    if not model then
+        return
+    end
+    for _, quest in ipairs(model.quests) do
+        run.questCount = run.questCount + 1
+        run.quests[run.questCount] = quest.id
+        run.held[quest.id] = true
+    end
+end
+
+local function instanceName()
+    local ok, inside, kind = pcall(IsInInstance)
+    if not ok or xiv.isSecret(inside) or xiv.isSecret(kind) or not inside or not duty.RUN.kinds[kind] then
+        return nil
+    end
+    return xiv.ask(GetRealZoneText)
+end
+
+local function instanceMap()
+    local ok, _, _, _, _, _, _, _, map = pcall(GetInstanceInfo)
+    if not ok or xiv.isSecret(map) then
+        return nil
+    end
+    return map
+end
+
+local function ownStart(inside)
+    local db = xiv.charDB()
+    local own = db.dutyRun
+    local now = GetServerTime()
+    if not inside then
+        if own and not own.left then
+            own.left = now
+        end
+        return nil
+    end
+    local map = instanceMap()
+    if not map then
+        return nil
+    end
+    if not own or own.map ~= map or (own.left and now - own.left > duty.RUN.timer.resume) then
+        own = { map = map, entered = now }
+        db.dutyRun = own
+    end
+    own.left = nil
+    return own.entered
+end
+
+local function startOf(polestar, key, inside)
+    if not xiv.setting("dutyTimer") then
+        return nil
+    end
+    local own = ownStart(inside)
+    local state = key and polestar.CharState().dungeonRun
+    if state and state.key == key and type(state.entered) == "number" then
+        return state.entered
+    end
+    return own
+end
+
+local function readRun()
+    local run = duty.run
+    run.shown, run.count, run.questCount, run.entered = false, 0, 0, nil
+    for id in pairs(run.held) do
+        run.held[id] = nil
+    end
+    if not xiv.setting("dutyDungeon") then
+        return
+    end
+
+    local name = instanceName()
+    local polestar = polestarRun()
+    local key = polestar and polestar.Dungeons.Run.Key()
+    run.entered = startOf(polestar, key, name ~= nil)
+    if key then
+        local dungeon = polestar.Dungeons.Get(key)
+        run.shown, run.name = true, name or dungeon.name
+        readBosses(run, polestar, key, dungeon.kind == "raid")
+        readRunQuests(run, polestar)
+        return
+    end
+
+    if name then
+        run.shown, run.name = true, name
+    end
+end
+
 local function travelText(seconds)
     if seconds < 60 then
         return "Under a minute away"
@@ -870,17 +1485,6 @@ local function guidedQuest()
     return focusedQuest()
 end
 
-local function ringedQuest()
-    local mode = xiv.setting("dutyHighlight")
-    if mode == "off" then
-        return nil
-    end
-    if mode == "polestar" then
-        return guidedQuest()
-    end
-    return focusedQuest()
-end
-
 local function fillGuide(seconds)
     local guide = duty.guide
     guide.count = 0
@@ -892,21 +1496,26 @@ local function fillGuide(seconds)
     return guide
 end
 
-local function entryAt(i)
-    local entry = duty.entries[i]
+local function entryAt(entries, i)
+    local entry = entries[i]
     if not entry then
         entry = {}
-        duty.entries[i] = entry
+        entries[i] = entry
     end
     return entry
 end
 
-local function buildEntries(list, count, guide)
+local function buildEntries(entries, list, count, guide, run)
     local zones = xiv.setting("dutyZones")
     local total, zone = 0, nil
+    if run then
+        total = total + 1
+        local entry = entryAt(entries, total)
+        entry.kind, entry.rec, entry.text = "run", run, nil
+    end
     if guide then
         total = total + 1
-        local entry = entryAt(total)
+        local entry = entryAt(entries, total)
         entry.kind, entry.rec, entry.text = "quest", guide, nil
     end
     for i = 1, count do
@@ -914,11 +1523,11 @@ local function buildEntries(list, count, guide)
         if zones and rec.zone ~= zone then
             zone = rec.zone
             total = total + 1
-            local entry = entryAt(total)
+            local entry = entryAt(entries, total)
             entry.kind, entry.rec, entry.text = "header", nil, zone
         end
         total = total + 1
-        local entry = entryAt(total)
+        local entry = entryAt(entries, total)
         entry.kind, entry.rec, entry.text = "quest", rec, nil
     end
     return total
@@ -930,6 +1539,18 @@ local function situation()
         return xiv.setting("dutyFight"), inInstance and xiv.setting("dutyInstance") or "all"
     end
     return "all", inInstance and xiv.setting("dutyInstance") or "all"
+end
+
+local function shownRun()
+    local run = duty.run
+    if not run.shown then
+        return nil
+    end
+    local fight, instance = situation()
+    if fight == "hide" or instance == "hide" then
+        return nil
+    end
+    return run
 end
 
 local function pick(here)
@@ -1018,18 +1639,46 @@ local function sampleList()
     return list, math.min(xiv.setting("dutyCount"), #list)
 end
 
-local function sampleEntries()
+local function sampleRun(S, raid)
+    local R = duty.RUN
+    local run = duty.sampleRun
+    run.name, run.count = S.name, 0
+    local killed = #S.defeated
+    local total = killed + 1 + S.hidden
+    local style = bossStyle(total, raid)
+    if style == "progress" then
+        addObjective(run, string.format(R.progress, killed, total), false, true, 0, killed / total)
+        addObjective(run, string.format(R.defeat, S.next, 0), false, true, killed + 1, 0)
+    else
+        local room = R.most - 1
+        local first = style == "last" and killed or math.max(1, killed - room + 1)
+        for i = first, killed do
+            addObjective(run, string.format(R.defeat, S.defeated[i], 1), true, true, i, 1)
+        end
+        addObjective(run, string.format(R.defeat, S.next, 0), false, true, killed + 1, 0)
+        for i = 1, math.min(S.hidden, room - (killed - first + 1)) do
+            addObjective(run, R.hidden, false, false, killed + 1 + i, 0)
+        end
+    end
+    run.elapsed = xiv.setting("dutyTimer") and S.elapsed or nil
+    return run
+end
+
+local function sampleEntries(entries, kind)
+    if kind == "raid" and xiv.setting("dutyDungeon") then
+        return buildEntries(entries, duty.sampleQuest, 0, nil, sampleRun(duty.SAMPLE_RAID, true))
+    end
     local list, count = sampleList()
+    if kind == "dungeon" and xiv.setting("dutyDungeon") then
+        duty.sampleQuest[1] = list[duty.SAMPLE_RUN.quest]
+        return buildEntries(entries, duty.sampleQuest, 1, nil, sampleRun(duty.SAMPLE_RUN, false))
+    end
     local guide = nil
     if xiv.setting("dutyGuide") and nav() then
         guide = fillGuide(xiv.setting("dutyTravel") and duty.SAMPLE_GUIDE.seconds or nil)
         guide.title = duty.SAMPLE_GUIDE.title
     end
-    local marked = nil
-    if xiv.setting("dutyHighlight") ~= "off" then
-        marked = list[1].id
-    end
-    return buildEntries(list, count, guide), marked
+    return buildEntries(entries, list, count, guide, nil)
 end
 
 local function rival()
@@ -1202,24 +1851,37 @@ function duty.guideTitle()
     return "Choose a guide"
 end
 
+local function addStop(stops, count, kind, id, step, button)
+    count = count + 1
+    local stop = stops[count] or {}
+    stops[count] = stop
+    stop.kind, stop.id, stop.step, stop.button = kind, id, step, button
+    return count
+end
+
 function duty.writeNav()
-    local rows, live = duty.navRows, duty.live
-    local count = duty.real and live.rowsUsed or 0
+    local stops, live = duty.navRows, duty.live
+    local rows = duty.real and live.rowsUsed or 0
     if not duty.real and live.rowsUsed > 0 and live.rows[1].rec.guide then
-        count = 1
+        rows = 1
     end
-    for i = 1, count do
+    local count = 0
+    for i = 1, rows do
         local row = live.rows[i]
-        local entry = rows[i] or {}
-        rows[i] = entry
-        entry.kind = row.rec.guide and "guide" or "quest"
-        entry.id = row.id
-        entry.item = row.itemShown and row.rec.link ~= nil and duty.buttons[i] ~= nil
+        if row.rec.guide then
+            count = addStop(stops, count, "guide", row.id, nil, nil)
+        else
+            local item = row.itemShown and row.rec.link ~= nil and duty.buttons[i] ~= nil
+            count = addStop(stops, count, "quest", row.id, nil, item and i or nil)
+            for j = 1, row.used do
+                count = addStop(stops, count, "step", row.id, j, nil)
+            end
+        end
     end
-    for i = count + 1, #rows do
-        rows[i] = nil
+    for i = count + 1, #stops do
+        stops[i] = nil
     end
-    xiv.DutyNav.write(rows, count)
+    xiv.DutyNav.write(stops, count)
 end
 
 function duty.rowOf(entry)
@@ -1229,11 +1891,23 @@ function duty.rowOf(entry)
     local live = duty.live
     for i = 1, live.rowsUsed do
         local row = live.rows[i]
-        if (entry.kind == "guide" and row.rec.guide) or (entry.kind == "quest" and row.id == entry.id) then
+        if (entry.kind == "guide" and row.rec.guide) or (entry.kind ~= "guide" and row.id == entry.id) then
             return row
         end
     end
     return nil
+end
+
+function duty.open(stop)
+    if InCombatLockdown() then
+        xiv.Sounds.blocked()
+        return
+    end
+    if stop.kind == "step" then
+        OpenWorldMap(GetQuestUiMapID(stop.id))
+        return
+    end
+    QuestMapFrame_OpenToQuestDetails(stop.id)
 end
 
 function duty.focus(id)
@@ -1331,6 +2005,124 @@ local function zoneGuide()
     return zone
 end
 
+local function dungeonsOf(core)
+    local D = core.Dungeons
+    if type(D) ~= "table" then
+        return nil
+    end
+    for _, name in ipairs(duty.DUNGEON_CALLS) do
+        if type(D[name]) ~= "function" then
+            return nil
+        end
+    end
+    if not D.IsEnabled() or not D.Load() then
+        return nil
+    end
+    return D
+end
+
+local function forYou(D, d, level, side)
+    if d.kind == "raid" or not d.minLevel then
+        return false
+    end
+    return level >= (d.floor or d.minLevel) and level <= (d.maxLevel or d.minLevel) and not D.EnemyCapital(d.key, side)
+end
+
+local function rangeOf(d)
+    if d.minLevel and d.maxLevel then
+        return " (" .. d.minLevel .. "-" .. d.maxLevel .. ")"
+    end
+    return ""
+end
+
+local function count(list)
+    return type(list) == "table" and #list or 0
+end
+
+local function openPlanned(open, key)
+    local guide, reason = open(key)
+    if guide then
+        queue()
+        return
+    end
+    xiv.Sounds.blocked()
+    xiv.say(duty.GUIDE_FAILS[reason] or ("Polestar couldn't make that guide (" .. tostring(reason) .. ")."))
+end
+
+local function dungeonActions(D, d)
+    local key = d.key
+    local plan = D.PickupPlan(key) or duty.NO_PLAN
+    local take = count(plan.take) + count(plan.fetch)
+    if type(D.KeyMissing) == "function" and D.KeyMissing(key) then
+        take = take + 1
+    end
+    local hand = D.HandinPlan(key) or duty.NO_PLAN
+    local finished = count(hand.hand) + count(hand.errands)
+    local logged = count(hand.hand) + count(hand.unfinished) + count(hand.inside) + count(hand.unplaced)
+
+    local items = {}
+    if logged > 0 then
+        items[#items + 1] = { label = finished > 0 and "Hand in the quests" or "No quests to hand in yet",
+            disabled = finished == 0, run = function()
+                openPlanned(D.HandIn, key)
+            end }
+    end
+    items[#items + 1] = { label = take > 0 and "Pick up the quests" or "Nothing to pick up", disabled = take == 0,
+        run = function()
+            openPlanned(D.PickUp, key)
+        end }
+    if d.entrance then
+        items[#items + 1] = { label = "Guide me to the entrance", run = function()
+            D.GuideTo(key)
+            queue()
+        end }
+    end
+    items[#items + 1] = { label = "Open in Polestar", run = function()
+        D.Open(key)
+    end }
+    return items
+end
+
+local function dungeonItem(D, d, currentKey)
+    return { label = d.name .. rangeOf(d), current = d.key == currentKey, submenu = function()
+        return dungeonActions(D, d)
+    end }
+end
+
+local function dungeonList(D, list, currentKey)
+    local items = {}
+    for i, d in ipairs(list) do
+        items[i] = dungeonItem(D, d, currentKey)
+    end
+    return items
+end
+
+local function dungeonMenu(D, currentId)
+    local level = UnitLevel("player")
+    local side = duty.SIDES[UnitFactionGroup("player")]
+    local currentKey = type(currentId) == "string" and string.match(currentId, "^lookup/%a+/(.+)$") or nil
+    local items, all, raids = {}, {}, {}
+    for _, d in ipairs(D.List()) do
+        if forYou(D, d, level, side) then
+            items[#items + 1] = dungeonItem(D, d, currentKey)
+        end
+        if d.kind == "raid" then
+            raids[#raids + 1] = d
+        else
+            all[#all + 1] = d
+        end
+    end
+    items[#items + 1] = { label = "All dungeons", submenu = function()
+        return dungeonList(D, all, currentKey)
+    end }
+    if #raids > 0 then
+        items[#items + 1] = { label = "Raids", submenu = function()
+            return dungeonList(D, raids, currentKey)
+        end }
+    end
+    return items
+end
+
 function duty.guideMenu()
     local core = polestarCore()
     if not core or InCombatLockdown() then
@@ -1358,6 +2150,12 @@ function duty.guideMenu()
     items[#items + 1] = { label = "All guides", submenu = function()
         return categoryMenu(core, currentId)
     end }
+    local dungeons = dungeonsOf(core)
+    if dungeons then
+        items[#items + 1] = { label = "Dungeons", submenu = function()
+            return dungeonMenu(dungeons, currentId)
+        end }
+    end
     return items
 end
 
@@ -1440,26 +2238,37 @@ local function pointHand()
     local C = duty.cursor
     local row = C.row
     local menu = xiv.MenuView
+    local now = GetTime()
     local width = handSize()
-    local gap = menu.POKE.reach * width * (1 - menu.poke(GetTime()))
+    local gap = duty.HAND_GAP + menu.POKE.reach * width * (1 - menu.poke(now))
     local x = row.textRight - math.min(row.width, row.title.fs:GetStringWidth())
-    if C.part == "item" and row.itemShown then
+    local y = row.capMiddle
+    local step = C.step and C.step <= row.used and row.steps[C.step]
+    if step then
+        x = row.textRight - math.min(row.width, step.text.fs:GetStringWidth())
+        y = step.capMiddle
+    elseif C.part == "item" and row.itemShown then
         x = row.textRight + duty.ITEM_GAP * scales()
     end
+    local t = (now - C.slideAt) / duty.SLIDE
+    if t < 1 then
+        x = C.fromX + (x - C.fromX) * t
+        y = C.fromY + (y - C.fromY) * t
+    end
+    C.x, C.y = x, y
     C.hand:ClearAllPoints()
-    C.hand:SetPoint("RIGHT", frame, "TOPRIGHT", x - gap, row.capMiddle)
+    C.hand:SetPoint("RIGHT", frame, "TOPRIGHT", x - gap, y)
 end
 
 hand:SetScript("OnUpdate", pointHand)
 
 function duty.showCursor(entry, part)
     local C = duty.cursor
-    if C.row then
-        showPill(C.row.glow, false)
-    end
     local row = duty.rowOf(entry)
-    local moved = C.entry ~= nil and entry ~= nil and (C.entry.id ~= entry.id or C.part ~= part)
-    C.row, C.part, C.entry = row, part, entry and { kind = entry.kind, id = entry.id } or nil
+    local moved = C.entry ~= nil and entry ~= nil
+        and (C.entry.id ~= entry.id or C.entry.step ~= entry.step or C.part ~= part)
+    C.row, C.step, C.part = row, entry and entry.step, part
+    C.entry = entry and { kind = entry.kind, id = entry.id, step = entry.step } or nil
     if not row then
         hand:Hide()
         if C.hand then
@@ -1475,7 +2284,10 @@ function duty.showCursor(entry, part)
     end
     C.hand:SetSize(handSize())
     C.hand:Show()
-    showPill(row.glow, true)
+    C.slideAt = 0
+    if moved then
+        C.fromX, C.fromY, C.slideAt = C.x, C.y, GetTime()
+    end
     hand:Show()
     pointHand()
     if moved then
@@ -1485,7 +2297,73 @@ end
 
 function duty.layout()
     xiv.Layout.place(frame, "duty")
+    xiv.Layout.clearOf(frame, "duty", MinimapCluster)
     frame:SetAlpha(1 - xiv.setting("dutyAlpha") / 100)
+end
+
+local animator = CreateFrame("Frame", nil, frame)
+animator:Hide()
+duty.animator = animator
+
+animator:SetScript("OnUpdate", function()
+    if GetTime() - duty.leaving.at >= duty.RUN.leave.time then
+        duty.leaving.at = nil
+        animator:Hide()
+        duty.refresh()
+        return
+    end
+    frame:SetSize(arrange(duty.live, duty.shown))
+end)
+
+local function tick()
+    local block = duty.live.block
+    if not duty.blockShown or not block.timed or not duty.run.entered then
+        duty.ticker:Cancel()
+        duty.ticker = nil
+        return
+    end
+    G.set(block.timer.text, clockText(elapsedOf(duty.run)))
+end
+
+local function syncTicker()
+    local wanted = duty.blockShown and duty.live.block.timed
+    if wanted and not duty.ticker then
+        duty.ticker = C_Timer.NewTicker(duty.RUN.timer.every, tick)
+    elseif not wanted and duty.ticker then
+        duty.ticker:Cancel()
+        duty.ticker = nil
+    end
+end
+
+local function polestarTracker()
+    local polestar = rawget(_G, "Polestar")
+    local ui = type(polestar) == "table" and polestar.UI
+    local tracker = type(ui) == "table" and ui.DungeonTracker
+    if type(tracker) ~= "table" or type(tracker.Refresh) ~= "function" then
+        return nil
+    end
+    return tracker
+end
+
+local function quietTracker()
+    local floating = rawget(_G, "PolestarDungeonTracker")
+    if duty.blockShown and floating then
+        floating:Hide()
+    end
+end
+
+local function showBlock(on)
+    local was = duty.blockShown
+    duty.blockShown = on
+    syncTicker()
+    if on and duty.leaving.at then
+        animator:Show()
+    end
+    quietTracker()
+    local tracker = was and not on and polestarTracker()
+    if tracker then
+        tracker.Refresh()
+    end
 end
 
 function duty.refresh()
@@ -1494,6 +2372,7 @@ function duty.refresh()
         duty.shown = 0
         duty.real = false
         frame:Hide()
+        showBlock(false)
         placeButtons()
         return
     end
@@ -1501,7 +2380,7 @@ function duty.refresh()
     readLog()
     readSort()
     readTarget()
-    duty.marked = ringedQuest()
+    readRun()
     duty.guided = guidedQuest()
     local here = GetRealZoneText()
     local count = pick(here)
@@ -1513,16 +2392,19 @@ function duty.refresh()
         guide.title = duty.guideTitle()
     end
     duty.real = count > 0
-    local total = buildEntries(duty.picked, count, guide)
-    local marked = duty.marked
-    if count == 0 and GetTime() < duty.previewUntil then
-        total, marked = sampleEntries()
+    local run = shownRun()
+    local total = buildEntries(duty.live.entries, duty.picked, count, guide, run)
+    local sampled = count == 0 and GetTime() < duty.previewUntil
+    if sampled then
+        total = sampleEntries(duty.live.entries)
     end
     duty.shown = total
     frame:SetShown(total > 0)
     if total > 0 then
-        frame:SetSize(draw(duty.live, duty.entries, total, marked))
+        frame:SetSize(draw(duty.live, total))
+        duty.layout()
     end
+    showBlock(run ~= nil and not sampled and total > 0)
     if duty.muted and not duty.starved and not InCombatLockdown() then
         muteTracker()
     end
@@ -1549,7 +2431,7 @@ function duty.preview()
     C_Timer.After(duty.PREVIEW, duty.refresh)
 end
 
-function duty.sample(stage)
+function duty.sample(stage, kind)
     if xiv.setting("dutyList") ~= "ffxiv" then
         return nil
     end
@@ -1557,11 +2439,12 @@ function duty.sample(stage)
     if not panel then
         panel = newView(CreateFrame("Frame", nil, stage), false)
         panel.root:SetSize(1, 1)
+        panel.root:SetPoint("CENTER", stage, "CENTER")
         duty.panel = panel
     end
 
-    local total, marked = sampleEntries()
-    local width, height = draw(panel, duty.entries, total, marked)
+    local total = sampleEntries(panel.entries, kind)
+    local width, height = draw(panel, total)
     local P = duty.SIDE
     local unit = frame:GetEffectiveScale() / stage:GetEffectiveScale()
     local room = math.min((stage:GetWidth() - 2 * P.pad) / (width * unit),
@@ -1586,6 +2469,13 @@ local function resizeAll(view)
     end
     for _, header in ipairs(view.headers) do
         header.size = 0
+    end
+    local block = view.block
+    if block then
+        block.header.size, block.name.size, block.timer.size, block.ghost.size = 0, 0, 0, 0
+        for _, row in ipairs(block.rows) do
+            row.size = 0
+        end
     end
 end
 
@@ -1641,6 +2531,30 @@ xiv.on("PLAYER_LOGIN", function()
         api.Follow(duty.POLESTAR, queue, {})
         C_Timer.NewTicker(duty.TRAVEL_EVERY, queue)
     end
+    local polestar = polestarRun()
+    if polestar and type(polestar.On) == "function" then
+        polestar.On(duty.RUN_EVENT, queue)
+    end
+    local tracker = polestarTracker()
+    if tracker then
+        hooksecurefunc(tracker, "Refresh", quietTracker)
+    end
+end)
+
+local function resetPattern()
+    local escaped = string.gsub(INSTANCE_RESET_SUCCESS, "[%.%-%+%*%?%[%]%^%$%(%)]", "%%%0")
+    return "^" .. string.gsub(escaped, "%%s", ".+") .. "$"
+end
+
+duty.RESET = resetPattern()
+
+xiv.on("CHAT_MSG_SYSTEM", function(_, message)
+    if xiv.isSecret(message) or type(message) ~= "string" then
+        return
+    end
+    if string.match(message, duty.RESET) then
+        xiv.charDB().dutyRun = nil
+    end
 end)
 
 xiv.on("PLAYER_REGEN_DISABLED", function()
@@ -1665,3 +2579,4 @@ xiv.watchFonts(queue)
 
 xiv.on("UI_SCALE_CHANGED", duty.refresh)
 xiv.on("DISPLAY_SIZE_CHANGED", duty.refresh)
+xiv.on("EDIT_MODE_LAYOUTS_UPDATED", duty.layout)

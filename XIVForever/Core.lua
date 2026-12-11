@@ -35,9 +35,11 @@ xiv.DEFAULTS = {
     xhbAutoAttack = true,
     soundsMenus = true,
     soundCursor = "cursor101",
-    soundAccept = "decide",
+    soundAccept = "confirm",
     soundBack = "cancel",
     soundBlocked = "error",
+    soundSwitch = "decide",
+    soundLeave = "leave",
     countdownTick = "tick140",
     xhbAttackHold = true,
     xhbRankUp = true,
@@ -64,6 +66,12 @@ xiv.DEFAULTS = {
     xhbDrawnSets = "12",
     xhbCooldownText = true,
     xhbRecastPos = "corner",
+    xhbRecastFont = "xiv",
+    xhbRecastSize = 100,
+    xhbCountFont = "xiv",
+    xhbCountSize = 100,
+    xhbLabelFont = "xiv",
+    xhbLabelSize = 100,
     xhbRecastStyle = "ffxiv",
     xhbMasque = false,
     xhbAt = "BOTTOM",
@@ -91,6 +99,7 @@ xiv.DEFAULTS = {
     mainMenu = "ffxiv",
     menuEntries = true,
     windowCursor = "ffxiv",
+    settingsColumn = "icons",
     banners = true,
     bannerQuestAccept = "ffxiv",
     bannerQuestComplete = "ffxiv",
@@ -118,6 +127,7 @@ xiv.DEFAULTS = {
     countdownMessages = true,
     damageNumbers = "ffxiv",
     damageGroups = "ffxiv",
+    damageHideXP = true,
     damageNames = true,
     damageIcon = "type",
     dutyList = "ffxiv",
@@ -143,11 +153,14 @@ xiv.DEFAULTS = {
     dutyNameColor = "xiv",
     dutyStepColor = "xiv",
     dutyInstance = "all",
+    dutyDungeon = true,
+    dutyDungeonBosses = "all",
+    dutyRaidBosses = "progress",
+    dutyTimer = false,
     dutyFight = "all",
     dutyTips = true,
     dutyClicks = true,
     dutyPanel = false,
-    dutyHighlight = "polestar",
     dutyGuide = true,
     dutyTravel = true,
     dutyNav = true,
@@ -243,9 +256,11 @@ xiv.DEFAULTS = {
     statusDigits = "proportional",
     nameplates = "ffxiv",
     plateScale = 100,
+    plateY = 0,
     plateHeals = true,
     plateShields = true,
     plateDots = true,
+    platePartyInstance = "hide",
     focusBar = true,
     focusAt = "TOP",
     focusX = 518,
@@ -302,6 +317,14 @@ xiv.DEFAULTS = {
     keySheathe = true,
     keyPoint = "both",
     targetSmart = true,
+
+    guide = "ffxiv",
+    guideBacking = "blue",
+    guideAt = "TOPLEFT",
+    guideX = 4,
+    guideY = -10,
+    guideScale = 100,
+    guideAlpha = 0,
 
     nav = true,
     navDpad = "spec",
@@ -365,47 +388,52 @@ xiv.DEFAULTS = {
     expText = true,
     expAtMax = "show",
 }
-xiv.SETTINGS_VERSION = 1
+xiv.SETTINGS_VERSION = 2
 xiv.FORMER_DEFAULTS = {
-    ringDrop = 50,
-    ringScale = 100,
-    crossbar = false,
-    xhbLR = false,
-    xhbLRBar = "8L",
-    xhbRLBar = "8R",
-    soundCursor = "cursor074",
-    xhbForms = true,
-    xhbFadeIdle = 0,
-    xhbFadeInactive = 0,
-    xhbAutoSwitch = true,
-    bannerPvP = true,
-    damageGroups = "game",
-    targetDots = false,
-    statusEdges = "xiv",
-    statusSort = "default",
-    statusCountEdge = "xiv",
-    statusDigits = "fixed",
-    plateHeals = false,
-    plateShields = false,
-    plateDots = false,
-    obtained = "game",
-    gamePivotOff = false,
-    gameCombatLock = 0,
-    gamePreset = "off",
-    navKeep = false,
-    partyHideSolo = false,
-    paramShields = false,
-    paramHeals = false,
-    paramCost = false,
-    paramRegen = false,
-    plateOtherBar = "never",
-    plateHostileBar = "hurt",
-    plateHostileGuild = false,
-    plateNpcBar = "never",
-    sound_chat = "enterChat",
-    sound_whisper = "tell1",
-    sound_invite = "notification",
-    sound_ready = "notification",
+    {
+        ringDrop = 50,
+        ringScale = 100,
+        crossbar = false,
+        xhbLR = false,
+        xhbLRBar = "8L",
+        xhbRLBar = "8R",
+        soundCursor = "cursor074",
+        xhbForms = true,
+        xhbFadeIdle = 0,
+        xhbFadeInactive = 0,
+        xhbAutoSwitch = true,
+        bannerPvP = true,
+        damageGroups = "game",
+        targetDots = false,
+        statusEdges = "xiv",
+        statusSort = "default",
+        statusCountEdge = "xiv",
+        statusDigits = "fixed",
+        plateHeals = false,
+        plateShields = false,
+        plateDots = false,
+        obtained = "game",
+        gamePivotOff = false,
+        gameCombatLock = 0,
+        gamePreset = "off",
+        navKeep = false,
+        partyHideSolo = false,
+        paramShields = false,
+        paramHeals = false,
+        paramCost = false,
+        paramRegen = false,
+        plateOtherBar = "never",
+        plateHostileBar = "hurt",
+        plateHostileGuild = false,
+        plateNpcBar = "never",
+        sound_chat = "enterChat",
+        sound_whisper = "tell1",
+        sound_invite = "notification",
+        sound_ready = "notification",
+    },
+    {
+        soundAccept = "decide",
+    },
 }
 xiv.QUIET_AFTER_LOGIN = 3
 
@@ -444,12 +472,20 @@ end
 
 function xiv.dropDefaults()
     local db = xiv.db()
-    if db.settingsVersion == xiv.SETTINGS_VERSION then
+    local from = db.settingsVersion or 0
+    if from == xiv.SETTINGS_VERSION then
         return
     end
     for key, value in pairs(db) do
-        if value == xiv.DEFAULTS[key] or value == xiv.FORMER_DEFAULTS[key] then
+        if value == xiv.DEFAULTS[key] then
             db[key] = nil
+        end
+    end
+    for version = from + 1, xiv.SETTINGS_VERSION do
+        for key, old in pairs(xiv.FORMER_DEFAULTS[version]) do
+            if db[key] == old then
+                db[key] = nil
+            end
         end
     end
     db.settingsVersion = xiv.SETTINGS_VERSION

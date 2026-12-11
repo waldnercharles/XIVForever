@@ -48,6 +48,7 @@ game.BLIZZARD = {
 game.MOVE_KEYS = { gameMoveAngle = true, gameMoveAngleCombat = true, gameTurnWithCamera = true }
 game.TURN_OUT_OF_FIGHT = { [0] = 0, [1] = 0, [2] = 2, [3] = 0 }
 game.TURN_IN_FIGHT = { [0] = 0, [1] = 2, [2] = 2, [3] = 2 }
+game.SOFT_PEACE = 4
 game.fighting = false
 
 game.SMOOTH = { moving = 1, always = 2, never = 0 }
@@ -72,6 +73,13 @@ local function turnWithCamera(value)
     return tostring(turns[value])
 end
 
+local function softFriend(value)
+    if value ~= game.SOFT_PEACE then
+        return tostring(value)
+    end
+    return game.fighting and "0" or "1"
+end
+
 game.CVARS = {
     { key = "gameMoveAngle", cvars = { "GamePadFaceMovementMaxAngle", "GamePadFaceMovementMaxAngleCombat" }, value = moveAngle,
         fight = true, switch = true },
@@ -92,7 +100,7 @@ game.CVARS = {
     { key = "gameAutoPriority", cvars = { "SoftTargetEnemyArc" }, gamepadLayer = true },
     { key = "gameTargetType", cvars = { "TargetNearestUseNew" } },
     { key = "gameSoftEnemy", cvars = { "SoftTargetEnemy" }, gamepadLayer = true },
-    { key = "gameSoftFriend", cvars = { "SoftTargetFriend" }, gamepadLayer = true },
+    { key = "gameSoftFriend", cvars = { "SoftTargetFriend" }, value = softFriend, gamepadLayer = true, switch = true },
     { key = "gameSoftForce", cvars = { "SoftTargetForce" }, gamepadLayer = true },
     { key = "gameCombatLock", cvars = { "TargetPriorityCombatLock" } },
     { key = "gameKeepAttack", cvars = { "stopAutoAttackOnTargetChange" }, flip = true },
@@ -178,8 +186,9 @@ function game.switchFight(fighting)
     if not game.managed() then
         return
     end
+    local gamepad = game.gamepad()
     for _, entry in ipairs(game.CVARS) do
-        if entry.switch then
+        if entry.switch and (gamepad or not entry.gamepadLayer) then
             writeEntry(entry)
         end
     end

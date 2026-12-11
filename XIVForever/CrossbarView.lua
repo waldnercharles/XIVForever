@@ -25,6 +25,9 @@ view.LOCK_Y = 1.9
 view.LOCK_W = 0.34
 view.LOCK_H = 0.41
 view.HELP_FONT = 0.33
+view.RECAST_FONT = 0.36
+view.RECAST_LARGE = 0.52
+view.COUNT_FONT = 0.34
 view.HELP_ROWS = { 1.46, 0.97, 0.97, 0.49 }
 view.HELP_SPREAD = { 0, -0.25, 0.25, 0 }
 view.HELP_PILL_H = 0.75
@@ -109,12 +112,33 @@ view.panel = nil
 local crossbar = xiv.Crossbar
 
 local recastFont = CreateFont("XIVForeverRecastFont")
-recastFont:SetFont(view.FONT_NUMBER, view.SIZE * 0.36, "OUTLINE")
 local recastLarge = CreateFont("XIVForeverRecastFontLarge")
-recastLarge:SetFont(view.FONT_NUMBER, view.SIZE * 0.52, "OUTLINE")
 
 local function S(units)
     return units * view.SIZE
+end
+
+local function textFont(key, own)
+    local chosen = xiv.setting(key)
+    if chosen ~= xiv.Appearance.XIV and xiv.loadFont(chosen) then
+        return chosen
+    end
+    return own
+end
+
+local function textScale(key)
+    return xiv.setting(key) / 100
+end
+
+local function fontRecasts()
+    local font, k = textFont("xhbRecastFont", view.FONT_NUMBER), textScale("xhbRecastSize")
+    recastFont:SetFont(font, S(view.RECAST_FONT) * k, "OUTLINE")
+    recastLarge:SetFont(font, S(view.RECAST_LARGE) * k, "OUTLINE")
+end
+
+local function fontCount(slot)
+    slot.count:SetFont(textFont("xhbCountFont", view.FONT_NUMBER), S(view.COUNT_FONT) * textScale("xhbCountSize"),
+        "OUTLINE")
 end
 
 local function clamped(key, low, high)
@@ -618,7 +642,7 @@ local function makeSlot(board, group, cluster, index)
     slot.flash:SetBlendMode("ADD")
     slot.flash:Hide()
     slot.count = slot.top:CreateFontString(nil, "OVERLAY")
-    slot.count:SetFont(view.FONT_NUMBER, size * 0.34, "OUTLINE")
+    fontCount(slot)
     slot.count:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -size * 0.03, size * 0.03)
     slot:SetScript("OnReceiveDrag", drop)
     slot:SetScript("OnDragStart", dragOff)
@@ -715,7 +739,8 @@ local function layoutGroup(group, g)
         end
     end
     if group.label then
-        group.label:SetFont(view.FONT_CAPS, g.size * view.LABEL_FONT, "")
+        group.label:SetFont(textFont("xhbLabelFont", view.FONT_CAPS), g.size * view.LABEL_FONT * textScale("xhbLabelSize"),
+            "")
         group.label:ClearAllPoints()
         group.label:SetPoint("CENTER", group, "TOPLEFT", width / 2, -g.size * view.LABEL_Y)
     end
@@ -830,6 +855,7 @@ function view.build()
     if view.root then
         return view.root
     end
+    fontRecasts()
     local root = CreateFrame("Frame", "XIVForeverCrossbarView", UIParent)
     root:SetFrameStrata("MEDIUM")
     view.root = root
@@ -906,9 +932,10 @@ local function layoutMarks(board, g)
     board.lock:SetSize(g.size * view.LOCK_W, g.size * view.LOCK_H)
     board.lock:ClearAllPoints()
     board.lock:SetPoint("CENTER", board.main, "TOPLEFT", g.middle, -(g.mainTop + g.size * view.LOCK_Y))
-    board.setText:SetFont(view.FONT_CAPS, g.size * view.SET_FONT, "")
-    board.setNumber:SetFont(view.FONT_CAPS, g.size * view.SET_NUMBER_FONT, "")
-    board.boxText:SetFont(view.FONT_CAPS, g.size * view.BOX_FONT, "")
+    local font, size = textFont("xhbLabelFont", view.FONT_CAPS), g.size * textScale("xhbLabelSize")
+    board.setText:SetFont(font, size * view.SET_FONT, "")
+    board.setNumber:SetFont(font, size * view.SET_NUMBER_FONT, "")
+    board.boxText:SetFont(font, size * view.BOX_FONT, "")
 end
 
 function view.layout()
@@ -1397,6 +1424,7 @@ local function loopRecast(cooldown)
 end
 
 local function newPanel(stage)
+    fontRecasts()
     local root = CreateFrame("Frame", nil, stage)
     root:SetSize(1, 1)
     local panel = { root = root, held = newBoard(root), idle = newBoard(root), recasts = newBoard(root) }
@@ -1587,6 +1615,35 @@ function view.sample(stage, state)
     root:SetPoint("CENTER", stage, "CENTER", 0, 0)
     return root, zoom
 end
+
+function view.styleText()
+    fontRecasts()
+    local boards = { view }
+    if view.panel then
+        boards = { view, view.panel.held, view.panel.idle, view.panel.recasts }
+    end
+    for _, board in ipairs(boards) do
+        for _, slot in ipairs(board.slots) do
+            fontCount(slot)
+            slot.recastCenter = nil
+        end
+    end
+    if not view.root then
+        return
+    end
+    view.geo = nil
+    view.refresh()
+    view.refreshSlots()
+end
+
+xiv.watchFonts(function(path)
+    for _, key in ipairs({ "xhbRecastFont", "xhbCountFont", "xhbLabelFont" }) do
+        if xiv.setting(key) == path then
+            view.styleText()
+            return
+        end
+    end
+end)
 
 crossbar.onChange(view.refresh)
 

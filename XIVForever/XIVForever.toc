@@ -44,6 +44,7 @@ NpcArt.lua
 QuestMarks.lua
 NpcTitles.lua
 Nameplates.lua
+InstancePlates.lua
 DutyList.lua
 HudMenu.lua
 QuestProgress.lua
@@ -60,6 +61,7 @@ DutyNav.lua
 Schema.lua
 Options.lua
 MainMenu.lua
+Window.lua
 MenuView.lua
 Menu.lua
 StartGuard.lua
@@ -68,3 +70,4 @@ Sleep.lua
 Addons.lua
 WindowCursor.lua
 Popups.lua
+ControlGuide.lua

@@ -4,6 +4,7 @@ local failed = false
 local function newObject()
     local o = { shown = true, points = {}, scripts = {}, scale = 1 }
     function o:Show() self.shown = true end
+    function o:IsVisible() return self.shown end
     function o:Hide() self.shown = false end
     function o:SetScale(v) self.scale = v end
     function o:GetEffectiveScale() return self.scale end
@@ -111,6 +112,32 @@ frame.rect = nil
 XIVForeverDB.paramAt = "TOP"
 L.reanchor("param")
 check("one with no place yet starts at the anchor point", XIVForeverDB.paramX == 0 and XIVForeverDB.paramY == 0)
+
+local list = newObject()
+local map = newObject()
+local function clear(mapRect)
+    L.place(list, "duty")
+    list.rect = { 1920 - 24 - 331, 780 - 200, 331, 200 }
+    map.rect = mapRect
+    L.clearOf(list, "duty", map)
+    return list.points.TOPRIGHT.y
+end
+check("the Duty List stays at its own place when the minimap ends above it", clear({ 1700, 800, 200, 200 }) == -300)
+check("and drops just below a minimap it would overlap", clear({ 1700, 760, 200, 200 }) == -300 - 20 - L.CLEAR_GAP)
+map.scale = 2
+check("measured through the minimap's own scale", clear({ 850, 380, 100, 100 }) == -300 - 20 - L.CLEAR_GAP)
+map.scale = 1
+check("a minimap off to the side leaves it alone", clear({ 1200, 760, 200, 200 }) == -300)
+map.shown = false
+check("and so does a hidden one", clear({ 1700, 760, 200, 200 }) == -300)
+map.shown = true
+XIVForeverDB.dutyScale = 50
+L.place(list, "duty")
+list.rect = { (1920 - 24) * 2 - 331, (780 - 100) * 2, 331, 200 }
+map.rect = { 1700, 760, 200, 200 }
+L.clearOf(list, "duty", map)
+check("a smaller list moves by the same distance on screen", list.points.TOPRIGHT.y * 0.5 == -300 - 20 - L.CLEAR_GAP)
+XIVForeverDB.dutyScale = nil
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

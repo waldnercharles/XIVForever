@@ -5,19 +5,19 @@ xiv.Keybinds = keybinds
 
 keybinds.LAYER_MOD = "PADLSHOULDER"
 keybinds.LAYER = {
-    { key = "PAD4", command = "TOGGLECHARACTER0" },
-    { key = "PAD2", command = "OPENALLBAGS" },
-    { key = "PAD3", command = "TOGGLEWORLDMAP" },
-    { key = "PAD1", command = "TOGGLESPELLBOOK" },
-    { key = "PADDUP", command = "TOGGLETALENTS" },
-    { key = "PADDRIGHT", command = "TOGGLEPROFESSIONBOOK" },
-    { key = "PADDDOWN", command = "TOGGLEGROUPFINDER" },
-    { key = "PADDLEFT", command = "TOGGLEFRIENDSTAB" },
-    { key = "PADLSTICK", command = "TOGGLEAUTORUN" },
-    { key = "PADRSTICK", command = "SCREENSHOT" },
-    { key = "PADFORWARD", command = "OPENRADIAL" },
-    { key = "PADBACK", command = "TOGGLEUI" },
-    { key = "PADRSTICKUP", command = "CAMERAZOOMIN" },
+    { key = "PAD4", command = "TOGGLECHARACTER0", label = "Character" },
+    { key = "PAD2", command = "OPENALLBAGS", label = "Bags" },
+    { key = "PAD3", command = "TOGGLEWORLDMAP", label = "Map" },
+    { key = "PAD1", command = "TOGGLESPELLBOOK", label = "Spellbook" },
+    { key = "PADDUP", command = "TOGGLETALENTS", label = "Talents" },
+    { key = "PADDRIGHT", command = "TOGGLEPROFESSIONBOOK", label = "Professions" },
+    { key = "PADDDOWN", command = "TOGGLEGROUPFINDER", label = "Group Finder" },
+    { key = "PADDLEFT", command = "TOGGLEFRIENDSTAB", label = "Friends" },
+    { key = "PADLSTICK", command = "TOGGLEAUTORUN", label = "Auto-Run" },
+    { key = "PADRSTICK", command = "SCREENSHOT", label = "Screenshot" },
+    { key = "PADFORWARD", command = "OPENRADIAL", label = "Game Menu" },
+    { key = "PADBACK", command = "TOGGLEUI", label = "Hide Interface" },
+    { key = "PADRSTICKUP", command = "CAMERAZOOMIN", label = "Zoom", glyph = "PADRSTICKVERTICAL" },
     { key = "PADRSTICKDOWN", command = "CAMERAZOOMOUT" },
 }
 keybinds.SHEATHE_KEY = "PADLSTICK"
@@ -45,12 +45,12 @@ function keybinds.cycle(text)
         return text
     end
 
-    local mouse = "[@mouseover," .. kind.test .. "]"
     local own = "[" .. kind.test .. "]"
+    local mouse = "[@mouseover," .. kind.test .. "]"
     local soft = "[@" .. kind.soft .. "," .. kind.test .. "]"
 
-    return "/target " .. mouse .. "\n/stopmacro " .. mouse
-        .. "\n" .. command .. " " .. own .. back .. "\n/stopmacro " .. own
+    return command .. " " .. own .. back .. "\n/stopmacro " .. own
+        .. "\n/target " .. mouse .. "\n/stopmacro " .. mouse
         .. "\n/target " .. soft .. "\n/stopmacro " .. soft
         .. "\n" .. text
 end

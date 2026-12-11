@@ -147,7 +147,7 @@ banner.PVP_COLORS = {
 }
 banner.SAMPLE = { quest = "A Threat Within", level = 2, zone = "Stranglethorn Vale", area = "Booty Bay",
     region = "Eastern Kingdoms", pvp = "contested" }
-banner.PANEL = { pad = 16, zoom = 1 }
+banner.PANEL = { pad = 16, zoom = 1, slack = 1.03 }
 banner.MAP_DEPTH = 8
 banner.DAYLIGHT_PATHS = { "zoneTitle", "levelUp" }
 banner.DAYLIGHT_NAMES = { zoneTitle = "zone title", levelUp = "level-up banner" }
@@ -1113,6 +1113,10 @@ local function fitPanel(view, holder)
     if room >= 1 then
         zoom = math.min(P.zoom, math.floor(room))
     end
+    if view.zoom and zoom > view.zoom and zoom < view.zoom * P.slack then
+        zoom = view.zoom
+    end
+    view.zoom = zoom
 
     view.root:SetScale(zoom * unit)
     view.root:ClearAllPoints()

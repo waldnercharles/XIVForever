@@ -3,52 +3,74 @@ local _, xiv = ...
 local schema = {}
 xiv.Schema = schema
 
-schema.TABS = {
-    { key = "crossbar", label = "Cross Hotbar",
-        help = "Turn on the cross hotbar and choose how it looks and responds." },
-    { key = "custom", label = "XHB Custom",
-        help = "Set up expanded hold, the W cross hotbar and which sets you cycle through." },
-    { key = "display", label = "Hotbar Display",
-        help = "Change how recast timers show on your slots." },
-    { key = "controls", label = "Controls",
-        help = "Choose how you move, and rebind your buttons." },
-    { key = "camera", label = "Camera",
-        help = "Adjust camera speed, zoom, pivot and auto-adjustment." },
-    { key = "targeting", label = "Targeting",
-        help = "Choose how you pick targets with the D-pad, soft targeting and auto-target." },
-    { key = "appearance", label = "Appearance",
-        help = "Choose the fonts, text size, outline and color strength every element takes." },
-    { key = "params", label = "HP & EXP",
-        help = "Change your HP and MP bar and your EXP bar." },
-    { key = "target", label = "Target",
-        help = "Change the target and focus bars." },
-    { key = "party", label = "Party List",
-        help = "Change the party list." },
-    { key = "status", label = "Status",
-        help = "Change your status bar and every status icon." },
-    { key = "combat", label = "Combat",
-        help = "Change your cast bar and the damage numbers." },
-    { key = "banners", label = "Banners",
-        help = "Choose which banners, zone titles, countdowns and pop-ups appear." },
-    { key = "extras", label = "Extras",
-        help = "The rested moon, sleeping to log out and the window cursor." },
-    { key = "duty", label = "Duty List",
-        help = "Change the Duty List and the quest progress line." },
-    { key = "nameplates", label = "Nameplates",
-        help = "Change the names over units." },
-    { key = "players", label = "Players",
-        help = "Choose what shows over each group of players." },
-    { key = "npcs", label = "Enemies & NPCs",
-        help = "Choose what shows over enemies and NPCs." },
-    { key = "markers", label = "Markers",
-        help = "Change the target arrow, focus marker and soft target ring." },
-    { key = "layout", label = "HUD Layout",
-        help = "Move, resize and fade every element." },
-    { key = "sounds", label = "Sounds",
-        help = "Choose the sounds for menus, alerts and big moments." },
-    { key = "addons", label = "Addons",
-        help = "Choose how XIV Forever works alongside other addons, or reset every setting." },
+schema.PAGES = {
+    { label = "Control Settings", short = "Control" },
+    { label = "UI Settings", short = "UI" },
+    { label = "Nameplate Settings", short = "Nameplates" },
+    { label = "Hotbar Settings", short = "Hotbars" },
+    { label = "Sound Settings", short = "Sounds" },
+    { label = "Gamepad Settings", short = "Gamepad" },
+    { label = "Other Settings", short = "Other" },
+    { label = "HUD Layout", short = "HUD Layout" },
 }
+
+schema.TABS = {
+    { key = "controls", page = "Control Settings", label = "General",
+        help = "Choose how you move, and how the camera turns, zooms and follows you." },
+    { key = "targeting", page = "Control Settings", label = "Target",
+        help = "Choose how you pick targets with the D-pad, soft targeting and auto-target, and when you auto-attack." },
+    { key = "appearance", page = "UI Settings", label = "General",
+        help = "Choose the fonts, text size, outline and color strength every element takes, the window cursor and sleeping to log out." },
+    { key = "params", page = "UI Settings", label = "HP & EXP",
+        help = "Change your HP and MP bar, your EXP bar and the rested moon." },
+    { key = "target", page = "UI Settings", label = "Target",
+        help = "Change the target and focus bars." },
+    { key = "party", page = "UI Settings", label = "Party List",
+        help = "Change the party list." },
+    { key = "status", page = "UI Settings", label = "Status",
+        help = "Change your status bar and every status icon." },
+    { key = "combat", page = "UI Settings", label = "Combat",
+        help = "Change your cast bar and the damage numbers." },
+    { key = "banners", page = "UI Settings", label = "Banners",
+        help = "Choose which banners, zone titles, countdowns and pop-ups appear." },
+    { key = "duty", page = "UI Settings", label = "Duty List",
+        help = "Change the Duty List and the quest progress line." },
+    { key = "nameplates", page = "Nameplate Settings", label = "General",
+        help = "Change the names over units." },
+    { key = "players", page = "Nameplate Settings", label = "Players",
+        help = "Choose what shows over each group of players." },
+    { key = "npcs", page = "Nameplate Settings", label = "Enemies & NPCs",
+        help = "Choose what shows over enemies and NPCs." },
+    { key = "markers", page = "Nameplate Settings", label = "Markers",
+        help = "Change the target arrow, focus marker and soft target ring." },
+    { key = "display", page = "Hotbar Settings", label = "Display",
+        help = "Change how recast timers show on your slots, lock the hotbar and let Masque skin it." },
+    { key = "crossbar", page = "Hotbar Settings", label = "Cross",
+        help = "Turn on the cross hotbar and choose how it looks, responds and changes sets." },
+    { key = "custom", page = "Hotbar Settings", label = "Custom",
+        help = "Set up expanded hold, the W cross hotbar and which sets you cycle through." },
+    { key = "sounds", page = "Sound Settings", label = "General",
+        help = "Turn XIV Forever's sounds on or off and choose the sounds of its menus." },
+    { key = "moments", page = "Sound Settings", label = "Moments",
+        help = "Choose the sounds for alerts and big moments." },
+    { key = "windows", page = "Sound Settings", label = "Windows",
+        help = "Choose the sounds windows make as they open and close." },
+    { key = "gamepad", page = "Gamepad Settings", label = "Gamepad",
+        help = "Rebind XIV Forever's buttons, and choose the shortcuts, what Start opens and the control guide." },
+    { key = "other", page = "Other Settings", label = "Other",
+        help = "Choose how XIV Forever works alongside other addons, keep an event log, or reset every setting." },
+    { key = "hudHotbars", page = "HUD Layout", label = "Hotbars",
+        help = "Move, resize and fade the cross hotbar and each half of the W cross hotbar, and fine-tune their spacing." },
+    { key = "hudCharacter", page = "HUD Layout", label = "Character",
+        help = "Move, resize and fade your HP and MP bar, EXP bar, rested moon, cast bar and status bar." },
+    { key = "hudTarget", page = "HUD Layout", label = "Target & Party",
+        help = "Move, resize and fade the target and focus bars and the party list." },
+    { key = "hudDuty", page = "HUD Layout", label = "Duty",
+        help = "Move, resize and fade the Duty List and the quest progress line." },
+    { key = "hudText", page = "HUD Layout", label = "Text & Banners",
+        help = "Move and resize the text about you, the banners, the countdown, the Obtained pop-ups and the control guide." },
+}
+
 schema.list = {}
 schema.byKey = {}
 
@@ -126,12 +148,24 @@ local function dutySample(stage)
     return xiv.DutyList.sample(stage)
 end
 
+local function dungeonSample(stage)
+    return xiv.DutyList.sample(stage, "dungeon")
+end
+
+local function raidSample(stage)
+    return xiv.DutyList.sample(stage, "raid")
+end
+
 local function progressSample(stage)
     return xiv.QuestProgress.sample(stage)
 end
 
 local function cursorSample(stage)
     return xiv.WindowCursor.sample(stage)
+end
+
+local function guideSample(stage)
+    return xiv.ControlGuide.sample(stage)
 end
 
 schema.SAMPLES = {
@@ -152,9 +186,10 @@ schema.SAMPLES = {
     ["Cross Hotbar Size"] = crossbarSample,
     ["Cross Hotbar Display Type"] = crossbarSample,
     ["W Cross Hotbar Display Settings"] = crossbarSample,
-    ["More Options"] = crossbarSample,
+    ["Hotbar Sets"] = crossbarSample,
     ["W Cross Hotbar"] = wideSample,
     ["Hotbar Display Settings"] = recastSample,
+    ["Hotbar Text"] = crossbarSample,
     ["Nameplates"] = platesSample,
     ["HP gauge"] = platesSample,
     ["Target arrow"] = markersSample,
@@ -169,6 +204,47 @@ schema.SAMPLES = {
     ["Duty List look"] = dutySample,
     ["Polestar"] = dutySample,
     ["Quest progress"] = progressSample,
+    ["Control Guide"] = guideSample,
+}
+
+local XHB = { "xhb", "xhbWXL", "xhbWXR" }
+schema.ELEMENTS = {
+    ["Appearance"] = { "target", "focus" },
+    ["Target bar"] = { "target" },
+    ["Focus target bar"] = { "focus" },
+    ["Your status effects"] = { "status" },
+    ["Status icons"] = { "status" },
+    ["Party list"] = { "party" },
+    ["Party status effects"] = { "party" },
+    ["Cast bar"] = { "castBar" },
+    ["HP and MP"] = { "param" },
+    ["EXP bar"] = { "exp" },
+    ["Rested marker"] = { "rested" },
+    ["General Settings"] = XHB,
+    ["Cross Hotbar"] = XHB,
+    ["Cross Hotbar Transparency"] = XHB,
+    ["Cross Hotbar Size"] = XHB,
+    ["Cross Hotbar Display Type"] = XHB,
+    ["Cross Hotbar Controls"] = XHB,
+    ["W Cross Hotbar Display Settings"] = XHB,
+    ["W Cross Hotbar"] = XHB,
+    ["Left W Cross Hotbar"] = XHB,
+    ["Right W Cross Hotbar"] = XHB,
+    ["Expanded Hold Controls (Cannot Use Toggle Type)"] = XHB,
+    ["Set Selection"] = XHB,
+    ["Hotbar Sets"] = XHB,
+    ["Abilities"] = XHB,
+    ["Fine-Tuning"] = XHB,
+    ["Hotbar Display Settings"] = XHB,
+    ["Hotbar Text"] = XHB,
+    ["Banners"] = { "XIVForeverBanner" },
+    ["Zone title"] = { "XIVForeverZoneTitle" },
+    ["Countdown"] = { "XIVForeverCountdown" },
+    ["Duty List"] = { "duty" },
+    ["Duty List look"] = { "duty" },
+    ["Polestar"] = { "duty" },
+    ["Quest progress"] = { "progress" },
+    ["Control Guide"] = { "guide" },
 }
 
 local function add(entry)
@@ -232,6 +308,30 @@ local function offWhileDefault(key, label)
         return nil
     end
 end
+
+local function offUnless(key, name)
+    return function()
+        if not xiv.setting(key) then
+            return "Off until " .. name .. " is on."
+        end
+        return nil
+    end
+end
+
+local function needsAll(...)
+    local checks = { ... }
+    return function()
+        for _, check in ipairs(checks) do
+            local reason = check()
+            if reason then
+                return reason
+            end
+        end
+        return nil
+    end
+end
+
+local needsCrossbar = offUnless("crossbar", "the cross hotbar")
 
 local function crossbarChanged()
     if xiv.Crossbar then
@@ -535,39 +635,27 @@ add({ key = "xhbWXOnce", tab = "crossbar", section = "W Cross Hotbar Display Set
     text = "After one action from the W cross hotbar, the bar goes back to the side of the trigger you're holding." })
 add({ key = "xhbWXSeparate", tab = "crossbar", section = "W Cross Hotbar Display Settings", kind = "toggle",
     label = "Position WXHB separately from XHB.", apply = viewChanged,
-    text = "Gives each half of the W cross hotbar its own place and size, set on the HUD Layout tab." })
+    text = "Gives each half of the W cross hotbar its own place and size, set in HUD Layout > Hotbars." })
 add({ key = "xhbTapTicks", tab = "crossbar", section = "W Cross Hotbar Display Settings", kind = "range",
     label = "WXHB input timer:", min = 2, max = 5, step = 1, format = seconds, combat = true, apply = crossbarChanged,
     text = "How quickly the second tap must follow the first." })
-add({ key = "xhbSetChange", tab = "crossbar", section = "More Options", kind = "toggle", label = "Change sets with R1.",
+add({ key = "xhbSetChange", tab = "crossbar", section = "Hotbar Sets", kind = "toggle", label = "Change sets with R1.",
     combat = true, apply = crossbarChanged,
     text = "Hold R1 and press a button to pick a hotbar set. When off, R1 does its usual job." })
-add({ key = "xhbSetTap", tab = "crossbar", section = "More Options", kind = "choice", label = "Tap R1:",
+add({ key = "xhbSetTap", tab = "crossbar", section = "Hotbar Sets", kind = "choice", label = "Tap R1:",
     combat = true, apply = crossbarChanged,
     text = "What a quick tap of R1 does.",
     values = {
         { value = "game", label = "Default", text = "R1 does its usual job, such as targeting the nearest enemy." },
         { value = "set", label = "Next set", text = "Steps to the next set that has abilities." },
     } })
-add({ key = "xhbTargetCycle", tab = "crossbar", section = "More Options", kind = "toggle", label = "Cycle enemies with L2/R2 + R1.",
-    combat = true, apply = crossbarChanged,
-    text = "While you hold a trigger, R1 targets the next enemy and L1 the previous one." })
-add({ key = "xhbAutoAttack", tab = "crossbar", section = "Actions", kind = "toggle", label = "Auto-attack with harmful actions.",
-    combat = true, apply = crossbarChanged,
-    text = "Harmful actions start your auto-attack too. Crowd control and actions used from stealth don't." })
-add({ key = "xhbAttackHold", tab = "crossbar", section = "Actions", kind = "toggle", label = "Attack never turns off.",
-    combat = true, apply = crossbarChanged,
-    text = "Pressing Attack or Shoot again never stops your auto-attack." })
-add({ key = "xhbRankUp", tab = "crossbar", section = "Actions", kind = "toggle", label = "Upgrade spell ranks.",
-    text = "Slots switch to a spell's new rank when you learn it. Type /xiv ranks to upgrade every slot at once." })
-add({ key = "xhbAutoPlace", tab = "crossbar", section = "Actions", kind = "toggle", label = "Place new abilities.",
-    text = "Puts newly learned abilities in the first free slot." })
-add({ key = "xhbForms", tab = "crossbar", section = "More Options", kind = "toggle", label = "Sets follow forms.",
+add({ key = "xhbForms", tab = "crossbar", section = "Hotbar Sets", kind = "toggle", label = "Sets follow forms.",
     combat = true, apply = crossbarChanged,
     text = "Forms and stances, such as druid forms and stealth, get their own sets (5 to 8)." })
-add({ key = "xhbLock", tab = "crossbar", section = "More Options", kind = "toggle", label = "Lock hotbar.",
-    apply = crossbarChanged,
-    text = "Stops abilities from being dragged off or moved. A padlock shows while it's on." })
+add({ key = "xhbRankUp", tab = "crossbar", section = "Abilities", kind = "toggle", label = "Upgrade spell ranks.",
+    text = "Slots switch to a spell's new rank when you learn it. Type /xiv ranks to upgrade every slot at once." })
+add({ key = "xhbAutoPlace", tab = "crossbar", section = "Abilities", kind = "toggle", label = "Place new abilities.",
+    text = "Puts newly learned abilities in the first free slot." })
 
 add({ key = "xhbLR", tab = "custom", section = "Expanded Hold Controls (Cannot Use Toggle Type)", kind = "toggle",
     label = "Enable expanded controls with L2+R2.", combat = true, apply = crossbarChanged,
@@ -625,43 +713,74 @@ add({ key = "xhbRecastStyle", tab = "display", section = "Hotbar Display Setting
         { value = "ffxiv", label = "XIV Forever", text = "The icon darkens and lights back up clockwise, then flashes when ready." },
         { value = "game", label = "Default", text = "The usual dark sweep." },
     } })
+add({ key = "xhbLock", tab = "display", section = "Hotbar Display Settings", kind = "toggle", label = "Lock hotbar.",
+    apply = crossbarChanged,
+    text = "Stops abilities from being dragged off or moved. A padlock shows while it's on." })
 
-placeRows(add, { tab = "layout", section = "Cross Hotbar", previewBar = true, apply = viewChanged, tip = LAYOUT_TIP },
+local function crossbarText()
+    xiv.CrossbarView.styleText()
+end
+
+local function fontChoices()
+    return xiv.Appearance.fonts()
+end
+
+local XHB_TEXT = "Hotbar Text"
+add({ key = "xhbRecastFont", tab = "display", section = XHB_TEXT, kind = "choice", label = "Recast time font",
+    values = fontChoices, picker = true, apply = crossbarText, sample = recastSample,
+    text = "XIV+: the font for the seconds left on a recast. XIV keeps the bar's own Eurostile." })
+add({ key = "xhbRecastSize", tab = "display", section = XHB_TEXT, kind = "range", label = "Recast time size",
+    min = 50, max = 200, step = 5, format = percent, apply = crossbarText, sample = recastSample,
+    text = "XIV+: how big the recast seconds are. 100% is XIV's size, in the corner or in the middle." })
+add({ key = "xhbCountFont", tab = "display", section = XHB_TEXT, kind = "choice", label = "Stack count font",
+    values = fontChoices, picker = true, apply = crossbarText,
+    text = "XIV+: the font for charges and item counts in a slot's corner. XIV keeps the bar's own Eurostile." })
+add({ key = "xhbCountSize", tab = "display", section = XHB_TEXT, kind = "range", label = "Stack count size",
+    min = 50, max = 200, step = 5, format = percent, apply = crossbarText,
+    text = "XIV+: how big charges and item counts are. 100% is XIV's size." })
+add({ key = "xhbLabelFont", tab = "display", section = XHB_TEXT, kind = "choice", label = "Label font",
+    values = fontChoices, picker = true, apply = crossbarText,
+    text = "XIV+: the font for the trigger labels over each side, SET and its number, and the set button's box. XIV keeps the bar's own Miedinger." })
+add({ key = "xhbLabelSize", tab = "display", section = XHB_TEXT, kind = "range", label = "Label size",
+    min = 50, max = 200, step = 5, format = percent, apply = crossbarText,
+    text = "XIV+: how big those labels are. 100% is XIV's size." })
+
+placeRows(add, { tab = "hudHotbars", section = "Cross Hotbar", previewBar = true, apply = viewChanged, tip = LAYOUT_TIP },
     "xhb", "the cross hotbar", 5, 5)
-add({ key = "xhbScale", tab = "layout", section = "Cross Hotbar", kind = "range", label = "Element Size", min = 60,
+add({ key = "xhbScale", tab = "hudHotbars", section = "Cross Hotbar", kind = "range", label = "Element Size", min = 60,
     max = 200, step = 20, format = percent, previewBar = true, apply = viewChanged,
     text = "The cross hotbar's size." .. LAYOUT_TIP })
-add({ key = "xhbAlpha", tab = "layout", section = "Cross Hotbar", kind = "range", label = "Transparency", min = 0,
+add({ key = "xhbAlpha", tab = "hudHotbars", section = "Cross Hotbar", kind = "range", label = "Transparency", min = 0,
     max = 100, step = 1, format = plain, previewBar = true, apply = viewChanged,
     text = "How see-through the whole cross hotbar is. 100 is invisible." .. LAYOUT_TIP })
 for _, half in ipairs({ { "L", "Left W Cross Hotbar", "left" }, { "R", "Right W Cross Hotbar", "right" } }) do
     local key, section, name = "xhbWX" .. half[1], half[2], half[3]
     local note = " Used when Position WXHB separately from XHB. is on."
-    placeRows(add, { tab = "layout", section = section, previewBar = true, apply = viewChanged, tip = note .. LAYOUT_TIP },
+    placeRows(add, { tab = "hudHotbars", section = section, previewBar = true, apply = viewChanged, tip = note .. LAYOUT_TIP },
         key, "the " .. name .. " half", 5, 5)
-    add({ key = key .. "Scale", tab = "layout", section = section, kind = "range", label = "Element Size", min = 60,
+    add({ key = key .. "Scale", tab = "hudHotbars", section = section, kind = "range", label = "Element Size", min = 60,
         max = 200, step = 20, format = percent, previewBar = true, apply = viewChanged,
         text = "The " .. name .. " half's size." .. note .. LAYOUT_TIP })
-    add({ key = key .. "Alpha", tab = "layout", section = section, kind = "range", label = "Transparency", min = 0,
+    add({ key = key .. "Alpha", tab = "hudHotbars", section = section, kind = "range", label = "Transparency", min = 0,
         max = 100, step = 1, format = plain, previewBar = true, apply = viewChanged,
         text = "How see-through the " .. name .. " half is. 100 is invisible." .. note .. LAYOUT_TIP })
 end
-add({ key = "xhbButton", tab = "layout", section = "Fine-Tuning", kind = "range", label = "Button size", min = 28, max = 80,
+add({ key = "xhbButton", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = "Button size", min = 28, max = 80,
     step = 2, format = pixels, previewBar = true, apply = viewChanged,
     text = "The size of each button." .. LAYOUT_TIP })
-add({ key = "xhbButtonGap", tab = "layout", section = "Fine-Tuning", kind = "range", label = "Between buttons", min = 0,
+add({ key = "xhbButtonGap", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = "Between buttons", min = 0,
     max = 30, step = 1, format = pixels, previewBar = true, apply = viewChanged,
     text = "The gap between the buttons in each diamond." .. LAYOUT_TIP })
-add({ key = "xhbDiamondGap", tab = "layout", section = "Fine-Tuning", kind = "range", label = "Between diamonds", min = 0,
+add({ key = "xhbDiamondGap", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = "Between diamonds", min = 0,
     max = 200, step = 2, format = pixels, previewBar = true, apply = viewChanged,
     text = "The gap between the D-pad and face-button diamonds on each side." .. LAYOUT_TIP })
-add({ key = "xhbSideGap", tab = "layout", section = "Fine-Tuning", kind = "range", label = "Between sides", min = 10,
+add({ key = "xhbSideGap", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = "Between sides", min = 10,
     max = 400, step = 2, format = pixels, previewBar = true, apply = viewChanged,
     text = "The gap between the left and right sides." .. LAYOUT_TIP })
-add({ key = "xhbTopSpread", tab = "layout", section = "Fine-Tuning", kind = "range", label = "WXHB spread", min = -200,
+add({ key = "xhbTopSpread", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = "WXHB spread", min = -200,
     max = 400, step = 2, format = pixels, previewBar = true, apply = viewChanged,
     text = "How far out the W cross hotbar's halves sit from the sides below them." .. LAYOUT_TIP })
-add({ key = "xhbTopRise", tab = "layout", section = "Fine-Tuning", kind = "range", label = "WXHB height", min = -60,
+add({ key = "xhbTopRise", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = "WXHB height", min = -60,
     max = 200, step = 1, format = pixels, previewBar = true, apply = viewChanged,
     text = "The gap between the W cross hotbar and the main row." .. LAYOUT_TIP })
 
@@ -714,7 +833,7 @@ local GAME_TIP = " Changing it turns the preset to Custom."
 
 add({ key = "gamePreset", tab = "controls", section = "Preset", kind = "choice", label = "Controls, camera and targeting",
     apply = gamePreset,
-    text = "Sets up the Controls, Camera and Targeting tabs in one go. You can still adjust each setting afterwards.",
+    text = "Sets up movement, the camera and targeting in one go. You can still adjust each setting afterwards.",
     values = {
         { value = "off", label = "Off", text = "Leaves movement, camera and targeting as they are." },
         { value = "legacy", label = "XIV Forever", text = "Run where you point the stick; in a fight tanks backpedal, and healers and ranged face forward. The camera stays where you put it, and targeting stays on enemies fighting you." },
@@ -726,7 +845,7 @@ add({ key = "gameMovement", tab = "controls", section = "Movement Settings", kin
     values = {
         { value = "tank", label = "Tank", text = "Run where you point. In combat, face forward and backpedal when you pull back." },
         { value = "legacy", label = "360° Movement", text = "Run where you point the stick." },
-        { value = "facing", label = "360° Movement (Face Forward)", text = "Run where you point. Touch the right stick and you turn to face where the camera points." },
+        { value = "facing", label = "360° Face Forward", text = "Run where you point. Touch the right stick and you turn to face where the camera points." },
         { value = "auto", label = "Auto", text = "360° Movement out of combat. In combat, Tank for tanks, Face Forward for healers and ranged, 360° for melee." },
         { value = "custom", label = "Custom", text = "Set the strafe angles and turning below yourself." },
     } })
@@ -744,7 +863,7 @@ add({ key = "gameTurnWithCamera", tab = "controls", section = "Movement Settings
     values = {
         { value = 0, label = "When moving" },
         { value = 1, label = "When moving or fighting" },
-        { value = 3, label = "When moving, fighting or casting", text = "Out of a fight, casting doesn't turn you." },
+        { value = 3, label = "Moving, fighting or casting", text = "Out of a fight, casting doesn't turn you." },
         { value = 2, label = "Always" },
     } })
 add({ key = "gameFaceMount", tab = "controls", section = "Movement Settings", kind = "toggle",
@@ -754,29 +873,29 @@ add({ key = "gameRunThreshold", tab = "controls", section = "Movement Settings",
     min = 10, max = 90, step = 5, format = percent, apply = gameMember("gameRunThreshold"),
     text = "How far you tilt the stick before you run instead of walk." .. GAME_TIP })
 
-add({ key = "gameYawSpeed", tab = "camera", section = "3rd Person Camera", kind = "range", label = "Camera Speed (Stick)",
+add({ key = "gameYawSpeed", tab = "controls", section = "3rd Person Camera", kind = "range", label = "Camera Speed (Stick)",
     min = 50, max = 500, step = 10, format = hundredths, apply = gameMember("gameYawSpeed"),
     text = "How fast the right stick turns the camera left and right." .. GAME_TIP })
-add({ key = "gamePitchSpeed", tab = "camera", section = "3rd Person Camera", kind = "range", label = "Vertical camera speed",
+add({ key = "gamePitchSpeed", tab = "controls", section = "3rd Person Camera", kind = "range", label = "Vertical camera speed",
     min = 50, max = 500, step = 10, format = hundredths, apply = gameMember("gamePitchSpeed"),
     text = "How fast the right stick tilts the camera up and down." .. GAME_TIP })
-add({ key = "gameInvertY", tab = "camera", section = "3rd Person Camera", kind = "toggle", label = "Reverse Y-axis.",
+add({ key = "gameInvertY", tab = "controls", section = "3rd Person Camera", kind = "toggle", label = "Reverse Y-axis.",
     apply = gameMember("gameInvertY"), text = "Pushing the right stick up tilts the camera down." .. GAME_TIP })
-add({ key = "gameInvertX", tab = "camera", section = "3rd Person Camera", kind = "toggle", label = "Reverse X-axis.",
+add({ key = "gameInvertX", tab = "controls", section = "3rd Person Camera", kind = "toggle", label = "Reverse X-axis.",
     apply = gameMember("gameInvertX"), text = "Pushing the right stick left turns the camera right." .. GAME_TIP })
-add({ key = "gameMaxZoom", tab = "camera", section = "3rd Person Camera", kind = "range", label = "Maximum zoom",
+add({ key = "gameMaxZoom", tab = "controls", section = "3rd Person Camera", kind = "range", label = "Maximum zoom",
     min = 100, max = 260, step = 10, format = hundredths, apply = gameMember("gameMaxZoom"),
     text = "How far out the camera can zoom." .. GAME_TIP })
-add({ key = "gamePivotOff", tab = "camera", section = "Camera Pivot", kind = "toggle", label = "Disable camera pivot.",
+add({ key = "gamePivotOff", tab = "controls", section = "Camera Pivot", kind = "toggle", label = "Disable camera pivot.",
     apply = gameMember("gamePivotOff"),
     text = "The camera stays where you put it instead of swinging behind you as you run." .. GAME_TIP })
-add({ key = "gamePivotDelay", tab = "camera", section = "Camera Pivot", kind = "range", label = "Pivot return delay",
+add({ key = "gamePivotDelay", tab = "controls", section = "Camera Pivot", kind = "range", label = "Pivot return delay",
     min = 0, max = 200, step = 5, format = delay, apply = gameMember("gamePivotDelay"),
     text = "How long the camera waits after you move it before swinging back behind you." .. GAME_TIP })
-add({ key = "gamePivotSpeed", tab = "camera", section = "Camera Pivot", kind = "range", label = "Pivot speed",
+add({ key = "gamePivotSpeed", tab = "controls", section = "Camera Pivot", kind = "range", label = "Pivot speed",
     min = 25, max = 300, step = 5, format = hundredths, apply = gameMember("gamePivotSpeed"),
     text = "How fast the camera swings behind you." .. GAME_TIP })
-add({ key = "gameCameraAdjust", tab = "camera", section = "Standard Type Camera Auto-adjustment", kind = "choice",
+add({ key = "gameCameraAdjust", tab = "controls", section = "Standard Type Camera Auto-adjustment", kind = "choice",
     label = "Auto-adjustment", apply = gameMember("gameCameraAdjust"),
     text = "When the camera turns to follow you while camera pivot is disabled." .. GAME_TIP,
     values = {
@@ -784,7 +903,7 @@ add({ key = "gameCameraAdjust", tab = "camera", section = "Standard Type Camera 
         { value = "always", label = "Always" },
         { value = "never", label = "Never" },
     } })
-add({ key = "gameCameraY", tab = "camera", section = "Standard Type Camera Auto-adjustment", kind = "toggle",
+add({ key = "gameCameraY", tab = "controls", section = "Standard Type Camera Auto-adjustment", kind = "toggle",
     label = "Enable Y-axis auto-adjustment.", apply = gameMember("gameCameraY"),
     text = "With Only When Moving, the camera also levels its height as you move." .. GAME_TIP })
 
@@ -815,7 +934,10 @@ add({ key = "gameCombatLock", tab = "targeting", section = "Target Type: Target 
     } })
 add({ key = "targetSmart", tab = "targeting", section = "Target Type: Target Closest Enemies", kind = "toggle",
     label = "Target what you point at first.", combat = true, apply = smartChanged,
-    text = "When you cycle targets, the enemy under the cursor or your soft target comes first. Turn this off if you cycle with the cursor showing." })
+    text = "With no enemy targeted, cycling takes the enemy under the cursor or your soft target first. With one targeted, it always moves on to the next." })
+add({ key = "xhbTargetCycle", needs = needsCrossbar, tab = "targeting", section = "Target Type: Target Closest Enemies",
+    kind = "toggle", label = "Cycle enemies with L2/R2 + R1.", combat = true, apply = crossbarChanged,
+    text = "While you hold a cross hotbar trigger, R1 targets the next enemy and L1 the previous one." })
 add({ key = "gameSoftEnemy", tab = "targeting", section = "Soft Targeting", kind = "choice", label = "Enemy soft target",
     apply = gameMember("gameSoftEnemy"), text = "When the enemy you face is picked out for you, shown by the soft target ring." .. GAME_TIP,
     values = {
@@ -831,6 +953,7 @@ add({ key = "gameSoftFriend", tab = "targeting", section = "Soft Targeting", kin
         { value = 1, label = "With a gamepad" },
         { value = 2, label = "With keyboard and mouse" },
         { value = 3, label = "Always" },
+        { value = 4, label = "Out of fights", text = "XIV+: picks out the friend you face while you're out of a fight, with a gamepad, and never in one, so your spells keep to your real target." },
     } })
 add({ key = "gameSoftForce", tab = "targeting", section = "Soft Targeting", kind = "choice", label = "Make it your target",
     apply = gameMember("gameSoftForce"), text = "Whether your soft target becomes your actual target." .. GAME_TIP,
@@ -839,6 +962,12 @@ add({ key = "gameSoftForce", tab = "targeting", section = "Soft Targeting", kind
         { value = 1, label = "Enemies" },
         { value = 2, label = "Friends" },
     } })
+add({ key = "xhbAutoAttack", needs = needsCrossbar, tab = "targeting", section = "Actions", kind = "toggle",
+    label = "Auto-attack with harmful actions.", combat = true, apply = crossbarChanged,
+    text = "Harmful actions from the cross hotbar start your auto-attack too. Crowd control and actions used from stealth don't." })
+add({ key = "xhbAttackHold", needs = needsCrossbar, tab = "targeting", section = "Actions", kind = "toggle",
+    label = "Attack never turns off.", combat = true, apply = crossbarChanged,
+    text = "Pressing Attack or Shoot again from the cross hotbar never stops your auto-attack." })
 add({ key = "gameKeepAttack", tab = "targeting", section = "Actions", kind = "toggle",
     label = "Keep auto-attacking when you change targets.", apply = gameMember("gameKeepAttack"),
     text = "Auto-attack follows your new target." .. GAME_TIP })
@@ -859,29 +988,6 @@ local function navChanged()
     end
 end
 
-local function offUnless(key, name)
-    return function()
-        if not xiv.setting(key) then
-            return "Off until " .. name .. " is on."
-        end
-        return nil
-    end
-end
-
-local function needsAll(...)
-    local checks = { ... }
-    return function()
-        for _, check in ipairs(checks) do
-            local reason = check()
-            if reason then
-                return reason
-            end
-        end
-        return nil
-    end
-end
-
-local needsCrossbar = offUnless("crossbar", "the cross hotbar")
 local needsNav = offUnless("nav", "D-pad targeting")
 
 add({ key = "nav", tab = "targeting", section = "D-pad Targeting", kind = "toggle", label = "Enable D-pad targeting.",
@@ -917,51 +1023,61 @@ end
 
 local SWAP_TIP = " Picking a button that's already in use swaps the two."
 
-add({ key = "xhbKeyLeft", needs = needsCrossbar, tab = "controls", section = "Button Configuration", kind = "button", label = "Highlight Left Hotbar",
+add({ key = "xhbKeyLeft", needs = needsCrossbar, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Highlight Left Hotbar",
     combat = true, apply = padKey("xhbKeyLeft"),
     text = "Brings up the left side of the cross hotbar." .. SWAP_TIP })
-add({ key = "xhbKeyRight", needs = needsCrossbar, tab = "controls", section = "Button Configuration", kind = "button", label = "Highlight Right Hotbar",
+add({ key = "xhbKeyRight", needs = needsCrossbar, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Highlight Right Hotbar",
     combat = true, apply = padKey("xhbKeyRight"),
     text = "Brings up the right side of the cross hotbar." .. SWAP_TIP })
-add({ key = "xhbKeySet", needs = needsAll(needsCrossbar, offUnless("xhbSetChange", "Change sets with R1")), tab = "controls", section = "Button Configuration", kind = "button", label = "Change Hotbar Set",
+add({ key = "xhbKeySet", needs = needsAll(needsCrossbar, offUnless("xhbSetChange", "Change sets with R1")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Change Hotbar Set",
     combat = true, apply = padKey("xhbKeySet"),
     text = "Tap to cycle through your sets, or hold and press a button to pick one." .. SWAP_TIP })
-add({ key = "xhbKeyDuty", needs = needsAll(needsCrossbar, offUnless("xhbDuty", "duty action input")), tab = "controls", section = "Button Configuration", kind = "button", label = "Duty Action",
+add({ key = "xhbKeyDuty", needs = needsAll(needsCrossbar, offUnless("xhbDuty", "duty action input")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Duty Action",
     combat = true, apply = padKey("xhbKeyDuty"),
     text = "While you hold a trigger, uses the extra action." .. SWAP_TIP })
-add({ key = "xhbKeyEdit", needs = needsAll(needsCrossbar, offUnless("xhbEdit", "edit mode")), tab = "controls", section = "Button Configuration", kind = "button", label = "Edit Hotbar",
+add({ key = "xhbKeyEdit", needs = needsAll(needsCrossbar, offUnless("xhbEdit", "edit mode")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Edit Hotbar",
     combat = true, apply = padKey("xhbKeyEdit"),
     text = "While you hold a trigger, starts or ends edit mode." .. SWAP_TIP })
 
 local NAV_SWAP = " Picking a button that's already in use swaps the two."
 
-add({ key = "navKeyUp", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button",
+add({ key = "navKeyUp", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
     label = "Move Cursor up/Cycle up through Party List", slots = true, combat = true, apply = padKey("navKeyUp"),
     text = "Cycles up through the party list. With the Healer D-pad, moves to the frame above." .. NAV_SWAP })
-add({ key = "navKeyDown", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button",
+add({ key = "navKeyDown", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
     label = "Move Cursor down/Cycle down through Party List", slots = true, combat = true, apply = padKey("navKeyDown"),
     text = "Cycles down through the party list. With the Healer D-pad, moves to the frame below." .. NAV_SWAP })
-add({ key = "navKeyLeft", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button",
+add({ key = "navKeyLeft", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
     label = "Move Cursor/Target Cursor Left", slots = true, combat = true, apply = padKey("navKeyLeft"),
     text = "Cycles back through enemies. With the Healer D-pad, moves to the frame on the left." .. NAV_SWAP })
-add({ key = "navKeyRight", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button",
+add({ key = "navKeyRight", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
     label = "Move Cursor/Target Cursor Right", slots = true, combat = true, apply = padKey("navKeyRight"),
     text = "Cycles forward through enemies. With the Healer D-pad, moves to the frame on the right." .. NAV_SWAP })
-add({ key = "navKeyMod", needs = needsAll(needsNav, offUnless("navRaid", "raid cycling")), tab = "controls", section = "Button Configuration", kind = "button", label = "Cycle through Alliance List",
+add({ key = "navKeyMod", needs = needsAll(needsNav, offUnless("navRaid", "raid cycling")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Cycle through Alliance List",
     combat = true, apply = padKey("navKeyMod"),
     text = "Hold and press left or right to cycle through the other raid groups." .. NAV_SWAP })
-add({ key = "navKeyConfirm", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button", label = "Confirm",
+add({ key = "navKeyConfirm", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Confirm",
     slots = true, combat = true, apply = padKey("navKeyConfirm"),
     text = "Makes the party member in the target circle your target. Otherwise the button does its usual job." .. NAV_SWAP })
-add({ key = "navKeyCancel", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button", label = "Cancel",
+add({ key = "navKeyCancel", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Cancel",
     slots = true, combat = true, apply = padKey("navKeyCancel"),
     text = "Clears the target circle. Otherwise the button does its usual job." .. NAV_SWAP })
-add({ key = "navKeyNext", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button",
+add({ key = "navKeyNext", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
     label = "Cycle through Enemies (Nearest to Farthest)", combat = true, apply = padKey("navKeyNext"),
     text = "With the Healer D-pad, a quick flick cycles forward through enemies." .. NAV_SWAP })
-add({ key = "navKeyPrev", needs = needsNav, tab = "controls", section = "Button Configuration", kind = "button",
+add({ key = "navKeyPrev", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
     label = "Cycle through Enemies (Farthest to Nearest)", combat = true, apply = padKey("navKeyPrev"),
     text = "With the Healer D-pad, a quick flick cycles back through enemies." .. NAV_SWAP })
+
+local function dutyChanged()
+    xiv.DutyList.changed()
+end
+
+local needsDutyList = offWhileDefault("dutyList", "Duty List")
+
+add({ key = "dutyKeyNav", tab = "gamepad", section = "Button Configuration", kind = "button", label = "HUD Select", combat = true,
+    needs = needsAll(needsDutyList, offUnless("dutyNav", "Controller cursor")), apply = dutyChanged,
+    text = "The button that puts the cursor on the Duty List. Back by default, as in the original. Edit Hotbar keeps Back while you hold a trigger." })
 
 local function keybindsChanged()
     if xiv.Keybinds then
@@ -977,13 +1093,13 @@ local function needsLayerKeys()
 end
 
 add({ key = "keyLayer", needs = needsAll(needsCrossbar, offUnless("xhbSetChange", "Change sets with R1"), needsLayerKeys),
-    tab = "controls", section = "Shortcuts", kind = "toggle", label = "Open windows with L1 + R1.",
+    tab = "gamepad", section = "Shortcuts", kind = "toggle", label = "Open windows with L1 + R1.",
     combat = true, apply = crossbarChanged,
     text = "Hold L1 and R1, then press Y for Character, B for Bags, X for the Map or A for the Spellbook. The D-pad opens Talents, Professions, the Group Finder and Friends." })
-add({ key = "keySheathe", tab = "controls", section = "Shortcuts", kind = "toggle", label = "L3 draws and sheathes your weapon.",
+add({ key = "keySheathe", tab = "gamepad", section = "Shortcuts", kind = "toggle", label = "L3 draws and sheathes your weapon.",
     combat = true, apply = keybindsChanged,
     text = "Auto-run moves to L1 + R1 + L3." })
-add({ key = "keyPoint", tab = "controls", section = "Shortcuts", kind = "choice", label = "R3 targets",
+add({ key = "keyPoint", tab = "gamepad", section = "Shortcuts", kind = "choice", label = "R3 targets",
     combat = true, apply = keybindsChanged,
     text = "R3 targets what's under the cursor, or your soft target.",
     values = {
@@ -995,16 +1111,53 @@ add({ key = "keyPoint", tab = "controls", section = "Shortcuts", kind = "choice"
 
 local needsMainMenu = offWhileDefault("mainMenu", "Main menu")
 
-add({ key = "mainMenu", tab = "controls", section = "Menu", kind = "choice", label = "Main menu",
+add({ key = "mainMenu", tab = "gamepad", section = "Main Menu", kind = "choice", label = "Main menu",
     apply = menuKeyChanged,
     text = "Choose what opens when you press Start.",
     values = {
         { value = "ffxiv", label = "XIV Forever", text = "Start opens this main menu. In combat, it opens the default menu." },
         { value = "game", label = "Default", text = "Start opens the default menu. Open this one from the Esc menu or with /xiv." },
     } })
-add({ key = "menuKey", needs = needsMainMenu, tab = "controls", section = "Menu", kind = "binding", label = "Open main menu",
+add({ key = "menuKey", needs = needsMainMenu, tab = "gamepad", section = "Main Menu", kind = "binding", label = "Open main menu",
     start = true, apply = menuKeyChanged,
     text = "Pick a slot, press A, then press the new button. Hold L2 or R2 first to pair it with a trigger." })
+
+local function guideChanged()
+    xiv.ControlGuide.changed()
+end
+
+local function guideShow()
+    xiv.ControlGuide.changed()
+    xiv.ControlGuide.preview()
+end
+
+local function needsGuide()
+    if xiv.setting("guide") ~= "ffxiv" then
+        return "Off unless Control guide is set to XIV Forever."
+    end
+    return nil
+end
+
+local GUIDE_TIP = " Shows the guide for a few seconds as you change it."
+
+add({ key = "guide", tab = "gamepad", section = "Control Guide", kind = "choice", label = "Control guide",
+    apply = guideChanged,
+    text = "XIV+: what your buttons do right now, top left, in place of the game's controller legend. It changes while you hold L1, R1 or both, lists the Duty List cursor's buttons while it's on the list, and hides while you hold L2 or R2, in menus and with a keyboard and mouse.",
+    values = {
+        { value = "ffxiv", label = "XIV Forever", text = "Shows the XIV Forever control guide." },
+        { value = "game", label = "Default", text = "Shows the game's controller legend, when it's on in the game's settings." },
+        { value = "none", label = "Hidden", text = "No guide at all." },
+    } })
+add({ key = "guideBacking", needs = needsGuide, tab = "gamepad", section = "Control Guide", kind = "choice",
+    label = "Background", apply = guideShow,
+    text = "What sits behind the guide's text." .. GUIDE_TIP,
+    values = {
+        { value = "bare", label = "None", text = "Cream text with the HUD's glow and nothing behind it." },
+        { value = "blue", label = "Blue", text = "A soft blue glow behind each line that runs into the next, in the blue of the cross hotbar's help, with white text." },
+        { value = "pills", label = "Pills", text = "A blue pill behind each label, as the cross hotbar's help draws them." },
+        { value = "duty", label = "Duty List", text = "A fainter blue glow behind each line with the Duty List's pale blue text." },
+    } })
+
 local function needsMenuGuard()
     if not xiv.Addons.menuGuard() then
         return "Needs the XIV Forever Menus addon."
@@ -1012,7 +1165,7 @@ local function needsMenuGuard()
     return nil
 end
 
-add({ key = "eventLog", tab = "controls", section = "Troubleshooting", kind = "toggle", label = "Keep an event log.",
+add({ key = "eventLog", tab = "other", section = "Troubleshooting", kind = "toggle", label = "Keep an event log.",
     text = "Records button presses and other events so problems can be tracked down. Type /xiv mark the moment something goes wrong." })
 
 local function appearanceChanged()
@@ -1126,12 +1279,12 @@ target({ key = "targetLength", kind = "range", label = "Bar length", min = 50, m
     text = "How long the HP bar is. The cast bar and the target's target keep to its right end, and statuses wrap at its length." })
 target({ key = "targetThickness", kind = "range", label = "Bar thickness", min = 4, max = 16, step = 1,
     format = pixels, text = "How thick the HP bar is. 7 is the original." })
-placeRows(add, { tab = "layout", section = "Target bar", apply = targetShow, tip = TARGET_TIP }, "target",
+placeRows(add, { tab = "hudTarget", section = "Target bar", apply = targetShow, tip = TARGET_TIP }, "target",
     "the target bar", 5, 2)
-add({ key = "targetScale", tab = "layout", section = "Target bar", kind = "range", label = "Element Size", min = 50,
+add({ key = "targetScale", tab = "hudTarget", section = "Target bar", kind = "range", label = "Element Size", min = 50,
     max = 200, step = 5, format = percent, apply = targetShow,
     text = "The bar's size." .. TARGET_TIP })
-add({ key = "targetAlpha", tab = "layout", section = "Target bar", kind = "range", label = "Transparency", min = 0,
+add({ key = "targetAlpha", tab = "hudTarget", section = "Target bar", kind = "range", label = "Transparency", min = 0,
     max = 100, step = 1, format = plain, apply = targetShow,
     text = "How see-through the bar is. 100 is invisible." .. TARGET_TIP })
 add({ key = "focusBar", needs = needsTarget, tab = "target", section = "Focus target bar", kind = "toggle",
@@ -1155,12 +1308,12 @@ add({ key = "focusHead", needs = needsFocus, tab = "target", section = "Focus ta
 add({ key = "focusLength", needs = needsFocus, tab = "target", section = "Focus target bar", kind = "range",
     label = "Bar length", min = 50, max = 200, step = 5, format = percent, apply = targetChanged,
     text = "How long the focus bar's HP bar is." })
-placeRows(add, { tab = "layout", section = "Focus target bar", apply = focusShow, tip = FOCUS_TIP }, "focus",
+placeRows(add, { tab = "hudTarget", section = "Focus target bar", apply = focusShow, tip = FOCUS_TIP }, "focus",
     "the focus bar", 5, 2)
-add({ key = "focusScale", tab = "layout", section = "Focus target bar", kind = "range", label = "Element Size", min = 50,
+add({ key = "focusScale", tab = "hudTarget", section = "Focus target bar", kind = "range", label = "Element Size", min = 50,
     max = 200, step = 5, format = percent, apply = focusShow,
     text = "The bar's size." .. FOCUS_TIP })
-add({ key = "focusAlpha", tab = "layout", section = "Focus target bar", kind = "range", label = "Transparency", min = 0,
+add({ key = "focusAlpha", tab = "hudTarget", section = "Focus target bar", kind = "range", label = "Transparency", min = 0,
     max = 100, step = 1, format = plain, apply = focusShow,
     text = "How see-through the bar is. 100 is invisible." .. FOCUS_TIP })
 
@@ -1184,14 +1337,14 @@ add({ key = "focusArrow", tab = "markers", section = "Focus", kind = "toggle", l
     text = "A marker over your focus target. Hidden while your focus is also your target.",
     apply = arrowChanged })
 add({ key = "softRing", tab = "markers", section = "Soft target", kind = "toggle", label = "Soft target ring",
-    text = "A thin turning ring around your soft target.",
+    text = "A thin turning ring around your soft target. It grows as the target gets closer, so it stays around the body.",
     apply = arrowChanged })
 add({ key = "ringDrop", tab = "markers", section = "Soft target", kind = "range", label = "Ring offset",
     min = -40, max = 200, step = 2, format = pixels, apply = arrowChanged,
-    text = "How far below the nameplate the ring sits." })
+    text = "How far below the nameplate the ring sits. This is for a unit about 20 yards from the camera: nearer ones push it further down, farther ones pull it up." })
 add({ key = "ringScale", tab = "markers", section = "Soft target", kind = "range", label = "Ring size",
     min = 50, max = 200, step = 5, format = percent, apply = arrowChanged,
-    text = "The ring's size." })
+    text = "The ring's size. This is for a unit about 20 yards from the camera: nearer ones get a bigger ring, farther ones a smaller one." })
 local function partyListShow()
     xiv.PartyList.changed()
     xiv.PartyList.preview()
@@ -1278,17 +1431,17 @@ party({ key = "partyStatusMax", section = "Party status effects", needs = needsP
 party({ key = "partyStatusSize", section = "Party status effects", needs = needsPartyStatuses, kind = "range",
     label = "Status size", min = 50, max = 200, step = 5, format = percent,
     text = "The size of each member's statuses. They stay on whole pixels." })
-placeRows(add, { needs = needsPartyList, tab = "layout", section = "Party list", apply = partyListShow }, "party",
+placeRows(add, { needs = needsPartyList, tab = "hudTarget", section = "Party list", apply = partyListShow }, "party",
     "the party list", 2, 2)
-add({ key = "partyScale", needs = needsPartyList, tab = "layout", section = "Party list", kind = "range", label = "Element Size",
+add({ key = "partyScale", needs = needsPartyList, tab = "hudTarget", section = "Party list", kind = "range", label = "Element Size",
     min = 50, max = 200, step = 5, format = percent, apply = partyListShow,
     text = "Size of the party list." })
-add({ key = "partyAlpha", needs = needsPartyList, tab = "layout", section = "Party list", kind = "range", label = "Transparency",
+add({ key = "partyAlpha", needs = needsPartyList, tab = "hudTarget", section = "Party list", kind = "range", label = "Transparency",
     min = 0, max = 100, step = 1, format = plain, apply = partyListShow,
     text = "How see-through the list is. 100 is invisible." })
-party({ key = "partySpacing", tab = "layout", kind = "range", label = "Row spacing", min = 36, max = 80, step = 1,
+party({ key = "partySpacing", tab = "hudTarget", kind = "range", label = "Row spacing", min = 36, max = 80, step = 1,
     format = pixels, text = "The distance from one member's row to the next." })
-party({ key = "partyGrow", tab = "layout", kind = "choice", label = "Grow",
+party({ key = "partyGrow", tab = "hudTarget", kind = "choice", label = "Grow",
     text = "Which way the list fills as members join.",
     values = {
         { value = "down", label = "Down", text = "You at the top and the others below you, as in the original." },
@@ -1298,21 +1451,15 @@ add({ key = "partyTarget", tab = "party", section = "Party list", kind = "toggle
     text = "Outlines the party member you target in blue, and your soft target in yellow. Works on any party frames.",
     apply = partyChanged })
 
-local function dutyChanged()
-    xiv.DutyList.changed()
-end
-
 local function dutyShow()
     xiv.DutyList.changed()
     xiv.DutyList.preview()
 end
 
-local needsDutyList = offWhileDefault("dutyList", "Duty List")
-
 local function duty(entry)
     entry.tab = entry.tab or "duty"
     entry.section = entry.section or "Duty List"
-    entry.needs = needsDutyList
+    entry.needs = entry.needs or needsDutyList
     entry.apply = entry.apply or dutyChanged
     return add(entry)
 end
@@ -1386,6 +1533,25 @@ duty({ key = "dutyInstance", kind = "choice", label = "In dungeons",
         { value = "names", label = "Names only", text = "Quest names without their steps." },
         { value = "hide", label = "Hide", text = "No list inside." },
     } })
+duty({ key = "dutyDungeon", kind = "toggle", label = "Duty information", sample = dungeonSample,
+    text = "Inside a dungeon or raid, the list opens with its name and the bosses to defeat. The dungeon's quests come next, tracked or not. The bosses and quests come from Polestar, and Polestar's own dungeon tracker steps aside while this shows; without Polestar, only the name shows." })
+local BOSS_STYLES = {
+    { value = "progress", label = "Progress", text = "How many bosses you've defeated, with a bar, and the next one to defeat. Defeated bosses leave the list. The original shows its alliance raids this way." },
+    { value = "count", label = "By count", text = "Every boss where there are six or fewer, Progress where there are more, as the original splits its duties." },
+    { value = "all", label = "Every boss", text = "Every boss in order, as the original's dungeons. Defeated ones stay, dimmed with a check, and ones you haven't reached show as ???." },
+    { value = "last", label = "Last defeated", text = "XIV+: the boss you last defeated stays checked off until the next one falls, then slides away. Ones you haven't reached show as ???." },
+}
+duty({ key = "dutyDungeonBosses", kind = "choice", label = "Bosses in dungeons", sample = dungeonSample,
+    needs = needsAll(needsDutyList, offUnless("dutyDungeon", "Duty information")),
+    text = "How Duty information shows a dungeon's bosses. Every boss by default, as the original's dungeons list them.",
+    values = BOSS_STYLES })
+duty({ key = "dutyRaidBosses", kind = "choice", label = "Bosses in raids", sample = raidSample,
+    needs = needsAll(needsDutyList, offUnless("dutyDungeon", "Duty information")),
+    text = "How Duty information shows a raid's bosses. Progress by default, as the original's alliance raids count theirs.",
+    values = BOSS_STYLES })
+duty({ key = "dutyTimer", kind = "toggle", label = "Elapsed time", sample = dungeonSample,
+    needs = needsAll(needsDutyList, offUnless("dutyDungeon", "Duty information")),
+    text = "XIV+: under the dungeon's name, a clock shows how long you've been in this run. A reload or a corpse run keeps the time; a reset or an hour away starts it again." })
 duty({ key = "dutyFight", kind = "choice", label = "In fights",
     text = "What the list shows while you're fighting. XIV+ for anything but Everything.",
     values = {
@@ -1400,10 +1566,7 @@ duty({ key = "dutyTips", kind = "toggle", label = "Quest tooltips",
 duty({ key = "dutyClicks", kind = "toggle", label = "Clicks",
     text = "Click a quest to focus it (click again to stop), Shift-click to stop tracking it, Ctrl-click to open it in the quest log, and right-click for a menu. Click Polestar's next step to choose a guide. The game's quest focus is what Polestar Quest Focus follows." })
 duty({ key = "dutyNav", kind = "toggle", label = "Controller cursor",
-    text = "The HUD Select button puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B or HUD Select again leaves. Key items work in fights." })
-add({ key = "dutyKeyNav", tab = "duty", section = "Duty List", kind = "button", label = "HUD Select", combat = true,
-    needs = needsAll(needsDutyList, offUnless("dutyNav", "Controller cursor")), apply = dutyChanged,
-    text = "The button that puts the cursor on the Duty List. Back by default, as in the original. Edit Hotbar keeps Back while you hold a trigger." })
+    text = "The HUD Select button, set in Gamepad Settings, puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B or HUD Select again leaves. Key items work in fights." })
 look({ key = "dutyNameSize", kind = "range", label = "Name size", min = 50, max = 200, step = 5, format = percent,
     text = "The size of each quest's name and icon." })
 look({ key = "dutyStepSize", kind = "range", label = "Step size", min = 50, max = 200, step = 5, format = percent,
@@ -1433,21 +1596,14 @@ look({ key = "dutyStepColor", kind = "choice", label = "Step color",
     } })
 look({ key = "dutyPanel", kind = "toggle", label = "Background",
     text = "XIV+: a soft dark panel behind the list, for busy or bright scenes." })
-duty({ key = "dutyHighlight", section = "Polestar", kind = "choice", label = "Highlight",
-    text = polestar("A gold ring around one quest in the list."),
-    values = {
-        { value = "polestar", label = "Polestar's quest", text = "The quest Polestar guides you to, or the quest you focus without it." },
-        { value = "focus", label = "Focused quest", text = "The quest you focus." },
-        { value = "off", label = "Off", text = "No ring." },
-    } })
 duty({ key = "dutyGuide", section = "Polestar", kind = "toggle", label = "Polestar's next step",
     text = polestar("Polestar's current destination at the top of the list, with the main story's arrow icon.") })
 duty({ key = "dutyTravel", section = "Polestar", kind = "toggle", label = "Travel time",
     text = polestar("How long Polestar's route planner says it takes to get there, under Polestar's next step.") })
-placeRows(duty, { tab = "layout", apply = dutyShow, tip = DUTY_TIP }, "duty", "the Duty List", 2, 2)
-duty({ key = "dutyScale", tab = "layout", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
+placeRows(duty, { tab = "hudDuty", apply = dutyShow, tip = DUTY_TIP }, "duty", "the Duty List", 2, 2)
+duty({ key = "dutyScale", tab = "hudDuty", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
     format = percent, apply = dutyShow, text = "Size of the Duty List." .. DUTY_TIP })
-duty({ key = "dutyAlpha", tab = "layout", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
+duty({ key = "dutyAlpha", tab = "hudDuty", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
     format = plain, apply = dutyShow, text = "How see-through the list is. 100 is invisible." })
 
 local function progressChanged()
@@ -1502,9 +1658,9 @@ progressRow({ key = "progressStack", kind = "choice", label = "New lines",
         { value = "replace", label = "Replace", text = "Takes its place, as the original." },
         { value = "stack", label = "Stack", text = "XIV+: pushes it up; up to three lines show at once." },
     } })
-placeRows(add, { tab = "layout", section = "Quest progress", needs = needsProgress, apply = progressShow,
+placeRows(add, { tab = "hudDuty", section = "Quest progress", needs = needsProgress, apply = progressShow,
     tip = PROGRESS_TIP }, "progress", "the quest progress line", 2, 2)
-add({ key = "progressScale", tab = "layout", section = "Quest progress", needs = needsProgress, kind = "range",
+add({ key = "progressScale", tab = "hudDuty", section = "Quest progress", needs = needsProgress, kind = "range",
     label = "Element Size", min = 50, max = 200, step = 5, format = percent, apply = progressShow,
     text = "Size of the quest progress line." .. PROGRESS_TIP })
 local function statusShow()
@@ -1541,10 +1697,10 @@ status({ key = "statusInfo", section = STATUS_SECTION, kind = "choice", label = 
         { value = "ffxiv", label = "XIV Forever", text = "Shows the XIV Forever status bar and hides the game's buffs." },
         { value = "game", label = "Default", text = "Leaves your buff and debuff frames as they are." },
     } })
-placeRows(bar, { tab = "layout", apply = statusShow, tip = STATUS_TIP }, "status", "the status bar", 5, 2)
-bar({ key = "statusScale", tab = "layout", kind = "range", label = "Element Size", min = 50, max = 200, step = 5, format = percent,
+placeRows(bar, { tab = "hudCharacter", apply = statusShow, tip = STATUS_TIP }, "status", "the status bar", 5, 2)
+bar({ key = "statusScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5, format = percent,
     text = "The size of the bar and its statuses." })
-bar({ key = "statusAlpha", tab = "layout", kind = "range", label = "Transparency", min = 0, max = 100, step = 1, format = plain,
+bar({ key = "statusAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1, format = plain,
     text = "How see-through the bar is. 100 is invisible." })
 bar({ key = "statusPerRow", kind = "range", label = "Icons per row", min = 1, max = 40, step = 1, format = plain,
     text = "How many statuses fit on a row before the next row starts. This sets the bar's width. Debuffs always start a row of their own." })
@@ -1676,6 +1832,9 @@ add({ key = "nameplates", tab = "nameplates", section = "Nameplates", kind = "ch
 add({ key = "plateScale", needs = needsPlates, tab = "nameplates", section = "Nameplates", kind = "range",
     label = "Element Size", min = 50, max = 200, step = 5, format = percent, apply = platesShow,
     text = "The size of the names and the HP bar." })
+add({ key = "plateY", needs = needsPlates, tab = "nameplates", section = "Nameplates", kind = "range",
+    label = "Plates up / down", min = -60, max = 40, step = 2, format = pixels, apply = platesShow,
+    text = "XIV+: moves every nameplate up, or down below 0, from where the game puts it over the head. DaylightUI's plates sat 20 lower." })
 add({ key = "plateHeals", needs = needsPlates, tab = "nameplates", section = "HP gauge", kind = "toggle",
     label = "Incoming heals", apply = platesChanged,
     text = "XIV+: heals on their way show as a pale green stretch past the gauge's fill, as on the party list." })
@@ -1738,7 +1897,7 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
         entry.needs = entry.needs or needsPlates
         entry.apply = platesChanged
         entry.sample = groupSample
-        entry.text = about.text .. " " .. entry.text
+        entry.text = entry.text .. "\n\n" .. about.text
         return add(entry)
     end
     plate({ key = group.nameKey, kind = "choice", label = "Name", values = PLATE_NAME_WHEN,
@@ -1751,8 +1910,15 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
     end
     local extra = group.extraKeys
     if extra.title then
+        local needsTitle = needsAll(needsPlates, offUnless(extra.title, "Title"))
         plate({ key = extra.title, kind = "toggle", label = "Title",
             text = "Their title, such as Innkeeper or Flight Master, on a line under the name between small diamond brackets." })
+        plate({ key = group.titleSizeKey, kind = "range", label = "Title size", min = 50, max = 150, step = 5,
+            format = percent, needs = needsTitle,
+            text = "How big the title and its brackets are next to the name. XIV is 100%, the name's own size. A smaller title moves up to keep the same gap under the name." })
+        plate({ key = group.titleColorKey, kind = "choice", label = "Title color", swatches = true, picker = true,
+            needs = needsTitle, values = xivColors(xiv.Nameplates.COLORS.npc.core),
+            text = "The color of the title and its brackets. XIV keeps the name's color." .. SOFTENED })
     end
     if extra.quests and group.key == "npc" then
         plate({ key = extra.quests, kind = "toggle", label = "Quest markers",
@@ -1767,6 +1933,18 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
             needs = needsAll(needsPlates, offUnless(extra.quests, "Quest targets")),
             text = "XIV+: how far along the quest is, such as 4/10, beside the quest frame." })
     end
+    if extra.quests then
+        local Q = xiv.Nameplates.QUEST
+        local needsQuest = needsAll(needsPlates,
+            offUnless(extra.quests, group.key == "npc" and "Quest markers" or "Quest targets"))
+        plate({ key = group.questSpotKey, kind = "choice", label = "Quest icon place", values = xiv.Nameplates.QUEST_SPOTS,
+            needs = needsQuest,
+            text = "Where the quest icon sits. Above the name is XIV's place. It stays there when the name or the HP gauge is hidden." })
+        plate({ key = group.questXKey, kind = "range", label = "Quest icon across", min = -Q.nudge, max = Q.nudge, step = 1,
+            format = pixels, needs = needsQuest, text = "XIV+: nudges the quest icon right, or left below 0." })
+        plate({ key = group.questYKey, kind = "range", label = "Quest icon up", min = -Q.nudge, max = Q.nudge, step = 1,
+            format = pixels, needs = needsQuest, text = "XIV+: nudges the quest icon up, or down below 0." })
+    end
     for _, category in ipairs(group.colors) do
         local look = PLATE_COLORS[category]
         plate({ key = xiv.Nameplates.COLOR_KEYS[category], kind = "choice", label = look.label, swatches = true,
@@ -1774,6 +1952,15 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
             text = "The color of their name and HP gauge. XIV keeps the original " .. look.look .. "." .. SOFTENED })
     end
 end
+
+add({ key = "platePartyInstance", needs = needsPlates, tab = "players", section = "Party members", kind = "choice",
+    label = "In dungeons and raids", apply = function() xiv.InstancePlates.apply() end,
+    text = "Inside dungeons and raids the game won't let addons draw plates over the players in your group, so it draws its own there. This picks what it shows, for raid members too.",
+    values = {
+        { value = "hide", label = "Hidden", text = "No plates over your group or their pets. The party list shows everyone." },
+        { value = "names", label = "Names only", text = "The game's plates with just the name, in the nameplates' font (Text font)." },
+        { value = "game", label = "Game's plates", text = "The game's own plates, HP bar and all." },
+    } })
 
 local function damageChanged()
     xiv.Damage.changed()
@@ -1812,20 +1999,26 @@ end
 
 local DAMAGE_TIP = " Shows sample text as you change it."
 
+local function damageLogin(entry)
+    return xiv.Damage.loginNote(), xiv.Damage.changedSinceLogin(entry.key)
+end
+
 add({ key = "damageNumbers", tab = "combat", section = "Damage numbers", kind = "choice", label = "Damage numbers",
-    apply = damageChanged,
+    apply = damageChanged, login = damageLogin,
     text = withNote("Damage", "Damage and healing numbers that rise from what you hit. Needs enemy nameplates on."),
     values = {
         { value = "ffxiv", label = "XIV Forever", text = "Shows the XIV Forever numbers." },
         { value = "styled", label = "Styled", text = "The usual numbers in the XIV Forever font. Takes effect after you log back in." },
         { value = "game", label = "Default", text = "Leaves damage numbers as they are." },
     } })
-damage({ key = "damageGroups", kind = "choice", label = "In groups",
+damage({ key = "damageGroups", kind = "choice", label = "In groups", login = damageLogin,
     text = withNote("Damage", "In a group, XIV Forever's numbers can't tell your hits from your party's."),
     values = {
         { value = "game", label = "Default", text = "Only your hits, in the XIV Forever font." },
         { value = "ffxiv", label = "XIV Forever", text = "XIV Forever's numbers, with your party's hits too." },
     } })
+damage({ key = "damageHideXP", kind = "toggle", label = "Hide XP over kills", login = damageLogin,
+    text = withNote("Damage", "Hides the game's purple XP number over what you kill; the Obtained pop-ups show your experience instead. The game reads this only as you log in, so a change takes effect the next time you log in. It needs Damage numbers and In groups on XIV Forever and enemy nameplates on as you log in, because the game's own numbers over enemies go blank with it. While it's in effect, changes to those wait until you log out, and turning enemy nameplates off leaves no numbers over enemies until then.") })
 damage({ key = "damageNames", kind = "toggle", label = "Ability names",
     text = withNote("Damage", "Shows your ability's name before the number.") })
 damage({ key = "damageIcon", kind = "choice", label = "Icon",
@@ -1836,7 +2029,7 @@ damage({ key = "damageIcon", kind = "choice", label = "Icon",
         { value = "none", label = "None", text = "Just the name and number." },
     } })
 damage({ key = "damageIncoming", kind = "toggle", label = "Text about you",
-    text = withNote("Damage", "Damage you take, healing you receive and attacks you avoid.") })
+    text = withNote("Damage", "Damage you take, healing you receive and attacks you avoid. The game's own combat text over you is off while this shows.") })
 damage({ key = "damageSize", kind = "range", label = "Size", min = 50, max = 200, step = 10, format = percent,
     text = "The size of the numbers." })
 damage({ key = "damageCritSize", kind = "range", label = "Critical hit size", min = 100, max = 200, step = 5,
@@ -1852,40 +2045,14 @@ damage({ key = "damageColorTaken", needs = needsAboutYou, kind = "choice", label
 damage({ key = "damageColorHealed", needs = needsAboutYou, kind = "choice", label = "Healing glow",
     swatches = true, picker = true, values = xivColors(xiv.FlyText.LOOKS.healed.glow),
     text = "The glow around the healing you receive. XIV keeps the original green." .. SOFTENED })
-damage({ key = "damageSelfX", needs = needsAboutYou, tab = "layout", section = "Text about you", kind = "range",
+damage({ key = "damageSelfX", needs = needsAboutYou, tab = "hudText", section = "Text about you", kind = "range",
     label = "Horizontal", range = L.fixed("BOTTOM", 1, 10), step = 10, format = pixels, apply = damageShow,
     text = "Where damage you take, healing and attacks you avoid start, from the center of the screen." .. DAMAGE_TIP })
-damage({ key = "damageSelfY", needs = needsAboutYou, tab = "layout", section = "Text about you", kind = "range",
+damage({ key = "damageSelfY", needs = needsAboutYou, tab = "hudText", section = "Text about you", kind = "range",
     label = "Vertical", range = L.fixed("BOTTOM", 2, 10), step = 10, format = pixels, apply = damageShow,
     text = "Where damage you take, healing and attacks you avoid start, from the bottom of the screen." .. DAMAGE_TIP })
 
-local function restedChanged()
-    xiv.Rested.refresh()
-end
-
-local function restedShow()
-    xiv.Rested.preview()
-end
-
-local RESTED_TIP = " Shows it for a few seconds as you change it."
-
-add({ key = "restedMoon", tab = "extras", section = "Rested marker", kind = "toggle", label = "Rested moon",
-    apply = restedChanged,
-    text = "A crescent moon while you're resting in an inn or city." })
-add({ key = "restedSize", tab = "layout", section = "Rested marker", kind = "range", label = "Size", min = 50,
-    max = 200, step = 10, format = percent, apply = restedShow,
-    text = "The moon's size. While the EXP bar is on, it also grows with the bar's Element Size." .. RESTED_TIP })
-local function restedOnBar()
-    if xiv.setting("expBar") == "ffxiv" then
-        return "Off while the EXP bar is on: the moon sits at its right end."
-    end
-    return nil
-end
-
-placeRows(add, { tab = "layout", section = "Rested marker", apply = restedShow, needs = restedOnBar, tip = RESTED_TIP },
-    "rested", "the moon", 10, 10)
-
-add({ key = "sleepScene", tab = "extras", section = "Logging out", kind = "toggle", label = "Sleep to log out",
+add({ key = "sleepScene", tab = "appearance", section = "Logging out", kind = "toggle", label = "Sleep to log out",
     text = "In an inn or a city, Log Out and /sleep settle you in for the night first. Press A to log out, or B to wake up." })
 
 local function paramChanged()
@@ -1937,10 +2104,10 @@ param({ key = "paramRegen", kind = "toggle", label = "Mana regen",
     text = "XIV+: after a spell that costs mana, a light crosses the MP gauge over the 5 seconds until your Spirit regen comes back. Another spell starts it over." })
 param({ key = "paramLength", kind = "range", label = "Gauge length", min = 100, max = 200, step = 5, format = percent,
     text = "How long each gauge is. The numbers stay centered under them." })
-placeRows(param, { tab = "layout", apply = paramChanged }, "param", "the HP and MP bar", 10, 2)
-param({ key = "paramScale", tab = "layout", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
+placeRows(param, { tab = "hudCharacter", apply = paramChanged }, "param", "the HP and MP bar", 10, 2)
+param({ key = "paramScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
     format = percent, text = "The bar's size." })
-param({ key = "paramAlpha", tab = "layout", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
+param({ key = "paramAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
     format = plain, text = "How see-through the bar is. 100 is invisible." })
 
 local function expChanged()
@@ -1973,11 +2140,37 @@ exp({ key = "expAtMax", kind = "choice", label = "At max level", text = "What th
     } })
 exp({ key = "expLength", kind = "range", label = "Bar length", min = 50, max = 200, step = 5, format = percent,
     text = "How long the bar is." })
-placeRows(exp, { tab = "layout", apply = expChanged }, "exp", "the EXP bar", 10, 2)
-exp({ key = "expScale", tab = "layout", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
+placeRows(exp, { tab = "hudCharacter", apply = expChanged }, "exp", "the EXP bar", 10, 2)
+exp({ key = "expScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
     format = percent, text = "The bar's size." })
-exp({ key = "expAlpha", tab = "layout", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
+exp({ key = "expAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
     format = plain, text = "How see-through the bar is. 100 is invisible." })
+
+local function restedChanged()
+    xiv.Rested.refresh()
+end
+
+local function restedShow()
+    xiv.Rested.preview()
+end
+
+local RESTED_TIP = " Shows it for a few seconds as you change it."
+
+add({ key = "restedMoon", tab = "params", section = "Rested marker", kind = "toggle", label = "Rested moon",
+    apply = restedChanged,
+    text = "A crescent moon while you're resting in an inn or city." })
+add({ key = "restedSize", tab = "hudCharacter", section = "Rested marker", kind = "range", label = "Size", min = 50,
+    max = 200, step = 10, format = percent, apply = restedShow,
+    text = "The moon's size. While the EXP bar is on, it also grows with the bar's Element Size." .. RESTED_TIP })
+local function restedOnBar()
+    if xiv.setting("expBar") == "ffxiv" then
+        return "Off while the EXP bar is on: the moon sits at its right end."
+    end
+    return nil
+end
+
+placeRows(add, { tab = "hudCharacter", section = "Rested marker", apply = restedShow, needs = restedOnBar, tip = RESTED_TIP },
+    "rested", "the moon", 10, 10)
 
 local function castBarChanged()
     xiv.CastBar.changed()
@@ -2017,13 +2210,13 @@ cast({ key = "castBarColor", kind = "choice", label = "Bar color", swatches = tr
     text = "The color the bar fills with. XIV keeps the original pink, and Class takes your class's color." .. SOFTENED })
 cast({ key = "castBarLength", kind = "range", label = "Bar length", min = 100, max = 250, step = 5, format = percent,
     text = "How long the bar is. The time left keeps to its right end." })
-placeRows(cast, { tab = "layout", apply = castBarShow, tip = CAST_TIP }, "castBar", "the cast bar", 10, 10)
-cast({ key = "castBarScale", tab = "layout", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
+placeRows(cast, { tab = "hudCharacter", apply = castBarShow, tip = CAST_TIP }, "castBar", "the cast bar", 10, 10)
+cast({ key = "castBarScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
     format = percent, apply = castBarShow, text = "The bar's size." .. CAST_TIP })
-cast({ key = "castBarAlpha", tab = "layout", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
+cast({ key = "castBarAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
     format = plain, apply = castBarShow, text = "How see-through the bar is. 100 is invisible." .. CAST_TIP })
 
-add({ key = "windowCursor", tab = "extras", section = "Windows", kind = "choice", label = "Window cursor",
+add({ key = "windowCursor", tab = "appearance", section = "Windows", kind = "choice", label = "Window cursor",
     sample = cursorSample, apply = function()
         xiv.WindowCursor.paint()
     end,
@@ -2031,6 +2224,12 @@ add({ key = "windowCursor", tab = "extras", section = "Windows", kind = "choice"
     values = {
         { value = "ffxiv", label = "XIV Forever", text = "A pointing hand, with the cursor sound as it moves." },
         { value = "game", label = "Default", text = "The default arrow, without a sound." },
+    } })
+add({ key = "settingsColumn", tab = "appearance", section = "Windows", kind = "choice", label = "Settings sections",
+    text = "How the column of sections down the left of this window looks.",
+    values = {
+        { value = "icons", label = "Icons", text = "An icon for each section, as in the original. The name of the one you're on shows above it." },
+        { value = "names", label = "Icons and names", text = "XIV+: each icon has its section's name beside it." },
     } })
 
 local SCREEN_TIP = " Shows a sample banner as you change it."
@@ -2062,10 +2261,10 @@ add({ key = "bannerDutyComplete", tab = "banners", section = "Moments", kind = "
 add({ key = "bannerDutyFailed", tab = "banners", section = "Moments", kind = "choice", label = "Duty failed",
     values = BANNER_PLAIN, apply = bannersChanged, sample = bannerSample("dutyFailed"),
     text = bannerText("dutyFailed", "A banner when your group wipes on a boss.") })
-add({ key = "bannerY", tab = "layout", section = "Banners", kind = "range", label = "Height", min = 5, max = 90,
+add({ key = "bannerY", tab = "hudText", section = "Banners", kind = "range", label = "Height", min = 5, max = 90,
     step = 1, format = fromTop, apply = bannerShow("questAccept"),
     text = "How far down the screen the banners sit." .. SCREEN_TIP })
-add({ key = "bannerSize", tab = "layout", section = "Banners", kind = "range", label = "Size", min = 40, max = 200,
+add({ key = "bannerSize", tab = "hudText", section = "Banners", kind = "range", label = "Size", min = 40, max = 200,
     step = 5, format = percent, apply = bannerShow("questAccept"),
     text = "The banners' size." .. SCREEN_TIP })
 add({ key = "bannerHold", tab = "banners", section = "Banners", kind = "range", label = "Time shown", min = 1,
@@ -2073,10 +2272,10 @@ add({ key = "bannerHold", tab = "banners", section = "Banners", kind = "range", 
     text = "How long each banner stays before it fades." .. SCREEN_TIP })
 add({ key = "bannerDetail", tab = "banners", section = "Banners", kind = "toggle", label = "Quest name and level",
     text = "Shows the quest name or your new level under the banner." })
-add({ key = "bannerZoneY", tab = "layout", section = "Zone title", kind = "range", label = "Height", min = 5,
+add({ key = "bannerZoneY", tab = "hudText", section = "Zone title", kind = "range", label = "Height", min = 5,
     max = 90, step = 1, format = fromTop, apply = bannerShow("zone"),
     text = "How far down the screen the zone title sits." .. ZONE_TIP })
-add({ key = "bannerZoneSize", tab = "layout", section = "Zone title", kind = "range", label = "Size", min = 40,
+add({ key = "bannerZoneSize", tab = "hudText", section = "Zone title", kind = "range", label = "Size", min = 40,
     max = 200, step = 5, format = percent, apply = bannerShow("zone"),
     text = "The zone title's size." .. ZONE_TIP })
 add({ key = "bannerZoneHold", tab = "banners", section = "Zone title", kind = "range", label = "Time shown",
@@ -2111,10 +2310,10 @@ local COUNTDOWN_TIP = " Plays a sample countdown as you change it."
 add({ key = "countdown", tab = "banners", section = "Countdown", kind = "choice", label = "Pull countdown",
     values = BANNER_GAME, apply = countdownChanged,
     text = withNote("Countdown", "A big gold countdown when someone in your group starts a pull timer.") })
-add({ key = "countdownY", tab = "layout", section = "Countdown", kind = "range", label = "Height", min = 5, max = 90,
+add({ key = "countdownY", tab = "hudText", section = "Countdown", kind = "range", label = "Height", min = 5, max = 90,
     step = 1, format = fromTop, apply = countdownShow,
     text = "How far down the screen the countdown sits." .. COUNTDOWN_TIP })
-add({ key = "countdownSize", tab = "layout", section = "Countdown", kind = "range", label = "Size", min = 40,
+add({ key = "countdownSize", tab = "hudText", section = "Countdown", kind = "range", label = "Size", min = 40,
     max = 200, step = 5, format = percent, apply = countdownShow,
     text = "The countdown's size." .. COUNTDOWN_TIP })
 add({ key = "countdownMessages", tab = "banners", section = "Countdown", kind = "toggle", label = "Battle commencing notices",
@@ -2156,15 +2355,23 @@ add({ key = "obtainedQuality", tab = "banners", section = "Obtained pop-ups", ki
         { value = 3, label = "Rare", text = "Blue items and up." },
         { value = 4, label = "Epic", text = "Purple items and up." },
     } })
-add({ key = "obtainedSize", tab = "layout", section = "Obtained pop-ups", kind = "range", label = "Size", min = 50,
+add({ key = "obtainedSize", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = "Size", min = 50,
     max = 200, step = 5, format = percent, apply = obtainedShow,
     text = "The text's size." .. OBTAINED_TIP })
-add({ key = "obtainedX", tab = "layout", section = "Obtained pop-ups", kind = "range", label = "Across",
+add({ key = "obtainedX", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = "Across",
     range = L.fixed("CENTER", 1, 10), step = 10, format = pixels, apply = obtainedShow,
     text = "Distance from the center of the screen." .. OBTAINED_TIP })
-add({ key = "obtainedY", tab = "layout", section = "Obtained pop-ups", kind = "range", label = "Up",
+add({ key = "obtainedY", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = "Up",
     range = L.fixed("CENTER", 2, 10), step = 10, format = pixels, apply = obtainedShow,
     text = "How far above the center of the screen the pop-ups start." .. OBTAINED_TIP })
+placeRows(add, { tab = "hudText", section = "Control Guide", needs = needsGuide, apply = guideShow, tip = GUIDE_TIP },
+    "guide", "the control guide", 2, 2)
+add({ key = "guideScale", needs = needsGuide, tab = "hudText", section = "Control Guide", kind = "range",
+    label = "Element Size", min = 50, max = 200, step = 5, format = percent, apply = guideShow,
+    text = "Size of the control guide." .. GUIDE_TIP })
+add({ key = "guideAlpha", needs = needsGuide, tab = "hudText", section = "Control Guide", kind = "range",
+    label = "Transparency", min = 0, max = 100, step = 1, format = plain, apply = guideShow,
+    text = "How see-through the guide is. 100 is invisible." })
 
 add({ key = "sounds", tab = "sounds", section = "General", kind = "toggle", label = "Sounds",
     text = "Turn off to go back to the usual sounds.", apply = mutesChanged })
@@ -2198,9 +2405,12 @@ add({ key = "soundBack", tab = "sounds", section = "General", kind = "choice", l
 add({ key = "soundBlocked", tab = "sounds", section = "General", kind = "choice", label = "Blocked sound",
     values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
     text = "The sound when a press does nothing, such as at the end of a list." })
-add({ key = "countdownTick", tab = "sounds", section = "General", kind = "choice", label = "Countdown tick",
-    values = poolValues("tick"), apply = soundPreview, preview = soundPreview, picker = true,
-    text = "The sound with each number of the countdown, from 5 to 1." })
+add({ key = "soundSwitch", tab = "sounds", section = "General", kind = "choice", label = "Switch sound",
+    values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
+    text = "The sound when a tab changes, and each time HUD Select puts the cursor on the Duty List or takes it off." })
+add({ key = "soundLeave", tab = "sounds", section = "General", kind = "choice", label = "Leave sound",
+    values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
+    text = "The sound when B takes the cursor off the Duty List." })
 
 schema.WINDOW_SOUNDS = {
     { value = "ffxiv", label = "XIV Forever", text = "Uses the Window opens and Window closes sounds above." },
@@ -2208,42 +2418,65 @@ schema.WINDOW_SOUNDS = {
     { value = "none", label = "Silent", text = "No sound for these windows." },
 }
 
-add({ key = "menuEntries", needs = needsMenuGuard, tab = "addons", section = "XIV Forever Menus", kind = "toggle",
+add({ key = "menuEntries", needs = needsMenuGuard, tab = "other", section = "XIV Forever Menus", kind = "toggle",
     label = "Hide other addons' menu entries.",
     apply = function()
         xiv.Addons.holdMenus()
     end,
     text = "An entry another addon adds to a game menu, such as a player's menu, stops the controller from moving through that menu. They're hidden only while you play with a controller." })
-add({ key = "xhbMasque", tab = "addons", section = "Masque", kind = "toggle", label = "Let Masque skin the slots.",
+add({ key = "xhbMasque", tab = "display", section = "Masque", kind = "toggle", label = "Let Masque skin the slots.",
     apply = viewChanged,
     text = "A Masque skin replaces the slot frames. Takes effect after a reload." })
-add({ id = "resetAll", tab = "addons", section = "Reset", kind = "action", label = "Reset all settings",
-    button = function()
-        return xiv.Options.resetArmed() and "Confirm" or "Reset"
-    end,
+add({ id = "resetAll", tab = "other", section = "Reset", kind = "action", label = "Reset all settings", button = "Reset",
+    ask = "Put every XIV Forever setting back to its default and reload the interface? Your cross hotbar slots stay.",
     run = function()
-        xiv.Options.confirmReset("press Reset again")
+        xiv.Options.resetAll()
     end,
     optionsRun = function()
         xiv.Options.confirmReset("click Reset again")
     end,
-    text = "Puts every XIV Forever setting back to its default and reloads the interface. Press it twice within 5 seconds. Your cross hotbar slots stay." })
+    text = "Puts every XIV Forever setting back to its default and reloads the interface. Your cross hotbar slots stay." })
 
 local WINDOW_SOUND_TIP = "The sound these windows make as they open and close. Windows in a group share one sound."
+
+schema.SOUND_SECTIONS = {
+    { tab = "moments", label = "Targets and combat", events = { target = true, untarget = true, combat = true, error = true } },
+    { tab = "moments", label = "Group", countdown = true,
+        events = { invite = true, ready = true, lootWon = true, instance = true, partyFull = true, wipe = true } },
+    { tab = "moments", label = "Quests and progress", events = { questAccept = true, questComplete = true, questReady = true,
+        levelUp = true, spell = true, achievement = true } },
+    { tab = "moments", label = "Items and sets", events = { loot = true, gearSet = true, hotbarSet = true } },
+    { tab = "moments", label = "Chat and other", events = { chat = true, whisper = true, screenshot = true, camp = true } },
+    { tab = "windows", label = "Windows and buttons", events = { open = true, close = true, click = true } },
+}
 
 function schema.addSounds()
     if schema.soundsAdded or not xiv.Sounds then
         return
     end
     schema.soundsAdded = true
-    for _, event in ipairs(xiv.Sounds.EVENTS) do
-        add({ key = xiv.Sounds.variable(event), tab = "sounds", section = "Moments", kind = "choice", label = event.label,
-            default = event.sound, values = soundValues(event), text = soundText(event), apply = soundChanged,
-            preview = soundPreview, picker = true })
+
+    local placed = 0
+    for _, place in ipairs(schema.SOUND_SECTIONS) do
+        for _, event in ipairs(xiv.Sounds.EVENTS) do
+            if place.events[event.key] then
+                placed = placed + 1
+                add({ key = xiv.Sounds.variable(event), tab = place.tab, section = place.label, kind = "choice",
+                    label = event.label, default = event.sound, values = soundValues(event), text = soundText(event),
+                    apply = soundChanged, preview = soundPreview, picker = true })
+            end
+        end
+        if place.countdown then
+            add({ key = "countdownTick", tab = place.tab, section = place.label, kind = "choice", label = "Countdown tick",
+                values = poolValues("tick"), apply = soundPreview, preview = soundPreview, picker = true,
+                text = "The sound with each number of the countdown, from 5 to 1." })
+        end
     end
+    assert(placed == #xiv.Sounds.EVENTS, "every sound event needs a place in schema.SOUND_SECTIONS")
+
     for _, group in ipairs(xiv.Sounds.WINDOWS) do
-        add({ key = xiv.Sounds.windowVariable(group), tab = "sounds", section = "Windows", kind = "choice", label = group.label,
-            default = group.default, values = schema.WINDOW_SOUNDS, apply = windowChanged(group),
+        add({ key = xiv.Sounds.windowVariable(group), tab = "windows", section = "Window groups", kind = "choice",
+            label = group.label, default = group.default, values = schema.WINDOW_SOUNDS, apply = windowChanged(group),
             preview = windowPlay(group), text = WINDOW_SOUND_TIP })
     end
 end
@@ -2346,12 +2579,8 @@ function schema.apply(entry, value)
     end
 end
 
-function schema.set(entry, value)
-    if not entry.key then
-        return false
-    end
-    value = schema.clamp(entry, value)
-    if schema.get(entry) == value then
+function schema.put(entry, value)
+    if not entry.key or schema.get(entry) == value then
         return false
     end
     local setting = xiv.Options and xiv.Options.settings[entry.key]
@@ -2364,6 +2593,10 @@ function schema.set(entry, value)
     xiv.store(entry.key, value)
     schema.apply(entry, value)
     return true
+end
+
+function schema.set(entry, value)
+    return schema.put(entry, schema.clamp(entry, value))
 end
 
 function schema.step(entry, delta)

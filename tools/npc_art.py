@@ -37,8 +37,8 @@ def bake_quests(media):
                 image = fetch(base + offset).resize((QUEST_CELL, QUEST_CELL), Image.LANCZOS)
                 x, y = place(index, QUEST_CELL, QUEST_ATLAS[0])
                 atlas.alpha_composite(image, (x, y))
-                top = image.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()[1]
-                cells.append((kind, state + group, x, y, top / QUEST_CELL))
+                box = image.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+                cells.append((kind, state + group, x, y) + tuple(v / QUEST_CELL for v in (box[1], box[0], box[2], box[3])))
                 index += 1
     assert index * QUEST_CELL * QUEST_CELL <= QUEST_ATLAS[0] * QUEST_ATLAS[1]
     atlas.save(os.path.join(media, "Textures", "QuestMarks.tga"), compression="tga_rle")
@@ -50,9 +50,9 @@ def write_lua(path, quests):
     lines.append("    quest = { cell = %d, width = %d, height = %d, cells = {" % ((QUEST_CELL,) + QUEST_ATLAS))
     for kind, _ in KINDS:
         lines.append("        %s = {" % kind)
-        for k, state, x, y, top in quests:
+        for k, state, x, y, top, left, right, bottom in quests:
             if k == kind:
-                lines.append("            %s = { %d, %d, %.3f }," % (state, x, y, top))
+                lines.append("            %s = { %d, %d, %.3f, %.3f, %.3f, %.3f }," % (state, x, y, top, left, right, bottom))
         lines.append("        },")
     lines.append("    } },")
     lines += ["}", ""]

@@ -79,10 +79,12 @@ crossbar.WATCHED = {
     ["xiv-latch"] = true,
     ["xiv-window"] = true,
     ["xiv-press"] = true,
+    ["xiv-layer-on"] = true,
 }
 crossbar.built = false
 crossbar.guard = nil
 crossbar.friendlyWatched = false
+crossbar.editorWatched = false
 crossbar.enabled = false
 crossbar.wanted = nil
 crossbar.listeners = {}
@@ -316,10 +318,37 @@ local GUARD = [[
         end
         return
     end
+    local editing = self:GetAttribute("xiv-editor")
     for n = 1, count do
-        self:SetBindingClick(true, self:GetAttribute("xiv-key-" .. n), self:GetAttribute("xiv-click-" .. n))
+        if not (editing and self:GetAttribute("xiv-trigger-" .. n)) then
+            self:SetBindingClick(true, self:GetAttribute("xiv-key-" .. n), self:GetAttribute("xiv-click-" .. n))
+        end
     end
     self:SetAttribute("state-xivguard", "next")
+]]
+
+local EDITOR_SHOW = [[
+    owner:SetAttribute("xiv-editor", true)
+    if owner:GetAttribute("state-xivguard") == "idle" then
+        return
+    end
+    for n = 1, owner:GetAttribute("xiv-keys") or 0 do
+        if owner:GetAttribute("xiv-trigger-" .. n) then
+            owner:ClearBinding(owner:GetAttribute("xiv-key-" .. n))
+        end
+    end
+]]
+
+local EDITOR_HIDE = [[
+    owner:SetAttribute("xiv-editor", false)
+    if owner:GetAttribute("state-xivguard") == "idle" then
+        return
+    end
+    for n = 1, owner:GetAttribute("xiv-keys") or 0 do
+        if owner:GetAttribute("xiv-trigger-" .. n) then
+            owner:SetBindingClick(true, owner:GetAttribute("xiv-key-" .. n), owner:GetAttribute("xiv-click-" .. n))
+        end
+    end
 ]]
 
 local FRIENDLY_SHOW = [[
@@ -1286,17 +1315,55 @@ function crossbar.bareKeys()
     return keys, table.concat(bound, " ")
 end
 
-function crossbar.guardKeys(...)
+local function guardKey(guard, n, key, target, trigger)
+    guard:SetAttribute("xiv-key-" .. n, key)
+    guard:SetAttribute("xiv-click-" .. n, target)
+    guard:SetAttribute("xiv-trigger-" .. n, trigger)
+end
+
+function crossbar.guardKeys(triggers, setKeys)
     local guard = crossbar.guard
     local count = 0
-    for i = 1, select("#", ...) do
-        for key, target in pairs((select(i, ...))) do
+    for key, target in pairs(triggers) do
+        count = count + 1
+        guardKey(guard, count, key, target, true)
+    end
+    if setKeys then
+        for key, target in pairs(setKeys) do
             count = count + 1
-            guard:SetAttribute("xiv-key-" .. count, key)
-            guard:SetAttribute("xiv-click-" .. count, target)
+            guardKey(guard, count, key, target, nil)
         end
     end
     guard:SetAttribute("xiv-keys", count)
+end
+
+function crossbar.editorShown()
+    local editor = rawget(_G, "GamepadActionBarEditFrame")
+    return editor ~= nil and editor:IsShown()
+end
+
+function crossbar.editorChanged()
+    if not crossbar.enabled then
+        return
+    end
+    if InCombatLockdown() then
+        crossbar.wanted = true
+        return
+    end
+    crossbar.claim()
+end
+
+function crossbar.watchEditor()
+    local editor = rawget(_G, "GamepadActionBarEditFrame")
+    if crossbar.editorWatched or not editor then
+        return
+    end
+    local button = editor.PageUnit.actionBars.topBar:GetActionButtonByIndex(1)
+    SecureHandlerWrapScript(button, "OnShow", crossbar.guard, EDITOR_SHOW)
+    SecureHandlerWrapScript(button, "OnHide", crossbar.guard, EDITOR_HIDE)
+    editor:HookScript("OnShow", crossbar.editorChanged)
+    editor:HookScript("OnHide", crossbar.editorChanged)
+    crossbar.editorWatched = true
 end
 
 function crossbar.friendlyKeys()
@@ -1331,6 +1398,7 @@ function crossbar.claim()
     xiv.Binds.claim("bare", bare, false)
     xiv.Log.add("bare", summary)
     crossbar.friendlyKeys()
+    crossbar.watchEditor()
     local keys = {}
     for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad.LEFT_TRIGGER)) do
         keys[key] = "XIVForeverTriggerL"
@@ -1338,7 +1406,11 @@ function crossbar.claim()
     for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad.RIGHT_TRIGGER)) do
         keys[key] = "XIVForeverTriggerR"
     end
-    xiv.Binds.claim("xhb-triggers", keys, true)
+    if crossbar.editorShown() then
+        xiv.Binds.release("xhb-triggers")
+    else
+        xiv.Binds.claim("xhb-triggers", keys, false, true)
+    end
     if not xiv.setting("xhbSetChange") then
         xiv.Binds.release("xhb-setkey")
         crossbar.guardKeys(keys)

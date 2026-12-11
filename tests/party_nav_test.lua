@@ -160,13 +160,16 @@ GetRaidRosterInfo = function(index)
     return entry.name, 0, entry.group
 end
 UnitClass = function() return "Priest", "PRIEST" end
+local softFriend = nil
 UnitExists = function(unit)
     if unit == "target" then unit = target end
+    if unit == "softfriend" then unit = softFriend end
     return unit ~= nil and units[unit] ~= nil
 end
 UnitIsUnit = function(a, b)
     if a == "target" then a = target end
     if b == "target" then b = target end
+    if a == "softfriend" then a = softFriend end
     return a ~= nil and units[a] ~= nil and units[a] == units[b]
 end
 UnitInParty = function(unit) if unit == "target" then unit = target end return unit ~= nil and units[unit] ~= nil end
@@ -344,6 +347,9 @@ env.SecureCmdOptionParse = function(text)
     if text == "[@target,help] 1; 0" then
         return (target and not enemyUnits[target]) and "1" or "0"
     end
+    if text == "[nocombat,@softfriend,help] 1; 0" then
+        return (softFriend and not combat) and "1" or "0"
+    end
     error("unexpected conditional " .. text)
 end
 
@@ -454,6 +460,37 @@ aimAt("player")
 tap(down)
 check("then the next press is a target circle again, moving on from them", pickUnit() == "party1" and target == "player")
 
+tap(cancel)
+aimAt(ENEMY)
+softFriend = "party4"
+fire("PLAYER_SOFT_FRIEND_CHANGED")
+tap(down)
+check("out of a fight the D-pad moves on from the friend you face, whose frame already shows the circle", pickUnit() == "party3")
+tap(cancel)
+tap(up)
+check("and up moves up from them", pickUnit() == "party1")
+tap(cancel)
+softFriend = nil
+fire("PLAYER_SOFT_FRIEND_CHANGED")
+
+aimAt("party4")
+fire("PLAYER_TARGET_CHANGED")
+tap(down)
+check("a member targeted some other way is where the D-pad moves on from", pickUnit() == "party3")
+tap(cancel)
+aimAt(ENEMY)
+fire("PLAYER_TARGET_CHANGED")
+
+softFriend = "party4"
+fire("PLAYER_SOFT_FRIEND_CHANGED")
+combat = true
+tap(down)
+check("in a fight a faced friend's place isn't trusted, since nothing can update it", pickUnit() == "player")
+tap(cancel)
+combat = false
+softFriend = nil
+fire("PLAYER_SOFT_FRIEND_CHANGED")
+
 set("navTargetSelect", true)
 aimAt(ENEMY)
 fired = tap(down)
@@ -473,8 +510,8 @@ check("with the cross hotbar back, circles return", tap(down) == nil and pickUni
 
 aimAt(ENEMY)
 fired = tap(right)
-check("Targeting: right cycles on through enemies, pointed-at ones first", fired.type == "macro" and fired.macrotext == ns.Keybinds.cycle("/targetenemy")
-    and fired.macrotext:find("^/target %[@mouseover,harm,nodead%]") ~= nil)
+check("Targeting: right cycles on from a live enemy target, pointed-at ones first only without one", fired.type == "macro" and fired.macrotext == ns.Keybinds.cycle("/targetenemy")
+    and fired.macrotext:find("^/targetenemy %[harm,nodead%]\n/stopmacro %[harm,nodead%]\n/target %[@mouseover,harm,nodead%]") ~= nil)
 fired = tap(left)
 check("Targeting: left cycles back", fired.macrotext == ns.Keybinds.cycle("/targetenemy 1") and fired.macrotext:sub(-15) == "\n/targetenemy 1")
 

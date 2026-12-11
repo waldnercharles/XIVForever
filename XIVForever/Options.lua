@@ -120,7 +120,7 @@ local function register()
             if entry.tab == tab.key and entry.kind ~= "binding" and entry.kind ~= "sets" and entry.kind ~= "button" then
                 if entry.section ~= section then
                     section = entry.section
-                    addHeader(layout, tab.label .. ": " .. section)
+                    addHeader(layout, tab.page .. " / " .. tab.label .. ": " .. section)
                 end
                 addEntry(category, layout, entry)
             end
@@ -179,11 +179,6 @@ function options.confirmReset(again)
     end
     options.resetUntil = GetTime() + options.RESET_WINDOW
     xiv.say(again .. " within " .. options.RESET_WINDOW .. " seconds to put every setting back to its default. Your cross hotbar slots stay.")
-    C_Timer.After(options.RESET_WINDOW, function()
-        if xiv.Menu.isOpen() then
-            xiv.Menu.render()
-        end
-    end)
 end
 
 local function onOff(value)
@@ -368,6 +363,18 @@ SlashCmdList.XIVFOREVER = function(message)
             return
         end
         xiv.say("upgraded " .. count .. " cross hotbar slot" .. (count == 1 and "" or "s") .. " to your best rank.")
+        return
+    end
+    if command == "ring" and string.lower(rest) == "trace" then
+        xiv.Arrow.tracing = not xiv.Arrow.tracing
+        xiv.say("ring trace " .. onOff(xiv.Arrow.tracing) .. (xiv.Arrow.tracing
+            and ": walk toward and away from your soft target, then /reload to save it." or "."))
+        return
+    end
+    if command == "ring" then
+        local line = xiv.Arrow.probe()
+        xiv.Log.add("probe", line)
+        xiv.say(line)
         return
     end
     if command == "mark" then

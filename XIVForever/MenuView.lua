@@ -7,40 +7,154 @@ view.WIDTH = 2560
 view.HEIGHT = 1440
 view.LEFT = 160
 view.RIGHT = 2400
-view.TABS_Y = 52
-view.TABS_X = 660
-view.RULE_Y = 140
-view.LIST_LEFT = 220
-view.LIST_RIGHT = 1400
-view.LIST_TOP = 196
-view.ROW_H = 64
-view.VISIBLE = 15
+view.U = 4 / 3
+view.WINDOW_X = 188 * view.U
+view.WINDOW_Y = 54 * view.U
+view.WINDOW_W = 1544 * view.U
+view.WINDOW_H = 872 * view.U
+view.WINDOW_SHADE = 0.6
+view.HOME_SHADE = 0.78
+view.HEADER_LINE_X = 10 * view.U
+view.HEADER_LINE_Y = 102 * view.U
+view.TITLE = "XIV Forever Settings"
+view.TITLE_X = 206 * view.U
+view.TITLE_SIZE = 45.6
+view.TITLE_DESCENT = 0.208
+view.TITLE_GAP = 10 * view.U
+view.TITLE_BASE = view.HEADER_LINE_Y - view.TITLE_GAP
+view.TITLE_FALLBACK = 0.8
+view.TITLE_COLOR = { 0.8, 0.8, 0.8 }
+view.CLOSE_X = 1685 * view.U
+view.CLOSE_Y = 61 * view.U
+view.CLOSE_SIZE = 42 * view.U
+view.CLOSE_GLOW = 0.35
+view.TILE_X = 198 * view.U
+view.TILE_TOP = 113 * view.U
+view.TILE_STEP = 46 * view.U
+view.TILE_SIZE = 48 * view.U
+view.TILE_NAME_GAP = 14 * view.U
+view.TILE_NAME_SIZE = 26
+view.TILE_FLASH = 0.29
+view.TILE_BAND = 0.55
+view.DIVIDER_X = 251 * view.U
+view.DIVIDER_NAMES_GAP = 24 * view.U
+view.DIVIDER_TOP = 108 * view.U
+view.DIVIDER_BOTTOM = 912 * view.U
+view.DIVIDER_FADE = 12 * view.U
+view.DIVIDER_COLORS = { { 154 / 255, 126 / 255, 105 / 255 }, { 94 / 255, 66 / 255, 45 / 255 } }
+view.COLUMN_LABEL_SIZE = 26
+view.COLUMN_LABEL_RISE = 1.15
+view.COLUMN_LABEL_ABOVE = 0.33
+view.COLUMN_LABEL_BELOW = 0.43
+view.COLUMN_LABEL_PAD = 0.72
+view.COLUMN_LABEL_ALPHA = 0.55
+view.CURSOR_LEVEL = 10
+view.LABEL_LEVEL = 20
+view.ASK_LEVEL = 40
+view.LIST_GAP = 68
+view.TABS_Y = view.WINDOW_Y + 80
+view.TABS_INSET = 40
+view.TAB_W = 226
+view.TAB_H = 52
+view.TAB_OVERLAP = 6
+view.TAB_SIZE = 24
+view.TAB_MIN_SIZE = 18
+view.TAB_EDGE_LEFT = 30
+view.TAB_EDGE_RIGHT = 22
+view.TAB_PAD = 20
+view.TAB_END = 70
+view.LIST_TOP_TABS = view.WINDOW_Y + 138
+view.LIST_TOP_PLAIN = view.WINDOW_Y + 80
+view.FOOTER_LINE_Y = 852 * view.U
+view.LIST_BOTTOM = 836 * view.U
+view.BUTTON_Y = 867 * view.U
+view.BUTTON_UNIT = 1.5 * view.U
+view.BUTTONS = { "Default", "Apply", "Close" }
+view.BUTTON_DEFAULT = 1
+view.BUTTON_APPLY = 2
+view.BUTTON_CLOSE = 3
+view.BUTTON_W = 120 * view.BUTTON_UNIT
+view.BUTTON_H = 28 * view.BUTTON_UNIT
+view.BUTTON_GAP = 4 * view.BUTTON_UNIT
+view.BUTTON_SIZE = 24
+view.AXIS_CAP = 0.77
+view.BUTTON_BASELINE = 16.8 * view.BUTTON_UNIT
+view.BUTTON_TEXT_Y = view.BUTTON_BASELINE - view.AXIS_CAP / 2 * view.BUTTON_SIZE - 1
+view.BUTTON_RIGHT = (1732 - 5.4 - 9.9) * view.U
+view.BUTTON_OFF = { 0.475, 0.7 }
+view.BUTTON_OFF_TEXT = { 0.5, 0.5, 0.5 }
+view.BUTTON_FOCUS = 0.22
+view.FOOTER_LINE_INSET = 3 * view.U
+view.DEFAULT_INSET = 9 * view.U
+view.HELP_SIZE = 26
+view.HELP_SMALL = 22
+view.HELP_SPACING = 6
+view.HELP_MARGIN = 24
+view.HELP_LINES = 1.9
+view.HINT_BAR_Y = 930 * view.U
+view.HINT_BAR_SIDE = 120
+view.HINT_BAR_H = 60
+view.HINT_BAR_EDGE = 20
+view.HINT_BAR_TINT = { 0.25, 0.25, 0.27, 0.92 }
+view.HINT_INSET = 160
+view.PANEL_GAP = 64
+view.PANEL_RIGHT = view.WINDOW_X + view.WINDOW_W - 40
+view.COLUMN_STYLES = {
+    icons = { room = 600, control = 380 },
+    names = { room = 560, control = 360 },
+}
+view.ROW = 56
+view.HEAD_ROW = 38
+view.HEAD_TEXT = 22
+view.HEAD_SIZE = 18
+view.HEAD_RULE_GAP = 16
+view.ROW_FRAMES = 24
 view.LABEL_X = 52
 view.DOT_X = 26
-view.CONTROL_WIDTH = 440
-view.CONTROL_LEFT = 712
-view.PANEL_LEFT = 1500
-view.PANEL_TOP = 196
-view.PANEL_WIDTH = 900
-view.PANEL_HEIGHT = 960
-view.PANEL_PAD = 56
-view.STAGE_H = 340
-view.STAGE_CAPTION = 34
+view.LABEL_GAP = 24
+view.CONTROL_END = 16
+view.SCROLL_GAP = 26
+view.PANEL_PAD = 40
+view.DETAIL_TITLE_Y = 34
+view.DETAIL_TITLE_SIZE = 30
+view.DETAIL_RULE_GAP = 12
+view.DETAIL_SIZE = 21
+view.DETAIL_NOTE_SIZE = 20
+view.DETAIL_SPACING = 7
+view.DETAIL_MIN = 18
+view.DETAIL_CLEAR = 16
+view.STAGE_H = 300
+view.STAGE_CAPTION = 12
 view.STAGE_SHADE = 0.55
-view.STAGE_TITLE = "PREVIEW"
+view.STAGE_TITLE = "Preview"
+view.STAGE_TITLE_SIZE = 32
+view.ASK_W = 400 * view.BUTTON_UNIT
+view.ASK_TOP = 22 * view.BUTTON_UNIT
+view.ASK_SIDE = 28 * view.BUTTON_UNIT
+view.ASK_TEXT_SIZE = 28
+view.ASK_GAP = 24 * view.BUTTON_UNIT
+view.ASK_BOTTOM = 22 * view.BUTTON_UNIT
+view.ASK_BUTTON_W = 140 * view.BUTTON_UNIT
+view.ASK_BUTTON_GAP = 32 * view.BUTTON_UNIT
 view.FOOTER_RULE_Y = 1192
 view.FOOTER_Y = 1240
 view.GLYPH = 40
 view.VALUE_SIZE = 24
 view.ARROW = 14
 view.FIELD_BODY = 21.5
+view.RING_X = 8
+view.RING_Y = 10
+view.RING_H = 64
 view.BUTTON_BODY = 23.5
 view.TEXT_LIFT = 1
 view.SET_BOX = 32
 view.SET_DIGIT = 2
-view.LABEL_SIZE = 28
-view.LABEL_SMALL = 24
+view.LABEL_SIZE = 26
+view.LABEL_SMALL = 22
+view.LABEL_SPACING = 7
 view.VALUE_MIN = 18
+view.FIT_MARGIN = 2
+view.PICK_TEXT_ROOM = 96
 view.HOME_TITLE_Y = 92
 view.HOME_TITLE_SIZE = 30
 view.HOME_HELP_X = 70
@@ -63,6 +177,7 @@ view.ITEM_SIZE = 23
 view.ITEM_W = 520
 view.ITEM_GLOW_H = 46
 view.ITEM_GLOW_PAD = 40
+view.MARK = { file = "Aetheryte", size = 38, gap = 30, bob = 1.5, period = 4, glow = 0.45 }
 view.HOME_CURSOR_W = 46
 view.HOME_CURSOR_H = 39
 view.GLOW_OFFSETS = { { 1.3, 0 }, { -1.3, 0 }, { 0, 1.3 }, { 0, -1.3 }, { 0.9, 0.9 }, { -0.9, 0.9 }, { 0.9, -0.9 }, { -0.9, -0.9 } }
@@ -86,6 +201,7 @@ view.STRIP_WIDTH = 1480
 view.STRIP_HEIGHT = 156
 view.STRIP_TOP = 36
 view.STRIP_CONTROL_X = 600
+view.STRIP_CONTROL_W = 440
 view.GLIDE = 0.09
 view.FADE_IN = 0.16
 view.FADE_OUT = 0.12
@@ -97,15 +213,20 @@ view.CURSOR_H = 54
 view.PICK_CURSOR_W = 52
 view.PICK_CURSOR_H = 44
 view.poking = 1
+view.stripBottom = false
 view.PULSE_PERIOD = 1.6
 view.TEXTURES = xiv.MEDIA .. "Textures\\Menu\\"
 view.FONT_BODY = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
 view.FONT_MEDIUM = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
 view.FONT_CAPS = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
+view.FONT_TITLE = xiv.MEDIA .. "Fonts\\TrumpGothicMedium.ttf"
 view.TEXT = { 0.94, 0.92, 0.88 }
 view.MUTED = { 0.62, 0.61, 0.58 }
 view.GOLD = { 0.87, 0.76, 0.52 }
+view.GOLD_CODE = string.format("|cff%02x%02x%02x", math.floor(view.GOLD[1] * 255 + 0.5), math.floor(view.GOLD[2] * 255 + 0.5),
+    math.floor(view.GOLD[3] * 255 + 0.5))
 view.BRIGHT = { 1, 0.89, 0.6 }
+view.BODY = { 0.86, 0.85, 0.82 }
 view.SHADE = { 0.02, 0.025, 0.035 }
 view.PARTS = {
     tab = { file = "Tab", w = 256, h = 128, normal = { 0, 176, 0, 52 }, selected = { 0, 176, 52, 104 }, cap = 30 },
@@ -114,7 +235,7 @@ view.PARTS = {
     radio = { file = "Radio", w = 64, h = 32, off = { 0, 32, 0, 32 }, on = { 32, 64, 0, 32 } },
     slider = { file = "Slider", w = 128, h = 32, knob = { 0, 32, 0, 32 }, track = { 34, 110, 0, 16 }, fill = { 39, 105, 20, 26 } },
     drop = { file = "DropDown", w = 128, h = 64, field = { 0, 86, 0, 48 }, arrow = { 92, 108, 4, 20 }, cap = 22 },
-    input = { file = "Input", w = 256, h = 64, rect = { 0, 48, 0, 48 }, cap = 16 },
+    input = { file = "Input", w = 256, h = 64, rect = { 0, 48, 0, 48 }, cap = 16, ring = { 160, 224, 0, 64 }, ringCap = 30 },
     button = { file = "Button", w = 256, h = 64, rect = { 0, 200, 0, 56 }, cap = 28 },
     line = { file = "Line", w = 64, h = 8, rect = { 0, 64, 0, 8 }, cap = 10 },
     cursor = { file = "Cursor", w = 128, h = 128, rect = { 20, 108, 30, 104 } },
@@ -147,8 +268,12 @@ view.CELLS = {
     PADBACK = { 108, 120, 108, 40 },
     PADLSTICKAXIS = { 120, 160, 40, 40 },
     PADRSTICKAXIS = { 160, 160, 40, 40 },
-    PADLSTICK = { 200, 200, 40, 40 },
-    PADRSTICK = { 240, 200, 40, 40 },
+    PADLSTICK = { 120, 200, 40, 40 },
+    PADRSTICK = { 160, 200, 40, 40 },
+    PADLSTICKVERTICAL = { 0, 160, 56, 40 },
+    PADLSTICKHORIZONTAL = { 58, 160, 60, 40 },
+    PADRSTICKVERTICAL = { 0, 200, 56, 40 },
+    PADRSTICKHORIZONTAL = { 58, 200, 60, 40 },
 }
 view.handlers = {}
 view.rows = {}
@@ -157,6 +282,9 @@ view.anims = {}
 view.tabs = {}
 view.pills = {}
 view.homeItems = {}
+view.tiles = {}
+view.nameWidth = 0
+view.buttons = {}
 view.shadow = 1
 view.style = "Letters"
 
@@ -205,6 +333,10 @@ end
 
 local function color(label, c, alpha)
     label:SetTextColor(c[1], c[2], c[3], alpha or 1)
+end
+
+function view.goldText(text)
+    return view.GOLD_CODE .. text .. "|r"
 end
 
 local function place(region, parent, x, y)
@@ -429,19 +561,26 @@ local function fitLabel(label, value, room)
         label:SetWidth(room)
         return
     end
+
     label:SetFont(view.FONT_BODY, view.LABEL_SMALL, "")
+    if label:GetStringWidth() <= room then
+        label:SetWidth(room)
+        return
+    end
+
     label:SetWordWrap(true)
-    label:SetSpacing(2)
+    label:SetSpacing(view.LABEL_SPACING)
     label:SetWidth(room)
 end
 
 local function fitValue(value, text, room)
-    value:SetFont(view.FONT_BODY, view.VALUE_SIZE, "")
+    local size = view.VALUE_SIZE
+    value:SetFont(view.FONT_BODY, size, "")
     value:SetWidth(0)
     value:SetText(text)
-    local width = value:GetStringWidth()
-    if width > room then
-        value:SetFont(view.FONT_BODY, math.max(view.VALUE_MIN, math.floor(view.VALUE_SIZE * room / width)), "")
+    while size > view.VALUE_MIN and value:GetStringWidth() > room - view.FIT_MARGIN do
+        size = size - 1
+        value:SetFont(view.FONT_BODY, size, "")
     end
     value:SetWidth(room)
 end
@@ -476,6 +615,7 @@ local function makeControl(parent)
     c.state = text(parent, view.FONT_BODY, view.VALUE_SIZE, view.TEXT)
     c.field = threeSlice(parent, "ARTWORK", P.drop, P.drop.field, P.drop.cap)
     c.glow = nineSlice(parent, "ARTWORK", P.input, 16, 2)
+    c.ring = threeSlice(parent, "ARTWORK", P.input, P.input.ring, P.input.ringCap, 2)
     c.arrow = image(parent, "OVERLAY", P.drop, P.drop.arrow)
     c.arrow:SetSize(view.ARROW, view.ARROW)
     c.prev = image(parent, "OVERLAY", P.drop, P.drop.arrow)
@@ -524,6 +664,7 @@ local function hideControl(c)
     c.state:Hide()
     showThree(c.field, false)
     showNine(c.glow, false)
+    showThree(c.ring, false)
     c.arrow:Hide()
     c.prev:Hide()
     c.next:Hide()
@@ -593,6 +734,12 @@ local function layoutBindSlot(bind, parent, binding, x, cy, width, prompt)
     end
 end
 
+local function showRing(c, parent, x, cy, width, capture)
+    layoutThree(c.ring, parent, x - view.RING_X, cy - view.FIELD_BODY - view.RING_Y, width + 2 * view.RING_X, view.RING_H)
+    tintThree(c.ring, 1, 1, 1, capture and 1 or 0.6)
+    showThree(c.ring, true)
+end
+
 local function layoutBinding(c, parent, item, x, cy, width)
     local gap = 16
     local half = (width - gap) / 2
@@ -602,9 +749,7 @@ local function layoutBinding(c, parent, item, x, cy, width)
         layoutBindSlot(bind, parent, slots[index], x + (index - 1) * (half + gap), cy, half, prompt)
     end
     if item.slot then
-        layoutNine(c.glow, parent, x + (item.slot - 1) * (half + gap) - 8, cy - 32, half + 16, 64)
-        tintNine(c.glow, 1, 1, 1, item.capture and 1 or 0.6)
-        showNine(c.glow, true)
+        showRing(c, parent, x + (item.slot - 1) * (half + gap), cy, half, item.capture)
     end
 end
 
@@ -631,11 +776,10 @@ local function layoutSets(c, parent, item, x, cy, width)
     end
 end
 
-local function layoutControl(c, parent, item, x, cy)
+local function layoutControl(c, parent, item, x, cy, width)
     hideControl(c)
     local entry = item.entry
     local kind = entry.kind
-    local width = view.CONTROL_WIDTH
     color(c.value, view.TEXT)
     c.value:SetFont(view.FONT_BODY, view.VALUE_SIZE, "")
     if kind == "toggle" then
@@ -651,7 +795,7 @@ local function layoutControl(c, parent, item, x, cy)
         return
     end
     if kind == "range" then
-        local trackWidth = 300
+        local trackWidth = math.min(300, width - 140)
         local inner = trackWidth - 10
         local fraction = 0
         local low, high = xiv.Schema.limits(entry)
@@ -695,9 +839,7 @@ local function layoutControl(c, parent, item, x, cy)
     if kind == "button" then
         layoutBindSlot(c.binds[1], parent, item.value, x, cy, width, item.capture)
         if item.slot then
-            layoutNine(c.glow, parent, x - 8, cy - 32, width + 16, 64)
-            tintNine(c.glow, 1, 1, 1, item.capture and 1 or 0.6)
-            showNine(c.glow, true)
+            showRing(c, parent, x, cy, width, item.capture)
         end
         return
     end
@@ -723,13 +865,11 @@ local function layoutControl(c, parent, item, x, cy)
     end
 end
 
-local function makeRow(canvas, index)
-    local row = CreateFrame("Button", nil, canvas)
-    row:SetSize(view.LIST_RIGHT - view.LIST_LEFT, view.ROW_H)
-    place(row, canvas, view.LIST_LEFT, view.LIST_TOP + (index - 1) * view.ROW_H)
+local function makeRow(parent, index)
+    local row = CreateFrame("Button", nil, parent)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.index = index
-    row.section = text(row, view.FONT_CAPS, 22, view.GOLD)
+    row.section = text(row, view.FONT_CAPS, view.HEAD_SIZE, view.GOLD)
     row.rule = threeSlice(row, "ARTWORK", P.line, P.line.rect, P.line.cap)
     row.label = text(row, view.FONT_BODY, view.LABEL_SIZE, view.TEXT)
     row.was = text(row, view.FONT_BODY, 22, view.MUTED, "RIGHT")
@@ -839,17 +979,13 @@ local function makePicker(parent, name)
     picker.rows = {}
     for index = 1, view.PICK_VISIBLE do
         local row = CreateFrame("Button", nil, picker)
-        row:SetSize(view.CONTROL_WIDTH - 24, view.PICK_ROW_H)
         place(row, picker, 12, 12 + (index - 1) * view.PICK_ROW_H)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row.index = index
         row.label = text(row, view.FONT_BODY, view.VALUE_SIZE, view.TEXT)
-        row.label:SetWidth(view.CONTROL_WIDTH - 24 - 72)
-        placeLeft(row.label, row, 22, view.PICK_ROW_H / 2 - view.TEXT_LIFT)
         row.swatch = makeSwatch(row)
         row.dot = image(row, "OVERLAY", P.radio, P.radio.on)
         row.dot:SetSize(14, 14)
-        placeCenter(row.dot, row, view.CONTROL_WIDTH - 24 - 26, view.PICK_ROW_H / 2)
         row:SetScript("OnEnter", function(self)
             emit("pickHover", self.index)
         end)
@@ -866,7 +1002,8 @@ local function makeTab(index)
     local button = CreateFrame("Button", nil, view.page)
     button.normal = threeSlice(button, "BACKGROUND", P.tab, P.tab.normal, P.tab.cap)
     button.selected = threeSlice(button, "BACKGROUND", P.tab, P.tab.selected, P.tab.cap)
-    button.label = text(button, view.FONT_MEDIUM, 26, view.TEXT, "CENTER")
+    button.label = text(button, view.FONT_MEDIUM, view.TAB_SIZE, view.TEXT, "CENTER")
+    button.size = view.TAB_SIZE
     button.index = index
     button:SetScript("OnClick", function(self)
         emit("tab", self.tab)
@@ -957,11 +1094,27 @@ local function makePill(index)
     return pill
 end
 
+local function bobMark(item, phase)
+    local M = view.MARK
+    item.mark:SetPoint("CENTER", item.label, "RIGHT", M.gap, M.bob * phase)
+    item.markGlow:SetAlpha(item.markAlpha * M.glow * (0.5 + 0.5 * phase))
+end
+
 local function makeHomeItem(index)
     local item = CreateFrame("Button", nil, view.homeList)
     item:SetSize(view.ITEM_W, view.ITEM_STEP)
     item.label = glowText(item, view.FONT_MEDIUM, view.ITEM_SIZE)
     placeLeft(item.label, item, 0, view.ITEM_STEP / 2 - view.TEXT_LIFT)
+    local M = view.MARK
+    item.mark = item:CreateTexture(nil, "ARTWORK")
+    item.mark:SetTexture(view.TEXTURES .. M.file)
+    item.mark:SetSize(M.size, M.size)
+    item.markGlow = item:CreateTexture(nil, "OVERLAY")
+    item.markGlow:SetTexture(view.TEXTURES .. M.file)
+    item.markGlow:SetBlendMode("ADD")
+    item.markGlow:SetAllPoints(item.mark)
+    item.markAlpha = 1
+    bobMark(item, 0)
     item.index = index
     item:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     item:SetScript("OnEnter", function(self)
@@ -1002,6 +1155,321 @@ function view.buildHome(canvas)
     home:Hide()
 end
 
+local function dividerColumn(parent, rgb)
+    local column = {}
+    for index = 1, 3 do
+        local texture = parent:CreateTexture(nil, "ARTWORK")
+        texture:SetColorTexture(1, 1, 1, 1)
+        column[index] = texture
+    end
+    local full = CreateColor(rgb[1], rgb[2], rgb[3], 1)
+    local clear = CreateColor(rgb[1], rgb[2], rgb[3], 0)
+    column[1]:SetGradient("VERTICAL", full, clear)
+    column[2]:SetVertexColor(rgb[1], rgb[2], rgb[3], 1)
+    column[3]:SetGradient("VERTICAL", clear, full)
+    return column
+end
+
+local function layoutDivider(x)
+    local fade = view.DIVIDER_FADE
+    local middle = view.DIVIDER_BOTTOM - view.DIVIDER_TOP - 2 * fade
+    for index, column in ipairs(view.divider) do
+        local left = x + (index - 1) * view.U
+        place(column[1], view.canvas, left, view.DIVIDER_TOP)
+        column[1]:SetSize(view.U, fade)
+        place(column[2], view.canvas, left, view.DIVIDER_TOP + fade)
+        column[2]:SetSize(view.U, middle)
+        place(column[3], view.canvas, left, view.DIVIDER_BOTTOM - fade)
+        column[3]:SetSize(view.U, fade)
+    end
+end
+
+local function flashTiles()
+    for index, button in ipairs(view.tiles) do
+        local on = index == view.hoverTile or (view.columnFocus and index == view.columnCurrent)
+        button.tile.flash:SetAlpha(on and view.TILE_FLASH or 0)
+    end
+end
+
+local function makeTile(index)
+    local button = CreateFrame("Button", nil, view.page)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button.index = index
+    button.band = image(button, "BACKGROUND", P.list, P.list.gold)
+    button.tile = xiv.Window.tile(button, index)
+    xiv.Window.layoutTile(button.tile, button, 0, 0, view.U)
+    button.name = text(button, view.FONT_MEDIUM, view.TILE_NAME_SIZE, view.MUTED)
+    placeLeft(button.name, button, view.TILE_SIZE + view.TILE_NAME_GAP, view.TILE_SIZE / 2)
+    button:SetScript("OnEnter", function(self)
+        view.hoverTile = self.index
+        flashTiles()
+    end)
+    button:SetScript("OnLeave", function(self)
+        if view.hoverTile == self.index then
+            view.hoverTile = nil
+            flashTiles()
+        end
+    end)
+    button:SetScript("OnClick", function(self, mouse)
+        emit(mouse == "RightButton" and "back" or "tile", self.index)
+    end)
+    view.tiles[index] = button
+    return button
+end
+
+local function makeButton(parent, index, label, action, width)
+    local W = xiv.Window
+    local button = CreateFrame("Button", nil, parent)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:SetSize(width, view.BUTTON_H)
+    button.art = W.button(button, "ARTWORK", 0)
+    W.layoutSlices(button.art, button, 0, 0, width, view.BUTTON_H, view.BUTTON_UNIT)
+    button.glow = W.button(button, "ARTWORK", 1)
+    W.layoutSlices(button.glow, button, 0, 0, width, view.BUTTON_H, view.BUTTON_UNIT)
+    W.blendSlices(button.glow, "ADD")
+    W.tintSlices(button.glow, 1, 1, 1, view.BUTTON_FOCUS)
+    W.showSlices(button.glow, false)
+    button.label = text(button, view.FONT_MEDIUM, view.BUTTON_SIZE, view.TEXT, "CENTER")
+    button.label:SetText(label)
+    placeCenter(button.label, button, width / 2, view.BUTTON_TEXT_Y)
+    button.index = index
+    button.x = 0
+    button.y = 0
+    button:SetScript("OnEnter", function(self)
+        emit(action .. "Hover", self.index)
+    end)
+    button:SetScript("OnClick", function(self, mouse)
+        emit(mouse == "RightButton" and "back" or action, self.index)
+    end)
+    return button
+end
+
+local function placeButton(button, parent, x, y)
+    button.x = x
+    button.y = y
+    place(button, parent, x, y)
+end
+
+local function showButton(button, enabled, focused)
+    local W = xiv.Window
+    if enabled then
+        W.tintSlices(button.art, 1, 1, 1, 1)
+        color(button.label, view.TEXT)
+    else
+        local dim = view.BUTTON_OFF[1]
+        W.tintSlices(button.art, dim, dim, dim, view.BUTTON_OFF[2])
+        color(button.label, view.BUTTON_OFF_TEXT)
+    end
+    W.showSlices(button.glow, enabled and focused)
+end
+
+local function titleFont(label, size)
+    if xiv.loadFont(view.FONT_TITLE) then
+        label:SetFont(view.FONT_TITLE, size, "")
+        return
+    end
+    label:SetFont(view.FONT_MEDIUM, size * view.TITLE_FALLBACK, "")
+end
+
+local function titleText(parent, size)
+    local label = parent:CreateFontString(nil, "OVERLAY")
+    titleFont(label, size)
+    label:SetJustifyH("LEFT")
+    label:SetWordWrap(false)
+    label:SetTextColor(view.TITLE_COLOR[1], view.TITLE_COLOR[2], view.TITLE_COLOR[3])
+    label:SetShadowColor(0.02, 0.02, 0.02, 0.9)
+    label:SetShadowOffset(view.U, -view.U)
+    return label
+end
+
+local function placeBaseline(label, parent, x, base, size)
+    label:ClearAllPoints()
+    label:SetPoint("BOTTOMLEFT", parent, "TOPLEFT", x, -(base + view.TITLE_DESCENT * size))
+end
+
+xiv.loadFont(view.FONT_TITLE)
+xiv.watchFonts(function(path)
+    if path == view.FONT_TITLE and view.windowTitle then
+        titleFont(view.windowTitle, view.TITLE_SIZE)
+        titleFont(view.stage.caption, view.STAGE_TITLE_SIZE)
+    end
+end)
+
+local function buildWindow(page)
+    local W = xiv.Window
+    view.frame = W.frame(page, "BACKGROUND", -6)
+    W.layoutFrame(view.frame, view.canvas, view.WINDOW_X, view.WINDOW_Y, view.WINDOW_W, view.WINDOW_H, view.U)
+
+    view.windowTitle = titleText(page, view.TITLE_SIZE)
+    placeBaseline(view.windowTitle, view.canvas, view.TITLE_X, view.TITLE_BASE, view.TITLE_SIZE)
+    view.windowTitle:SetText(view.TITLE)
+
+    view.headerLine = W.line(page, "BORDER")
+    W.layoutLine(view.headerLine, view.canvas, view.WINDOW_X + view.HEADER_LINE_X, view.HEADER_LINE_Y,
+        view.WINDOW_W - 2 * view.HEADER_LINE_X, view.U)
+
+    local close = CreateFrame("Button", nil, page)
+    close:SetSize(view.CLOSE_SIZE, view.CLOSE_SIZE)
+    place(close, view.canvas, view.CLOSE_X, view.CLOSE_Y)
+    close:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    close.art = W.close(close, "ARTWORK")
+    close.art:SetAllPoints(close)
+    close.glow = W.close(close, "OVERLAY")
+    close.glow:SetAllPoints(close)
+    close.glow:SetBlendMode("ADD")
+    close.glow:SetAlpha(view.CLOSE_GLOW)
+    close.glow:Hide()
+    close:SetScript("OnEnter", function(self)
+        self.glow:Show()
+    end)
+    close:SetScript("OnLeave", function(self)
+        self.glow:Hide()
+    end)
+    close:SetScript("OnClick", function(_, mouse)
+        emit(mouse == "RightButton" and "back" or "closeWindow")
+    end)
+    view.closeButton = close
+
+    view.divider = { dividerColumn(page, view.DIVIDER_COLORS[1]), dividerColumn(page, view.DIVIDER_COLORS[2]) }
+
+    local floating = CreateFrame("Frame", nil, page)
+    floating:SetAllPoints(page)
+    floating:SetFrameLevel(page:GetFrameLevel() + view.LABEL_LEVEL)
+    view.columnBackdrop = W.backdrop(floating, "OVERLAY", 1)
+    W.tintSlices(view.columnBackdrop, 0, 0, 0, view.COLUMN_LABEL_ALPHA)
+    view.columnLabel = floating:CreateFontString(nil, "OVERLAY", nil, 2)
+    view.columnLabel:SetFont(view.FONT_BODY, view.COLUMN_LABEL_SIZE, "")
+    view.columnLabel:SetTextColor(view.CREAM[1], view.CREAM[2], view.CREAM[3])
+    view.columnLabel:SetShadowColor(0.05, 0.05, 0.06, 0.9)
+    view.columnLabel:SetShadowOffset(1, -1)
+    view.columnLabel:SetWordWrap(false)
+
+    view.footerLine = W.line(page, "BORDER")
+    for index, label in ipairs(view.BUTTONS) do
+        view.buttons[index] = makeButton(page, index, label, "button", view.BUTTON_W)
+    end
+    view.help = text(page, view.FONT_BODY, view.HELP_SIZE, view.BODY, "CENTER")
+
+    view.hintBar = nineSlice(view.canvas, "BACKGROUND", P.frame, view.HINT_BAR_EDGE, -5)
+    layoutNine(view.hintBar, view.canvas, view.WINDOW_X + view.HINT_BAR_SIDE, view.HINT_BAR_Y,
+        view.WINDOW_W - 2 * view.HINT_BAR_SIDE, view.HINT_BAR_H)
+    local tint = view.HINT_BAR_TINT
+    tintNine(view.hintBar, tint[1], tint[2], tint[3], tint[4])
+end
+
+local function buildPanel(page)
+    local panel = CreateFrame("Frame", nil, page)
+    panel.inset = xiv.Window.inset(panel, "BACKGROUND")
+    view.panel = panel
+    view.detailTitle = paragraph(panel, view.FONT_MEDIUM, view.DETAIL_TITLE_SIZE, view.TEXT, 4)
+    view.detailRule = threeSlice(panel, "ARTWORK", P.line, P.line.rect, P.line.cap)
+    view.detailText = paragraph(panel, view.FONT_BODY, view.DETAIL_SIZE, view.BODY, view.DETAIL_SPACING)
+    view.detailValues = {}
+    for index = 1, 6 do
+        local name = paragraph(panel, view.FONT_MEDIUM, view.DETAIL_SIZE, view.GOLD, 6)
+        name:SetWidth(170)
+        local body = paragraph(panel, view.FONT_BODY, view.DETAIL_SIZE, view.BODY, 6)
+        view.detailValues[index] = { name = name, body = body }
+    end
+    view.detailNote = paragraph(panel, view.FONT_BODY, view.DETAIL_NOTE_SIZE, view.MUTED, 6)
+    local stage = CreateFrame("Frame", nil, panel)
+    stage:SetClipsChildren(true)
+    stage.shade = stage:CreateTexture(nil, "BACKGROUND")
+    stage.shade:SetAllPoints(stage)
+    stage.shade:SetColorTexture(view.SHADE[1], view.SHADE[2], view.SHADE[3], view.STAGE_SHADE)
+    stage.caption = titleText(panel, view.STAGE_TITLE_SIZE)
+    stage.caption:SetText(view.STAGE_TITLE)
+    stage:Hide()
+    stage.caption:Hide()
+    view.stage = stage
+end
+
+local function makeCursor(parent)
+    local layer = CreateFrame("Frame", nil, parent)
+    layer:SetAllPoints(parent)
+    layer:SetFrameLevel(parent:GetFrameLevel() + view.CURSOR_LEVEL)
+    local cursor = image(layer, "OVERLAY", P.cursor, P.cursor.rect, 7)
+    cursor:SetSize(view.CURSOR_W, view.CURSOR_H)
+    return cursor
+end
+
+local function buildAsk(page)
+    local blocker = CreateFrame("Button", nil, page)
+    blocker:SetAllPoints(page)
+    blocker:SetFrameLevel(page:GetFrameLevel() + view.ASK_LEVEL)
+    blocker:RegisterForClicks("RightButtonUp")
+    blocker:SetScript("OnClick", function()
+        emit("back")
+    end)
+    blocker:Hide()
+    local ask = CreateFrame("Frame", nil, blocker)
+    ask:SetFrameLevel(blocker:GetFrameLevel() + 1)
+    ask:EnableMouse(true)
+    ask.frame = xiv.Window.frame(ask, "BACKGROUND")
+    ask.text = paragraph(ask, view.FONT_BODY, view.ASK_TEXT_SIZE, view.TEXT, 8)
+    ask.text:SetJustifyH("CENTER")
+    ask.text:SetWidth(view.ASK_W - 2 * view.ASK_SIDE)
+    ask.buttons = { makeButton(ask, 1, "Yes", "ask", view.ASK_BUTTON_W), makeButton(ask, 2, "No", "ask", view.ASK_BUTTON_W) }
+    ask.cursor = makeCursor(ask)
+    ask.blocker = blocker
+    view.ask = ask
+end
+
+local function layoutPanel()
+    local panel = view.panel
+    local width = view.panelWidth
+    local height = view.LIST_BOTTOM - view.listTop
+    local inner = width - 2 * view.PANEL_PAD
+    place(panel, view.canvas, view.panelLeft, view.listTop)
+    panel:SetSize(width, height)
+    xiv.Window.layoutInset(panel.inset, panel, 0, 0, width, height, view.U)
+    view.detailTitle:SetWidth(inner)
+    view.detailText:SetWidth(inner)
+    for _, line in ipairs(view.detailValues) do
+        line.body:SetWidth(inner - 190)
+    end
+    view.detailNote:SetWidth(inner)
+
+    local stageTop = height - view.PANEL_PAD - view.STAGE_H
+    view.detailEnd = height - view.PANEL_PAD
+    view.detailEndStaged = stageTop - view.STAGE_CAPTION - view.STAGE_TITLE_SIZE - view.DETAIL_CLEAR
+    place(view.stage, panel, view.PANEL_PAD, stageTop)
+    view.stage:SetSize(inner, view.STAGE_H)
+    placeBaseline(view.stage.caption, panel, view.PANEL_PAD, stageTop - view.STAGE_CAPTION, view.STAGE_TITLE_SIZE)
+end
+
+function view.layoutWindow(style)
+    local look = view.COLUMN_STYLES[style]
+    local divider = view.DIVIDER_X
+    if style == "names" then
+        divider = view.TILE_X + view.TILE_SIZE + view.TILE_NAME_GAP + view.nameWidth + view.DIVIDER_NAMES_GAP
+    end
+    view.columnStyle = style
+    view.dividerX = divider
+    view.listLeft = divider + view.LIST_GAP
+    view.controlLeft = view.LABEL_X + view.LABEL_GAP + look.room
+    view.controlWidth = look.control
+    view.listRight = view.listLeft + view.controlLeft + view.controlWidth + view.CONTROL_END
+    view.panelLeft = view.listRight + view.PANEL_GAP
+    view.panelWidth = view.PANEL_RIGHT - view.panelLeft
+    view.listTop = view.listTop or view.LIST_TOP_TABS
+    layoutDivider(divider)
+
+    local lineLeft = divider + view.FOOTER_LINE_INSET
+    xiv.Window.layoutLine(view.footerLine, view.canvas, lineLeft, view.FOOTER_LINE_Y, view.BUTTON_RIGHT - lineLeft, view.U)
+    local close = view.BUTTON_RIGHT - view.BUTTON_W
+    local apply = close - view.BUTTON_GAP - view.BUTTON_W
+    local default = divider + view.DEFAULT_INSET
+    placeButton(view.buttons[1], view.canvas, default, view.BUTTON_Y)
+    placeButton(view.buttons[2], view.canvas, apply, view.BUTTON_Y)
+    placeButton(view.buttons[3], view.canvas, close, view.BUTTON_Y)
+    view.helpLeft = default + view.BUTTON_W + view.HELP_MARGIN
+    view.helpRight = apply - view.HELP_MARGIN
+
+    view.highlight:SetSize(view.listRight - view.listLeft, view.ROW)
+    layoutPanel()
+end
+
 function view.build(header)
     if view.canvas then
         return view.canvas
@@ -1019,75 +1487,32 @@ function view.build(header)
     view.shade = canvas:CreateTexture(nil, "BACKGROUND", nil, -8)
     view.shade:SetPoint("TOPLEFT", UIParent, "TOPLEFT")
     view.shade:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT")
-    view.shade:SetColorTexture(view.SHADE[1], view.SHADE[2], view.SHADE[3], 0.78)
+    view.shade:SetColorTexture(view.SHADE[1], view.SHADE[2], view.SHADE[3], 1)
     view.topBand = shadeBand(canvas, true)
     view.bottomBand = shadeBand(canvas, false)
-    view.title = text(canvas, view.FONT_CAPS, 30, view.GOLD)
-    view.title:SetText("XIV FOREVER")
-    place(view.title, canvas, view.LEFT, 58)
     view.footerRule = threeSlice(canvas, "ARTWORK", P.line, P.line.rect, P.line.cap)
     layoutThree(view.footerRule, canvas, view.LEFT, view.FOOTER_RULE_Y, view.RIGHT - view.LEFT, 8)
     view.buildHome(canvas)
+
     local page = CreateFrame("Frame", nil, canvas)
     page:SetSize(view.WIDTH, view.HEIGHT)
     place(page, canvas, 0, 0)
     view.page = page
-    view.subtitle = text(page, view.FONT_BODY, 22, view.MUTED)
-    place(view.subtitle, canvas, view.LEFT, 98)
-    view.subtitle:SetText("Settings")
+    buildWindow(page)
     view.tabLeft = makeGlyph(page)
     view.tabRight = makeGlyph(page)
-    view.rule = threeSlice(page, "ARTWORK", P.line, P.line.rect, P.line.cap)
-    layoutThree(view.rule, canvas, view.LEFT, view.RULE_Y, view.RIGHT - view.LEFT, 8)
     view.highlight = image(page, "BORDER", P.list, P.list.gold)
-    view.highlight:SetSize(view.LIST_RIGHT - view.LIST_LEFT, view.ROW_H)
     view.highlight:Hide()
-    for index = 1, view.VISIBLE do
+    for index = 1, view.ROW_FRAMES do
         view.rows[index] = makeRow(page, index)
     end
-    view.cursor = image(page, "OVERLAY", P.cursor, P.cursor.rect, 7)
-    view.cursor:SetSize(view.CURSOR_W, view.CURSOR_H)
+    view.cursor = makeCursor(page)
     view.cursor:Hide()
     view.scrollTrack = page:CreateTexture(nil, "ARTWORK")
     view.scrollTrack:SetColorTexture(1, 1, 1, 0.08)
     view.scrollThumb = verticalThree(page, "OVERLAY", P.scroll, P.scroll.rect, P.scroll.cap)
-    local panel = CreateFrame("Frame", nil, page)
-    place(panel, canvas, view.PANEL_LEFT, view.PANEL_TOP)
-    panel:SetSize(view.PANEL_WIDTH, view.PANEL_HEIGHT)
-    panel.frame = nineSlice(panel, "BACKGROUND", P.frame, 16)
-    layoutNine(panel.frame, panel, 0, 0, view.PANEL_WIDTH, view.PANEL_HEIGHT)
-    tintNine(panel.frame, 0.72, 0.72, 0.74, 0.88)
-    view.panel = panel
-    local inner = view.PANEL_WIDTH - view.PANEL_PAD * 2
-    view.detailTitle = text(panel, view.FONT_MEDIUM, 40, view.TEXT)
-    view.detailTitle:SetWidth(inner)
-    view.detailRule = threeSlice(panel, "ARTWORK", P.line, P.line.rect, P.line.cap)
-    view.detailText = paragraph(panel, view.FONT_BODY, 26, { 0.86, 0.85, 0.82 }, 8)
-    view.detailText:SetWidth(inner)
-    view.detailValues = {}
-    for index = 1, 6 do
-        local name = paragraph(panel, view.FONT_MEDIUM, 24, view.GOLD, 6)
-        name:SetWidth(170)
-        local body = paragraph(panel, view.FONT_BODY, 24, { 0.86, 0.85, 0.82 }, 6)
-        body:SetWidth(inner - 190)
-        view.detailValues[index] = { name = name, body = body }
-    end
-    view.detailNote = paragraph(panel, view.FONT_BODY, 22, view.MUTED, 6)
-    view.detailNote:SetWidth(inner)
-    local stageTop = view.PANEL_HEIGHT - view.PANEL_PAD - view.STAGE_H
-    local stage = CreateFrame("Frame", nil, panel)
-    place(stage, panel, view.PANEL_PAD, stageTop)
-    stage:SetSize(inner, view.STAGE_H)
-    stage:SetClipsChildren(true)
-    stage.shade = stage:CreateTexture(nil, "BACKGROUND")
-    stage.shade:SetAllPoints(stage)
-    stage.shade:SetColorTexture(view.SHADE[1], view.SHADE[2], view.SHADE[3], view.STAGE_SHADE)
-    stage.caption = text(panel, view.FONT_CAPS, 20, view.GOLD)
-    stage.caption:SetText(view.STAGE_TITLE)
-    place(stage.caption, panel, view.PANEL_PAD, stageTop - view.STAGE_CAPTION)
-    stage:Hide()
-    stage.caption:Hide()
-    view.stage = stage
+    buildPanel(page)
+
     view.footerLeft = {}
     for index = 1, 6 do
         view.footerLeft[index] = makeHint(canvas)
@@ -1097,8 +1522,10 @@ function view.build(header)
         view.footerRight[index] = makeHint(canvas)
     end
     view.picker = makePicker(page, "XIVForeverMenuPicker")
+    buildAsk(page)
     view.buildStrip(header)
     view.buildMover(header)
+    view.layoutWindow("icons")
     view.setScreen("page")
     return canvas
 end
@@ -1167,7 +1594,7 @@ function view.buildStrip(header)
     strip.label:SetWidth(view.STRIP_CONTROL_X - 36 - 24)
     placeLeft(strip.label, strip, 36, 64)
     strip.was = text(strip, view.FONT_BODY, 22, view.MUTED)
-    placeLeft(strip.was, strip, view.STRIP_CONTROL_X + view.CONTROL_WIDTH + 28, 52)
+    placeLeft(strip.was, strip, view.STRIP_CONTROL_X + view.STRIP_CONTROL_W + 28, 52)
     strip.control = makeControl(strip)
     strip.rule = threeSlice(strip, "ARTWORK", P.line, P.line.rect, P.line.cap)
     layoutThree(strip.rule, strip, 24, 98, view.STRIP_WIDTH - 48, 8)
@@ -1213,43 +1640,88 @@ function view.setStyle(style)
     view.style = style or "Letters"
 end
 
-function view.renderTabs(tabs, current, group)
-    view.subtitle:SetText(group)
-    local widths = {}
+function view.listTopFor(count)
+    if count > 1 then
+        return view.LIST_TOP_TABS
+    end
+    return view.LIST_TOP_PLAIN
+end
+
+local function measureTabs(tabs, size)
     local total = 0
     for index, tab in ipairs(tabs) do
         local button = view.tabs[index] or makeTab(index)
-        button.label:SetText(tab.label)
-        widths[index] = math.max(220, button.label:GetStringWidth() + 96)
-        total = total + widths[index]
-        if index > 1 then
-            total = total - 6
+        if button.size ~= size then
+            button.size = size
+            button.label:SetFont(view.FONT_MEDIUM, size, "")
         end
+        button.label:SetText(tab.label)
+        local width = button.label:GetStringWidth()
+        if width <= 0 then
+            view.tabsUnmeasured = true
+        end
+        button.need = width + view.TAB_EDGE_LEFT + view.TAB_EDGE_RIGHT + 2 * view.TAB_PAD
+        total = total + button.need
     end
-    local cy = view.TABS_Y + 26
-    local x = view.TABS_X
-    local left = setGlyph(view.tabLeft, "PADLSHOULDER", 40)
+    return total
+end
+
+function view.renderTabs(tabs, current)
+    local count = #tabs
+    view.tabList = tabs
+    view.tabCurrent = current
+    local top = view.listTopFor(count)
+    if top ~= view.listTop then
+        view.listTop = top
+        layoutPanel()
+    end
+    for _, button in ipairs(view.tabs) do
+        button:Hide()
+    end
+    if count < 2 then
+        hideGlyph(view.tabLeft)
+        hideGlyph(view.tabRight)
+        return
+    end
+
+    local x = view.listLeft + view.TABS_INSET
+    local room = view.PANEL_RIGHT - view.TAB_END - x + view.TAB_OVERLAP * (count - 1)
+    local need = measureTabs(tabs, view.TAB_SIZE)
+    if need > room then
+        local edges = count * (view.TAB_EDGE_LEFT + view.TAB_EDGE_RIGHT + 2 * view.TAB_PAD)
+        local size = math.floor(view.TAB_SIZE * (room - edges) / (need - edges))
+        need = measureTabs(tabs, math.max(view.TAB_MIN_SIZE, size))
+    end
+    local slack = 0
+    for index = 1, count do
+        slack = slack + math.max(0, view.TAB_W - view.tabs[index].need)
+    end
+    local keep = 1
+    if need >= room then
+        keep = 0
+    elseif need + slack > room then
+        keep = (room - need) / slack
+    end
+
+    local cy = view.TABS_Y + view.TAB_H / 2
+    local left = setGlyph(view.tabLeft, "PADLSHOULDER", view.GLYPH)
     placeGlyph(view.tabLeft, view.canvas, x - 24 - left, cy)
-    for index = 1, #tabs do
+    for index, tab in ipairs(tabs) do
         local button = view.tabs[index]
-        local width = widths[index]
+        local width = button.need + math.max(0, view.TAB_W - button.need) * keep
+        local on = tab.index == current
         place(button, view.canvas, x, view.TABS_Y)
-        button:SetSize(width, 52)
-        layoutThree(button.normal, button, 0, 0, width, 52)
-        layoutThree(button.selected, button, 0, 0, width, 52)
-        placeCenter(button.label, button, width / 2 + 6, 26)
-        local on = tabs[index].index == current
-        button.tab = tabs[index].index
+        button:SetSize(width, view.TAB_H)
+        layoutThree(button.normal, button, 0, 0, width, view.TAB_H)
+        layoutThree(button.selected, button, 0, 0, width, view.TAB_H)
+        placeCenter(button.label, button, (width + view.TAB_EDGE_LEFT - view.TAB_EDGE_RIGHT) / 2, view.TAB_H / 2)
+        button.tab = tab.index
         showThree(button.normal, not on)
         showThree(button.selected, on)
-        color(button.label, on and view.TEXT or view.MUTED)
         button:Show()
-        x = x + width - 6
+        x = x + width - view.TAB_OVERLAP
     end
-    for index = #tabs + 1, #view.tabs do
-        view.tabs[index]:Hide()
-    end
-    setGlyph(view.tabRight, "PADRSHOULDER", 40)
+    setGlyph(view.tabRight, "PADRSHOULDER", view.GLYPH)
     placeGlyph(view.tabRight, view.canvas, x + 30, cy)
 end
 
@@ -1264,7 +1736,11 @@ function view.setScreen(name)
     view.home:SetShown(home)
     view.homeShade:SetShown(home)
     view.page:SetShown(not home)
-    view.title:SetShown(not home)
+    view.topBand:SetShown(home)
+    view.bottomBand:SetShown(home)
+    showThree(view.footerRule, home)
+    showNine(view.hintBar, not home)
+    view.shade:SetAlpha(home and view.HOME_SHADE or view.WINDOW_SHADE)
 end
 
 function view.fadeScreen()
@@ -1339,6 +1815,10 @@ function view.renderHome(home, jump)
         if index == home.item then
             width = item.label:GetStringWidth()
         end
+        item.markAlpha = index < home.item and view.ITEM_PAST_ALPHA or 1
+        item.mark:SetAlpha(item.markAlpha)
+        item.mark:SetShown(entry.mark)
+        item.markGlow:SetShown(entry.mark)
         item:Show()
     end
     for index = #home.items + 1, #view.homeItems do
@@ -1363,16 +1843,37 @@ function view.renderHome(home, jump)
 end
 
 local function positionCursor()
-    if not view.highlightY then
-        return
+    local x, cy = view.pointX, view.pointY
+    if not x then
+        if not view.highlightY then
+            return
+        end
+        x, cy = view.listLeft + 6, view.highlightY + view.ROW / 2 + 3
     end
     view.cursor:ClearAllPoints()
-    view.cursor:SetPoint("RIGHT", view.canvas, "TOPLEFT", view.LIST_LEFT + 6 - gap(view.CURSOR_W), -(view.highlightY + view.ROW_H / 2 + 3))
+    view.cursor:SetPoint("RIGHT", view.canvas, "TOPLEFT", x - gap(view.CURSOR_W), -cy)
+end
+
+function view.pointAt(x, cy)
+    view.pointX = x
+    view.pointY = cy
+    view.cursor:Show()
+    positionCursor()
+end
+
+function view.pointRows()
+    view.pointX = nil
+    view.cursor:SetShown(view.highlightY ~= nil)
+    positionCursor()
+end
+
+function view.hideCursor()
+    view.cursor:Hide()
 end
 
 local function setHighlightY(y)
     view.highlightY = y
-    place(view.highlight, view.canvas, view.LIST_LEFT, y)
+    place(view.highlight, view.canvas, view.listLeft, y)
     positionCursor()
 end
 
@@ -1380,15 +1881,14 @@ function view.moveHighlight(index, jump)
     if not index then
         stop("highlight")
         view.highlight:Hide()
-        view.cursor:Hide()
         view.highlightIndex = nil
+        view.highlightY = nil
         return
     end
-    local target = view.LIST_TOP + (index - 1) * view.ROW_H
+    local target = view.rows[index].top
     local from = view.highlightY
     view.highlight:Show()
-    view.cursor:Show()
-    if not jump and from and view.highlightIndex and from ~= target and math.abs(target - from) <= view.ROW_H * 4 then
+    if not jump and from and view.highlightIndex and from ~= target and math.abs(target - from) <= view.ROW * 4 then
         animate("highlight", from, target, view.GLIDE, setHighlightY)
     elseif from ~= target or jump then
         stop("highlight")
@@ -1397,10 +1897,49 @@ function view.moveHighlight(index, jump)
     view.highlightIndex = index
 end
 
+function view.rowHeight(item)
+    if item.section then
+        return view.HEAD_ROW
+    end
+    return view.ROW
+end
+
+local function renderHeading(row, item, width)
+    row:SetAlpha(1)
+    row.section:SetText(string.upper(item.section))
+    placeLeft(row.section, row, 20, view.HEAD_TEXT)
+    row.section:Show()
+    local start = 20 + row.section:GetStringWidth() + view.HEAD_RULE_GAP
+    layoutThree(row.rule, row, start, view.HEAD_TEXT - 4, width - start - 20, 8)
+    showThree(row.rule, true)
+end
+
+local function renderSetting(row, item)
+    local cy = view.ROW / 2
+    row:SetAlpha(item.off and view.OFF_ALPHA or 1)
+    local room = view.controlLeft - view.LABEL_X - view.LABEL_GAP
+    local tag = item.was and "was " .. item.was or item.login
+    if tag then
+        row.was:SetText(tag)
+        color(row.was, item.was and view.MUTED or view.GOLD)
+        placeRight(row.was, row, view.controlLeft - view.LABEL_GAP, cy)
+        row.was:Show()
+        room = room - row.was:GetStringWidth() - view.LABEL_GAP
+    end
+    fitLabel(row.label, item.entry.label, math.max(80, room))
+    placeLeft(row.label, row, view.LABEL_X, cy)
+    row.label:Show()
+    if item.changed then
+        placeCenter(row.dot, row, view.DOT_X, cy)
+        row.dot:Show()
+    end
+    layoutControl(row.control, row, item, view.controlLeft, cy, view.controlWidth)
+end
+
 function view.renderRows(items, jump)
     local selected = nil
-    local width = view.LIST_RIGHT - view.LIST_LEFT
-    local cy = view.ROW_H / 2
+    local width = view.listRight - view.listLeft
+    local y = view.listTop
     for index, row in ipairs(view.rows) do
         local item = items[index]
         row.section:Hide()
@@ -1411,59 +1950,41 @@ function view.renderRows(items, jump)
         hideControl(row.control)
         if not item then
             row:Hide()
-        elseif item.section then
-            row:Show()
-            row:SetAlpha(1)
-            row.section:SetText(string.upper(item.section))
-            placeLeft(row.section, row, 20, 40)
-            row.section:Show()
-            local start = 20 + row.section:GetStringWidth() + 20
-            layoutThree(row.rule, row, start, 36, width - start - 20, 8)
-            showThree(row.rule, true)
         else
+            local height = view.rowHeight(item)
+            place(row, view.canvas, view.listLeft, y)
+            row:SetSize(width, height)
+            row.top = y
             row:Show()
-            row:SetAlpha(item.off and view.OFF_ALPHA or 1)
-            local room = view.CONTROL_LEFT - view.LABEL_X - 24
-            if item.was then
-                row.was:SetText("was " .. item.was)
-                placeRight(row.was, row, view.CONTROL_LEFT - 24, cy)
-                row.was:Show()
-                room = room - row.was:GetStringWidth() - 24
+            if item.section then
+                renderHeading(row, item, width)
+            else
+                renderSetting(row, item)
+                if item.selected then
+                    selected = index
+                    view.selectedTop = y
+                end
             end
-            fitLabel(row.label, item.entry.label, math.max(80, room))
-            placeLeft(row.label, row, view.LABEL_X, cy)
-            row.label:Show()
-            if item.changed then
-                placeCenter(row.dot, row, view.DOT_X, cy)
-                row.dot:Show()
-            end
-            layoutControl(row.control, row, item, view.CONTROL_LEFT, cy)
-            if item.selected then
-                selected = index
-            end
+            y = y + height
         end
     end
     view.moveHighlight(selected, jump)
 end
 
-function view.showCursor(shown)
-    view.cursor:SetShown(shown and view.highlightIndex ~= nil)
-end
-
-function view.renderScroll(first, visible, total)
-    if total <= visible then
+function view.renderScroll(first, shown, total)
+    if total <= shown then
         view.scrollTrack:Hide()
         showVertical(view.scrollThumb, false)
         return
     end
-    local top = view.LIST_TOP
-    local height = visible * view.ROW_H
-    local x = view.LIST_RIGHT + 30
+    local top = view.listTop
+    local height = view.LIST_BOTTOM - top
+    local x = view.listRight + view.SCROLL_GAP
     place(view.scrollTrack, view.canvas, x - 2, top)
     view.scrollTrack:SetSize(4, height)
     view.scrollTrack:Show()
-    local thumb = math.max(48, height * visible / total)
-    local offset = (height - thumb) * (first - 1) / math.max(1, total - visible)
+    local thumb = math.max(48, height * shown / total)
+    local offset = (height - thumb) * (first - 1) / math.max(1, total - shown)
     layoutVertical(view.scrollThumb, view.canvas, x - 5, top + offset, 10, thumb)
     showVertical(view.scrollThumb, true)
 end
@@ -1491,6 +2012,45 @@ function view.renderSample(sample)
     end
 end
 
+local function sizeDetail(size)
+    if view.detailSize == size then
+        return
+    end
+    view.detailSize = size
+    view.detailText:SetFont(view.FONT_BODY, size, "")
+    for _, line in ipairs(view.detailValues) do
+        line.name:SetFont(view.FONT_MEDIUM, size, "")
+        line.body:SetFont(view.FONT_BODY, size, "")
+    end
+    view.detailNote:SetFont(view.FONT_BODY, size - view.DETAIL_SIZE + view.DETAIL_NOTE_SIZE, "")
+end
+
+local function stackDetail(detail, top, brief)
+    local panel = view.panel
+    local x = view.PANEL_PAD
+    local y = top
+    if detail.text then
+        place(view.detailText, panel, x, y)
+        y = y + view.detailText:GetStringHeight() + 24
+    end
+    for index, line in ipairs(view.detailValues) do
+        local value = detail.values[index]
+        if value then
+            local described = not brief or value.current
+            line.body:SetShown(described)
+            place(line.name, panel, x, y)
+            place(line.body, panel, x + 190, y)
+            local height = line.name:GetStringHeight()
+            if described then
+                height = math.max(height, line.body:GetStringHeight())
+            end
+            y = y + height + 18
+        end
+    end
+    place(view.detailNote, panel, x, y)
+    return y + view.detailNote:GetStringHeight()
+end
+
 function view.renderDetail(detail)
     local panel = view.panel
     if not detail then
@@ -1499,41 +2059,196 @@ function view.renderDetail(detail)
     end
     panel:Show()
     local x = view.PANEL_PAD
-    local inner = view.PANEL_WIDTH - view.PANEL_PAD * 2
-    local y = 44
-    place(view.detailTitle, panel, x, y)
+    local inner = view.panelWidth - 2 * view.PANEL_PAD
     view.detailTitle:SetText(detail.title)
-    y = y + 60
-    layoutThree(view.detailRule, panel, x, y, inner, 8)
-    y = y + 32
-    place(view.detailText, panel, x, y)
+    place(view.detailTitle, panel, x, view.DETAIL_TITLE_Y)
+    local top = view.DETAIL_TITLE_Y + view.detailTitle:GetStringHeight() + view.DETAIL_RULE_GAP
+    layoutThree(view.detailRule, panel, x, top, inner, 8)
+    top = top + 32
+
+    view.detailText:SetShown(detail.text ~= nil)
     view.detailText:SetText(detail.text or "")
-    y = y + view.detailText:GetStringHeight() + 32
     for index, line in ipairs(view.detailValues) do
         local value = detail.values[index]
+        line.name:SetShown(value ~= nil)
+        line.body:SetShown(value ~= nil)
         if value then
-            place(line.name, panel, x, y)
             line.name:SetText(value.label)
             color(line.name, value.current and view.BRIGHT or view.GOLD)
-            place(line.body, panel, x + 190, y)
             line.body:SetText(value.text)
-            line.name:Show()
-            line.body:Show()
-            y = y + math.max(line.name:GetStringHeight(), line.body:GetStringHeight()) + 18
-        else
-            line.name:Hide()
-            line.body:Hide()
         end
     end
-    place(view.detailNote, panel, x, y + 14)
     view.detailNote:SetText(detail.note or "")
     view.renderSample(detail.sample)
+
+    local limit = view.stage:IsShown() and view.detailEndStaged or view.detailEnd
+    local brief = false
+    local size = view.DETAIL_SIZE
+    sizeDetail(size)
+    local bottom = stackDetail(detail, top, brief)
+    while bottom > limit do
+        if size > view.DETAIL_MIN then
+            size = size - 1
+        elseif not brief and #detail.values > 1 and bottom > limit + view.DETAIL_CLEAR then
+            brief = true
+            size = view.DETAIL_SIZE
+        else
+            break
+        end
+        sizeDetail(size)
+        bottom = stackDetail(detail, top, brief)
+    end
 end
 
 function view.renderFooter(left, right)
+    if view.screen == "page" then
+        local cy = view.HINT_BAR_Y + view.HINT_BAR_H / 2
+        renderHints(view.footerLeft, left or {}, view.canvas, view.WINDOW_X + view.HINT_INSET, cy, false, view.GLYPH, 44)
+        renderHints(view.footerRight, right or {}, view.canvas, view.WINDOW_X + view.WINDOW_W - view.HINT_INSET, cy, true,
+            view.GLYPH, 44)
+        return
+    end
     local cy = view.FOOTER_Y
     renderHints(view.footerLeft, left or {}, view.canvas, view.LEFT, cy, false, view.GLYPH, 44)
     renderHints(view.footerRight, right or {}, view.canvas, view.RIGHT, cy, true, view.GLYPH, 44)
+end
+
+local function layoutTiles(sections, current, focus)
+    local names = view.columnStyle == "names"
+    local right = view.dividerX - 16 * view.U
+    for index, button in ipairs(view.tiles) do
+        local on = index == current
+        place(button, view.canvas, view.TILE_X, view.TILE_TOP + (index - 1) * view.TILE_STEP)
+        if names then
+            button:SetSize(right - view.TILE_X, view.TILE_SIZE)
+            place(button.band, button, -4 * view.U, view.U)
+            button.band:SetSize(right - view.TILE_X + 4 * view.U, view.TILE_STEP - 2 * view.U)
+            button.band:SetAlpha(focus and 1 or view.TILE_BAND)
+        else
+            button:SetSize(view.TILE_SIZE, view.TILE_SIZE)
+        end
+        button.band:SetShown(names and on)
+        button.name:SetShown(names)
+        color(button.name, on and view.TEXT or view.MUTED)
+        button.tile.glow:SetShown(on)
+        button:SetShown(index <= #sections)
+    end
+end
+
+local function renderColumnLabel(label, current)
+    local name = view.columnLabel
+    local backdrop = view.columnBackdrop
+    name:SetText(label)
+    local cap = view.AXIS_CAP * view.COLUMN_LABEL_SIZE
+    local cx = view.TILE_X + view.TILE_SIZE / 2
+    local base = view.TILE_TOP + (current - 1) * view.TILE_STEP - view.COLUMN_LABEL_RISE * cap
+    placeCenter(name, view.canvas, cx, base - cap / 2 - view.TEXT_LIFT)
+
+    local inner = cap * (1 + view.COLUMN_LABEL_ABOVE + view.COLUMN_LABEL_BELOW)
+    local height = inner * 4 / 3
+    local pad = (height - inner) / 2
+    local width = name:GetStringWidth() + 2 * view.COLUMN_LABEL_PAD * cap + 2 * pad
+    xiv.Window.layoutSlices(backdrop, view.canvas, cx - width / 2, base - cap - view.COLUMN_LABEL_ABOVE * cap - pad, width,
+        height, height / 24)
+end
+
+function view.renderColumn(sections, current, focus, style)
+    for index, section in ipairs(sections) do
+        local button = view.tiles[index] or makeTile(index)
+        button.name:SetText(section.short)
+    end
+    local width = 0
+    if style == "names" then
+        for index = 1, #sections do
+            width = math.max(width, view.tiles[index].name:GetStringWidth())
+        end
+    end
+    if style ~= view.columnStyle or width ~= view.nameWidth then
+        view.nameWidth = width
+        view.layoutWindow(style)
+    end
+
+    layoutTiles(sections, current, focus)
+    view.columnFocus = focus
+    view.columnCurrent = current
+    flashTiles()
+
+    local floating = focus and style == "icons"
+    view.columnLabel:SetShown(floating)
+    xiv.Window.showSlices(view.columnBackdrop, floating)
+    if floating then
+        renderColumnLabel(sections[current].label, current)
+    end
+    if focus then
+        local cy = view.TILE_TOP + (current - 1) * view.TILE_STEP + view.TILE_SIZE / 2 + 3
+        view.pointAt(view.TILE_X + 2.5 * view.U + 4, cy)
+    end
+end
+
+function view.renderButtons(applyOn, focus)
+    for index, button in ipairs(view.buttons) do
+        showButton(button, index ~= view.BUTTON_APPLY or applyOn, index == focus)
+    end
+    if focus then
+        local button = view.buttons[focus]
+        view.pointAt(button.x + 6, button.y + view.BUTTON_H / 2 + 3)
+    end
+end
+
+function view.renderHelp(value)
+    local help = view.help
+    local room = view.helpRight - view.helpLeft
+    local first, rest = value:match("^(.-)\n+(.*)$")
+    help:SetFont(view.FONT_BODY, view.HELP_SIZE, "")
+    help:SetWordWrap(false)
+    help:SetWidth(0)
+    help:SetText(first or value)
+    if help:GetStringWidth() > room then
+        help:SetFont(view.FONT_BODY, view.HELP_SMALL, "")
+        if help:GetStringWidth() > room * view.HELP_LINES then
+            help:SetText("")
+            rest = value
+        else
+            help:SetWordWrap(true)
+            help:SetSpacing(view.HELP_SPACING)
+        end
+    end
+    help:SetWidth(room)
+    local cy = view.BUTTON_Y + view.BUTTON_BASELINE - view.AXIS_CAP / 2 * view.HELP_SIZE - view.TEXT_LIFT
+    placeCenter(help, view.canvas, (view.helpLeft + view.helpRight) / 2, cy)
+    return rest
+end
+
+local function positionAskCursor()
+    local ask = view.ask
+    ask.cursor:ClearAllPoints()
+    ask.cursor:SetPoint("RIGHT", ask, "TOPLEFT", ask.cursorX - gap(view.CURSOR_W), -ask.cursorY)
+end
+
+function view.renderAsk(question)
+    local ask = view.ask
+    if not question then
+        ask.blocker:Hide()
+        return
+    end
+    ask.text:SetText(question.text)
+    local height = view.ASK_TOP + ask.text:GetStringHeight() + view.ASK_GAP + view.BUTTON_H + view.ASK_BOTTOM
+    ask:SetSize(view.ASK_W, height)
+    place(ask, view.canvas, view.WINDOW_X + (view.WINDOW_W - view.ASK_W) / 2, view.WINDOW_Y + (view.WINDOW_H - height) / 2)
+    xiv.Window.layoutFrame(ask.frame, ask, 0, 0, view.ASK_W, height, view.U)
+    place(ask.text, ask, view.ASK_SIDE, view.ASK_TOP)
+
+    local left = (view.ASK_W - 2 * view.ASK_BUTTON_W - view.ASK_BUTTON_GAP) / 2
+    local top = height - view.ASK_BOTTOM - view.BUTTON_H
+    for index, button in ipairs(ask.buttons) do
+        placeButton(button, ask, left + (index - 1) * (view.ASK_BUTTON_W + view.ASK_BUTTON_GAP), top)
+        showButton(button, true, index == question.focus)
+    end
+    local focused = ask.buttons[question.focus]
+    ask.cursorX = focused.x + 6
+    ask.cursorY = top + view.BUTTON_H / 2 + 3
+    positionAskCursor()
+    ask.blocker:Show()
 end
 
 local function positionPickCursor(picker)
@@ -1544,7 +2259,19 @@ local function positionPickCursor(picker)
     picker.cursor:SetPoint("RIGHT", picker, "TOPLEFT", 10 - gap(view.PICK_CURSOR_W), -(picker.cursorY + view.PICK_ROW_H / 2 + 3))
 end
 
-function view.renderPicker(which, picker, x, y, flipAt)
+local function pickerWidth(frame, picker, width)
+    local label = frame.rows[1].label
+    label:SetWidth(0)
+    local widest = 0
+    for _, item in ipairs(picker.items) do
+        label:SetText(item.label)
+        local indent = item.swatch and view.SWATCH + view.SWATCH_GAP or 0
+        widest = math.max(widest, label:GetStringWidth() + indent)
+    end
+    return math.max(width, widest + view.PICK_TEXT_ROOM)
+end
+
+function view.renderPicker(which, picker, x, y, width, flipAt, up)
     local frame = which == "strip" and view.stripPicker or view.picker
     local other = which == "strip" and view.picker or view.stripPicker
     other:Hide()
@@ -1552,12 +2279,18 @@ function view.renderPicker(which, picker, x, y, flipAt)
         frame:Hide()
         return
     end
+    if not picker.width then
+        picker.width = pickerWidth(frame, picker, width)
+    end
+    width = picker.width
     local count = math.min(view.PICK_VISIBLE, #picker.items)
     local height = count * view.PICK_ROW_H + 24
-    frame:SetSize(view.CONTROL_WIDTH, height)
-    layoutNine(frame.frame, frame, 0, 0, view.CONTROL_WIDTH, height)
+    frame:SetSize(width, height)
+    layoutNine(frame.frame, frame, 0, 0, width, height)
     local top = y
-    if flipAt and y + height > flipAt then
+    if up then
+        top = y - height
+    elseif flipAt and y + height > flipAt then
         top = y - 48 - 12 - height
     end
     place(frame, frame:GetParent(), x, top)
@@ -1568,7 +2301,7 @@ function view.renderPicker(which, picker, x, y, flipAt)
         local track = count * view.PICK_ROW_H
         local thumb = math.max(40, track * count / #picker.items)
         local offset = (track - thumb) * (picker.first - 1) / math.max(1, #picker.items - count)
-        layoutVertical(frame.thumb, frame, view.CONTROL_WIDTH - 16, 12 + offset, 6, thumb)
+        layoutVertical(frame.thumb, frame, width - 16, 12 + offset, 6, thumb)
         showVertical(frame.thumb, true)
     else
         showVertical(frame.thumb, false)
@@ -1576,6 +2309,9 @@ function view.renderPicker(which, picker, x, y, flipAt)
     for index, row in ipairs(frame.rows) do
         local item = picker.items[picker.first + index - 1]
         if index <= count and item then
+            row:SetSize(width - 24, view.PICK_ROW_H)
+            row.label:SetWidth(width - view.PICK_TEXT_ROOM)
+            placeCenter(row.dot, row, width - 50, view.PICK_ROW_H / 2)
             row.label:SetText(item.label)
             local indent = item.swatch and view.SWATCH + view.SWATCH_GAP or 0
             placeLeft(row.label, row, 22 + indent, view.PICK_ROW_H / 2 - view.TEXT_LIFT)
@@ -1584,7 +2320,7 @@ function view.renderPicker(which, picker, x, y, flipAt)
             if picker.first + index - 1 == picker.index then
                 frame.cursorY = 12 + (index - 1) * view.PICK_ROW_H
                 place(frame.highlight, frame, 12, frame.cursorY)
-                frame.highlight:SetSize(view.CONTROL_WIDTH - 24, view.PICK_ROW_H)
+                frame.highlight:SetSize(width - 24, view.PICK_ROW_H)
                 frame.highlight:Show()
                 frame.cursor:Show()
                 positionPickCursor(frame)
@@ -1608,7 +2344,7 @@ function view.renderStrip(strip)
     frame.section:SetWidth(room)
     frame.label:SetText(strip.label or "")
     if strip.item then
-        layoutControl(frame.control, frame, strip.item, view.STRIP_CONTROL_X, 52)
+        layoutControl(frame.control, frame, strip.item, view.STRIP_CONTROL_X, 52, view.STRIP_CONTROL_W)
     else
         hideControl(frame.control)
     end
@@ -1657,7 +2393,19 @@ function view.fadeOut(done)
     end)
 end
 
-function view.showStrip(shown)
+local function slideStrip(value)
+    local strip = view.strip
+    local inset = view.STRIP_TOP - (1 - value) * view.SLIDE_DISTANCE
+    strip:SetAlpha(value)
+    strip:ClearAllPoints()
+    if view.stripBottom then
+        strip:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, inset)
+    else
+        strip:SetPoint("TOP", UIParent, "TOP", 0, -inset)
+    end
+end
+
+function view.showStrip(shown, bottom)
     local strip = view.strip
     if not strip then
         return
@@ -1668,12 +2416,27 @@ function view.showStrip(shown)
         strip:Hide()
         return
     end
+    view.stripBottom = bottom and true or false
     strip:Show()
-    animate("strip", 0, 1, view.SLIDE, function(value)
-        strip:SetAlpha(value)
-        strip:ClearAllPoints()
-        strip:SetPoint("TOP", UIParent, "TOP", 0, -view.STRIP_TOP + (1 - value) * view.SLIDE_DISTANCE)
-    end)
+    animate("strip", 0, 1, view.SLIDE, slideStrip)
+end
+
+function view.stripSide(bottom)
+    if view.stripBottom == bottom or not view.strip:IsShown() then
+        return
+    end
+    view.stripBottom = bottom
+    animate("strip", 0, 1, view.SLIDE, slideStrip)
+end
+
+function view.stripBox(bottom)
+    local k = view.strip:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local width, height = view.STRIP_WIDTH * k, view.STRIP_HEIGHT * k
+    local base = view.STRIP_TOP * k
+    if not bottom then
+        base = UIParent:GetHeight() - base - height
+    end
+    return (UIParent:GetWidth() - width) / 2, base, width, height
 end
 
 function view.poke(now)
@@ -1683,6 +2446,15 @@ function view.poke(now)
         return t / P.rise
     end
     return math.max(0, 1 - (t - P.rise) / P.fall)
+end
+
+local function bobMarks(now)
+    local phase = math.sin(now * 2 * math.pi / view.MARK.period)
+    for _, item in ipairs(view.homeItems) do
+        if item.mark:IsShown() then
+            bobMark(item, phase)
+        end
+    end
 end
 
 function view.update()
@@ -1707,11 +2479,19 @@ function view.update()
         end
     end
     view.poking = view.poke(now)
+    if view.tabsUnmeasured then
+        view.tabsUnmeasured = false
+        view.renderTabs(view.tabList, view.tabCurrent)
+    end
     if view.cursor and view.cursor:IsShown() then
         positionCursor()
     end
+    if view.ask and view.ask.blocker:IsShown() then
+        positionAskCursor()
+    end
     if view.home and view.home:IsShown() and view.homeX then
         positionHomeCursor()
+        bobMarks(now)
     end
     if view.picker and view.picker:IsShown() then
         positionPickCursor(view.picker)

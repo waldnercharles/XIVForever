@@ -588,6 +588,27 @@ check("the next check takes them again", guard.bindings.PADLTRIGGER == "XIVForev
 run(snippets.GUARD, guard, nil, nil, "idle")
 check("after the fight it lets go, so windows get the triggers again", next(guard.bindings) == nil)
 
+guard.attrs["xiv-trigger-1"] = true
+run(snippets.GUARD, guard, nil, nil, "watch")
+env.owner = guard
+run(snippets.EDITOR_SHOW, {})
+check("in a fight the game's hotbar editor opening makes the guard let go of the triggers, so the editor sees L2 and R2",
+    guard.attrs["xiv-editor"] == true and guard.bindings.PADLTRIGGER == nil and guard.bindings.PADRSHOULDER == "XIVForeverSetKey")
+run(snippets.GUARD, guard, nil, nil, "watch")
+check("and its re-checks leave them alone while the editor is open", guard.bindings.PADLTRIGGER == nil
+    and guard.bindings.PADRSHOULDER == "XIVForeverSetKey")
+run(snippets.EDITOR_HIDE, {})
+check("closing the editor takes them back at once", guard.attrs["xiv-editor"] == false
+    and guard.bindings.PADLTRIGGER == "XIVForeverTriggerL")
+guard.bindings = {}
+guard.attrs["state-xivguard"] = "idle"
+run(snippets.EDITOR_SHOW, {})
+check("out of a fight the guard holds nothing, so the editor opening only notes it", guard.attrs["xiv-editor"] == true
+    and next(guard.bindings) == nil)
+run(snippets.EDITOR_HIDE, {})
+check("and closing it binds nothing", guard.attrs["xiv-editor"] == false and next(guard.bindings) == nil)
+env.owner = header
+
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then
     os.exit(1)

@@ -257,6 +257,7 @@ end
 local function newPanel(stage)
     local root = CreateFrame("Frame", nil, stage)
     root:SetSize(1, 1)
+    root:SetPoint("CENTER", stage, "CENTER")
     local panel = { root = root, lines = {}, order = {} }
     for i = 1, #progress.SAMPLES do
         panel.lines[i] = newLine(root)

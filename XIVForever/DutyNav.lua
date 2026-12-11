@@ -47,7 +47,8 @@ local BIND = [[
         self:SetBindingClick(true, self:GetAttribute("xiv-key-right"), "XIVForeverDutyRight")
         self:SetBindingClick(true, self:GetAttribute("xiv-key-sub"), "XIVForeverDutySub")
         if self:GetAttribute("xiv-part") == "item" then
-            self:SetBindingClick(true, confirm, "XIVForeverDutyItem" .. self:GetAttribute("xiv-sel"))
+            local button = self:GetAttribute("xiv-button-" .. self:GetAttribute("xiv-sel"))
+            self:SetBindingClick(true, confirm, "XIVForeverDutyItem" .. button)
         else
             self:SetBindingClick(true, confirm, "XIVForeverDutyConfirm")
         end
@@ -61,6 +62,7 @@ local OPEN = [[
     if h:GetAttribute("xiv-mode") then
         h:SetAttribute("xiv-mode", nil)
         h:Run(h:GetAttribute("xiv-bind"))
+        h:CallMethod("Switched")
         return false
     end
     local menu = h:GetFrameRef("menu")
@@ -79,6 +81,7 @@ local OPEN = [[
     h:SetAttribute("xiv-sel", sel)
     h:SetAttribute("xiv-mode", "list")
     h:Run(h:GetAttribute("xiv-bind"))
+    h:CallMethod("Switched")
     return false
 ]]
 
@@ -152,6 +155,7 @@ local CANCEL = [[
     end
     h:SetAttribute("xiv-mode", nil)
     h:Run(h:GetAttribute("xiv-bind"))
+    h:CallMethod("Left")
     return false
 ]]
 
@@ -210,17 +214,14 @@ local function anchorOf(index)
 end
 
 local function confirm(_, index)
-    local row = entry(index)
-    if row and row.kind == "quest" then
-        xiv.DutyList.focus(row.id)
-        xiv.Sounds.accept()
-    end
+    xiv.DutyList.open(entry(index))
 end
 
 local function openMenu(_, index)
     local row = entry(index)
     local items = row and xiv.DutyList.menuFor(row) or {}
     if #items == 0 then
+        xiv.Sounds.blocked()
         menuClosed()
         return
     end
@@ -251,6 +252,14 @@ end
 
 local function blocked()
     xiv.Sounds.blocked()
+end
+
+local function switched()
+    xiv.Sounds.switch()
+end
+
+local function left()
+    xiv.Sounds.leaveHud()
 end
 
 local function onAttribute(_, name)
@@ -290,6 +299,8 @@ function dutyNav.build()
     header.MenuConfirm = menuConfirm
     header.MenuBack = menuBack
     header.Blocked = blocked
+    header.Switched = switched
+    header.Left = left
     header:HookScript("OnAttributeChanged", onAttribute)
     xiv.HudMenu.watch(selected)
     dutyNav.built = true
@@ -350,15 +361,17 @@ function dutyNav.write(rows, count)
     local header = dutyNav.header
     local list = dutyNav.rows
     for i = 1, count do
-        local row = list[i] or {}
-        list[i] = row
-        row.kind, row.id, row.item = rows[i].kind, rows[i].id, rows[i].item
-        header:SetAttribute("xiv-item-" .. i, row.item and 1 or nil)
-        header:SetAttribute("xiv-guide-" .. i, row.kind == "guide" and 1 or nil)
+        local stop = list[i] or {}
+        list[i] = stop
+        stop.kind, stop.id, stop.step, stop.button = rows[i].kind, rows[i].id, rows[i].step, rows[i].button
+        header:SetAttribute("xiv-item-" .. i, stop.button and 1 or nil)
+        header:SetAttribute("xiv-button-" .. i, stop.button)
+        header:SetAttribute("xiv-guide-" .. i, stop.kind == "guide" and 1 or nil)
     end
     for i = count + 1, #list do
         list[i] = nil
         header:SetAttribute("xiv-item-" .. i, nil)
+        header:SetAttribute("xiv-button-" .. i, nil)
         header:SetAttribute("xiv-guide-" .. i, nil)
     end
     header:SetAttribute("xiv-count", count)
@@ -372,7 +385,7 @@ function dutyNav.write(rows, count)
         if sel > count then
             header:SetAttribute("xiv-sel", count)
         end
-        if header:GetAttribute("xiv-part") == "item" and not list[header:GetAttribute("xiv-sel")].item then
+        if header:GetAttribute("xiv-part") == "item" and not list[header:GetAttribute("xiv-sel")].button then
             header:SetAttribute("xiv-part", "title")
         end
         SecureHandlerExecute(header, BIND)
@@ -389,6 +402,8 @@ function dutyNav.write(rows, count)
     dutyNav.show()
     return true
 end
+
+xiv.Binds.yieldFocus(dutyNav.CLAIM)
 
 xiv.on("PLAYER_REGEN_ENABLED", function()
     if dutyNav.pending then
@@ -407,7 +422,14 @@ local function heldByWindow(game, header)
 end
 
 xiv.Binds.onCommit(function(game)
-    if not dutyNav.active() or heldByWindow(game, dutyNav.header) then
+    if not dutyNav.active() then
+        return
+    end
+    if xiv.Binds.stepped[dutyNav.header:GetAttribute("xiv-key-hud")] ~= nil then
+        dutyNav.leave()
+        return
+    end
+    if heldByWindow(game, dutyNav.header) then
         return
     end
     SecureHandlerExecute(dutyNav.header, BIND)

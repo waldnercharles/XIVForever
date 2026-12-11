@@ -3,6 +3,10 @@ local _, xiv = ...
 local menu = {}
 xiv.Menu = menu
 
+local schema = xiv.Schema
+local main = xiv.MainMenu
+local view = xiv.MenuView
+
 menu.REPEAT_DELAY = 0.35
 menu.REPEAT_RATE = 0.09
 menu.FAST_RATE = 0.035
@@ -11,16 +15,40 @@ menu.HOLD = 0.35
 menu.CAPTURE_TIME = 6
 menu.PICKER_MIN = 5
 menu.SETS = 8
-menu.GROUPS = {
-    { label = "Hotbar Settings", tabs = { crossbar = true, custom = true, display = true } },
-    { label = "Control Settings", tabs = { controls = true, camera = true, targeting = true } },
-    { label = "UI Settings", tabs = { appearance = true, params = true, target = true, party = true, status = true, combat = true,
-        banners = true, extras = true, duty = true }, other = true },
-    { label = "Nameplate Settings", tabs = { nameplates = true, players = true, npcs = true, markers = true } },
-    { label = "HUD Layout", tabs = { layout = true } },
-    { label = "Sound Settings", tabs = { sounds = true } },
-    { label = "Addon Settings", tabs = { addons = true } },
+menu.RESTORE_PASSES = 4
+menu.GROUPS = {}
+menu.TAB_GROUPS = {}
+for _, page in ipairs(schema.PAGES) do
+    menu.GROUPS[#menu.GROUPS + 1] = { label = page.label, short = page.short, tabs = {}, ownEntry = false }
+end
+for _, category in ipairs(main.CATEGORIES) do
+    for _, item in ipairs(category.items) do
+        for _, group in ipairs(menu.GROUPS) do
+            if group.label == item.settings then
+                group.ownEntry = true
+            end
+        end
+    end
+end
+for index, tab in ipairs(schema.TABS) do
+    for group, page in ipairs(menu.GROUPS) do
+        if page.label == tab.page then
+            page.tabs[#page.tabs + 1] = { label = tab.label, index = index }
+            menu.TAB_GROUPS[tab.key] = group
+        end
+    end
+    assert(menu.TAB_GROUPS[tab.key], tab.page)
+end
+menu.BUTTON_HELP = {
+    [view.BUTTON_DEFAULT] = "Puts every setting on this tab back to its default. Apply keeps the change.",
+    [view.BUTTON_APPLY] = "Keeps the changes you've made.",
+    [view.BUTTON_CLOSE] = "Goes back to the main menu.",
 }
+menu.LEAVE_ASK = "Apply the changes you've made?"
+menu.LOGOUT_ASK = "Log out now?"
+menu.LOGIN_TAG = "Log out to apply"
+menu.LOGOUT = { macro = function() return xiv.Sleep.logOutText() end }
+menu.keyed = false
 menu.GAME_MENU_LABEL = "XIV Forever"
 menu.NAV = {
     { action = "up", pad = { "PADDUP" }, keys = { "UP" }, repeats = true, strip = true },
@@ -30,7 +58,7 @@ menu.NAV = {
     { action = "activate", pad = { "PAD1" }, keys = { "ENTER", "SPACE" }, strip = true },
     { action = "back", pad = { "PAD2" }, keys = { "ESCAPE", "BACKSPACE" }, strip = true },
     { action = "reset", pad = { "PAD3" }, keys = { "DELETE" }, strip = true },
-    { action = "undo", pad = { "PAD4" }, keys = {}, strip = true },
+    { action = "apply", pad = { "PAD4" }, keys = {}, strip = true },
     { action = "prevTab", pad = { "PADLSHOULDER" }, keys = { "Q" } },
     { action = "nextTab", pad = { "PADRSHOULDER" }, keys = { "E" } },
     { action = "prevSection", pad = { "PADLTRIGGER" }, keys = { "PAGEUP" } },
@@ -43,10 +71,15 @@ menu.NAV = {
 menu.PLACE_TICK = 2
 menu.state = {
     mode = "closed",
+    area = "column",
     tab = 1,
     selected = nil,
     first = 1,
     before = {},
+    session = false,
+    opener = nil,
+    button = view.BUTTON_CLOSE,
+    ask = nil,
     picker = nil,
     capture = nil,
     hold = nil,
@@ -58,10 +91,6 @@ menu.buttons = {}
 
 BINDING_HEADER_XIVFOREVER = "XIV Forever"
 BINDING_NAME_XIVFOREVER_MENU = "Open main menu"
-
-local schema = xiv.Schema
-local main = xiv.MainMenu
-local view = xiv.MenuView
 
 local function say(text)
     xiv.say("Menu: " .. text)
@@ -86,6 +115,9 @@ local function saved()
     if type(db.menu.rows) ~= "table" then
         db.menu.rows = {}
     end
+    if type(db.menu.first) ~= "table" then
+        db.menu.first = {}
+    end
     if type(db.menu.groups) ~= "table" then
         db.menu.groups = {}
     end
@@ -106,9 +138,16 @@ function menu.rows()
     return schema.forTab(tabKey())
 end
 
+function menu.groupIndex(key)
+    return assert(menu.TAB_GROUPS[key], key)
+end
+
+function menu.groupOf(key)
+    return menu.GROUPS[menu.groupIndex(key)]
+end
+
 local function selectedEntry(rows)
-    local item = rows[menu.state.selected or 0]
-    return item and item.entry or nil
+    return rows[menu.state.selected].entry
 end
 
 local function nextEntry(rows, from, step)
@@ -122,32 +161,62 @@ local function nextEntry(rows, from, step)
     return nil
 end
 
+local function listHeight()
+    return view.LIST_BOTTOM - view.listTopFor(#menu.groupOf(tabKey()).tabs)
+end
+
 local function keepVisible(rows)
     local state = menu.state
-    local selected = state.selected or 1
-    local visible = view.VISIBLE
+    local room = listHeight()
+    local selected = state.selected
     local top = selected
     if rows[selected - 1] and rows[selected - 1].section then
         top = selected - 1
     end
-    if top < state.first then
-        state.first = top
+    state.first = math.max(1, math.min(state.first, top))
+
+    local used = 0
+    for index = state.first, selected do
+        used = used + view.rowHeight(rows[index])
     end
-    if selected > state.first + visible - 1 then
-        state.first = selected - visible + 1
+    while used > room do
+        used = used - view.rowHeight(rows[state.first])
+        state.first = state.first + 1
     end
-    state.first = math.max(1, math.min(state.first, math.max(1, #rows - visible + 1)))
+
+    for index = selected + 1, #rows do
+        if used > room then
+            break
+        end
+        used = used + view.rowHeight(rows[index])
+    end
+    while state.first > 1 and used + view.rowHeight(rows[state.first - 1]) <= room do
+        state.first = state.first - 1
+        used = used + view.rowHeight(rows[state.first])
+    end
+end
+
+local function lastVisible(rows)
+    local room = listHeight()
+    local last = menu.state.first - 1
+    local used = 0
+    for index = menu.state.first, #rows do
+        used = used + view.rowHeight(rows[index])
+        if used > room then
+            return last
+        end
+        last = index
+    end
+    return last
 end
 
 local function remember()
-    local state = menu.state
-    local rows = menu.rows()
-    local entry = selectedEntry(rows)
+    local key = tabKey()
+    local entry = selectedEntry(menu.rows())
     local store = saved()
-    store.tab = tabKey()
-    store.rows[tabKey()] = entry and (entry.key or entry.id or entry.label) or nil
-    store.first = store.first or {}
-    store.first[tabKey()] = state.first
+    store.rows[key] = entry.key or entry.id or entry.label
+    store.first[key] = menu.state.first
+    store.groups[menu.groupOf(key).label] = key
 end
 
 local function restoreRow()
@@ -165,7 +234,7 @@ local function restoreRow()
     if not state.selected then
         state.selected = nextEntry(rows, 0, 1)
     end
-    state.first = (type(store.first) == "table" and store.first[tabKey()]) or 1
+    state.first = store.first[tabKey()] or 1
     keepVisible(rows)
 end
 
@@ -189,7 +258,7 @@ local function swatchOf(entry, value)
 end
 
 local function isList(entry)
-    if not entry or entry.kind ~= "choice" then
+    if entry.kind ~= "choice" then
         return false
     end
     return entry.picker or #schema.values(entry) >= menu.PICKER_MIN
@@ -221,7 +290,7 @@ local function captureLeft()
     return math.max(1, math.ceil(menu.CAPTURE_TIME - (GetTime() - capture.started)))
 end
 
-local function itemFor(index, item, selected)
+local function itemFor(item, selected)
     if item.section then
         return { section = item.section }
     end
@@ -240,6 +309,9 @@ local function itemFor(index, item, selected)
     }
     if entry.key and before ~= nil and before ~= value then
         out.was = valueText(entry, before)
+    elseif entry.login then
+        local note, changed = entry.login(entry)
+        out.login = note and changed and menu.LOGIN_TAG or nil
     end
     if entry.kind == "sets" then
         out.slot = selected and menu.state.slot or nil
@@ -263,11 +335,8 @@ local function itemFor(index, item, selected)
 end
 
 local function detailFor(entry)
-    if not entry then
-        return nil
-    end
     local value = schema.get(entry)
-    local detail = { title = entry.label, text = schema.text(entry), values = {}, sample = entry.sample }
+    local detail = { title = entry.label, values = {}, sample = entry.sample }
     if entry.kind == "choice" then
         for _, item in ipairs(schema.values(entry)) do
             if item.text then
@@ -289,7 +358,7 @@ local function detailFor(entry)
         local note = "Default: " .. valueText(entry, entry.default) .. "."
         local before = menu.state.before[entry.key]
         if before ~= nil and before ~= value then
-            note = note .. " Changed this visit from " .. valueText(entry, before) .. "."
+            note = note .. " Changed from " .. valueText(entry, before) .. "; Apply keeps it."
         end
         if entry.combat and InCombatLockdown() then
             note = note .. " Applies after combat."
@@ -298,15 +367,16 @@ local function detailFor(entry)
         if off then
             note = off .. " " .. note
         end
+        local login = entry.login and entry.login(entry)
+        if login then
+            note = view.goldText(login) .. "\n\n" .. note
+        end
         detail.note = note
     end
     return detail
 end
 
 local function verb(entry)
-    if not entry then
-        return nil
-    end
     if entry.kind == "toggle" then
         return schema.get(entry) and "Turn off" or "Turn on"
     end
@@ -325,38 +395,43 @@ local function verb(entry)
     return nil
 end
 
-local function changeable(entry)
-    return entry and (entry.kind == "toggle" or entry.kind == "choice" or entry.kind == "range")
+local function stepped(entry)
+    return entry.kind == "choice" or entry.kind == "range"
 end
 
 local function slotLabel(entry)
-    if entry and entry.kind == "binding" then
+    if entry.kind == "binding" then
         return "Slot"
     end
-    if entry and entry.kind == "sets" then
+    if entry.kind == "sets" then
         return "Hotbar"
     end
     return "Change"
 end
 
 local function hasSlots(entry)
-    return entry and (entry.kind == "binding" or entry.kind == "sets")
+    return entry.kind == "binding" or entry.kind == "sets"
 end
 
 local function canReset(entry)
-    if entry and entry.kind == "binding" then
+    if entry.kind == "binding" then
         return xiv.Pad.slots(schema.get(entry))[menu.state.slot] ~= ""
     end
-    return entry and entry.key and schema.get(entry) ~= entry.default and true or false
+    return entry.key ~= nil and schema.get(entry) ~= entry.default
 end
 
-local function canUndo(entry)
-    local before = entry and entry.key and menu.state.before[entry.key]
-    return before ~= nil and before ~= schema.get(entry)
+local function dirty()
+    local before = menu.state.before
+    for _, entry in ipairs(schema.list) do
+        if entry.key and schema.get(entry) ~= before[entry.key] then
+            return true
+        end
+    end
+    return false
 end
 
 local function playHint(hints, entry)
-    if entry and entry.preview then
+    if entry.preview then
         hints[#hints + 1] = { keys = { "PADRSTICK" }, label = "Play" }
     end
     return hints
@@ -377,17 +452,34 @@ local function captureHint()
     return { keys = { "PADFORWARD" }, label = "Cancel (" .. captureLeft() .. ")" }
 end
 
-local function listHints(entry)
-    local state = menu.state
-    if state.capture then
-        return { { label = "Press the button or key to use" } }, { captureHint() }
+local function tabHint(right)
+    if #menu.groupOf(tabKey()).tabs > 1 then
+        right[#right + 1] = { keys = { "PADLSHOULDER", "PADRSHOULDER" }, label = "Tab" }
     end
-    if state.picker then
-        return pickerHints(), {}
-    end
+    return right
+end
+
+local function columnHints(changed)
+    return {
+        { keys = { "DIRPADVERTICAL" }, label = "Section" },
+        { keys = { "PAD1" }, label = "Open" },
+        { keys = { "PAD2" }, label = "Back" },
+        { keys = { "PAD4" }, label = "Apply", dim = not changed },
+    }, tabHint({})
+end
+
+local function footerHints(changed)
+    return {
+        { keys = { "DIRPADHORIZONTAL" }, label = "Button" },
+        { keys = { "PAD1" }, label = view.BUTTONS[menu.state.button] },
+        { keys = { "PAD2" }, label = "Back" },
+        { keys = { "PAD4" }, label = "Apply", dim = not changed },
+    }, tabHint({})
+end
+
+local function pageHints(entry, changed)
     local left = {}
-    local binding = entry and entry.kind == "binding"
-    if changeable(entry) or hasSlots(entry) then
+    if stepped(entry) or hasSlots(entry) then
         left[#left + 1] = { keys = { "DIRPADHORIZONTAL" }, label = slotLabel(entry) }
     end
     local action = verb(entry)
@@ -395,15 +487,37 @@ local function listHints(entry)
         left[#left + 1] = { keys = { "PAD1" }, label = action }
     end
     left[#left + 1] = { keys = { "PAD2" }, label = "Back" }
-    left[#left + 1] = { keys = { "PAD3" }, label = binding and "Clear" or "Reset", dim = not canReset(entry) }
-    left[#left + 1] = { keys = { "PAD4" }, label = "Undo", dim = not canUndo(entry) }
+    left[#left + 1] = { keys = { "PAD3" }, label = entry.kind == "binding" and "Clear" or "Reset", dim = not canReset(entry) }
+    left[#left + 1] = { keys = { "PAD4" }, label = "Apply", dim = not changed }
     playHint(left, entry)
-    local right = {
-        { keys = { "PADBACK" }, label = "Try in game" },
-        { keys = { "PADLSHOULDER", "PADRSHOULDER" }, label = "Tab" },
-        { keys = { "PADLTRIGGER", "PADRTRIGGER" }, label = "Section" },
-    }
+
+    local right = tabHint({ { keys = { "PADBACK" }, label = "Try in game" } })
+    right[#right + 1] = { keys = { "PADLTRIGGER", "PADRTRIGGER" }, label = "Heading" }
     return left, right
+end
+
+local function windowHints(entry, changed)
+    local state = menu.state
+    if state.ask then
+        return {
+            { keys = { "DIRPADHORIZONTAL" }, label = "Choose" },
+            { keys = { "PAD1" }, label = "OK" },
+            { keys = { "PAD2" }, label = "Cancel" },
+        }, {}
+    end
+    if state.capture then
+        return { { label = "Press the button or key to use" } }, { captureHint() }
+    end
+    if state.picker then
+        return pickerHints(), {}
+    end
+    if state.area == "column" then
+        return columnHints(changed)
+    end
+    if state.area == "footer" then
+        return footerHints(changed)
+    end
+    return pageHints(entry, changed)
 end
 
 local function stripHints(entry)
@@ -421,7 +535,7 @@ local function stripHints(entry)
         }
     end
     local hints = {}
-    if changeable(entry) or hasSlots(entry) then
+    if stepped(entry) or hasSlots(entry) then
         hints[#hints + 1] = { keys = { "DIRPADHORIZONTAL" }, label = slotLabel(entry) }
     end
     hints[#hints + 1] = { keys = { "DIRPADVERTICAL" }, label = "Setting" }
@@ -435,15 +549,89 @@ local function stripHints(entry)
     return hints
 end
 
-local function renderStrip()
-    local state = menu.state
-    local rows = menu.rows()
-    local row = rows[state.selected or 0]
-    local entry = row and row.entry
-    if not entry then
+local function addBox(box, region, k)
+    local left, bottom, width, height = region:GetRect()
+    if xiv.isSecret(left) or xiv.isSecret(bottom) or xiv.isSecret(width) or xiv.isSecret(height) then
         return
     end
-    local item = itemFor(state.selected, row, state.focus)
+    if not left or width < 2 or height < 2 then
+        return
+    end
+    box[1] = math.min(box[1], left * k)
+    box[2] = math.min(box[2], bottom * k)
+    box[3] = math.max(box[3], (left + width) * k)
+    box[4] = math.max(box[4], (bottom + height) * k)
+end
+
+local function addFrame(box, frame, depth)
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    addBox(box, frame, k)
+    if depth == 0 then
+        return
+    end
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region:IsShown() then
+            addBox(box, region, k)
+        end
+    end
+    for _, child in ipairs({ frame:GetChildren() }) do
+        if child:IsShown() then
+            addFrame(box, child, depth - 1)
+        end
+    end
+end
+
+local function covered(box, left, bottom, width, height)
+    local w = math.min(box[3], left + width) - math.max(box[1], left)
+    local h = math.min(box[4], bottom + height) - math.max(box[2], bottom)
+    if w <= 0 or h <= 0 then
+        return 0
+    end
+    return w * h
+end
+
+function menu.stripBottom(names, current)
+    if not names then
+        return current
+    end
+    local box = { math.huge, math.huge, -math.huge, -math.huge }
+    for _, name in ipairs(names) do
+        local frame = xiv.Layout.frames[name] or rawget(_G, name)
+        addFrame(box, frame, 4)
+    end
+    local top = covered(box, view.stripBox(false))
+    local bottom = covered(box, view.stripBox(true))
+    if bottom < top then
+        return true
+    end
+    if top < bottom then
+        return false
+    end
+    return current
+end
+
+local function stripElements()
+    local state = menu.state
+    if state.place then
+        return { state.place.prefix }
+    end
+    return schema.ELEMENTS[selectedEntry(menu.rows()).section]
+end
+
+local function dodge()
+    view.stripSide(menu.stripBottom(stripElements(), view.stripBottom))
+end
+
+local function showStrip()
+    view.showStrip(true, menu.stripBottom(stripElements(), false))
+end
+
+local function renderStrip()
+    local state = menu.state
+    local row = menu.rows()[state.selected]
+    local entry = row.entry
+    dodge()
+    local item = itemFor(row, state.focus)
     item.picking = state.picker ~= nil
     local before = entry.key and state.before[entry.key]
     local was = ""
@@ -460,47 +648,13 @@ local function renderStrip()
         focused = state.focus,
         hints = stripHints(entry),
     })
-    if state.picker then
-        view.renderPicker("strip", state.picker, view.STRIP_CONTROL_X, view.STRIP_HEIGHT + 12)
+    if state.picker and view.stripBottom then
+        view.renderPicker("strip", state.picker, view.STRIP_CONTROL_X, -12, view.STRIP_CONTROL_W, nil, true)
+    elseif state.picker then
+        view.renderPicker("strip", state.picker, view.STRIP_CONTROL_X, view.STRIP_HEIGHT + 12, view.STRIP_CONTROL_W)
     else
         view.renderPicker("strip", nil)
     end
-end
-
-function menu.groupIndex(key)
-    local fallback = nil
-    for index, group in ipairs(menu.GROUPS) do
-        if group.tabs[key] then
-            return index
-        end
-        if group.other then
-            fallback = index
-        end
-    end
-    return fallback
-end
-
-function menu.groupOf(key)
-    return menu.GROUPS[menu.groupIndex(key)]
-end
-
-function menu.groupTabs(group)
-    local tabs = {}
-    for index, tab in ipairs(schema.TABS) do
-        if menu.groupIndex(tab.key) == group then
-            tabs[#tabs + 1] = index
-        end
-    end
-    return tabs
-end
-
-local function pageTabs()
-    local group = menu.groupIndex(tabKey())
-    local tabs = {}
-    for _, index in ipairs(menu.groupTabs(group)) do
-        tabs[#tabs + 1] = { label = schema.TABS[index].label, index = index }
-    end
-    return tabs, menu.GROUPS[group].label
 end
 
 local function homeHints(item)
@@ -523,13 +677,6 @@ end
 
 local function homeItem()
     return menu.homeItems(menu.state.category)[menu.state.item]
-end
-
-local function itemLabel(item)
-    if item.settings then
-        return menu.GROUPS[item.settings].label
-    end
-    return item.label
 end
 
 local function rememberHome()
@@ -573,10 +720,10 @@ local function restoreHome()
     selectCategory(category)
 end
 
-local function homeOnSettings(group)
+local function homeOnItem(item)
     for category, entry in ipairs(main.CATEGORIES) do
-        for _, item in ipairs(entry.items) do
-            if item.settings == group then
+        for _, candidate in ipairs(entry.items) do
+            if candidate == item then
                 selectCategory(category)
                 for index, shown in ipairs(menu.homeItems(category)) do
                     if shown == item then
@@ -590,7 +737,31 @@ local function homeOnSettings(group)
     end
 end
 
-local function bindSecure(item)
+local function secureKeyed()
+    local state = menu.state
+    if menu.secureItem == nil then
+        return false
+    end
+    if state.mode == "home" then
+        return true
+    end
+    return state.ask ~= nil and state.ask.logout and state.ask.focus == 1
+end
+
+local function coverYes(over)
+    local doer = menu.doer
+    doer:ClearAllPoints()
+    if over then
+        doer:SetAllPoints(over)
+        doer:SetFrameStrata(over:GetFrameStrata())
+        doer:SetFrameLevel(over:GetFrameLevel() + 1)
+        return
+    end
+    doer:SetSize(1, 1)
+    doer:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -20, 20)
+end
+
+local function bindSecure(item, over)
     local doer = menu.doer
     local target = nil
     if item and main.secure(item) and main.enabled(item) then
@@ -600,10 +771,14 @@ local function bindSecure(item)
         return
     end
     doer:SetAttribute("type", nil)
+    doer:SetAttribute("type1", nil)
     doer:SetAttribute("clickbutton", nil)
     doer:SetAttribute("macrotext", nil)
     doer:SetAttribute("item", nil)
-    if target and target.macro then
+    if target and over then
+        doer:SetAttribute("type1", "macro")
+        doer:SetAttribute("macrotext", main.macroText(target))
+    elseif target and target.macro then
         doer:SetAttribute("type", "macro")
         doer:SetAttribute("macrotext", main.macroText(target))
     elseif target and target.item then
@@ -613,8 +788,12 @@ local function bindSecure(item)
         doer:SetAttribute("type", "click")
         doer:SetAttribute("clickbutton", main.clickTarget(target))
     end
-    if menu.secureItem ~= target then
-        menu.secureItem = target
+    coverYes(over)
+    local changed = menu.secureItem ~= target
+    menu.secureItem = target
+    local keyed = secureKeyed()
+    if changed or keyed ~= menu.keyed then
+        menu.keyed = keyed
         menu.rebind()
     end
 end
@@ -627,7 +806,7 @@ local function renderHome(jump)
     end
     local items = {}
     for index, item in ipairs(menu.homeItems(state.category)) do
-        items[index] = { label = itemLabel(item), disabled = not main.enabled(item) }
+        items[index] = { label = item.label, disabled = not main.enabled(item), mark = item.settings ~= nil }
     end
     local item = homeItem()
     view.renderHome({ groups = groups, group = state.category, items = items, item = state.item, help = item and item.help or "" }, jump)
@@ -635,44 +814,70 @@ local function renderHome(jump)
     bindSecure(item)
 end
 
-function menu.render(jump)
+local function windowHelp(entry)
     local state = menu.state
-    if state.mode == "try" then
-        renderStrip()
-        return
+    if state.area == "column" then
+        return schema.TABS[state.tab].help
     end
-    if state.mode == "home" then
-        renderHome(jump)
-        return
+    if state.area == "footer" then
+        return menu.BUTTON_HELP[state.button]
     end
-    if state.mode ~= "list" then
-        return
-    end
+    return schema.text(entry)
+end
+
+local function renderWindow(jump)
+    local state = menu.state
     local rows = menu.rows()
+    local group = menu.groupIndex(tabKey())
+    local page = state.area == "page"
+    local changed = dirty()
+    view.renderColumn(menu.GROUPS, group, state.area == "column", xiv.setting("settingsColumn"))
+    view.renderTabs(menu.GROUPS[group].tabs, state.tab)
     keepVisible(rows)
-    local tabs, groupLabel = pageTabs()
-    view.renderTabs(tabs, state.tab, groupLabel)
+
     local items = {}
-    for index = state.first, math.min(#rows, state.first + view.VISIBLE - 1) do
-        local item = itemFor(index, rows[index], index == state.selected and not state.picker)
-        if index == state.selected then
+    for index = state.first, lastVisible(rows) do
+        local selected = page and index == state.selected
+        local item = itemFor(rows[index], selected and not state.picker)
+        if selected then
             item.selected = true
             item.picking = state.picker ~= nil
         end
         items[#items + 1] = item
     end
     view.renderRows(items, jump)
-    view.showCursor(not state.picker)
-    view.renderScroll(state.first, view.VISIBLE, #rows)
+    view.renderScroll(state.first, #items, #rows)
+
     local entry = selectedEntry(rows)
-    view.renderDetail(detailFor(entry))
-    view.renderFooter(listHints(entry))
+    local detail = detailFor(entry)
+    detail.text = view.renderHelp(windowHelp(entry))
+    view.renderDetail(detail)
+    view.renderFooter(windowHints(entry, changed))
+    view.renderButtons(changed, state.area == "footer" and not state.ask and state.button or nil)
+    view.renderAsk(state.ask)
+    local logout = state.ask ~= nil and state.ask.logout
+    bindSecure(logout and menu.LOGOUT or nil, logout and view.ask.buttons[1] or nil)
     if state.picker then
-        local slot = state.selected - state.first
-        local y = view.LIST_TOP + slot * view.ROW_H + view.ROW_H / 2 + 24 + 6
-        view.renderPicker("list", state.picker, view.LIST_LEFT + view.CONTROL_LEFT, y, view.LIST_TOP + view.VISIBLE * view.ROW_H)
+        view.renderPicker("list", state.picker, view.listLeft + view.controlLeft, view.selectedTop + view.ROW / 2 + 30,
+            view.controlWidth, view.LIST_BOTTOM)
     else
         view.renderPicker("list", nil)
+    end
+    if state.ask or state.picker then
+        view.hideCursor()
+    elseif page then
+        view.pointRows()
+    end
+end
+
+function menu.render(jump)
+    local mode = menu.state.mode
+    if mode == "try" then
+        renderStrip()
+    elseif mode == "home" then
+        renderHome(jump)
+    elseif mode == "window" then
+        renderWindow(jump)
     end
 end
 
@@ -682,7 +887,7 @@ local function bindKeys(full)
         return
     end
     ClearOverrideBindings(header)
-    local secure = menu.state.mode == "home" and menu.secureItem
+    local secure = secureKeyed() and menu.secureItem
     for _, nav in ipairs(menu.NAV) do
         if full or nav.strip then
             local name = menu.buttons[nav.action]:GetName()
@@ -736,7 +941,7 @@ function menu.rebind()
         ClearOverrideBindings(menu.header)
         return
     end
-    if state.mode == "list" or state.mode == "home" or state.mode == "place" then
+    if state.mode == "window" or state.mode == "home" or state.mode == "place" then
         bindKeys(true)
     elseif state.mode == "try" then
         if state.focus then
@@ -757,39 +962,165 @@ local function snapshot()
     menu.state.before = before
 end
 
+local function restore(entries, values)
+    local any = false
+    for _ = 1, menu.RESTORE_PASSES do
+        local changed = false
+        for _, entry in ipairs(entries) do
+            if schema.put(entry, values[entry.key]) then
+                changed = true
+            end
+        end
+        if not changed then
+            return any
+        end
+        any = true
+    end
+    return any
+end
+
+local function resetTab()
+    local entries = {}
+    local defaults = {}
+    for _, row in ipairs(menu.rows()) do
+        local entry = row.entry
+        if entry and entry.key then
+            entries[#entries + 1] = entry
+            defaults[entry.key] = entry.default
+        end
+    end
+    if restore(entries, defaults) then
+        xiv.Sounds.accept()
+        return
+    end
+    blocked()
+end
+
+local function ask(question)
+    menu.state.ask = question
+    menu.state.hold = nil
+    xiv.Sounds.ui("openWindow")
+end
+
+local function loginWaits(before)
+    for _, entry in ipairs(schema.list) do
+        if entry.login and schema.get(entry) ~= before[entry.key] then
+            local note, changed = entry.login(entry)
+            if note and changed then
+                return note
+            end
+        end
+    end
+    return nil
+end
+
+local function askLogout(note, after)
+    local question = { text = note .. " " .. menu.LOGOUT_ASK, focus = 2, logout = true, no = after }
+    question.yes = function()
+        menu.state.ask = question
+        blocked()
+        menu.render()
+    end
+    ask(question)
+end
+
+local function applyChanges()
+    local state = menu.state
+    if not dirty() then
+        blocked()
+        return
+    end
+    local before = state.before
+    snapshot()
+    if state.button == view.BUTTON_APPLY then
+        state.button = view.BUTTON_CLOSE
+    end
+    local note = loginWaits(before)
+    if note then
+        askLogout(note, nil)
+        return
+    end
+    xiv.Sounds.accept()
+end
+
 local function setTab(index)
     local state = menu.state
     remember()
     state.tab = index
     state.slot = 1
-    restoreRow()
     state.picker = nil
+    restoreRow()
 end
 
 local function stepTab(step)
-    local tabs = menu.groupTabs(menu.groupIndex(tabKey()))
-    local at = 1
-    for position, index in ipairs(tabs) do
-        if index == menu.state.tab then
-            at = position
-        end
-    end
-    local index = tabs[(at - 1 + step) % #tabs + 1]
-    if index == menu.state.tab then
+    local tabs = menu.groupOf(tabKey()).tabs
+    if #tabs < 2 then
         blocked()
         return false
     end
-    setTab(index)
-    xiv.Sounds.accept()
+    local at = 1
+    for position, tab in ipairs(tabs) do
+        if tab.index == menu.state.tab then
+            at = position
+        end
+    end
+    setTab(tabs[(at - 1 + step) % #tabs + 1].index)
+    xiv.Sounds.switch()
     return true
 end
 
-local function openPage()
+local function showGroup(group)
     local state = menu.state
-    state.mode = "list"
+    local page = menu.GROUPS[group]
+    local wanted = saved().groups[page.label]
+    state.tab = page.tabs[1].index
+    for _, tab in ipairs(page.tabs) do
+        if schema.TABS[tab.index].key == wanted then
+            state.tab = tab.index
+        end
+    end
     state.slot = 1
     state.picker = nil
     restoreRow()
+    if not page.ownEntry then
+        saved().section = page.label
+    end
+end
+
+local function moveGroup(step)
+    local group = menu.groupIndex(tabKey()) + step
+    if not menu.GROUPS[group] then
+        blocked()
+        return false
+    end
+    remember()
+    showGroup(group)
+    xiv.Sounds.cursor()
+    return true
+end
+
+local function settingsGroup(item)
+    local label = item.settings
+    if label == true then
+        label = saved().section
+    end
+    for index, group in ipairs(menu.GROUPS) do
+        if group.label == label then
+            return index
+        end
+    end
+    return 1
+end
+
+local function openSettings(item)
+    local state = menu.state
+    state.opener = item
+    showGroup(settingsGroup(item))
+    snapshot()
+    state.session = true
+    state.mode = "window"
+    state.area = "column"
+    state.ask = nil
     view.setScreen("page")
     view.fadeScreen()
     menu.rebind()
@@ -797,29 +1128,13 @@ local function openPage()
     menu.render(true)
 end
 
-local function openSettings(group)
-    local state = menu.state
-    local tabs = menu.groupTabs(group)
-    local wanted = saved().groups[menu.GROUPS[group].label]
-    state.tab = tabs[1]
-    for _, index in ipairs(tabs) do
-        if schema.TABS[index].key == wanted then
-            state.tab = index
-        end
-    end
-    saved().tab = tabKey()
-    openPage()
-end
-
 local function goHome()
     local state = menu.state
-    remember()
-    local group = menu.groupIndex(tabKey())
-    saved().groups[menu.GROUPS[group].label] = tabKey()
     state.mode = "home"
     state.picker = nil
     state.hold = nil
-    homeOnSettings(group)
+    state.ask = nil
+    homeOnItem(state.opener)
     view.setScreen("home")
     view.fadeScreen()
     menu.rebind()
@@ -827,12 +1142,51 @@ local function goHome()
     menu.render(true)
 end
 
+local function leaveTo(target)
+    menu.state.session = false
+    if target == "home" then
+        remember()
+        goHome()
+        return
+    end
+    menu.close()
+end
+
+local function leaveWindow(target)
+    if not dirty() then
+        leaveTo(target)
+        return
+    end
+    ask({
+        text = menu.LEAVE_ASK,
+        focus = 1,
+        yes = function()
+            local before = menu.state.before
+            snapshot()
+            local note = loginWaits(before)
+            if note then
+                askLogout(note, function()
+                    leaveTo(target)
+                end)
+                menu.render()
+                return
+            end
+            leaveTo(target)
+        end,
+        no = function()
+            restore(schema.list, menu.state.before)
+            leaveTo(target)
+        end,
+    })
+    menu.render()
+end
+
 local function useItem(item)
     if not item then
         return
     end
     if item.settings then
-        openSettings(item.settings)
+        openSettings(item)
         return
     end
     if not main.enabled(item) or main.secure(item) then
@@ -845,46 +1199,38 @@ end
 
 local function homeMove(step)
     local state = menu.state
-    if menu.homeItems(state.category)[state.item + step] then
-        state.item = state.item + step
-        xiv.Sounds.cursor()
+    local count = #menu.homeItems(state.category)
+    if count < 2 then
+        blocked()
         return
     end
-    blocked()
+    state.item = (state.item - 1 + step) % count + 1
+    xiv.Sounds.cursor()
 end
 
 local function homeCategory(step)
     local state = menu.state
-    if main.CATEGORIES[state.category + step] then
-        selectCategory(state.category + step)
-        xiv.Sounds.cursor()
-        return
-    end
-    blocked()
+    selectCategory((state.category - 1 + step) % #main.CATEGORIES + 1)
+    xiv.Sounds.cursor()
 end
 
 local function move(step)
     local state = menu.state
     local rows = menu.rows()
-    local index = nextEntry(rows, state.selected or 0, step)
-    if index then
-        state.selected = index
-        state.slot = 1
-        keepVisible(rows)
-        xiv.Sounds.cursor()
-        return true
+    local index = nextEntry(rows, state.selected, step)
+    if not index then
+        return false
     end
-    if step < 0 then
-        state.first = 1
-    end
-    blocked()
-    return false
+    state.selected = index
+    state.slot = 1
+    keepVisible(rows)
+    xiv.Sounds.cursor()
+    return true
 end
 
 local function section(step)
     local state = menu.state
     local rows = menu.rows()
-    local index = state.selected or 1
     local headers = {}
     for i, item in ipairs(rows) do
         if item.section then
@@ -893,7 +1239,7 @@ local function section(step)
     end
     local current = 1
     for i, at in ipairs(headers) do
-        if at < index then
+        if at < state.selected then
             current = i
         end
     end
@@ -973,25 +1319,18 @@ local function moveSlot(slot)
     return true
 end
 
-local function stepValue(entry, step)
-    if entry.kind == "toggle" then
-        return schema.set(entry, step > 0)
-    end
-    return schema.step(entry, step)
-end
-
 local function change(entry, step)
-    if entry and entry.kind == "binding" then
+    if entry.kind == "binding" then
         return moveSlot(step < 0 and 1 or xiv.Pad.BIND_SLOTS)
     end
-    if entry and entry.kind == "sets" then
+    if entry.kind == "sets" then
         return moveSlot(math.max(1, math.min(menu.SETS, menu.state.slot + step)))
     end
-    if not changeable(entry) then
+    if not stepped(entry) then
         blocked()
         return false
     end
-    if not stepValue(entry, step) then
+    if not schema.step(entry, step) then
         blocked()
         return false
     end
@@ -1002,7 +1341,7 @@ local function change(entry, step)
 end
 
 local function reset(entry)
-    if entry and entry.kind == "binding" then
+    if entry.kind == "binding" then
         if schema.set(entry, xiv.Pad.withSlot(schema.get(entry), menu.state.slot, "")) then
             xiv.Sounds.back()
             return
@@ -1010,17 +1349,8 @@ local function reset(entry)
         blocked()
         return
     end
-    if entry and entry.key and schema.set(entry, entry.default) then
+    if schema.put(entry, entry.default) then
         xiv.Sounds.accept()
-        return
-    end
-    blocked()
-end
-
-local function undo(entry)
-    local before = entry and entry.key and menu.state.before[entry.key]
-    if before ~= nil and schema.set(entry, before) then
-        xiv.Sounds.back()
         return
     end
     blocked()
@@ -1028,7 +1358,7 @@ end
 
 local function startCapture(entry)
     local state = menu.state
-    if not menu.catcher or InCombatLockdown() then
+    if InCombatLockdown() then
         blocked()
         return
     end
@@ -1045,9 +1375,7 @@ local function stopCapture()
         return
     end
     state.capture = nil
-    if menu.catcher then
-        menu.catcher:Hide()
-    end
+    menu.catcher:Hide()
     menu.rebind()
 end
 
@@ -1084,20 +1412,33 @@ local function captured(key)
 end
 
 local function play(entry, value)
-    if not entry or not entry.preview then
+    if not entry.preview then
         blocked()
         return
     end
     pcall(entry.preview, value)
 end
 
+local function confirmAction(entry)
+    ask({
+        text = entry.ask,
+        focus = 2,
+        yes = function()
+            menu.state.session = false
+            pcall(entry.run)
+            menu.render()
+        end,
+    })
+end
+
 local function activate(entry)
-    if not entry then
-        return
-    end
     if entry.kind == "toggle" then
         schema.set(entry, not schema.get(entry))
         xiv.Sounds.accept()
+    elseif entry.kind == "action" and entry.ask and menu.state.mode == "window" then
+        confirmAction(entry)
+    elseif entry.kind == "action" and entry.ask then
+        blocked()
     elseif entry.kind == "action" then
         pcall(entry.run)
         xiv.Sounds.accept()
@@ -1116,6 +1457,43 @@ local function activate(entry)
     end
 end
 
+local function answer(choice)
+    local state = menu.state
+    local question = state.ask
+    state.ask = nil
+    if choice == 1 then
+        question.yes()
+        return
+    end
+    if question.no then
+        question.no()
+        return
+    end
+    xiv.Sounds.back()
+    menu.render()
+end
+
+local function askPress(action)
+    local state = menu.state
+    local question = state.ask
+    if action == "left" or action == "right" then
+        local focus = action == "left" and 1 or 2
+        if focus == question.focus then
+            blocked()
+        else
+            question.focus = focus
+            xiv.Sounds.cursor()
+        end
+    elseif action == "activate" then
+        answer(question.focus)
+        return
+    elseif action == "back" or action == "close" then
+        state.ask = nil
+        xiv.Sounds.back()
+    end
+    menu.render()
+end
+
 local function pickerPress(action)
     local state = menu.state
     if action == "up" then
@@ -1131,21 +1509,102 @@ local function pickerPress(action)
     elseif action == "play" then
         play(state.picker.entry, state.picker.items[state.picker.index].value)
     elseif action == "close" then
-        menu.close()
+        state.picker = nil
+        menu.leave()
         return
     end
     menu.render()
 end
 
-local function listPress(action)
+local function toFooter()
     local state = menu.state
-    local rows = menu.rows()
-    local entry = selectedEntry(rows)
+    state.area = "footer"
+    state.button = dirty() and view.BUTTON_APPLY or view.BUTTON_CLOSE
+    xiv.Sounds.cursor()
+end
+
+local function moveDown(repeated)
+    if move(1) then
+        return
+    end
+    if repeated then
+        blocked()
+        return
+    end
+    toFooter()
+end
+
+local function moveButton(step)
+    local state = menu.state
+    local button = state.button + step
+    if button == view.BUTTON_APPLY and not dirty() then
+        button = button + step
+    end
+    if not view.BUTTONS[button] then
+        blocked()
+        return
+    end
+    state.button = button
+    xiv.Sounds.cursor()
+end
+
+local function pressButton(button)
+    if button == view.BUTTON_CLOSE then
+        leaveWindow("home")
+        return
+    end
+    if button == view.BUTTON_DEFAULT then
+        resetTab()
+    else
+        applyChanges()
+    end
+    menu.render()
+end
+
+local function columnPress(action)
+    local state = menu.state
     local jump = false
     if action == "up" then
-        move(-1)
+        jump = moveGroup(-1)
     elseif action == "down" then
-        move(1)
+        jump = moveGroup(1)
+    elseif action == "right" then
+        state.area = "page"
+        xiv.Sounds.cursor()
+    elseif action == "activate" then
+        state.area = "page"
+        xiv.Sounds.accept()
+    elseif action == "left" then
+        blocked()
+    elseif action == "back" then
+        leaveWindow("home")
+        return
+    elseif action == "close" then
+        leaveWindow("closed")
+        return
+    elseif action == "apply" then
+        applyChanges()
+    elseif action == "prevTab" then
+        jump = stepTab(-1)
+    elseif action == "nextTab" then
+        jump = stepTab(1)
+    end
+    menu.render(jump)
+end
+
+local function pagePress(action, repeated)
+    local state = menu.state
+    local entry = selectedEntry(menu.rows())
+    local jump = false
+    if action == "up" then
+        if not move(-1) then
+            blocked()
+        end
+    elseif action == "down" then
+        moveDown(repeated)
+    elseif action == "left" and not stepped(entry) and not hasSlots(entry) then
+        state.area = "column"
+        xiv.Sounds.back()
     elseif action == "left" then
         change(entry, -1)
     elseif action == "right" then
@@ -1153,17 +1612,17 @@ local function listPress(action)
     elseif action == "activate" then
         activate(entry)
     elseif action == "back" then
-        goHome()
-        return
+        state.area = "column"
+        xiv.Sounds.back()
     elseif action == "close" then
-        menu.close()
+        leaveWindow("closed")
         return
     elseif action == "reset" then
         reset(entry)
-    elseif action == "undo" then
-        undo(entry)
+    elseif action == "apply" then
+        applyChanges()
     elseif action == "play" then
-        play(entry, entry and schema.get(entry))
+        play(entry, schema.get(entry))
     elseif action == "prevTab" then
         jump = stepTab(-1)
     elseif action == "nextTab" then
@@ -1174,6 +1633,50 @@ local function listPress(action)
         section(1)
     end
     menu.render(jump)
+end
+
+local function footerPress(action)
+    local state = menu.state
+    local jump = false
+    if action == "left" then
+        moveButton(-1)
+    elseif action == "right" then
+        moveButton(1)
+    elseif action == "up" then
+        state.area = "page"
+        xiv.Sounds.cursor()
+    elseif action == "down" then
+        blocked()
+    elseif action == "activate" then
+        pressButton(state.button)
+        return
+    elseif action == "back" then
+        state.area = "column"
+        xiv.Sounds.back()
+    elseif action == "close" then
+        leaveWindow("closed")
+        return
+    elseif action == "apply" then
+        applyChanges()
+    elseif action == "prevTab" then
+        jump = stepTab(-1)
+    elseif action == "nextTab" then
+        jump = stepTab(1)
+    end
+    menu.render(jump)
+end
+
+local function windowPress(action, repeated)
+    local state = menu.state
+    if state.ask then
+        askPress(action)
+    elseif state.area == "column" then
+        columnPress(action)
+    elseif state.area == "footer" then
+        footerPress(action)
+    else
+        pagePress(action, repeated)
+    end
 end
 
 local function unfocusStrip()
@@ -1197,12 +1700,15 @@ local function focusStrip()
 end
 
 local function stripPress(action)
-    local rows = menu.rows()
-    local entry = selectedEntry(rows)
+    local entry = selectedEntry(menu.rows())
     if action == "up" then
-        move(-1)
+        if not move(-1) then
+            blocked()
+        end
     elseif action == "down" then
-        move(1)
+        if not move(1) then
+            blocked()
+        end
     elseif action == "left" then
         change(entry, -1)
     elseif action == "right" then
@@ -1214,12 +1720,12 @@ local function stripPress(action)
         return
     elseif action == "reset" then
         reset(entry)
-    elseif action == "undo" then
-        undo(entry)
+    elseif action == "apply" then
+        applyChanges()
     elseif action == "play" then
-        play(entry, entry and schema.get(entry))
+        play(entry, schema.get(entry))
     elseif action == "close" then
-        menu.close()
+        menu.leave()
         return
     end
     renderStrip()
@@ -1232,6 +1738,7 @@ end
 local function renderPlace()
     local state = menu.state
     local at, x, y = placeEntry("At"), placeEntry("X"), placeEntry("Y")
+    dodge()
     view.renderStrip({
         section = schema.TABS[state.tab].label .. "  /  " .. (x.section or ""),
         short = x.section,
@@ -1254,7 +1761,7 @@ end
 
 function menu.place(prefix, name, preview)
     local state = menu.state
-    if state.mode ~= "list" or InCombatLockdown() then
+    if state.mode ~= "window" or InCombatLockdown() then
         blocked()
         return
     end
@@ -1267,7 +1774,7 @@ function menu.place(prefix, name, preview)
     keepShowing()
     state.place.ticker = C_Timer.NewTicker(menu.PLACE_TICK, keepShowing)
     view.showCanvas(false)
-    view.showStrip(true)
+    showStrip()
     view.showMover(xiv.Layout.frames[prefix])
     renderPlace()
     bindKeys(true)
@@ -1284,7 +1791,7 @@ end
 local function endPlace()
     local state = menu.state
     stopPlacing()
-    state.mode = "list"
+    state.mode = "window"
     state.hold = nil
     view.showStrip(false)
     view.showCanvas(true)
@@ -1293,9 +1800,9 @@ local function endPlace()
 end
 
 local function placeAt(at, x, y)
-    schema.set(placeEntry("At"), at)
-    schema.set(placeEntry("X"), x)
-    schema.set(placeEntry("Y"), y)
+    schema.put(placeEntry("At"), at)
+    schema.put(placeEntry("X"), x)
+    schema.put(placeEntry("Y"), y)
 end
 
 local function placePress(action)
@@ -1320,7 +1827,7 @@ local function placePress(action)
         placeAt(xiv.DEFAULTS[prefix .. "At"], xiv.DEFAULTS[prefix .. "X"], xiv.DEFAULTS[prefix .. "Y"])
         xiv.Sounds.accept()
     elseif action == "close" then
-        menu.close()
+        menu.leave()
         return
     end
     renderPlace()
@@ -1378,7 +1885,7 @@ local function homePress(action)
     menu.render()
 end
 
-function menu.press(action)
+function menu.press(action, repeated)
     local state = menu.state
     if state.mode == "closed" or state.capture then
         return
@@ -1401,15 +1908,12 @@ function menu.press(action)
         end
         return
     end
-    listPress(action)
+    windowPress(action, repeated)
 end
 
 function menu.tryIt()
     local state = menu.state
-    if state.mode ~= "list" or InCombatLockdown() then
-        return
-    end
-    if not selectedEntry(menu.rows()) then
+    if state.mode ~= "window" or state.area ~= "page" or state.ask or InCombatLockdown() then
         return
     end
     remember()
@@ -1420,7 +1924,7 @@ function menu.tryIt()
     state.picker = nil
     state.hold = nil
     view.showCanvas(false)
-    view.showStrip(true)
+    showStrip()
     renderStrip()
     bindTry()
 end
@@ -1431,7 +1935,7 @@ local function backFromTry()
         state.capture = nil
         menu.catcher:Hide()
     end
-    state.mode = "list"
+    state.mode = "window"
     state.focus = false
     state.tryDown = nil
     state.picker = nil
@@ -1448,7 +1952,7 @@ function menu.tryPress(down)
     if state.capture then
         return
     end
-    if state.mode == "list" then
+    if state.mode == "window" then
         if down and not state.picker then
             menu.tryIt()
         end
@@ -1510,7 +2014,7 @@ local function onUpdate()
         rate = menu.FAST_RATE
     end
     hold.next = now + rate
-    menu.press(hold.action)
+    menu.press(hold.action, true)
 end
 
 local function onKey(nav, down)
@@ -1559,7 +2063,7 @@ local function onView(action, value)
         elseif action == "back" then
             menu.press("back")
         elseif action == "wheel" then
-            menu.press(value > 0 and "up" or "down")
+            menu.press(value > 0 and "up" or "down", true)
         end
         return
     end
@@ -1587,19 +2091,32 @@ local function onView(action, value)
         end
         return
     end
-    if state.mode ~= "list" then
+    if state.mode ~= "window" then
+        return
+    end
+    if state.ask then
+        if action == "askHover" and value ~= state.ask.focus then
+            state.ask.focus = value
+            xiv.Sounds.cursor()
+            menu.render()
+        elseif action == "ask" then
+            answer(value)
+        elseif action == "back" then
+            menu.press("back")
+        end
         return
     end
     local rows = menu.rows()
     if action == "hover" or action == "click" then
         local index = state.first + value - 1
-        if rows[index] and rows[index].entry then
-            local same = index == state.selected
+        if rows[index].entry and (state.area == "page" or action == "click") then
+            local same = index == state.selected and state.area == "page"
             if not same then
                 state.slot = 1
                 xiv.Sounds.cursor()
             end
             state.selected = index
+            state.area = "page"
             if action == "click" and same then
                 activate(rows[index].entry)
             end
@@ -1607,10 +2124,34 @@ local function onView(action, value)
         end
     elseif action == "tab" then
         setTab(value)
-        xiv.Sounds.accept()
+        xiv.Sounds.switch()
         menu.render(true)
+    elseif action == "tile" then
+        if value ~= menu.groupIndex(tabKey()) then
+            remember()
+            showGroup(value)
+            xiv.Sounds.cursor()
+        end
+        state.area = "column"
+        menu.render(true)
+    elseif action == "buttonHover" then
+        if state.area == "footer" and value ~= state.button and (value ~= view.BUTTON_APPLY or dirty()) then
+            state.button = value
+            xiv.Sounds.cursor()
+            menu.render()
+        end
+    elseif action == "button" then
+        if value == view.BUTTON_APPLY and not dirty() then
+            blocked()
+            return
+        end
+        state.area = "footer"
+        state.button = value
+        pressButton(value)
+    elseif action == "closeWindow" then
+        leaveWindow("home")
     elseif action == "wheel" then
-        menu.press(value > 0 and "up" or "down")
+        menu.press(value > 0 and "up" or "down", true)
     elseif action == "back" then
         menu.press("back")
     end
@@ -1621,9 +2162,7 @@ local function onHidden()
     xiv.CrossbarView.setPreview(false)
     menu.driver:Hide()
     view.anims = {}
-    if menu.catcher then
-        menu.catcher:Hide()
-    end
+    menu.catcher:Hide()
     if not InCombatLockdown() then
         ClearOverrideBindings(menu.header)
         menu.header:Hide()
@@ -1634,13 +2173,16 @@ local function onHidden()
     if state.mode == "place" then
         stopPlacing()
     end
-    remember()
+    if state.mode ~= "home" then
+        remember()
+    end
     state.mode = "closed"
     state.picker = nil
     state.capture = nil
     state.hold = nil
     state.tryDown = nil
     state.focus = false
+    state.ask = nil
 end
 
 function menu.build()
@@ -1689,6 +2231,9 @@ function menu.build()
         if down then
             menu.close()
         end
+    end)
+    doer:SetScript("OnEnter", function()
+        onView("askHover", 1)
     end)
     menu.doer = doer
     for _, category in ipairs(main.CATEGORIES) do
@@ -1752,27 +2297,26 @@ function menu.open()
     xiv.Log.add("menu", "open")
     xiv.DutyNav.leave()
     local state = menu.state
-    local store = saved()
-    state.tab = 1
-    for index, tab in ipairs(schema.TABS) do
-        if tab.key == store.tab then
-            state.tab = index
-        end
-    end
-    snapshot()
-    restoreRow()
-    restoreHome()
     menu.secureItem = nil
-    state.mode = "home"
+    menu.keyed = false
     state.picker = nil
     state.capture = nil
     state.hold = nil
     state.tryDown = nil
     state.focus = false
+    state.ask = nil
     view.setStyle(xiv.Pad.style())
     view.fit()
-    view.setScreen("home")
     view.showStrip(false)
+    if state.session and dirty() then
+        state.mode = "window"
+        view.setScreen("page")
+    else
+        state.session = false
+        state.mode = "home"
+        restoreHome()
+        view.setScreen("home")
+    end
     menu.header:Show()
     menu.driver:Show()
     view.showCanvas(true)
@@ -1805,6 +2349,7 @@ function menu.close()
     state.hold = nil
     state.tryDown = nil
     state.focus = false
+    state.ask = nil
     xiv.CrossbarView.setPreview(false)
     xiv.Sounds.ui("closeWindow")
     if not menu.header or InCombatLockdown() then
@@ -1817,9 +2362,23 @@ function menu.close()
     end)
 end
 
+function menu.leave()
+    local state = menu.state
+    if state.mode == "try" then
+        backFromTry()
+    elseif state.mode == "place" then
+        endPlace()
+    end
+    if state.mode == "window" then
+        leaveWindow("closed")
+        return
+    end
+    menu.close()
+end
+
 function menu.toggle()
     if menu.isOpen() then
-        menu.close()
+        menu.leave()
     else
         menu.open()
     end
@@ -1905,7 +2464,7 @@ local function startPressed()
         return
     end
     if menu.isOpen() and menu.header:IsShown() then
-        menu.close()
+        menu.leave()
         return
     end
     menu.open()
@@ -1927,6 +2486,18 @@ end)
 xiv.on("PLAYER_LOGIN", function()
     menu.claimOpen()
     menu.hookGameMenu()
+end)
+
+xiv.on("PLAYER_LOGOUT", function()
+    local state = menu.state
+    if not state.session then
+        return
+    end
+    for _, entry in ipairs(schema.list) do
+        if entry.key and schema.get(entry) ~= state.before[entry.key] then
+            xiv.store(entry.key, state.before[entry.key])
+        end
+    end
 end)
 
 

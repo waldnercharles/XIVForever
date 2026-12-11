@@ -4,6 +4,7 @@ local layout = {}
 xiv.Layout = layout
 
 layout.SCREEN = 1080
+layout.CLEAR_GAP = 12
 layout.VERSION = 3
 layout.POINTS = {
     { value = "TOPLEFT", label = "Top left" },
@@ -93,6 +94,29 @@ end
 
 function layout.add(prefix, frame)
     layout.frames[prefix] = frame
+end
+
+function layout.clearOf(frame, prefix, obstacle)
+    if not obstacle:IsVisible() then
+        return
+    end
+    local scale = UIParent:GetEffectiveScale()
+    local k = frame:GetEffectiveScale() / scale
+    local left, bottom, width, height = frame:GetRect()
+
+    local o = obstacle:GetEffectiveScale() / scale
+    local oLeft, oBottom, oWidth, oHeight = obstacle:GetRect()
+
+    local across = math.min((left + width) * k, (oLeft + oWidth) * o) - math.max(left * k, oLeft * o)
+    local top = (bottom + height) * k
+    if across <= 0 or top <= oBottom * o or bottom * k >= (oBottom + oHeight) * o then
+        return
+    end
+
+    local unit = layout.unit()
+    local drop = top - oBottom * o + layout.CLEAR_GAP * unit
+    local point = xiv.setting(prefix .. "At")
+    frame:SetPoint(point, UIParent, point, xiv.setting(prefix .. "X") * unit / k, (xiv.setting(prefix .. "Y") * unit - drop) / k)
 end
 
 local function pointOf(left, bottom, width, height, point)

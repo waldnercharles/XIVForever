@@ -95,6 +95,7 @@ local cvars = {
     floatingCombatTextPetMeleeDamage_v2 = "1",
     floatingCombatTextPetSpellDamage_v2 = "1",
     nameplateShowEnemies = "1",
+    enableFloatingCombatText = "1",
 }
 local savedCVars = {}
 C_CVar = {
@@ -165,6 +166,7 @@ load("Media.lua")
 load("Appearance.lua")
 local FIGURES = ns.MEDIA .. "Fonts\\Jupiter Pro Figures.otf"
 local JUPITER = ns.MEDIA .. "Fonts\\Jupiter Pro Regular.otf"
+local BLANK = ns.MEDIA .. "Fonts\\Blank.ttf"
 local fonts = { ["XIV Jupiter Figures"] = FIGURES, ["XIV Jupiter"] = JUPITER }
 ns.sharedMedia = function() return { Fetch = function(_, _, name) return fonts[name] end } end
 load("FlyText.lua")
@@ -229,11 +231,18 @@ fire("ADDON_LOADED", "XIVForever")
 fire("PLAYER_LOGIN")
 
 check("FFXIV flying text is the default", dmg.mode() == "ffxiv" and fly.dealt and fly.incoming and fly.names)
-check("the game's numbers use Jupiter Figures", DAMAGE_TEXT_FONT == FIGURES and CombatTextFont.font[1] == FIGURES)
+check("Hide XP over kills is on by default: the game's number font is blank for the next login",
+    DAMAGE_TEXT_FONT == BLANK and CombatTextFont.font[1] == FIGURES and not dmg.blank
+    and dmg.loginNote():find("next time you log in") ~= nil)
+XIVForeverDB.damageHideXP = false
+dmg.changed()
+check("the game's numbers use Jupiter Figures", DAMAGE_TEXT_FONT == FIGURES and CombatTextFont.font[1] == FIGURES
+    and dmg.loginNote() == nil)
 check("ours too", fly.face == FIGURES)
 check("the game's own numbers over enemies are off",
     cvars.floatingCombatTextCombatDamage_v2 == "0" and cvars.floatingCombatTextCombatHealing_v2 == "0"
     and cvars.floatingCombatTextPetMeleeDamage_v2 == "0" and cvars.floatingCombatTextPetSpellDamage_v2 == "0")
+check("and so is the game's text over you", cvars.enableFloatingCombatText == "0" and savedCVar("enableFloatingCombatText") == "1")
 check("only for this session: the saved values stay the player's", savedCVar("floatingCombatTextCombatDamage_v2") == "1"
     and savedCVar("floatingCombatTextPetSpellDamage_v2") == "1" and XIVForeverDB.damageWorld == nil)
 check("it listens to nameplates, casts and the player", plates.events.UNIT_COMBAT == true and plates.events.NAME_PLATE_UNIT_REMOVED and plates.events.NAME_PLATE_UNIT_ADDED
@@ -448,6 +457,7 @@ XIVForeverDB.damageIncoming = false
 dmg.changed()
 unitCombat("player", "WOUND", "", 300, 1)
 check("Text about you off draws nothing at you", not fly.incoming and selves.events.UNIT_COMBAT == nil and live() == 0)
+check("and gives the game's text over you back", cvars.enableFloatingCombatText == "1")
 XIVForeverDB.damageIncoming = nil
 dmg.changed()
 
@@ -562,6 +572,59 @@ XIVForeverDB.damageWorld = "1"
 dmg.changed()
 check("a value an earlier version saved goes back to the player's, once", savedCVar("floatingCombatTextCombatDamage_v2") == "1"
     and cvars.floatingCombatTextCombatDamage_v2 == "0" and XIVForeverDB.damageWorld == nil)
+
+XIVForeverDB.damageHideXP = nil
+dmg.changed()
+fire("PLAYER_ENTERING_WORLD", true, false)
+check("logging in with the blank font hides the XP number for the session", dmg.blank and XIVForeverCharDB.blankFont == true
+    and dmg.loginNote() == nil)
+check("and notes the settings the game read as you logged in", XIVForeverCharDB.loginSettings.damageHideXP == true
+    and XIVForeverCharDB.loginSettings.damageNumbers == "ffxiv" and not dmg.changedSinceLogin("damageHideXP"))
+XIVForeverDB.damageNumbers = "game"
+dmg.changed()
+check("while it does, Damage numbers waits for the next login", dmg.mode() == "ffxiv" and fly.dealt
+    and cvars.floatingCombatTextCombatDamage_v2 == "0" and dmg.loginNote():find("until you log out") ~= nil)
+XIVForeverDB.damageNumbers = nil
+XIVForeverDB.damageGroups = "game"
+grouped = true
+fire("GROUP_ROSTER_UPDATE")
+check("so does In groups > Default", fly.dealt and cvars.floatingCombatTextCombatDamage_v2 == "0"
+    and dmg.loginNote():find("until you log out") ~= nil and DAMAGE_TEXT_FONT == FIGURES)
+grouped = false
+XIVForeverDB.damageGroups = nil
+fire("GROUP_ROSTER_UPDATE")
+cvars.nameplateShowEnemies = "0"
+fire("CVAR_UPDATE", "nameplateShowEnemies", "0")
+check("enemy nameplates off leave no numbers over enemies until then, and say so", not fly.dealt
+    and dmg.loginNote():find("nameplates off") ~= nil)
+cvars.nameplateShowEnemies = "1"
+fire("CVAR_UPDATE", "nameplateShowEnemies", "1")
+XIVForeverDB.damageHideXP = false
+dmg.changed()
+check("turning it off keeps the number hidden until you log out", dmg.blank and DAMAGE_TEXT_FONT == FIGURES
+    and dmg.loginNote():find("stays hidden until you log out") ~= nil)
+check("the change counts as made since login", dmg.changedSinceLogin("damageHideXP") and not dmg.changedSinceLogin("damageNumbers"))
+dmg.blank = false
+dmg.atLogin = {}
+fire("PLAYER_ENTERING_WORLD", false, true)
+check("a reload keeps the session's blank font", dmg.blank)
+check("and the settings it logged in with", dmg.changedSinceLogin("damageHideXP") and not dmg.changedSinceLogin("damageGroups"))
+fire("PLAYER_ENTERING_WORLD", false, false)
+check("and so does a loading screen", dmg.blank)
+fire("PLAYER_ENTERING_WORLD", true, false)
+check("logging in with it off shows the XP number again", not dmg.blank and XIVForeverCharDB.blankFont == nil)
+XIVForeverDB.damageHideXP = nil
+cvars.nameplateShowEnemies = "0"
+fire("CVAR_UPDATE", "nameplateShowEnemies", "0")
+check("it needs enemy nameplates on as you log in", DAMAGE_TEXT_FONT == FIGURES and dmg.loginNote() == nil)
+cvars.nameplateShowEnemies = "1"
+fire("CVAR_UPDATE", "nameplateShowEnemies", "1")
+XIVForeverDB.damageGroups = "game"
+dmg.changed()
+check("and In groups on XIV Forever", DAMAGE_TEXT_FONT == FIGURES)
+XIVForeverDB.damageGroups = nil
+XIVForeverDB.damageHideXP = false
+dmg.changed()
 
 local daylight = { general = { ["sct.enabled"] = true } }
 local overrides, listeners = {}, {}

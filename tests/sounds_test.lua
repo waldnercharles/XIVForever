@@ -56,7 +56,8 @@ ns.loadFont = function() return true end
 ns.watchFonts = function() end
 load("Appearance.lua")
 ns.SOUND_BY_KEY = { logOut = { key = "logOut" }, featureUnlocked = { key = "featureUnlocked" }, winLot = { key = "winLot" }, openWindow = { key = "openWindow" }, closeWindow = { key = "closeWindow" },
-    decide = { key = "decide" }, cancel = { key = "cancel" }, error = { key = "error" }, cursor101 = { key = "cursor101" } }
+    decide = { key = "decide" }, cancel = { key = "cancel" }, error = { key = "error" }, cursor101 = { key = "cursor101" },
+    confirm = { key = "confirm" }, leave = { key = "leave" } }
 ns.soundPath = function(s) return s.key end
 load("Sounds.lua")
 local function fire(e, ...) frame.scripts.OnEvent(frame, e, ...) end
@@ -153,7 +154,12 @@ ns.Sounds.accept()
 ns.Sounds.back()
 ns.Sounds.blocked()
 ns.Sounds.cursor()
-check("the menu sounds default to Decide, Cancel, Error and Cursor 3", played[#played - 3] == "decide" and played[#played - 2] == "cancel" and played[#played - 1] == "error" and played[#played] == "cursor101")
+check("the menu sounds default to Confirm, Cancel, Error and Cursor 3", played[#played - 3] == "confirm" and played[#played - 2] == "cancel" and played[#played - 1] == "error" and played[#played] == "cursor101")
+ns.Sounds.menu()
+ns.Sounds.switch()
+ns.Sounds.leaveHud()
+check("a menu opens with Confirm, as FFXIV's context menus do; tabs and HUD Select play Switch, and B off the list Leave",
+    played[#played - 2] == "confirm" and played[#played - 1] == "decide" and played[#played] == "leave")
 local count = #played
 XIVForeverDB.soundBlocked = "none"
 ns.Sounds.blocked()

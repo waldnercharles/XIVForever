@@ -13,14 +13,25 @@ time = function() return now end
 securecallfunction = function(fn, ...) return fn(...) end
 InCombatLockdown = function() return combat end
 UnitAffectingCombat = function() return fighting end
-IsInInstance = function() return inInstance end
+IsInInstance = function() return inInstance, inInstance and "party" or "none" end
+GetInstanceInfo = function() return zoneText, inInstance and "party" or "none", 1, "Normal", 5, 0, false, 36 end
 GetRealZoneText = function() return zoneText end
 IsShiftKeyDown = function() return shift end
 IsControlKeyDown = function() return ctrl end
-local tickers = 0
+local server = 50000
+GetServerTime = function() return server end
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+INSTANCE_RESET_SUCCESS = "%s has been reset."
+local tickers, ticking = 0, {}
 C_Timer = {
     After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end,
-    NewTicker = function() tickers = tickers + 1 end,
+    NewTicker = function(every, fn)
+        tickers = tickers + 1
+        local ticker = { every = every, fn = fn, cancelled = false }
+        function ticker:Cancel() self.cancelled = true end
+        ticking[#ticking + 1] = ticker
+        return ticker
+    end,
 }
 
 local runBody
@@ -33,6 +44,7 @@ local function newObject(kind)
     function o:IsShown() return self.shown end
     function o:SetSize(w, h) self.width, self.height = w, h end
     function o:SetWidth(w) self.width = w end
+    function o:SetHeight(h) self.height = h end
     function o:GetWidth() return self.width or 0 end
     function o:GetHeight() return self.height or 0 end
     function o:SetScale(v) self.scale = v end
@@ -50,6 +62,7 @@ local function newObject(kind)
     function o:SetTexture(t) self.texture = t end
     function o:SetTexCoord(...) self.coords = { ... } end
     function o:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
+    function o:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
     function o:RegisterEvent() end
     function o:RegisterForClicks(...) self.clicks = { ... } end
     function o:SetAttribute(k, v)
@@ -102,6 +115,9 @@ end
 UIParent = newObject()
 function UIParent:GetHeight() return 1080 end
 function UIParent:GetWidth() return 1920 end
+MinimapCluster = newObject()
+MinimapCluster.rect = { 1700, 820, 198, 198 }
+function MinimapCluster:IsVisible() return self.shown end
 
 local env = { PlayerInCombat = function() return combat end }
 runBody = function(body, args, ...)
@@ -172,7 +188,10 @@ UNIT_LEVEL_TEMPLATE = "Level %d"
 GetQuestDifficultyColor = function(level) return { r = level / 100, g = 0.5, b = 0.25 } end
 GetQuestLink = function(id) return "|Hquest:" .. id .. "|h" end
 local opened = nil
+local mapped = nil
 QuestMapFrame_OpenToQuestDetails = function(id) opened = id end
+GetQuestUiMapID = function(id) return id + 1000 end
+OpenWorldMap = function(map) mapped = map end
 
 local quests = {}
 local watched = {}
@@ -275,6 +294,67 @@ Polestar = { Nav = { API = { version = 1, minor = 1,
     Compat = { GetPlayerInfo = function() return { faction = "Alliance" } end },
     Bindings = { Toggle = function() toggled = toggled + 1 end },
 }
+local dungeonCalls = {}
+local tabsFull = false
+local dungeonList = {
+    { key = "ragefire", name = "Ragefire Chasm", kind = "dungeon", minLevel = 13, maxLevel = 22, floor = 13 },
+    { key = "deadmines", name = "The Deadmines", kind = "dungeon", minLevel = 17, maxLevel = 26, floor = 18,
+        entrance = { map = 1436, x = 42, y = 71 } },
+    { key = "wailing", name = "Wailing Caverns", kind = "dungeon", minLevel = 17, maxLevel = 24, floor = 17,
+        entrance = { map = 1413, x = 46, y = 36 } },
+    { key = "uldaman", name = "Uldaman", kind = "dungeon", minLevel = 35, maxLevel = 47, floor = 35 },
+    { key = "molten", name = "Molten Core", kind = "raid", minLevel = 60, maxLevel = 60 },
+}
+local function planned(kind)
+    return function(key)
+        if tabsFull then return nil, "tabs" end
+        dungeonCalls[#dungeonCalls + 1] = kind .. " " .. key
+        return "lookup/" .. kind .. "/" .. key
+    end
+end
+Polestar.Dungeons = {
+    IsEnabled = function() return true end,
+    Load = function() return true end,
+    List = function() return dungeonList end,
+    EnemyCapital = function(key, side) return key == "ragefire" and side == "A" end,
+    PickupPlan = function(key) return { take = key == "deadmines" and { 1, 2 } or {}, fetch = {} } end,
+    HandinPlan = function(key) return { hand = {}, unfinished = key == "deadmines" and { 1 } or {}, inside = {}, unplaced = {} } end,
+    PickUp = planned("pickup"),
+    HandIn = planned("handin"),
+    GuideTo = function(key) dungeonCalls[#dungeonCalls + 1] = "goto " .. key return true end,
+    Open = function(key) dungeonCalls[#dungeonCalls + 1] = "open " .. key return true end,
+    Get = function(key) for _, d in ipairs(dungeonList) do if d.key == key then return d end end end,
+    Bosses = function(key)
+        if key == "molten" then
+            local list = {}
+            for order, name in ipairs({ "Lucifron", "Magmadar", "Gehennas", "Garr", "Shazzrah", "Baron Geddon",
+                "Golemagg the Incinerator", "Sulfuron Harbinger", "Majordomo Executus", "Ragnaros" }) do
+                list[order] = { order = order, name = name, encounter = 10 + order }
+            end
+            return list
+        end
+        assert(key == "deadmines")
+        return {
+            { order = 1, name = "Rhahk'Zor", encounter = 1 },
+            { order = 2, name = "Sneed's Shredder", encounter = 2 },
+            { order = 3, name = "Gilnid", encounter = 3 },
+            { order = 4, name = "Mr. Smite", encounter = 4 },
+            { order = 5, name = "Edwin VanCleef", encounter = 5 },
+            { order = 6, name = "Captain Greenskin", role = "rare" },
+        }
+    end,
+}
+local runKey, killed, runQuests, runEntered = nil, {}, {}, nil
+local runListeners = {}
+Polestar.Dungeons.Run = {
+    Key = function() return runKey end,
+    Model = function() return runKey and #runQuests > 0 and { key = runKey, quests = runQuests } or nil end,
+}
+Polestar.CharState = function() return { dungeonRun = { key = runKey, dead = killed, entered = runEntered } } end
+CreateFrame("Frame", "PolestarDungeonTracker")
+Polestar.UI.DungeonTracker = { Refresh = function() PolestarDungeonTracker:Show() end }
+Polestar.On = function(event, fn) runListeners[event] = fn end
+UnitFactionGroup = function() return "Alliance", "Alliance" end
 PolestarZoneGuide = { Open = function() zoneOpened = zoneOpened + 1 return true end }
 PolestarQuestFocus = { state = { quest = 101, postponed = false }, Toggle = function() focusToggled = focusToggled + 1 end }
 IsInGroup = function() return true end
@@ -309,11 +389,15 @@ load("Layout.lua")
 local fired = {}
 ns.Sounds = { byKey = { questReady = { key = "questReady" } }, fire = function(event) fired[#fired + 1] = event.key end,
     cursor = function() fired[#fired + 1] = "cursor" end, accept = function() fired[#fired + 1] = "accept" end,
-    back = function() fired[#fired + 1] = "back" end, blocked = function() fired[#fired + 1] = "blocked" end }
+    back = function() fired[#fired + 1] = "back" end, blocked = function() fired[#fired + 1] = "blocked" end,
+    switch = function() fired[#fired + 1] = "switch" end, leaveHud = function() fired[#fired + 1] = "leaveHud" end,
+    menu = function() fired[#fired + 1] = "menu" end }
 local claims = {}
 local commitListeners = {}
+local yielding = {}
 ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end,
-    onCommit = function(fn) commitListeners[#commitListeners + 1] = fn end }
+    onCommit = function(fn) commitListeners[#commitListeners + 1] = fn end, stepped = {},
+    yieldFocus = function(name) yielding[name] = true end }
 local function commit(game) for _, fn in ipairs(commitListeners) do fn(game or {}) end end
 ns.Pad = { baseKey = function(key) return (string.gsub(key, "^.*%-", "")) end }
 local function place(region, parent, x, y) region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y) end
@@ -321,10 +405,10 @@ ns.MenuView = {
     PARTS = { cursor = { file = "Cursor", w = 128, h = 128, rect = { 20, 108, 30, 104 } }, frame = {}, list = { gold = {} },
         radio = { on = {} } },
     TEXTURES = "Menu\\", POKE = { reach = 0.088 }, poke = function() return 0 end, FONT_BODY = "Axis", TEXT = { 1, 1, 1 },
-    TEXT_LIFT = 1, PICK_CURSOR_W = 52, PICK_CURSOR_H = 44,
+    TEXT_LIFT = 1,
     draw = {
         image = function(parent) return parent:CreateTexture() end,
-        text = function(parent) local fs = parent:CreateFontString() fs.size = 24 return fs end,
+        text = function(parent, _, size) local fs = parent:CreateFontString() fs.size = size return fs end,
         place = place, placeLeft = place, placeCenter = place,
         nineSlice = function() return { pieces = {} } end, layoutNine = function() end, tintNine = function() end,
     },
@@ -391,6 +475,28 @@ local base = -duty.ASCENT * titleSize
 check("tracked quests show, top right, at FFXIV's 100% sizes", frame.shown and frame.points.TOPRIGHT.relPoint == "TOPRIGHT"
     and frame.points.TOPRIGHT.x == -24 and frame.points.TOPRIGHT.y == -300 and rows[1].title.fs.size == 13.9
     and rows[1].steps[1].text.fs.size == 12)
+local listTop = frame.rect[2] + frame.rect[4]
+MinimapCluster.rect = { frame.rect[1] + frame.rect[3] - 100, listTop - 30, 198, 198 }
+fire("EDIT_MODE_LAYOUTS_UPDATED")
+check("moving the minimap over the list in Edit Mode drops the list just below it",
+    frame.points.TOPRIGHT.y == -300 - 30 - ns.Layout.CLEAR_GAP)
+MinimapCluster.rect = { 1700, 820, 198, 198 }
+fire("EDIT_MODE_LAYOUTS_UPDATED")
+check("and moving it away puts the list back", frame.points.TOPRIGHT.y == -300)
+local staticRect = frame.GetRect
+function frame:GetRect()
+    local p = self.points.TOPRIGHT
+    local right, top = 1920 + p.x, 1080 + p.y
+    return right - self.width, top - self.height, self.width, self.height
+end
+frame:SetSize(1, 1)
+MinimapCluster.rect = { 1600, 1080 - 300 - 30, 198, 198 }
+duty.refresh()
+check("a list that only reaches the minimap once its rows are drawn still drops below it",
+    frame.width > 100 and frame.points.TOPRIGHT.y == -300 - 30 - ns.Layout.CLEAR_GAP)
+frame.GetRect = staticRect
+MinimapCluster.rect = { 1700, 820, 198, 198 }
+duty.refresh()
 check("the first quest's name tops the list, right-aligned in its cream", rows[1].title.fs.text == "Kobold Camp Cleanup"
     and rows[1].title.fs.justifyH == "RIGHT" and near(rows[1].title.fs.points.TOPRIGHT.x, textRight)
     and near(rows[1].title.fs.points.TOPRIGHT.y, 0) and near(rows[1].title.fs.color[1], 248 / 255))
@@ -564,12 +670,7 @@ check("Hide clears the list in a fight", not frame.shown)
 XIVForeverDB.dutyFight = nil
 fighting = false
 settle()
-check("the focused quest wears the gold ring", rows[3].ring[1].shown and not rows[1].ring[1].shown
-    and near(rows[3].ring[1].coords[1], 152 / 256))
-XIVForeverDB.dutyHighlight = "off"
-settle()
-check("Highlight off drops it", not rows[3].ring[1].shown)
-XIVForeverDB.dutyHighlight = nil
+check("no quest wears a lasting highlight, as in FFXIV", rows[3].ring == nil and not rows[3].glow[1].shown)
 
 local hit = rows[2].hit
 check("each quest takes the mouse", hit.shown and hit.clicks[1] == "LeftButtonUp")
@@ -604,7 +705,7 @@ target = { map = 1429, x = 0.4, y = 0.6, title = "Marshal Dughan", quest = 101 }
 settle()
 check("Polestar's next step heads the list with the main story's arrow", rows[1].title.fs.text == "Marshal Dughan"
     and near(rows[1].mark.coords[1], art.cells.main.next[1] / art.width) and rows[1].steps[1].text.fs.text == "3 min away")
-check("Polestar's quest wears the ring", rows[3].title.fs.text == "Kobold Camp Cleanup" and rows[3].ring[1].shown)
+check("Polestar's quest stays in the list without a ring", rows[3].title.fs.text == "Kobold Camp Cleanup" and rows[3].ring == nil)
 local asked = estimates
 settle()
 check("the travel time is asked again only after a while", estimates == asked)
@@ -621,6 +722,282 @@ XIVForeverDB.dutyTravel = nil
 XIVForeverDB.dutyGuide = nil
 target = nil
 Polestar.Nav.API = nil
+
+local stage = CreateFrame("Frame")
+stage:SetSize(788, 340)
+
+check("it listens for Polestar's dungeon run", runListeners.DUNGEON_RUN_CHANGED ~= nil)
+inInstance = true
+zoneText = "The Deadmines"
+settle()
+local block = duty.live.block
+check("inside a dungeon Polestar doesn't know, Duty Information and the dungeon's name open the list",
+    block.header.text.fs.text == "Duty Information" and block.header.text.fs.shown and block.icon.shown
+    and block.name.text.fs.text == "The Deadmines" and block.used == 0 and block.rule.shown)
+check("Polestar's own dungeon tracker steps aside while it shows", not PolestarDungeonTracker.shown)
+Polestar.UI.DungeonTracker.Refresh()
+check("and stays aside when Polestar refreshes it", not PolestarDungeonTracker.shown)
+
+XIVForeverDB.dutyDungeonBosses = "last"
+runKey = "deadmines"
+killed[1] = true
+dungeonList[2].name = "Deadmines"
+quests[104] = { index = 9, title = "Red Silk Bandanas", zone = "Westfall", level = 17, distance = 50,
+    steps = { { "6/10 Red Silk Bandana", false } } }
+runQuests[1] = { id = 104 }
+runListeners.DUNGEON_RUN_CHANGED("deadmines")
+run(0.2)
+local objectives = block.rows
+check("in Polestar's run, Last defeated lists the bosses in order: the dead one checked off, the next named, the rest ???",
+    block.used == 5 and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 1/1"
+    and objectives[2].text.fs.text == "Defeat Sneed's Shredder: 0/1" and objectives[3].text.fs.text == "???"
+    and objectives[5].text.fs.text == "???" and not objectives[6])
+check("the game's name for the dungeon wins over Polestar's", block.name.text.fs.text == "The Deadmines")
+dungeonList[2].name = "The Deadmines"
+check("a defeated boss dims with a check and a full pale bar", near(objectives[1].chip.coords[1], 32 / 256)
+    and objectives[1].text.fs.color[4] == duty.DONE and objectives[1].track.shown and objectives[1].fill.shown
+    and objectives[1].fill.alpha == duty.RUN.filled and objectives[1].fill.vertex == nil)
+check("the next boss has the arrow chip and an empty bar", near(objectives[2].chip.coords[1], 0)
+    and objectives[2].track.shown and not objectives[2].fill.shown)
+check("??? keeps its chip but has no bar", objectives[3].chip.shown and not objectives[3].track.shown)
+check("the dungeon's quests come first, tracked or not", rows[1].title.fs.text == "Red Silk Bandanas")
+
+local named, first, between = A.scaled(duty.RUN.named), A.scaled(duty.PITCH.first), A.scaled(duty.PITCH.step)
+local headerY = -duty.ASCENT * titleSize
+local nameY = headerY - named
+local lastY = nameY - first - 4 * between
+local ruleY = lastY - A.scaled(duty.RUN.rule.under)
+check("the name sits under Duty Information, the bosses at the steps' pitch",
+    near(block.name.text.fs.points.TOPRIGHT.y, nameY + duty.ASCENT * titleSize)
+    and near(objectives[1].text.fs.points.TOPRIGHT.y, nameY - first + duty.ASCENT * stepSize)
+    and near(objectives[5].text.fs.points.TOPRIGHT.y, lastY + duty.ASCENT * stepSize))
+check("the red icon sits in the icon column beside Duty Information", near(block.icon.points.CENTER.x, column)
+    and near(block.icon.points.CENTER.y, headerY + duty.CAP * titleSize / 2) and block.icon.width == duty.RUN.icon[3])
+local bar = duty.RUN.track[3] - 2 * duty.RUN.glow
+check("a counted boss ends where its bar starts, the bar where text ends", near(objectives[2].fill.points.LEFT.x, textRight - bar)
+    and near(objectives[2].text.fs.points.TOPRIGHT.x, textRight - bar - duty.RUN.gap)
+    and near(objectives[3].text.fs.points.TOPRIGHT.x, textRight))
+check("a faint rule under the bosses, then the quests", near(block.rule.points.RIGHT.y, ruleY)
+    and block.rule.points.RIGHT.x == 0 and block.rule.color[4] == duty.RUN.rule.alpha
+    and near(rows[1].title.fs.points.TOPRIGHT.y, ruleY - A.scaled(duty.RUN.rule.over) - duty.CAP * titleSize
+        + duty.ASCENT * titleSize))
+
+killed[2] = true
+fire("ENCOUNTER_END", 2, "Sneed's Shredder", 1, 5, 1)
+run(0.2)
+local ghost = block.ghost
+local slotY = nameY - first
+local tall = frame.height
+check("a boss falling checks it off and names the next", block.used == 4
+    and objectives[1].text.fs.text == "Defeat Sneed's Shredder: 1/1" and objectives[2].text.fs.text == "Defeat Gilnid: 0/1"
+    and objectives[3].text.fs.text == "???" and objectives[4].text.fs.text == "???")
+check("the one before it stays a moment, checked, in its old place", ghost.text.fs.shown
+    and ghost.text.fs.text == "Defeat Rhahk'Zor: 1/1" and near(ghost.chip.coords[1], 32 / 256) and ghost.fill.shown
+    and near(ghost.text.fs.points.TOPRIGHT.y, slotY + duty.ASCENT * stepSize) and ghost.text.fs.color[4] == duty.DONE
+    and duty.animator.shown)
+check("with the rest a step down, where they were", near(objectives[1].text.fs.points.TOPRIGHT.y,
+    slotY - between + duty.ASCENT * stepSize))
+local L = duty.RUN.leave
+now = now + L.time / 4
+duty.sample(stage)
+duty.animator.scripts.OnUpdate()
+local e = 1 - (3 / 4) ^ 2
+check("then it rises and fades while the rest move up, whatever the side panel draws",
+    near(ghost.text.fs.points.TOPRIGHT.y, slotY + between * L.rise * e + duty.ASCENT * stepSize)
+    and near(ghost.text.fs.color[4], duty.DONE * (1 - e / L.fade))
+    and near(objectives[1].text.fs.points.TOPRIGHT.y, slotY - between * (1 - e) + duty.ASCENT * stepSize)
+    and near(frame.height, tall - between * e))
+now = now + L.time
+duty.animator.scripts.OnUpdate()
+check("once it's gone the rest sit in their places", not duty.animator.shown and duty.leaving.at == nil
+    and not ghost.text.fs.shown and not ghost.chip.shown and not ghost.track.shown
+    and near(objectives[1].text.fs.points.TOPRIGHT.y, slotY + duty.ASCENT * stepSize) and near(frame.height, tall - between))
+local function leaveDone()
+    now = now + 2 * L.time
+    duty.animator.scripts.OnUpdate()
+end
+
+killed[4] = true
+settle()
+check("a boss killed out of order shows checked in its place", block.used == 3
+    and objectives[1].text.fs.text == "Defeat Gilnid: 0/1" and objectives[2].text.fs.text == "Defeat Mr. Smite: 1/1"
+    and objectives[3].text.fs.text == "???" and ghost.text.fs.text == "Defeat Sneed's Shredder: 1/1")
+leaveDone()
+
+local most = duty.RUN.most
+duty.RUN.most = 2
+settle()
+check("with more bosses than fit, the ??? rows go first", block.used == 2
+    and objectives[1].text.fs.text == "Defeat Gilnid: 0/1" and objectives[2].text.fs.text == "Defeat Mr. Smite: 1/1"
+    and not objectives[3].text.fs.shown)
+killed[3], killed[5] = true, true
+settle()
+check("with every boss down only the last one stays", block.used == 1
+    and objectives[1].text.fs.text == "Defeat Edwin VanCleef: 1/1")
+check("a row that wasn't there before fades in", objectives[1].text.fs.color[4] == 0)
+leaveDone()
+duty.RUN.most = most
+for order = 1, 5 do killed[order] = nil end
+settle()
+check("when Polestar starts the run over, so do the bosses", block.used == 5
+    and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 0/1" and duty.leaving.at == nil)
+
+XIVForeverDB.dutyDungeonBosses = "progress"
+killed[1] = true
+settle()
+local fill = objectives[1].fill
+check("Progress shows a Duty Progress count, then the next boss", block.used == 2
+    and objectives[1].text.fs.text == "Duty Progress: 1/5" and objectives[2].text.fs.text == "Defeat Sneed's Shredder: 0/1"
+    and not objectives[3].text.fs.shown and near(objectives[1].chip.coords[1], 0))
+check("its bar fills from the left by the share defeated", fill.shown and near(fill.width, bar / 5)
+    and near(fill.points.LEFT.x, textRight - bar))
+killed[2] = true
+fire("ENCOUNTER_END", 2, "Sneed's Shredder", 1, 5, 1)
+run(0.2)
+check("a boss falling changes the count and the next boss at once", objectives[1].text.fs.text == "Duty Progress: 2/5"
+    and objectives[2].text.fs.text == "Defeat Gilnid: 0/1" and duty.leaving.at == nil and not duty.animator.shown
+    and not ghost.text.fs.shown and near(fill.width, 2 * bar / 5))
+killed[4] = true
+settle()
+check("a boss killed out of order counts without a row of its own", block.used == 2
+    and objectives[1].text.fs.text == "Duty Progress: 3/5" and objectives[2].text.fs.text == "Defeat Gilnid: 0/1")
+killed[3], killed[5] = true, true
+settle()
+check("with every boss down only the full count stays, checked", block.used == 1
+    and objectives[1].text.fs.text == "Duty Progress: 5/5" and near(objectives[1].chip.coords[1], 32 / 256)
+    and near(fill.width, bar))
+
+XIVForeverDB.dutyDungeonBosses = nil
+killed[3], killed[5] = nil, nil
+settle()
+check("Every boss, a dungeon's default, keeps the defeated ones in order, dimmed and checked", block.used == 5
+    and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 1/1" and objectives[2].text.fs.text == "Defeat Sneed's Shredder: 1/1"
+    and objectives[3].text.fs.text == "Defeat Gilnid: 0/1" and objectives[4].text.fs.text == "Defeat Mr. Smite: 1/1"
+    and objectives[5].text.fs.text == "???" and objectives[1].text.fs.color[4] == duty.DONE)
+duty.RUN.most = 2
+settle()
+check("with more than fit, the ??? rows go, then the earliest defeated", block.used == 2
+    and objectives[1].text.fs.text == "Defeat Gilnid: 0/1" and objectives[2].text.fs.text == "Defeat Mr. Smite: 1/1")
+duty.RUN.most = most
+
+XIVForeverDB.dutyDungeonBosses = "count"
+settle()
+check("By count lists every boss in a dungeon with six or fewer", block.used == 5
+    and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 1/1")
+local listed = duty.RUN.listed
+duty.RUN.listed = 4
+settle()
+check("and shows Progress in a bigger one", block.used == 2 and objectives[1].text.fs.text == "Duty Progress: 3/5")
+duty.RUN.listed = listed
+
+XIVForeverDB.dutyDungeonBosses = "last"
+settle()
+killed[3] = true
+settle()
+check("Last defeated slides the one before away", duty.leaving.at ~= nil and duty.animator.shown and ghost.text.fs.shown)
+XIVForeverDB.dutyDungeonBosses = nil
+settle()
+check("and switching away mid-slide stops it at once", duty.leaving.at == nil and not duty.animator.shown
+    and not ghost.text.fs.shown)
+for order = 1, 5 do killed[order] = nil end
+settle()
+
+runKey = "molten"
+zoneText = "Molten Core"
+settle()
+check("in a raid, Bosses in raids applies, with Progress its default", block.name.text.fs.text == "Molten Core"
+    and block.used == 2 and objectives[1].text.fs.text == "Duty Progress: 0/10"
+    and objectives[2].text.fs.text == "Defeat Lucifron: 0/1")
+XIVForeverDB.dutyRaidBosses = "all"
+XIVForeverDB.dutyDungeonBosses = "progress"
+settle()
+check("each setting holds for its own kind of duty", block.used == duty.RUN.most
+    and objectives[1].text.fs.text == "Defeat Lucifron: 0/1" and objectives[2].text.fs.text == "???")
+XIVForeverDB.dutyRaidBosses = nil
+XIVForeverDB.dutyDungeonBosses = nil
+runKey = "deadmines"
+zoneText = "The Deadmines"
+settle()
+
+local startedAt = server
+runEntered = server - 754
+XIVForeverDB.dutyTimer = true
+settle()
+local timing = duty.RUN.timer
+local timer = block.timer.text.fs
+local timerSize = A.scaled(timing.size)
+local timerY = nameY - A.scaled(timing.below)
+check("XIV+ Elapsed time: a clock under the name, counting from Polestar's start", block.timed and timer.shown
+    and timer.text == "12:34" and timer.size == timing.size and near(timer.points.TOPRIGHT.x, textRight)
+    and near(timer.points.TOPRIGHT.y, timerY + duty.ASCENT * timerSize))
+local lift = duty.CAP * timerSize / 2 - duty.ASCENT * timerSize + timer:GetHeight() / 2
+check("with the clock and the dungeon's icon to its left", block.clock.shown and block.dungeon.shown
+    and block.clock.points.RIGHT.rel == timer and block.clock.points.RIGHT.relPoint == "LEFT"
+    and near(block.clock.points.RIGHT.x, -timing.gap) and near(block.clock.points.RIGHT.y, lift)
+    and block.dungeon.points.RIGHT.rel == block.clock and near(block.dungeon.points.RIGHT.x, -timing.apart)
+    and block.clock.width == timing.clockSize and block.dungeon.width == timing.dungeonSize)
+check("the bosses start a timer's gap below it", near(objectives[1].text.fs.points.TOPRIGHT.y,
+    timerY - A.scaled(timing.after) + duty.ASCENT * stepSize))
+local ticker = duty.ticker
+local made = #ticking
+check("a ticker moves it once a second", ticker == ticking[made] and ticker.every == timing.every and not ticker.cancelled)
+server = server + 1
+ticker.fn()
+check("and moves the clock", timer.text == "12:35")
+settle()
+check("refreshing keeps the one ticker", #ticking == made and duty.ticker == ticker)
+local own = XIVForeverCharDB.dutyRun
+check("it keeps its own start for the dungeon too", own.map == 36 and own.entered == startedAt and own.left == nil)
+runEntered = nil
+settle()
+check("and counts from it without Polestar's", timer.text == "0:01")
+
+runKey = nil
+inInstance = false
+zoneText = "Elwynn Forest"
+settle()
+check("leaving notes when and stops the ticker", own.left == server and ticker.cancelled and duty.ticker == nil)
+check("Polestar's tracker comes back once the duty goes", PolestarDungeonTracker.shown)
+server = server + 600
+inInstance = true
+zoneText = "The Deadmines"
+settle()
+check("coming back within the hour keeps the time", XIVForeverCharDB.dutyRun == own and own.left == nil
+    and timer.text == "10:01" and duty.ticker ~= nil)
+fire("CHAT_MSG_SYSTEM", "The Deadmines has been reset.")
+settle()
+check("the game's reset message starts it again", XIVForeverCharDB.dutyRun ~= own and timer.text == "0:00")
+own = XIVForeverCharDB.dutyRun
+inInstance = false
+settle()
+server = server + timing.resume + 1
+inInstance = true
+settle()
+check("so does an hour away", XIVForeverCharDB.dutyRun ~= own and timer.text == "0:00")
+local last = duty.ticker
+XIVForeverDB.dutyTimer = nil
+settle()
+check("Elapsed time off drops the clock and its ticker", not block.timed and not timer.shown and not block.clock.shown
+    and not block.dungeon.shown and last.cancelled and duty.ticker == nil)
+runKey = "deadmines"
+settle()
+
+XIVForeverDB.dutyInstance = "hide"
+settle()
+check("In dungeons: Hide hides the duty too", not frame.shown)
+XIVForeverDB.dutyInstance = nil
+XIVForeverDB.dutyDungeon = false
+settle()
+check("Duty information off drops it and the untracked dungeon quests", not block.header.text.fs.shown
+    and not objectives[1].text.fs.shown and not block.rule.shown and rows[1].title.fs.text ~= "Red Silk Bandanas")
+XIVForeverDB.dutyDungeon = nil
+runKey = nil
+inInstance = false
+zoneText = "Elwynn Forest"
+runQuests[1] = nil
+quests[104] = nil
+settle()
+check("outside a dungeon there's no duty", not block.header.text.fs.shown and not block.rule.shown)
 
 XIVForeverDB.dutyPanel = true
 settle()
@@ -666,16 +1043,47 @@ Polestar.Nav.API = nil
 run(3.1)
 check("then hides them", not frame.shown)
 
-local stage = CreateFrame("Frame")
-stage:SetSize(788, 340)
 Polestar.Nav.API = polestarApi
 local root, zoom = duty.sample(stage)
-check("the side panel draws Polestar's step and sample quests", root == duty.panel.root
+check("the side panel draws Polestar's step and sample quests, centred in the preview", root == duty.panel.root
+    and root.points.CENTER and root.points.CENTER.rel == stage
     and duty.panel.rows[1].title.fs.text == duty.SAMPLE_GUIDE.title and duty.panel.rows[2].title.fs.text == duty.SAMPLES[1].title
-    and duty.panel.rows[2].ring[1].shown and zoom > 0)
-local made = #frames
+    and zoom > 0)
+made = #frames
 duty.sample(stage)
 check("drawing it again makes nothing new", #frames == made)
+duty.sample(stage, "dungeon")
+local sampleBlock = duty.panel.block
+check("Duty information's sample opens with a dungeon run above the rest, listing every boss", sampleBlock.name.text.fs.text == duty.SAMPLE_RUN.name
+    and sampleBlock.used == 6 and sampleBlock.rows[1].text.fs.text == "Defeat Rhahk'Zor: 1/1"
+    and sampleBlock.rows[3].text.fs.text == "Defeat Gilnid: 0/1" and sampleBlock.rows[6].text.fs.text == "???" and sampleBlock.rule.shown
+    and duty.panel.rowsUsed == 1 and duty.panel.rows[1].title.fs.text == duty.SAMPLES[duty.SAMPLE_RUN.quest].title)
+XIVForeverDB.dutyDungeonBosses = "progress"
+duty.sample(stage, "dungeon")
+check("and follows Bosses in dungeons: Progress counts them", sampleBlock.used == 2
+    and sampleBlock.rows[1].text.fs.text == "Duty Progress: 2/6" and sampleBlock.rows[2].text.fs.text == "Defeat Gilnid: 0/1")
+XIVForeverDB.dutyDungeonBosses = "last"
+duty.sample(stage, "dungeon")
+check("Last defeated keeps only the last one", sampleBlock.used == 5
+    and sampleBlock.rows[1].text.fs.text == "Defeat Sneed's Shredder: 1/1" and sampleBlock.rows[2].text.fs.text == "Defeat Gilnid: 0/1")
+XIVForeverDB.dutyDungeonBosses = nil
+duty.sample(stage, "raid")
+check("Bosses in raids previews a raid, counted by default, with no quests", sampleBlock.name.text.fs.text == duty.SAMPLE_RAID.name
+    and sampleBlock.used == 2 and sampleBlock.rows[1].text.fs.text == "Duty Progress: 3/10"
+    and sampleBlock.rows[2].text.fs.text == "Defeat Garr: 0/1" and duty.panel.rowsUsed == 0)
+XIVForeverDB.dutyRaidBosses = "all"
+duty.sample(stage, "raid")
+check("listing every boss, the raid sample keeps to the eight lines that fit", sampleBlock.used == duty.RUN.most
+    and sampleBlock.rows[1].text.fs.text == "Defeat Lucifron: 1/1" and sampleBlock.rows[4].text.fs.text == "Defeat Garr: 0/1"
+    and sampleBlock.rows[8].text.fs.text == "???")
+XIVForeverDB.dutyRaidBosses = nil
+XIVForeverDB.dutyTimer = true
+duty.sample(stage, "dungeon")
+check("with Elapsed time on it shows a clock too", sampleBlock.timed and sampleBlock.timer.text.fs.shown
+    and sampleBlock.timer.text.fs.text == "12:34")
+XIVForeverDB.dutyTimer = nil
+duty.sample(stage)
+check("the other rows' samples leave it out", not sampleBlock.header.text.fs.shown and not sampleBlock.timer.text.fs.shown)
 Polestar.Nav.API = nil
 
 loaded.DaylightUI_Quests = true
@@ -770,7 +1178,8 @@ check("and nothing shows", not line.shown and progress.sample(stage) == nil)
 XIVForeverDB.questProgress = nil
 progress.changed()
 local proot = progress.sample(stage)
-check("the side panel shows a sample line", proot == progress.panel.root
+check("the side panel shows a sample line, centred in the preview", proot == progress.panel.root
+    and proot.points.CENTER and proot.points.CENTER.rel == stage
     and progress.panel.lines[1].text.fs.text == progress.SAMPLES[1] and not progress.panel.lines[2].text.fs.shown)
 XIVForeverDB.progressStack = "stack"
 progress.sample(stage)
@@ -794,21 +1203,30 @@ focused = 0
 settle()
 local header = _G.XIVForeverDutyNav
 local menu = ns.HudMenu
-check("the cursor claims HUD Select (Back) and knows the rows", claims["duty-nav"] and claims["duty-nav"].PADBACK == "XIVForeverDutyOpen"
-    and header:GetAttribute("xiv-count") == 3 and header:GetAttribute("xiv-guide-1") == 1
-    and header:GetAttribute("xiv-item-2") == 1 and header:GetAttribute("xiv-item-3") == nil)
+local stops = duty.navRows
+check("the cursor claims HUD Select (Back) and stops on each quest's name and each of its steps, as FFXIV's does",
+    claims["duty-nav"] and claims["duty-nav"].PADBACK == "XIVForeverDutyOpen"
+    and header:GetAttribute("xiv-count") == 6 and header:GetAttribute("xiv-guide-1") == 1
+    and header:GetAttribute("xiv-item-2") == 1 and header:GetAttribute("xiv-button-2") == 2
+    and header:GetAttribute("xiv-item-3") == nil and stops[3].kind == "step" and stops[3].step == 1
+    and stops[4].kind == "quest" and stops[4].id == 102 and stops[6].step == 2)
 check("Polestar's line offers to choose a guide when it has none", rows[1].title.fs.text == "Choose a guide")
 press("XIVForeverDutyOpen")
 local b = header.bindings
-check("Back puts the cursor on the list and takes the D-pad, A, X and B", header:GetAttribute("xiv-mode") == "list"
+check("Back puts the cursor on the list with HUD Select's sound", header:GetAttribute("xiv-mode") == "list"
+    and fired[#fired] == "switch")
+check("and takes the D-pad, A, X and B", header:GetAttribute("xiv-mode") == "list"
     and header:GetAttribute("xiv-sel") == 1 and b.PADDUP == "XIVForeverDutyUp" and b.PADDDOWN == "XIVForeverDutyDown"
     and b.PAD1 == "XIVForeverDutyConfirm" and b.PAD3 == "XIVForeverDutySub" and b.PAD2 == "XIVForeverDutyCancel"
     and b.PADBACK == "XIVForeverDutyOpen")
 local C = duty.cursor
-check("FFXIV's hand points at the selected line, with its soft glow", C.hand.shown and C.row == rows[1] and rows[1].glow[1].shown)
+check("FFXIV's hand points at the selected line on its own, with no glow", C.hand.shown and C.row == rows[1]
+    and not rows[1].glow[1].shown and C.slideAt == 0)
+local from = C.x
 press("XIVForeverDutyDown")
 check("D-pad down moves to the next quest", header:GetAttribute("xiv-sel") == 2 and C.row == rows[2]
-    and not rows[1].glow[1].shown and rows[2].glow[1].shown and fired[#fired] == "cursor")
+    and not rows[2].glow[1].shown and fired[#fired] == "cursor")
+check("and the hand slides there from where it was", C.slideAt == GetTime() and C.fromX == from and near(C.x, from))
 press("XIVForeverDutyLeft")
 check("left steps onto its key item, and A then uses it", header:GetAttribute("xiv-part") == "item"
     and header.bindings.PAD1 == "XIVForeverDutyItem2")
@@ -816,14 +1234,29 @@ press("XIVForeverDutyRight")
 check("right steps back to the quest", header:GetAttribute("xiv-part") == "title" and header.bindings.PAD1 == "XIVForeverDutyConfirm")
 press("XIVForeverDutyDown")
 press("XIVForeverDutyLeft")
-check("a quest without an item stays put", header:GetAttribute("xiv-sel") == 3 and header:GetAttribute("xiv-part") == "title")
+check("down reaches the quest's step, which has no key item to step onto", header:GetAttribute("xiv-sel") == 3
+    and header:GetAttribute("xiv-part") == "title" and C.row == rows[2] and C.step == 1)
+opened = nil
+press("XIVForeverDutyConfirm")
+check("A on a step opens the map at the quest", mapped == 1101 and opened == nil and header:GetAttribute("xiv-mode") == "list")
 press("XIVForeverDutyUp")
 press("XIVForeverDutyConfirm")
-check("A focuses the quest", focused == 101 and header:GetAttribute("xiv-mode") == "list")
+check("A on a quest's name opens it in the quest log, and leaves the focus alone", opened == 101 and focused == 0
+    and header:GetAttribute("xiv-mode") == "list")
 press("XIVForeverDutySub")
 check("X opens a menu for it", header:GetAttribute("xiv-mode") == "menu" and menu.isOpen()
-    and menu.stack[1].items[1].label == "Stop focusing" and menu.stack[1].items[2].label == "Open in the quest log"
+    and menu.stack[1].items[1].label == "Focus" and menu.stack[1].items[2].label == "Open in the quest log"
     and menu.stack[1].items[3].label == "Stop tracking" and header.bindings.PAD1 == "XIVForeverDutyMenuConfirm")
+check("with the menu sound", fired[#fired] == "menu")
+local box = menu.frame
+local widest = #"Open in the quest log" * menu.TEXT_SIZE * 0.5
+check("the menu is FFXIV's context menu: 22 rows, Axis 14, 17 before the text and 39 after, at the Duty List's size",
+    menu.ROW_H == 22 and box.rows[1].label.size == 14 and near(box.width, 17 + widest + 39)
+    and near(box.height, 4 * 22 + 2 * menu.PAD) and near(box.scale, 1)
+    and near(box.rows[1].width, box.width) and not box.rows[5].shown)
+check("its selected row is FFXIV's dark band, and the hand stands at its left edge",
+    near(box.band.rest.width, box.width - 2 * menu.BAND.inset - menu.BAND.cap)
+    and near(box.band.left.points.TOPLEFT.y, -menu.PAD) and box.cursor.points.RIGHT.x <= menu.HAND_X)
 press("XIVForeverDutyMenuDown")
 press("XIVForeverDutyMenuConfirm")
 check("its entries do what they say, then the cursor is back on the list", opened == 101 and not menu.isOpen()
@@ -838,6 +1271,8 @@ local picks = menu.stack[1].items
 check("A on Polestar's line lists guides: the zone guide, suggestions and all of them", header:GetAttribute("xiv-mode") == "menu"
     and picks[1].label == "Zone guide: Elwynn Forest" and picks[2].label == "Westfall (10-20)"
     and picks[3].label == "Elwynn Forest (1-10)" and picks[4].label == "All guides")
+check("entries that open another menu wear FFXIV's arrow", menu.frame.rows[4].arrow.shown
+    and not menu.frame.rows[1].arrow.shown)
 press("XIVForeverDutyMenuDown")
 press("XIVForeverDutyMenuConfirm")
 check("picking one switches Polestar to it", current == byId.westfall and not menu.isOpen())
@@ -873,6 +1308,60 @@ press("XIVForeverDutyMenuDown")
 press("XIVForeverDutyMenuConfirm")
 check("Plan this zone opens the zone guide", zoneOpened == 1)
 
+local said = {}
+ns.say = function(text) said[#said + 1] = text end
+local function openDungeons()
+    press("XIVForeverDutyConfirm")
+    menu.select(#menu.stack[1].items)
+    press("XIVForeverDutyMenuConfirm")
+    run(0)
+end
+openDungeons()
+local guideList = menu.stack[1].items
+check("the guide list ends with Polestar's dungeons", guideList[#guideList].label == "Dungeons")
+local dungeons = menu.stack[2].items
+check("Dungeons lists the ones for your level, not the other side's city dungeon, then all of them and the raids",
+    #dungeons == 4 and dungeons[1].label == "The Deadmines (17-26)" and dungeons[2].label == "Wailing Caverns (17-24)"
+    and dungeons[3].label == "All dungeons" and dungeons[4].label == "Raids")
+press("XIVForeverDutyMenuConfirm")
+run(0)
+local deadmines = menu.stack[3].items
+check("a dungeon offers its hand-in guide while its quests are in your log, its pick-up guide, the way in and its page",
+    #deadmines == 4 and deadmines[1].label == "No quests to hand in yet" and deadmines[1].disabled
+    and deadmines[2].label == "Pick up the quests" and not deadmines[2].disabled
+    and deadmines[3].label == "Guide me to the entrance" and deadmines[4].label == "Open in Polestar")
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+check("Pick up the quests opens Polestar's pick-up guide", dungeonCalls[#dungeonCalls] == "pickup deadmines"
+    and not menu.isOpen() and header:GetAttribute("xiv-mode") == "list")
+openDungeons()
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+run(0)
+local wailing = menu.stack[3].items
+check("with nothing to take, it says so and won't open", wailing[1].label == "Nothing to pick up" and wailing[1].disabled
+    and wailing[2].label == "Guide me to the entrance")
+press("XIVForeverDutyMenuConfirm")
+check("choosing it is blocked", fired[#fired] == "blocked" and menu.isOpen())
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+check("Guide me to the entrance points Polestar's arrow at the way in", dungeonCalls[#dungeonCalls] == "goto wailing")
+openDungeons()
+menu.select(3)
+press("XIVForeverDutyMenuConfirm")
+run(0)
+local everything = menu.stack[3].items
+check("All dungeons lists every dungeon by level, raids left out", #everything == 4
+    and everything[1].label == "Ragefire Chasm (13-22)" and everything[4].label == "Uldaman (35-47)")
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+run(0)
+tabsFull = true
+press("XIVForeverDutyMenuDown")
+press("XIVForeverDutyMenuConfirm")
+check("with six Polestar tabs open it says so", fired[#fired] == "blocked" and said[#said]:find("six guides") ~= nil)
+tabsFull = false
+
 combat = true
 press("XIVForeverDutyConfirm")
 check("guides wait for the fight to end", not menu.isOpen() and fired[#fired] == "blocked"
@@ -881,14 +1370,25 @@ press("XIVForeverDutyDown")
 press("XIVForeverDutySub")
 check("in a fight the quest menu leaves out the quest log", menu.stack[1].items[2].label == "Stop tracking")
 press("XIVForeverDutyCancel")
+opened = nil
+press("XIVForeverDutyConfirm")
+check("and A can't open the quest log until the fight ends", opened == nil and fired[#fired] == "blocked")
 combat = false
 
 press("XIVForeverDutyCancel")
 check("B leaves the list and gives the buttons back", header:GetAttribute("xiv-mode") == nil and next(header.bindings) == nil
-    and not C.hand.shown)
+    and not C.hand.shown and fired[#fired] == "leaveHud")
 press("XIVForeverDutyOpen")
 press("XIVForeverDutyOpen")
-check("HUD Select again leaves too", header:GetAttribute("xiv-mode") == nil)
+check("HUD Select again leaves too, with its own sound each time", header:GetAttribute("xiv-mode") == nil
+    and fired[#fired] == "switch" and fired[#fired - 1] == "switch")
+check("HUD Select gives Back to the game's Focus UI while a game window is up", yielding["duty-nav"] == true)
+press("XIVForeverDutyOpen")
+ns.Binds.stepped.PADBACK = "TOGGLEUIFOCUS"
+commit()
+check("a game window or pop-up taking Back ends the cursor", header:GetAttribute("xiv-mode") == nil
+    and next(header.bindings) == nil and not C.hand.shown)
+ns.Binds.stepped.PADBACK = nil
 press("XIVForeverDutyOpen")
 press("XIVForeverDutySub")
 ns.DutyNav.leave()

@@ -446,6 +446,18 @@ function sounds.blocked()
     sounds.pick("soundBlocked")
 end
 
+function sounds.menu()
+    sounds.pick("soundAccept")
+end
+
+function sounds.switch()
+    sounds.pick("soundSwitch")
+end
+
+function sounds.leaveHud()
+    sounds.pick("soundLeave")
+end
+
 function sounds.tick()
     local key = xiv.setting("countdownTick")
     if key ~= "none" and xiv.setting("sounds") then

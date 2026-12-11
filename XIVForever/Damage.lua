@@ -10,12 +10,16 @@ damage.PLATES_EVENT = "nameplateshowenemies"
 damage.STRAIGHT = "0"
 damage.DOWN = "2"
 damage.OFF = "0"
+damage.BLANK = xiv.MEDIA .. "Fonts\\Blank.ttf"
 damage.DAYLIGHT_FONTS = { "damage.font", "damage.sctFont" }
 damage.DAYLIGHT_SPREAD = "damage.spread"
 damage.DAYLIGHT_TEXT = "sct.enabled"
 damage.MOTION = {
     { name = damage.SPREAD, value = damage.STRAIGHT, saved = "damageSpread" },
     { name = damage.FLOAT, value = damage.DOWN, saved = "damageFloat" },
+}
+damage.SELF = {
+    { name = "enableFloatingCombatText", value = damage.OFF },
 }
 damage.WORLD = {
     { name = "floatingCombatTextCombatDamage_v2", value = damage.OFF, saved = "damageWorld" },
@@ -24,17 +28,24 @@ damage.WORLD = {
     { name = "floatingCombatTextPetSpellDamage_v2", value = damage.OFF, saved = "damageWorldPetSpell" },
 }
 
+damage.LOGIN_KEYS = { "damageHideXP", "damageNumbers", "damageGroups" }
+
+damage.atLogin = {}
 damage.clientFont = nil
 damage.clientCombat = nil
 damage.pending = false
 damage.face = nil
 damage.grouped = false
+damage.blank = false
 
 local function daylightPresent()
     return xiv.daylight() ~= nil
 end
 
 function damage.mode()
+    if damage.blank then
+        return "ffxiv"
+    end
     return xiv.setting("damageNumbers")
 end
 
@@ -53,11 +64,16 @@ local function platesShown()
     return xiv.readCVar(damage.PLATES) ~= "0"
 end
 
+function damage.hidesXP()
+    return xiv.setting("damageHideXP") and xiv.setting("damageNumbers") == "ffxiv"
+        and xiv.setting("damageGroups") ~= "game" and platesShown()
+end
+
 function damage.dealt()
     if damage.mode() ~= "ffxiv" or not platesShown() then
         return false
     end
-    return not (IsInGroup() and xiv.setting("damageGroups") == "game")
+    return damage.blank or not (IsInGroup() and xiv.setting("damageGroups") == "game")
 end
 
 function damage.incoming()
@@ -77,7 +93,7 @@ local function setFonts(on, path)
     local combat = rawget(_G, "CombatTextFont")
     if on then
         damage.clientFont = damage.clientFont or DAMAGE_TEXT_FONT
-        DAMAGE_TEXT_FONT = path
+        DAMAGE_TEXT_FONT = damage.hidesXP() and damage.BLANK or path
         if combat then
             damage.clientCombat = damage.clientCombat or { combat:GetFont() }
             combat:SetFont(path, damage.clientCombat[2], damage.clientCombat[3])
@@ -117,6 +133,7 @@ local function applyCVars()
     damage.pending = false
     setCVars(damage.MOTION, damage.styles())
     setCVars(damage.WORLD, damage.dealt())
+    setCVars(damage.SELF, damage.incoming())
 end
 
 function damage.refresh()
@@ -169,6 +186,25 @@ function damage.note()
     return "DaylightUI's damage-number font and spread follow this while it's on. Your DaylightUI settings stay as they are."
 end
 
+function damage.loginNote()
+    if not damage.blank then
+        if damage.hidesXP() then
+            return "The game's XP number hides the next time you log in."
+        end
+        return nil
+    end
+    if not xiv.setting("damageHideXP") then
+        return "The game's XP number stays hidden until you log out."
+    end
+    if xiv.setting("damageNumbers") ~= "ffxiv" or xiv.setting("damageGroups") == "game" then
+        return "The game's XP number is hidden until you log out, and the game's numbers over enemies with it, so XIV Forever's numbers stay until then."
+    end
+    if not platesShown() then
+        return "With enemy nameplates off, no numbers show over enemies until you log out, since the game's own are blank until then."
+    end
+    return nil
+end
+
 function damage.preview()
     if damage.mode() == "ffxiv" then
         xiv.FlyText.preview()
@@ -183,6 +219,36 @@ function damage.sample(stage)
 end
 
 xiv.onLoad(damage.refresh)
+
+function damage.changedSinceLogin(key)
+    return xiv.setting(key) ~= damage.atLogin[key]
+end
+
+local function loginSettings()
+    local values = {}
+    for _, key in ipairs(damage.LOGIN_KEYS) do
+        values[key] = xiv.setting(key)
+    end
+    return values
+end
+
+xiv.on("PLAYER_ENTERING_WORLD", function(_, login, reload)
+    local db = xiv.charDB()
+    local blank = damage.blank
+    if login then
+        blank = DAMAGE_TEXT_FONT == damage.BLANK
+        db.blankFont = blank or nil
+        damage.atLogin = loginSettings()
+        db.loginSettings = damage.atLogin
+    elseif reload then
+        blank = db.blankFont == true
+        damage.atLogin = db.loginSettings or loginSettings()
+    end
+    if blank ~= damage.blank then
+        damage.blank = blank
+        damage.refresh()
+    end
+end)
 
 xiv.on("PLAYER_REGEN_ENABLED", function()
     if damage.pending then

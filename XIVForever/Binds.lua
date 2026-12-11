@@ -4,6 +4,7 @@ local binds = {}
 xiv.Binds = binds
 
 binds.claims = {}
+binds.focusYields = {}
 binds.stepped = {}
 binds.listeners = {}
 binds.pending = false
@@ -13,6 +14,9 @@ binds.steppedText = ""
 binds.queued = false
 binds.settling = 0
 binds.owner = CreateFrame("Frame", "XIVForeverBindOwner", UIParent)
+binds.FOCUS_KEY = "PADBACK"
+binds.FOCUS = "TOGGLEUIFOCUS"
+binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden" }
 
 local function manager()
     local shared = rawget(_G, "GamepadSharedUtility")
@@ -30,14 +34,34 @@ local function visible(frame)
     return ok and shown and true or false
 end
 
+local function frameControls()
+    local mode = rawget(_G, "GamepadMode")
+    if type(mode) ~= "table" or type(mode.FrameControlsManager) ~= "table" then
+        return nil
+    end
+    return mode.FrameControlsManager
+end
+
+function binds.windowsUp()
+    local controls = frameControls()
+    if not controls or type(controls.shownFrames) ~= "table" then
+        return false
+    end
+    for _, frame in ipairs(controls.shownFrames) do
+        if visible(frame) then
+            return true
+        end
+    end
+    return false
+end
+
 function binds.stale(set)
     if type(set) ~= "table" or type(set.name) ~= "string" then
         return false
     end
     if string.find(set.name, "^FrameControlsManager") then
-        local mode = rawget(_G, "GamepadMode")
-        local controls = type(mode) == "table" and mode.FrameControlsManager or nil
-        if type(controls) ~= "table" then
+        local controls = frameControls()
+        if not controls then
             return false
         end
         return not visible(controls.focusedFrame)
@@ -78,6 +102,10 @@ function binds.claim(name, keys, fight, calm, command, force)
     return binds.commit()
 end
 
+function binds.yieldFocus(name)
+    binds.focusYields[name] = true
+end
+
 function binds.release(name)
     if not binds.claims[name] then
         return true
@@ -114,6 +142,7 @@ function binds.commit()
     binds.pending = false
     ClearOverrideBindings(binds.owner)
     local game = binds.gameKeys()
+    local focus = binds.windowsUp()
     binds.stepped = {}
     for _, name in ipairs(sortedNames()) do
         local claim = binds.claims[name]
@@ -121,10 +150,14 @@ function binds.commit()
         if claim.calm and binds.inFight then
             keys = {}
         end
+        local yields = focus and binds.focusYields[name]
         for key, target in pairs(keys) do
-            local owned = game[xiv.Pad.baseKey(key)] ~= nil
-            if owned and not claim.force and not (binds.inFight and claim.fight) then
-                binds.stepped[key] = game[xiv.Pad.baseKey(key)]
+            local owner = game[xiv.Pad.baseKey(key)]
+            if owner == nil and yields and key == binds.FOCUS_KEY then
+                owner = binds.FOCUS
+            end
+            if owner ~= nil and not claim.force and not (binds.inFight and claim.fight) then
+                binds.stepped[key] = owner
             elseif claim.command then
                 binds.stepped[key] = nil
                 SetOverrideBinding(binds.owner, true, key, target)
@@ -203,6 +236,14 @@ function binds.watch()
     local nav = rawget(_G, "SmartNavigation")
     if type(nav) == "table" and type(nav.SetActiveFrame) == "function" then
         hooksecurefunc(nav, "SetActiveFrame", queueCommit)
+    end
+    local controls = frameControls()
+    if controls then
+        for _, name in ipairs(binds.FOCUS_HOOKS) do
+            if type(controls[name]) == "function" then
+                hooksecurefunc(controls, name, queueCommit)
+            end
+        end
     end
 
     binds.watching = true

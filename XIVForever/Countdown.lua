@@ -32,7 +32,7 @@ countdown.MESSAGE_SIZE = 0.022
 countdown.MESSAGE_PAD = 0.6
 countdown.MESSAGE_FONT = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
 countdown.SAMPLE = 6
-countdown.PANEL = { pad = 16, zoom = 1, digit = 5 }
+countdown.PANEL = { pad = 16, zoom = 1, digit = 5, slack = 1.03 }
 countdown.DAYLIGHT = "pull.enabled"
 
 countdown.endTime = nil
@@ -328,6 +328,10 @@ local function drawPanel(panel)
     if room >= 1 then
         zoom = math.min(P.zoom, math.floor(room))
     end
+    if panel.zoom and zoom > panel.zoom and zoom < panel.zoom * P.slack then
+        zoom = panel.zoom
+    end
+    panel.zoom = zoom
 
     panel.root:SetScale(zoom * unit)
     panel.root:ClearAllPoints()

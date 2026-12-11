@@ -234,6 +234,29 @@ combat = false
 fire("PLAYER_REGEN_ENABLED")
 check("after the fight the targeting change lands", temps.SoftTargetForce == "1")
 
+local offered = false
+for _, item in ipairs(schema.values(schema.byKey.gameSoftFriend)) do
+    offered = offered or item.value == ns.GameSettings.SOFT_PEACE
+end
+check("Friendly soft target offers Out of fights", offered)
+set("gameSoftFriend", ns.GameSettings.SOFT_PEACE)
+check("Friendly soft target Out of fights picks out friends with a gamepad while you're out of a fight",
+    ns.setting("gameSoftFriend") == ns.GameSettings.SOFT_PEACE and now("SoftTargetFriend") == "1")
+fire("PLAYER_REGEN_DISABLED")
+check("and stops as a fight starts", now("SoftTargetFriend") == "0")
+fire("PLAYER_REGEN_ENABLED")
+check("and starts again when it ends", now("SoftTargetFriend") == "1")
+style = 0
+fire("PLAYER_REGEN_DISABLED")
+check("with keyboard and mouse, the fight switch leaves the gamepad's temp layer alone", temps.SoftTargetFriend == "1")
+fire("PLAYER_REGEN_ENABLED")
+style = 1
+set("gameSoftFriend", 2)
+fire("PLAYER_REGEN_DISABLED")
+check("the other choices keep their value through a fight", now("SoftTargetFriend") == "2")
+fire("PLAYER_REGEN_ENABLED")
+set("gameSoftFriend", 0)
+
 combat = true
 set("gamePreset", "off")
 set("gamePreset", "legacy")

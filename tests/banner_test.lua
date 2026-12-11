@@ -5,6 +5,7 @@ local frames = {}
 local regions = 0
 local pendingFonts = {}
 local unmeasured = false
+local hinted = nil
 local failed = false
 
 local function newObject(kind, name, parent)
@@ -50,7 +51,12 @@ local function newObject(kind, name, parent)
     function o:SetFont(path, size) self.font, self.size = path, size return not pendingFonts[path] end
     function o:SetText(t) assert(self.kind ~= "FontString" or self.font, "FontString:SetText(): Font not set") self.text = t end
     function o:GetText() return self.text end
-    function o:GetStringWidth() if unmeasured then return 0 end return #(self.text or "") * (self.size or 10) * 0.5 end
+    function o:GetStringWidth()
+        if unmeasured then return 0 end
+        local width = #(self.text or "") * (self.size or 10) * 0.5
+        if hinted and self:GetEffectiveScale() < hinted then return width * 0.98 end
+        return width
+    end
     function o:GetStringHeight() return (self.size or 10) * 0.918 end
     function o:SetTexCoord(...) self.coords = { ... } end
     function o:RegisterEvent() end
@@ -599,6 +605,14 @@ unmeasured = false
 root.scripts.OnUpdate(root, 0.02)
 check("text that measures late is fitted again", title.place.width > 0 and root.scale < early
     and near(root.scale, math.min(1, inside.w / title.width, inside.h / (title.top - title.bottom))))
+hinted = root.scale * 1.01
+local scales = {}
+for i = 1, 6 do
+    root.scripts.OnUpdate(root, 0.02)
+    scales[i] = root.scale
+end
+check("a title whose width changes with the zoom settles instead of jittering", scales[2] == scales[3] and scales[3] == scales[6])
+hinted = nil
 XIVForeverDB.bannerZoneSize = nil
 
 fonts["Late Font"] = "Fonts\\Late.ttf"
@@ -719,6 +733,21 @@ check("a notice that measures late is sized again", clock.box.width > narrow
     and near(clock.box.width, clock.message:GetStringWidth() + 4 * size * cd.MESSAGE_PAD))
 clock.root:Hide()
 
+stage:SetSize(400, 340)
+clock.zoom = nil
+root, zoom = cd.sample(stage)
+hinted = zoom * 1.01
+clock.root:Show()
+local zooms = {}
+for i = 1, 6 do
+    root.scripts.OnUpdate(root, 0.02)
+    zooms[i] = root.scale
+end
+check("a notice whose width changes with the zoom settles instead of jittering", zooms[2] == zooms[3] and zooms[3] == zooms[6])
+hinted = nil
+clock.root:Hide()
+stage:SetSize(788, 340)
+
 XIVForeverDB.countdown = "game"
 check("no countdown sample while it is Default", cd.sample(stage) == nil)
 XIVForeverDB.countdown = "none"
@@ -726,7 +755,7 @@ check("or Hidden", cd.sample(stage) == nil)
 XIVForeverDB.countdown = nil
 
 local dmg = ns.Damage
-check("damage numbers are FFXIV's flying text by default", dmg.mode() == "ffxiv" and DAMAGE_TEXT_FONT == banner.CINZEL_FILE and cvars.floatingCombatTextFloatMode_v2 == "2")
+check("damage numbers are FFXIV's flying text by default, the game's own font blank to hide its XP number", dmg.mode() == "ffxiv" and DAMAGE_TEXT_FONT == dmg.BLANK and cvars.floatingCombatTextFloatMode_v2 == "2")
 XIVForeverDB.damageNumbers = "game"
 dmg.changed()
 check("Game's own puts the game's font and motion back", DAMAGE_TEXT_FONT == "Fonts\\FRIZQT__.TTF" and cvars.floatingCombatTextCombatDamageDirectionalScale_v2 == "1" and cvars.floatingCombatTextFloatMode_v2 == "1")

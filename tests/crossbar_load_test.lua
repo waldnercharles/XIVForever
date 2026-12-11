@@ -38,6 +38,7 @@ local function newObject(kind, name)
     function o:GetAlpha() return self.alpha end
     function o:RegisterEvent(e) local list = rawget(self, "events") or {} rawset(self, "events", list) list[e] = true end
     function o:SetText(t) self.text = t end
+    function o:SetFont(path, size, flags) self.font, self.fontSize, self.fontFlags = path, size, flags end
     function o:GetFrameLevel() return 1 end
     function o:SetParent(p) self.parent = p end
     function o:GetParent() return self.parent end
@@ -99,14 +100,20 @@ GetBindingAction = function(key)
     return gameBindings and gameBindings[key] or ""
 end
 GAMEPAD_FACE_RIGHT = "PAD2"
+local editorButton = newObject("CheckButton", "GameEditorTopBarButton1")
 GamepadActionBarEditFrame = {
     activeMode = "INACTIVE",
+    shown = false,
+    hooks = {},
+    PageUnit = { actionBars = { topBar = { GetActionButtonByIndex = function() return editorButton end } } },
     BindingInfoFrame = {
         ActionIcon = { GetTexture = function() return 136048 end },
         ActionName = { GetText = function() return "Lightning Bolt" end },
     },
 }
 function GamepadActionBarEditFrame:SetAlpha(alpha) self.alpha = alpha end
+function GamepadActionBarEditFrame:IsShown() return self.shown end
+function GamepadActionBarEditFrame:HookScript(script, fn) self.hooks[script] = fn end
 function GamepadActionBarEditFrame:EnterBindingMode() self.activeMode = "BIND_ACTION" end
 function GamepadActionBarEditFrame:ExitBindingMode() self.activeMode = "INACTIVE" self.exited = true end
 function GamepadActionBarEditFrame:BindSpellBookItem(slot, bank)
@@ -196,7 +203,7 @@ ns.Sounds = { EVENTS = {}, WINDOWS = {}, byKey = {}, fire = function(event) soun
 ns.Nameplates = { GROUPS = {} }
 ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = { 0.9, 0.12, 0.1 } },
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
-for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -230,6 +237,28 @@ for n = 1, guard.attrs["xiv-keys"] do guarded[guard.attrs["xiv-key-" .. n]] = gu
 check("a guard re-takes the triggers and R1 in fights, from windows opened mid-fight", guard.drivers.xivguard == "[combat] watch; idle"
     and guarded["PADLTRIGGER"] == "XIVForeverTriggerL" and guarded["CTRL-PADRTRIGGER"] == "XIVForeverTriggerR"
     and guarded["PADRSHOULDER"] == "XIVForeverSetKey" and guarded["PAD1"] == nil)
+local triggerKeys = {}
+for n = 1, guard.attrs["xiv-keys"] do triggerKeys[guard.attrs["xiv-key-" .. n]] = guard.attrs["xiv-trigger-" .. n] or false end
+check("the guard marks which keys are triggers, to let them go while the game's hotbar editor is open",
+    triggerKeys["PADLTRIGGER"] == true and triggerKeys["CTRL-PADRTRIGGER"] == true and triggerKeys["PADRSHOULDER"] == false)
+check("and watches that editor's top bar securely, since it opens in fights too", editorButton.wrapped ~= nil
+    and GamepadActionBarEditFrame.hooks.OnShow ~= nil and GamepadActionBarEditFrame.hooks.OnHide ~= nil)
+GamepadActionBarEditFrame.shown = true
+GamepadActionBarEditFrame.hooks.OnShow(GamepadActionBarEditFrame)
+check("with the game's hotbar editor open, the triggers are the game's again, so its L2 and R2 bars work",
+    overrides.XIVForeverBindOwner.PADLTRIGGER == nil and overrides.XIVForeverBindOwner.PADRTRIGGER == nil
+    and overrides.XIVForeverBindOwner.PADRSHOULDER == "XIVForeverSetKey")
+GamepadActionBarEditFrame.shown = false
+GamepadActionBarEditFrame.hooks.OnHide(GamepadActionBarEditFrame)
+check("and the cross hotbar takes them back when it closes", overrides.XIVForeverBindOwner.PADLTRIGGER == "XIVForeverTriggerL"
+    and overrides.XIVForeverBindOwner.PADRTRIGGER == "XIVForeverTriggerR")
+combat = true
+GamepadActionBarEditFrame.hooks.OnShow(GamepadActionBarEditFrame)
+check("in a fight the binding manager can't change them, so the cross hotbar claims again after the fight", ns.Crossbar.wanted == true
+    and overrides.XIVForeverBindOwner.PADLTRIGGER == "XIVForeverTriggerL")
+combat = false
+ns.Crossbar.wanted = nil
+ns.Crossbar.claim()
 check("slot keys carry the trigger chords", header.attrs["xiv-key-8-2"] == "SHIFT-PAD1" and header.attrs["xiv-key-8-4"] == "CTRL-SHIFT-PAD1" and header.attrs["xiv-nvar"] == 4)
 check("trigger indices are 1-based", header.attrs["xiv-lt-index"] == 7 and header.attrs["xiv-rt-index"] == 8)
 check("set 1 left uses the game bar's page 1 LT slots", header.attrs["xiv-slot-1L-8"] == 192 and header.attrs["xiv-slot-1L-2"] == 185)
@@ -339,17 +368,17 @@ header:SetAttribute("xiv-set", header.attrs["xiv-set"])
 check("but not when the set stays the same", (soundFired or 0) == firedBefore + 1)
 header:SetAttribute("xiv-set", setBefore)
 GetTime = realTime
-check("a tap of R1 alone targets the enemy under the cursor, then the soft target with no live enemy targeted, then cycles",
-    header.attrs["xiv-r1-tap"] == "/target [@mouseover,harm,nodead]\n/stopmacro [@mouseover,harm,nodead]\n/targetenemy [harm,nodead]\n/stopmacro [harm,nodead]\n/target [@softenemy,harm,nodead]\n/stopmacro [@softenemy,harm,nodead]\n/targetenemy")
+check("a tap of R1 alone cycles from a live enemy target, and with none takes the enemy under the cursor, then the soft target, then the next",
+    header.attrs["xiv-r1-tap"] == "/targetenemy [harm,nodead]\n/stopmacro [harm,nodead]\n/target [@mouseover,harm,nodead]\n/stopmacro [@mouseover,harm,nodead]\n/target [@softenemy,harm,nodead]\n/stopmacro [@softenemy,harm,nodead]\n/targetenemy")
 check("L2/R2 + R1 targets the same way", header.attrs["xiv-target-next"] == header.attrs["xiv-r1-tap"])
 gameBindings = { PADRSHOULDER = "TARGETNEARESTENEMYPLAYER" }
 ns.Crossbar.refresh()
 check("and follows R1's game binding", header.attrs["xiv-r1-tap"] == ns.Keybinds.cycle("/targetenemyplayer")
-    and header.attrs["xiv-r1-tap"]:find("\n/targetenemyplayer %[harm,nodead%]\n") ~= nil and header.attrs["xiv-r1-tap"]:sub(-19) == "\n/targetenemyplayer")
+    and header.attrs["xiv-r1-tap"]:find("^/targetenemyplayer %[harm,nodead%]\n") ~= nil and header.attrs["xiv-r1-tap"]:sub(-19) == "\n/targetenemyplayer")
 gameBindings = { PADRSHOULDER = "TARGETNEARESTFRIEND" }
 ns.Crossbar.refresh()
 check("a friend binding looks for friends the same way, dead ones too",
-    header.attrs["xiv-r1-tap"] == "/target [@mouseover,help]\n/stopmacro [@mouseover,help]\n/targetfriend [help]\n/stopmacro [help]\n/target [@softfriend,help]\n/stopmacro [@softfriend,help]\n/targetfriend")
+    header.attrs["xiv-r1-tap"] == "/targetfriend [help]\n/stopmacro [help]\n/target [@mouseover,help]\n/stopmacro [@mouseover,help]\n/target [@softfriend,help]\n/stopmacro [@softfriend,help]\n/targetfriend")
 gameBindings = { PADRSHOULDER = "CLICK SomeButton:LeftButton" }
 ns.Crossbar.refresh()
 check("including a click binding", header.attrs["xiv-r1-tap"] == "/click SomeButton LeftButton")
@@ -357,7 +386,7 @@ gameBindings = nil
 ns.Crossbar.refresh()
 check("L1 is ready to target the previous enemy while a trigger is held", header.attrs["xiv-target-cycle"] == 1 and header.attrs["xiv-prev-key-1"] == "PADLSHOULDER"
     and _G.XIVForeverTargetPrev and _G.XIVForeverTargetPrev.attrs.macrotext == ns.Keybinds.cycle("/targetenemy 1"))
-check("cycling back keeps its direction", _G.XIVForeverTargetPrev.attrs.macrotext:find("\n/targetenemy %[harm,nodead%] 1\n") ~= nil
+check("cycling back keeps its direction", _G.XIVForeverTargetPrev.attrs.macrotext:find("^/targetenemy %[harm,nodead%] 1\n") ~= nil
     and _G.XIVForeverTargetPrev.attrs.macrotext:sub(-15) == "\n/targetenemy 1")
 XIVForeverDB.targetSmart = false
 ns.Crossbar.refresh()
@@ -563,7 +592,8 @@ owner = overrides["XIVForeverBindOwner"]
 check("a window paging with L2/R2 gets them", owner["PADLTRIGGER"] == nil)
 fire("PLAYER_REGEN_DISABLED")
 owner = overrides["XIVForeverBindOwner"]
-check("in a fight the cross hotbar takes them back", owner["PADLTRIGGER"] == "XIVForeverTriggerL")
+check("in a fight the guard takes them back on its own, so it can let the game's hotbar editor have them",
+    owner["PADLTRIGGER"] == nil and guard.drivers.xivguard == "[combat] watch; idle")
 combat = true
 fire("PLAYER_REGEN_ENABLED")
 combat = false
@@ -572,6 +602,25 @@ owner = overrides["XIVForeverBindOwner"]
 check("after the fight the window has them again", owner["PADLTRIGGER"] == nil)
 stack:RemoveSet(win)
 flushTimers()
+
+local controls = GamepadMode.FrameControlsManager
+ns.Binds.yieldFocus("test-hud")
+ns.Binds.claim("test-hud", { PADBACK = "XIVForeverTestHud" }, true)
+check("HUD Select holds Back while no game window is up", overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestHud")
+local popup = { IsVisible = function() return true end }
+controls.shownFrames = { popup }
+controls:FrameShown(popup, true)
+flushTimers()
+check("a game pop-up takes Back for the game's Focus UI", overrides["XIVForeverBindOwner"].PADBACK == nil
+    and ns.Binds.stepped.PADBACK == "TOGGLEUIFOCUS")
+ns.Binds.claim("test-edit", { PADBACK = "XIVForeverTestEdit" }, false)
+check("a claim that doesn't yield keeps Back", overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestEdit")
+ns.Binds.release("test-edit")
+controls.shownFrames = {}
+controls:FrameHidden(popup)
+flushTimers()
+check("when it closes, HUD Select has Back again", overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestHud")
+ns.Binds.release("test-hud")
 
 SlashCmdList.XIVFOREVER("crossbar status")
 check("status prints five lines", #said >= 5)
@@ -707,13 +756,65 @@ root, zoom = view.sample(stage, "recast")
 check("a smaller hotbar zooms in further, up to 3X", zoom == 3 and near(root:GetEffectiveScale(), 3 * 0.6 * 0.75))
 check("drawing again in every state makes nothing new", #frames == made and regions == drawn)
 check("and never shows or animates the live bar", not view.root.shown and #view.slots == liveSlots and same(liveAnims, view.anims))
+local smallRecast, largeRecast = _G.XIVForeverRecastFont, _G.XIVForeverRecastFontLarge
+local liveCount, sampleCount = view.slots[1].count, recasts.groups.mainL.slots[1].count
+view.sample(stage)
+local label, setText = mainL.label, held.setText
+local labelSize, setSize = label.fontSize, setText.fontSize
+check("recast times, stack counts and labels keep the bar's own fonts by default",
+    smallRecast.font == view.FONT_NUMBER and near(smallRecast.fontSize, view.SIZE * view.RECAST_FONT)
+    and near(largeRecast.fontSize, view.SIZE * view.RECAST_LARGE)
+    and liveCount.font == view.FONT_NUMBER and near(liveCount.fontSize, view.SIZE * view.COUNT_FONT)
+    and sampleCount.font == view.FONT_NUMBER and label.font == view.FONT_CAPS and setText.font == view.FONT_CAPS)
+local schema = ns.Schema
+local textRows = schema.forTab("display")
+local listed = {}
+for _, row in ipairs(textRows) do
+    if row.entry and row.entry.section == "Hotbar Text" then
+        listed[#listed + 1] = row.entry.key
+    end
+end
+check("Hotbar Text lists a font and a size for recast times, stack counts and labels",
+    table.concat(listed, " ") == "xhbRecastFont xhbRecastSize xhbCountFont xhbCountSize xhbLabelFont xhbLabelSize")
+local FRIZ = "Fonts\\FRIZQT__.TTF"
+local made2 = #frames
+schema.set(schema.byKey.xhbRecastFont, FRIZ)
+schema.set(schema.byKey.xhbRecastSize, 150)
+check("a recast font and size reach both recast fonts", smallRecast.font == FRIZ and largeRecast.font == FRIZ
+    and near(smallRecast.fontSize, 1.5 * view.SIZE * view.RECAST_FONT) and near(largeRecast.fontSize, 1.5 * view.SIZE * view.RECAST_LARGE))
+slots[2].cooldown.countdownFont = nil
+view.sample(stage, "recast")
+check("and recasts in the preview take the font again", slots[2].cooldown.countdownFont == "XIVForeverRecastFontLarge")
+schema.set(schema.byKey.xhbCountFont, FRIZ)
+schema.set(schema.byKey.xhbCountSize, 50)
+check("a stack count font and size reach the live bar and the preview", liveCount.font == FRIZ and sampleCount.font == FRIZ
+    and near(liveCount.fontSize, 0.5 * view.SIZE * view.COUNT_FONT) and near(sampleCount.fontSize, liveCount.fontSize))
+schema.set(schema.byKey.xhbLabelFont, FRIZ)
+schema.set(schema.byKey.xhbLabelSize, 200)
+local liveLabel = view.groups.mainL.label
+check("a label font and size reach the live bar's labels", liveLabel.font == FRIZ and near(liveLabel.fontSize, 2 * labelSize))
+view.sample(stage)
+check("and the preview's labels, SET and its number", label.font == FRIZ and near(label.fontSize, 2 * labelSize)
+    and setText.font == FRIZ and near(setText.fontSize, 2 * setSize) and held.setNumber.font == FRIZ)
+for _, key in ipairs({ "xhbRecastFont", "xhbCountFont", "xhbLabelFont" }) do
+    schema.set(schema.byKey[key], "xiv")
+end
+for _, key in ipairs({ "xhbRecastSize", "xhbCountSize", "xhbLabelSize" }) do
+    schema.set(schema.byKey[key], 100)
+end
+view.sample(stage)
+check("XIV and 100% go back to the bar's own fonts and sizes", smallRecast.font == view.FONT_NUMBER
+    and near(smallRecast.fontSize, view.SIZE * view.RECAST_FONT) and liveCount.font == view.FONT_NUMBER
+    and near(liveCount.fontSize, view.SIZE * view.COUNT_FONT) and label.font == view.FONT_CAPS and near(label.fontSize, labelSize))
+check("changing the text makes no new frames", #frames == made2)
 local wasOn = XIVForeverDB.crossbar
 XIVForeverDB.crossbar = false
 check("no preview while the cross hotbar is off", view.sample(stage) == nil and view.sample(stage, "recast") == nil)
 XIVForeverDB.crossbar = wasOn
 for _, key in ipairs({ "xhbScale", "xhbHelp", "xhbGuide", "xhbFadeActive", "xhbFadeInactive", "xhbFadeIdle", "xhbSizeActive",
     "xhbSizeInactive", "xhbDisplayType", "xhbShowTop", "xhbWX8", "xhbLock", "xhbSetChange", "xhbAlways",
-    "xhbCooldownText", "xhbRecastPos", "xhbRecastStyle" }) do
+    "xhbCooldownText", "xhbRecastPos", "xhbRecastStyle", "xhbRecastFont", "xhbRecastSize", "xhbCountFont", "xhbCountSize",
+    "xhbLabelFont", "xhbLabelSize" }) do
     XIVForeverDB[key] = nil
 end
 
