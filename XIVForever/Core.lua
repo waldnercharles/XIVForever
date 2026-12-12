@@ -224,7 +224,13 @@ xiv.DEFAULTS = {
     comboPlateSize = 50,
     comboParamSize = 60,
     comboPlateAlign = "center",
-    comboBar = false,
+    comboTargetLook = "pips",
+    comboPlateLook = "pips",
+    comboParamLook = "pips",
+    comboTargetGap = 3,
+    comboPlateGap = 3,
+    comboTargetWidth = 100,
+    comboPlateWidth = 100,
     comboSound = "style",
     comboPointSound = "none",
     targetBar = "ffxiv",
@@ -425,7 +431,7 @@ xiv.DEFAULTS = {
     expText = true,
     expAtMax = "show",
 }
-xiv.SETTINGS_VERSION = 2
+xiv.SETTINGS_VERSION = 3
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -470,6 +476,9 @@ xiv.FORMER_DEFAULTS = {
     },
     {
         soundAccept = "decide",
+    },
+    {
+        plateEnemyBar = "hurt",
     },
 }
 xiv.QUIET_AFTER_LOGIN = 3

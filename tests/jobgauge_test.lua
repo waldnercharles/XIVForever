@@ -95,7 +95,15 @@ ns.soundPath = function(sound) return sound.key end
 
 local barHolder, barGauge = newObject(), newObject()
 barGauge:SetSize(434, 7)
+local function rgb(r, g, b) return { r / 255, g / 255, b / 255 } end
 ns.TargetBar = { SLOT = { y = 12 }, BAR = { h = 7 }, shows = function() return targetOn end,
+    SHADE = { { 1, 0.35 }, { 2, 0.18 } },
+    KINDS = { passive = { fill = rgb(255, 238, 150), track = rgb(64, 52, 12), outline = rgb(236, 214, 118),
+        shade = rgb(60, 46, 10) } },
+    edges = function(frame, layer)
+        return { top = frame:CreateTexture(nil, layer), bottom = frame:CreateTexture(nil, layer),
+            left = frame:CreateTexture(nil, layer), right = frame:CreateTexture(nil, layer) }
+    end,
     layout = function() layouts = layouts + 1 end,
     target = { holder = barHolder, gauge = { frame = barGauge }, drop = 0 } }
 local tp = { frame = newObject(), label = { fs = newObject() } }
@@ -104,7 +112,9 @@ ns.ParameterBar = { live = { gauges = { tp = tp } }, shows = function() return p
 local plate = newObject()
 local view = { unit = "nameplate1", root = newObject(), bar = { frame = newObject() } }
 view.bar.frame:SetSize(120, 6)
-ns.Nameplates = { on = true, views = { [plate] = view } }
+ns.Nameplates = { on = true, views = { [plate] = view }, ART = "NamePlate", ART_SIZE = { w = 512, h = 256 }, HR = 0.5,
+    FRAME = { x = 3, y = 1, w = 258, h = 30, inset = 9 }, TRACK = { 0.2, 0.2, 0.2, 0.75 }, BAR = { w = 120, h = 6 },
+    COLORS = { unengaged = { core = rgb(255, 247, 175), frame = rgb(150, 120, 14) } } }
 load("JobGauge.lua")
 
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
@@ -146,10 +156,15 @@ local function driverStep()
     end
 end
 
-XIVForeverDB = {}
+XIVForeverDB = { comboBar = true, comboPlateLook = "circle" }
 fire("ADDON_LOADED", "XIVForever")
 local J = ns.JobGauge
 local holder, main, rows = _G.XIVForeverJobGauge, J.main, J.rows
+
+check("the old Limit Break bar switch becomes each spot's Look, keeping a Look already picked",
+    XIVForeverDB.comboBar == nil and XIVForeverDB.comboTargetLook == "limit" and XIVForeverDB.comboPlateLook == "circle")
+XIVForeverDB.comboTargetLook, XIVForeverDB.comboPlateLook = nil, nil
+ns.JobGauge.changed()
 
 check("a rogue sees the job gauge", holder.shown)
 check("Ninja's by class: the purple swirl's art, dark with no points", partAt(main.back, "ninjaDark") and main.back.shown
@@ -367,7 +382,8 @@ ns.JobGauge.changed()
 check("no target plate, no plate row", not rows.plate.frame.shown)
 targetPlate = plate
 fire("PLAYER_TARGET_CHANGED")
-check("XIV+ pips under the target's HP gauge", rows.plate.frame.shown and rows.plate.frame.parent == view.root
+check("XIV+ pips under the target's HP gauge, fading and hiding with it", rows.plate.frame.shown
+    and rows.plate.frame.parent == view.bar.frame
     and rows.plate.frame.points.TOP.rel == view.bar.frame and rows.plate.frame.points.TOP.relPoint == "BOTTOM"
     and near(rows.plate.frame.scale, 0.5))
 XIVForeverDB.comboPlateSize = 80
@@ -404,7 +420,7 @@ ns.JobGauge.changed()
 check("and off again", not rows.plate.frame.shown)
 
 points = 2
-XIVForeverDB.comboTarget, XIVForeverDB.comboBar = true, true
+XIVForeverDB.comboTarget, XIVForeverDB.comboTargetLook = true, "limit"
 ns.JobGauge.changed()
 local bar = J.bars.target
 local B = J.BAR
@@ -423,6 +439,12 @@ check("five cells in the frame's window, split by seams", near(bar.cells[1].trac
     and near(bar.cells[2].full.points.TOPLEFT.x, 18 + cell + 3) and near(bar.seams[1].points.TOPLEFT.x, 18 + cell)
     and near(bar.cells[5].track.points.TOPLEFT.x + cell, width - 18))
 check("the statuses move down past the bar", near(ns.TargetBar.target.drop, 2 * J.GAP + 31 / 2 * 0.6 - 5))
+XIVForeverDB.comboTargetGap = 10
+ns.JobGauge.changed()
+check("Gap moves the bar and the statuses", near(bar.frame.points.TOPLEFT.y, -10 / 0.6 + B.seen[1] / 2)
+    and near(ns.TargetBar.target.drop, 10 + J.GAP + 31 / 2 * 0.6 - 5))
+XIVForeverDB.comboTargetGap = nil
+ns.JobGauge.changed()
 check("lit cells show the full art", bar.cells[2].full.shown and not bar.cells[3].full.shown
     and partAt(bar.cells[1].full, "lbFull") and partAt(bar.cells[3].track, "lbTrack"))
 check("and pulse together on one loop", J.effects[bar.pulsing] ~= nil and bar.cells[2].glow.shown and not bar.cells[3].glow.shown
@@ -458,16 +480,118 @@ driverStep()
 check("hidden with the target bar, and its pulse stops", not bar.frame.shown and J.effects[bar.pulsing] == nil)
 targetOn = true
 
-XIVForeverDB.comboTarget, XIVForeverDB.comboPlate = nil, true
+XIVForeverDB.comboTarget, XIVForeverDB.comboTargetLook = nil, nil
+XIVForeverDB.comboPlate, XIVForeverDB.comboPlateLook = true, "limit"
 targetPlate = plate
 ns.JobGauge.changed()
 local plateBar = J.bars.plate
-check("on the nameplate too, as wide as its HP gauge", plateBar.frame.shown and not rows.plate.frame.shown
-    and plateBar.frame.parent == view.root and plateBar.frame.points.TOPLEFT.rel == view.bar.frame
+check("on the nameplate too, as wide as its HP gauge, and fading and hiding with it", plateBar.frame.shown
+    and not rows.plate.frame.shown and plateBar.frame.parent == view.bar.frame
+    and plateBar.frame.points.TOPLEFT.rel == view.bar.frame
     and near(plateBar.frame.scale, 0.5) and near(plateBar.rim[3].points.TOPLEFT.x, 240 - 28))
-XIVForeverDB.comboBar = nil
+XIVForeverDB.comboTarget, XIVForeverDB.comboTargetLook = true, "circle"
 ns.JobGauge.changed()
-check("off again: the pips come back", rows.plate.frame.shown and not plateBar.frame.shown)
+check("each spot takes its own Look: circles on the target bar, a Limit Break bar on the nameplate",
+    rows.target.frame.shown and partAt(rows.target.pips[1].base, "circleFrame") and not J.bars.target.frame.shown
+    and plateBar.frame.shown and not rows.plate.frame.shown)
+XIVForeverDB.comboPlateLook = nil
+ns.JobGauge.changed()
+check("Same as Pips: the pips come back", rows.plate.frame.shown and not plateBar.frame.shown
+    and partAt(rows.plate.pips[1].base, "diamondFrame"))
+
+XIVForeverDB.comboTargetLook = "plain"
+ns.JobGauge.changed()
+local plain = J.plains.target
+local inner = (434 - 2 - 4) / 5
+check("XIV+ Plain bar under the target bar, in place of its pips", plain.frame.shown and not rows.target.frame.shown
+    and not J.bars.target.frame.shown and plain.frame.parent == barHolder and plain.frame.scale == 1)
+check("as wide as the HP gauge, Size setting its thickness", plain.frame.points.TOPLEFT.rel == barGauge
+    and plain.frame.points.TOPLEFT.relPoint == "BOTTOMLEFT" and near(plain.frame.width, 434)
+    and near(plain.frame.points.TOPLEFT.y, -J.GAP) and near(plain.frame.height, 7 * 0.6))
+check("drawn like the HP gauge: shades, a track and a 1-unit outline", #plain.shades == 2
+    and plain.shades[2].sublevel == -2 and plain.track.points.TOPLEFT.x == 1 and plain.edges.top.layer == "ARTWORK")
+check("five cells inside the outline, split by 1-unit seams", near(plain.cells[1].full.points.TOPLEFT.x, 1)
+    and near(plain.cells[1].full.width, inner) and near(plain.cells[1].full.height, 7 * 0.6 - 2)
+    and near(plain.seams[1].points.TOPLEFT.x, 1 + inner) and near(plain.seams[1].width, 1)
+    and near(plain.cells[5].full.points.TOPLEFT.x + inner, 434 - 1))
+check("in Ninja's lilac, the seams in a deep purple that shows on lit and empty cells",
+    near(plain.cells[1].full.color[1], 226 / 255) and near(plain.seams[1].color[2], 30 / 255)
+    and near(plain.edges.left.color[3], 236 / 255))
+check("the statuses move down past it", near(ns.TargetBar.target.drop, 2 * J.GAP + 7 * 0.6 - 5))
+check("lit cells fill and pulse", plain.cells[4].full.shown and not plain.cells[5].full.shown
+    and plain.cells[1].glow.blend == "ADD" and J.effects[plain.pulsing] ~= nil)
+points = 1
+power("COMBO_POINTS")
+check("and spending flashes it white", plain.flash.shown and plain.flash.blend == "ADD"
+    and plain.flash.layer == "OVERLAY" and not plain.cells[2].full.shown)
+XIVForeverDB.jobGaugeStyle = "monk"
+ns.JobGauge.changed()
+check("Monk's in the yellow of a passive target's HP gauge", near(plain.cells[1].full.color[3], 150 / 255)
+    and near(plain.track.color[1], 64 / 255) and near(plain.shades[1].color[3], 10 / 255)
+    and near(plain.seams[1].color[1], 150 / 255))
+XIVForeverDB.jobGaugeStyle = nil
+XIVForeverDB.comboTargetSize, XIVForeverDB.comboTargetGap = 25, 0
+ns.JobGauge.changed()
+check("a thin bar with no gap doesn't pull the statuses up", ns.TargetBar.target.drop == 0
+    and near(plain.frame.points.TOPLEFT.y, 0))
+XIVForeverDB.comboTargetSize, XIVForeverDB.comboTargetGap = nil, nil
+XIVForeverDB.comboTargetWidth = 50
+ns.JobGauge.changed()
+local half = (217 - 2 - 4) / 5
+check("XIV+ Width narrows it from the gauge's left end, its cells with it", near(plain.frame.width, 217)
+    and plain.frame.points.TOPLEFT.relPoint == "BOTTOMLEFT" and near(plain.cells[1].full.width, half)
+    and near(plain.cells[5].full.points.TOPLEFT.x + half, 217 - 1))
+local function resizeGauge(width)
+    barGauge:SetSize(width, 7)
+    for _, hook in ipairs(barGauge.hooks) do
+        if hook.k == "OnSizeChanged" then
+            hook.fn(barGauge, width, 7)
+        end
+    end
+end
+resizeGauge(300)
+check("and follows the gauge when the target bar's Length changes", near(plain.frame.width, 150))
+resizeGauge(434)
+XIVForeverDB.comboTargetWidth = nil
+XIVForeverDB.comboTarget, XIVForeverDB.comboTargetLook = nil, nil
+
+XIVForeverDB.comboPlateLook = "plain"
+ns.JobGauge.changed()
+local platePlain = J.plains.plate
+local cell = (120 - 4) / 5
+check("and on the nameplate, fading and hiding with its HP gauge", platePlain.frame.shown and not rows.plate.frame.shown
+    and platePlain.frame.parent == view.bar.frame and platePlain.frame.points.TOP.rel == view.bar.frame
+    and platePlain.frame.points.TOP.relPoint == "BOTTOM" and near(platePlain.frame.width, 120)
+    and near(platePlain.frame.points.TOP.y, -J.GAP) and near(platePlain.frame.height, 3))
+check("the nameplate's glow, its ends kept and its middle stretched", platePlain.rims[1].texture == "NamePlate"
+    and near(platePlain.rims[1].coords[1], 3 / 512) and near(platePlain.rims[1].width, 8)
+    and near(platePlain.rims[1].points.TOPLEFT.x, -4.5) and near(platePlain.rims[1].points.TOPLEFT.y, 2.25)
+    and near(platePlain.rims[2].width, 120 + 9 - 16) and near(platePlain.rims[3].points.TOPLEFT.x, 120 + 4.5 - 8)
+    and near(platePlain.rims[2].height, 7.5))
+check("cells edge to edge over the track, split by seams", near(platePlain.cells[1].full.points.TOPLEFT.x, 0)
+    and near(platePlain.cells[1].full.width, cell) and near(platePlain.seams[4].points.TOPLEFT.x, 4 * cell + 3)
+    and platePlain.track.points.TOPLEFT.x == 0 and near(platePlain.track.color[1], 0.2))
+check("glow and seams in a deep purple", near(platePlain.rims[2].color[1], 140 / 255)
+    and near(platePlain.seams[2].color[2], 30 / 255))
+XIVForeverDB.comboPlateGap = 6
+ns.JobGauge.changed()
+check("Gap on the nameplate too", near(platePlain.frame.points.TOP.y, -6))
+XIVForeverDB.comboPlateWidth = 60
+ns.JobGauge.changed()
+check("XIV+ Width on the nameplate, centered by default", near(platePlain.frame.width, 72)
+    and platePlain.frame.points.TOP.relPoint == "BOTTOM" and near(platePlain.rims[2].width, 72 + 9 - 16))
+XIVForeverDB.comboPlateAlign = "right"
+ns.JobGauge.changed()
+check("Alignment moves it to the gauge's right end", platePlain.frame.points.TOPRIGHT.rel == view.bar.frame
+    and platePlain.frame.points.TOPRIGHT.relPoint == "BOTTOMRIGHT" and platePlain.frame.points.TOP == nil)
+XIVForeverDB.comboPlateAlign, XIVForeverDB.comboPlateWidth = nil, nil
+XIVForeverDB.comboPlateGap, XIVForeverDB.comboPlateLook = nil, nil
+ns.JobGauge.changed()
+check("Same as Pips again: the pips come back", rows.plate.frame.shown and not platePlain.frame.shown)
+XIVForeverDB.comboPlateGap = 0
+ns.JobGauge.changed()
+check("the pips' Gap counts from their drawn edge", near(rows.plate.frame.points.TOP.y, 11 / 2))
+XIVForeverDB.comboPlateGap = nil
 XIVForeverDB.comboPlate = nil
 points = 2
 ns.JobGauge.changed()

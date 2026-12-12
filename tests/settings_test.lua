@@ -183,6 +183,10 @@ ns.dropDefaults()
 check("a newer version drops only the defaults changed since, so earlier picks stay", XIVForeverDB.crossbar == false
     and XIVForeverDB.soundCursor == "cursor074" and XIVForeverDB.soundAccept == nil and ns.setting("soundAccept") == "confirm"
     and XIVForeverDB.settingsVersion == ns.SETTINGS_VERSION)
+XIVForeverDB = { soundAccept = "decide", plateEnemyBar = "hurt", settingsVersion = 2 }
+ns.dropDefaults()
+check("version 3 drops the enemies' old HP gauge default, When hurt, and keeps the version 2 pick",
+    XIVForeverDB.plateEnemyBar == nil and XIVForeverDB.soundAccept == "decide")
 
 XIVForeverDB = { menu = { section = "UI Settings" }, settingsVersion = ns.SETTINGS_VERSION }
 XIVForeverCharDB = { crossbar = { sets = { [1] = { "slot" } } } }

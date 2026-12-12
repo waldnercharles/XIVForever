@@ -118,6 +118,20 @@ jobGauge.BY_STYLE = "style"
 jobGauge.BY_CLASS = { ROGUE = "ninja", DRUID = "monk" }
 jobGauge.CLASS = "class"
 jobGauge.ROW_SIZE = { target = "comboTargetSize", plate = "comboPlateSize", param = "comboParamSize" }
+jobGauge.ROW_LOOK = { target = "comboTargetLook", plate = "comboPlateLook", param = "comboParamLook" }
+jobGauge.ROW_GAP = { target = "comboTargetGap", plate = "comboPlateGap" }
+jobGauge.ROW_WIDTH = { target = "comboTargetWidth", plate = "comboPlateWidth" }
+jobGauge.SAME = "pips"
+jobGauge.LIMIT = "limit"
+jobGauge.PLAIN = "plain"
+jobGauge.PLATE = "plate"
+jobGauge.PLAIN_SEAM = 1
+jobGauge.PLATE_GLOW_CAP = 16
+jobGauge.PLAIN_COLORS = {
+    monk = { target = xiv.TargetBar.KINDS.passive, plate = xiv.Nameplates.COLORS.unengaged },
+    ninja = { target = { fill = rgb(226, 158, 255), outline = rgb(196, 124, 236), track = rgb(48, 18, 64),
+        shade = rgb(44, 12, 60) }, plate = { core = rgb(226, 158, 255), frame = rgb(140, 30, 140) } },
+}
 jobGauge.GAP = 3
 jobGauge.PREVIEW = 3
 jobGauge.SAMPLE = 3
@@ -127,6 +141,7 @@ jobGauge.CAT = "ENERGY"
 jobGauge.UNDER = "under"
 jobGauge.LEFT = "left"
 jobGauge.RIGHT = "right"
+jobGauge.SIDE = { left = "LEFT", center = "", right = "RIGHT" }
 jobGauge.SILENT = "none"
 jobGauge.CHIME = { monk = "gaugeChime", ninja = jobGauge.SILENT }
 jobGauge.UNIT_EVENTS = { "UNIT_POWER_FREQUENT", "UNIT_DISPLAYPOWER" }
@@ -700,6 +715,124 @@ local function lightBar(bar, count, still)
     throb(bar)
 end
 
+local function fitGlow(bar, width, height)
+    local NP = xiv.Nameplates
+    local F, HR = NP.FRAME, NP.HR
+    local grow = height / NP.BAR.h
+    local side, rise = F.inset * HR, F.inset * HR * grow
+    local cap, tall = jobGauge.PLATE_GLOW_CAP * HR, F.h * HR * grow
+    span(bar.rims[1], bar.frame, -side, -rise, cap, tall)
+    span(bar.rims[2], bar.frame, cap - side, -rise, width + 2 * side - 2 * cap, tall)
+    span(bar.rims[3], bar.frame, width + side - cap, -rise, cap, tall)
+end
+
+local function fitPlain(bar, width, height)
+    local frame, inset, seam = bar.frame, bar.inset, jobGauge.PLAIN_SEAM
+    local inner, tall = width - 2 * inset, height - 2 * inset
+    local cell = (inner - (jobGauge.MAX - 1) * seam) / jobGauge.MAX
+    for i, c in ipairs(bar.cells) do
+        local x = inset + (i - 1) * (cell + seam)
+        span(c.full, frame, x, inset, cell, tall)
+        span(c.glow, frame, x, inset, cell, tall)
+    end
+    for i, texture in ipairs(bar.seams) do
+        span(texture, frame, inset + i * cell + (i - 1) * seam, inset, seam, tall)
+    end
+    if bar.skin == jobGauge.PLATE then
+        fitGlow(bar, width, height)
+    end
+end
+
+local function inside(texture, frame, inset)
+    texture:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+    texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+end
+
+local function newPlain(skin)
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:EnableMouse(false)
+    frame:Hide()
+    local bar = { frame = frame, skin = skin, inset = 1, count = -1, rims = {}, shades = {}, cells = {}, seams = {} }
+    if skin == jobGauge.PLATE then
+        local NP = xiv.Nameplates
+        local F, A, cap = NP.FRAME, NP.ART_SIZE, jobGauge.PLATE_GLOW_CAP
+        local slices = { { F.x, cap }, { F.x + cap, F.w - 2 * cap }, { F.x + F.w - cap, cap } }
+        for i, slice in ipairs(slices) do
+            local rim = frame:CreateTexture(nil, "BACKGROUND")
+            rim:SetTexture(NP.ART)
+            rim:SetTexCoord(slice[1] / A.w, (slice[1] + slice[2]) / A.w, F.y / A.h, (F.y + F.h) / A.h)
+            bar.rims[i] = rim
+        end
+        bar.inset = 0
+    else
+        for i, step in ipairs(xiv.TargetBar.SHADE) do
+            local shade = frame:CreateTexture(nil, "BACKGROUND", nil, -i)
+            inside(shade, frame, -step[1])
+            bar.shades[i] = shade
+        end
+        bar.edges = xiv.TargetBar.edges(frame, "ARTWORK")
+    end
+
+    bar.track = frame:CreateTexture(nil, "BORDER", nil, 0)
+    inside(bar.track, frame, bar.inset)
+    local A = jobGauge.PULSE_ADD
+    for i = 1, jobGauge.MAX do
+        local cell = { full = frame:CreateTexture(nil, "BORDER", nil, 1), glow = frame:CreateTexture(nil, "BORDER", nil, 2) }
+        cell.full:Hide()
+        cell.glow:SetColorTexture(A, A, A)
+        cell.glow:SetBlendMode("ADD")
+        cell.glow:Hide()
+        bar.cells[i] = cell
+    end
+    for i = 1, jobGauge.MAX - 1 do
+        bar.seams[i] = frame:CreateTexture(nil, "BORDER", nil, 3)
+    end
+    bar.flash = frame:CreateTexture(nil, "OVERLAY")
+    bar.flash:SetColorTexture(1, 1, 1)
+    bar.flash:SetBlendMode("ADD")
+    bar.flash:Hide()
+    inside(bar.flash, frame, bar.inset)
+    bar.spend = { bar.flash }
+
+    bar.pulsing = { bar = bar, run = pulse }
+    bar.spending = { bar = bar, run = spent }
+    frame:SetScript("OnSizeChanged", function(_, width, height)
+        fitPlain(bar, width, height)
+    end)
+    frame:SetScript("OnShow", function()
+        throb(bar)
+    end)
+    return bar
+end
+
+local function paintPlain(bar, style)
+    local colors = jobGauge.PLAIN_COLORS[style]
+    local c, seam = colors[bar.skin], colors.plate.frame
+    local fill = c.fill
+    if bar.skin == jobGauge.PLATE then
+        local track = xiv.Nameplates.TRACK
+        fill = c.core
+        bar.track:SetColorTexture(track[1], track[2], track[3], track[4])
+        for _, rim in ipairs(bar.rims) do
+            rim:SetVertexColor(seam[1], seam[2], seam[3])
+        end
+    else
+        bar.track:SetColorTexture(c.track[1], c.track[2], c.track[3])
+        for i, shade in ipairs(bar.shades) do
+            shade:SetColorTexture(c.shade[1], c.shade[2], c.shade[3], xiv.TargetBar.SHADE[i][2])
+        end
+        for _, edge in pairs(bar.edges) do
+            edge:SetVertexColor(c.outline[1], c.outline[2], c.outline[3])
+        end
+    end
+    for _, cell in ipairs(bar.cells) do
+        cell.full:SetColorTexture(fill[1], fill[2], fill[3])
+    end
+    for _, texture in ipairs(bar.seams) do
+        texture:SetColorTexture(seam[1], seam[2], seam[3])
+    end
+end
+
 local holder = CreateFrame("Frame", "XIVForeverJobGauge", UIParent)
 holder:SetFrameStrata("LOW")
 holder:EnableMouse(false)
@@ -714,6 +847,7 @@ for _, row in pairs(jobGauge.rows) do
     row.frame:Hide()
 end
 jobGauge.bars = { target = newBar(), plate = newBar() }
+jobGauge.plains = { target = newPlain("target"), plate = newPlain(jobGauge.PLATE) }
 
 local listener = CreateFrame("Frame")
 
@@ -758,6 +892,26 @@ local function read()
     return xiv.ask(GetComboPoints, "player", "target") or 0
 end
 
+local function lookOf(key)
+    return xiv.setting(jobGauge.ROW_LOOK[key])
+end
+
+local function pipped(look)
+    return look ~= jobGauge.LIMIT and look ~= jobGauge.PLAIN
+end
+
+local function shapeFor(key, style)
+    local look = lookOf(key)
+    if look == jobGauge.SAME or not pipped(look) then
+        return pipsFor(style)
+    end
+    return look
+end
+
+local function rowGap(key)
+    return xiv.setting(jobGauge.ROW_GAP[key])
+end
+
 local function targetPlate()
     local plate = C_NamePlate.GetNamePlateForUnit("target")
     if not plate then
@@ -786,17 +940,17 @@ local function placeTargetRow(row)
     row.frame:SetParent(xiv.TargetBar.target.holder)
     row.frame:SetScale(s)
     row.frame:ClearAllPoints()
-    row.frame:SetPoint("TOPLEFT", gauge, "BOTTOMLEFT", -seen[1] * T, -jobGauge.GAP / s + seen[2] * T)
+    row.frame:SetPoint("TOPLEFT", gauge, "BOTTOMLEFT", -seen[1] * T, -rowGap("target") / s + seen[2] * T)
 end
 
 local function placePlateRow(row, view)
     local s = rowScale("plate")
     local seen = row.look.seen
     local left, right = seen[1] * T, (jobGauge.CELL - seen[3]) * T
-    local y = -jobGauge.GAP / s + seen[2] * T
+    local y = -rowGap("plate") / s + seen[2] * T
     local bar = view.bar.frame
 
-    row.frame:SetParent(view.root)
+    row.frame:SetParent(bar)
     row.frame:SetScale(s)
     row.frame:ClearAllPoints()
     local align = xiv.setting("comboPlateAlign")
@@ -828,8 +982,8 @@ local function barHeight()
     return (seen[2] - seen[1]) * T
 end
 
-local function underGauge(bar, gauge, s)
-    local y = -jobGauge.GAP / s + jobGauge.BAR.seen[1] * T
+local function underGauge(bar, gauge, s, gap)
+    local y = -gap / s + jobGauge.BAR.seen[1] * T
     bar.frame:SetScale(s)
     bar.frame:ClearAllPoints()
     bar.frame:SetPoint("TOPLEFT", gauge, "BOTTOMLEFT", 0, y)
@@ -837,23 +991,40 @@ local function underGauge(bar, gauge, s)
     fitBar(bar, gauge:GetWidth() / s)
 end
 
-local function placeTargetBar(bar)
-    bar.frame:SetParent(xiv.TargetBar.target.holder)
-    underGauge(bar, xiv.TargetBar.target.gauge.frame, rowScale("target"))
+local function underPlain(bar, gauge, key, align)
+    local width = gauge:GetWidth() * xiv.setting(jobGauge.ROW_WIDTH[key]) / 100
+    local height = gauge:GetHeight() * rowScale(key)
+    local side = jobGauge.SIDE[align]
+    bar.frame:SetSize(width, height)
+    bar.frame:ClearAllPoints()
+    bar.frame:SetPoint("TOP" .. side, gauge, "BOTTOM" .. side, 0, -rowGap(key))
+    fitPlain(bar, width, height)
 end
 
 local function placePlateBar(bar, view)
-    bar.frame:SetParent(view.root)
-    underGauge(bar, view.bar.frame, rowScale("plate"))
+    bar.frame:SetParent(view.bar.frame)
+    underGauge(bar, view.bar.frame, rowScale("plate"), rowGap("plate"))
 end
 
-local function targetDrop(height, on)
+local function placePlatePlain(bar, view)
+    bar.frame:SetParent(view.bar.frame)
+    underPlain(bar, view.bar.frame, "plate", xiv.setting("comboPlateAlign"))
+end
+
+local function placeTargetPlain()
+    local TB = xiv.TargetBar.target
+    local bar = jobGauge.plains.target
+    bar.frame:SetParent(TB.holder)
+    underPlain(bar, TB.gauge.frame, "target", jobGauge.LEFT)
+end
+
+local function targetDrop(tall, on)
     if not on then
         return 0
     end
     local TB = xiv.TargetBar
     local below = TB.SLOT.y - TB.BAR.h
-    return 2 * jobGauge.GAP + height * rowScale("target") - below
+    return math.max(0, rowGap("target") + tall + jobGauge.GAP - below)
 end
 
 local function setDrop(drop)
@@ -865,23 +1036,47 @@ local function setDrop(drop)
     xiv.TargetBar.layout()
 end
 
+local function placeTarget(on)
+    local look, s = lookOf("target"), rowScale("target")
+    local TB = xiv.TargetBar.target
+    local gauge, gap = TB.gauge.frame, rowGap("target")
+    if look == jobGauge.LIMIT then
+        local bar = jobGauge.bars.target
+        setDrop(targetDrop(barHeight() * s, on))
+        bar.frame:SetParent(TB.holder)
+        underGauge(bar, gauge, s, gap)
+        return
+    end
+    if look == jobGauge.PLAIN then
+        setDrop(targetDrop(gauge:GetHeight() * s, on))
+        placeTargetPlain()
+        return
+    end
+    local row = jobGauge.rows.target
+    setDrop(targetDrop(seenHeight(row) * s, on))
+    placeTargetRow(row)
+end
+
 local function showPlateRow()
-    local row, bar = jobGauge.rows.plate, jobGauge.bars.plate
+    local row, bar, plain = jobGauge.rows.plate, jobGauge.bars.plate, jobGauge.plains.plate
     local view = xiv.setting("comboPlate") and xiv.Nameplates.on and jobGauge.has() and targetPlate()
     if not view then
         row.frame:Hide()
         bar.frame:Hide()
+        plain.frame:Hide()
         return
     end
-    if xiv.setting("comboBar") then
-        row.frame:Hide()
+    local look = lookOf("plate")
+    if look == jobGauge.LIMIT then
         placePlateBar(bar, view)
-        bar.frame:Show()
-        return
+    elseif look == jobGauge.PLAIN then
+        placePlatePlain(plain, view)
+    else
+        placePlateRow(row, view)
     end
-    bar.frame:Hide()
-    placePlateRow(row, view)
-    row.frame:Show()
+    row.frame:SetShown(pipped(look))
+    bar.frame:SetShown(look == jobGauge.LIMIT)
+    plain.frame:SetShown(look == jobGauge.PLAIN)
 end
 
 function jobGauge.chimeKey(key)
@@ -931,6 +1126,11 @@ local function update(still)
             lightBar(bar, count, still)
         end
     end
+    for _, bar in pairs(jobGauge.plains) do
+        if bar.frame:IsShown() then
+            lightBar(bar, count, still)
+        end
+    end
 end
 
 local function listen(on)
@@ -955,10 +1155,11 @@ local function show()
     local previewing = GetTime() < jobGauge.previewUntil
     holder:SetShown(xiv.setting("jobGauge") and (has or previewing))
 
-    local rows, barred = jobGauge.rows, xiv.setting("comboBar")
+    local rows, look = jobGauge.rows, lookOf("target")
     local onTarget = xiv.setting("comboTarget") and xiv.TargetBar.shows() and has
-    rows.target.frame:SetShown(onTarget and not barred)
-    jobGauge.bars.target.frame:SetShown(onTarget and barred)
+    rows.target.frame:SetShown(onTarget and pipped(look))
+    jobGauge.bars.target.frame:SetShown(onTarget and look == jobGauge.LIMIT)
+    jobGauge.plains.target.frame:SetShown(onTarget and look == jobGauge.PLAIN)
     local mode = xiv.setting("comboParam")
     local onParam = mode ~= "off" and xiv.ParameterBar.shows() and has
     rows.param.frame:SetShown(onParam)
@@ -973,6 +1174,9 @@ local function stop()
         row.frame:Hide()
     end
     for _, bar in pairs(jobGauge.bars) do
+        bar.frame:Hide()
+    end
+    for _, bar in pairs(jobGauge.plains) do
         bar.frame:Hide()
     end
     setDrop(0)
@@ -990,25 +1194,20 @@ function jobGauge.refresh()
 
     dress(main, mainLook(class))
     local style = lookFor(class)
-    local rowLook, tint = pipsFor(style), jobGauge.TINT[style]
-    for _, row in pairs(jobGauge.rows) do
-        dress(row, rowLook, tint)
+    local tint = jobGauge.TINT[style]
+    for key, row in pairs(jobGauge.rows) do
+        dress(row, shapeFor(key, style), tint)
+    end
+    for _, bar in pairs(jobGauge.plains) do
+        paintPlain(bar, style)
     end
     holder:SetSize(main.look.w * T, main.look.h * T)
     jobGauge.layout()
 
-    local rows = jobGauge.rows
-    local onTarget = xiv.setting("comboTarget") and xiv.TargetBar.shows()
-    if xiv.setting("comboBar") then
-        setDrop(targetDrop(barHeight(), onTarget))
-        placeTargetBar(jobGauge.bars.target)
-    else
-        setDrop(targetDrop(seenHeight(rows.target), onTarget))
-        placeTargetRow(rows.target)
-    end
+    placeTarget(xiv.setting("comboTarget") and xiv.TargetBar.shows())
     local mode = xiv.setting("comboParam")
     if mode ~= "off" then
-        placeParamRow(rows.param, mode)
+        placeParamRow(jobGauge.rows.param, mode)
     end
     listen(true)
     show()
@@ -1090,7 +1289,25 @@ NamePlateDriverFrame:HookScript("OnEvent", function(_, event, unit)
     end
 end)
 
-xiv.onLoad(jobGauge.refresh)
+local function adoptBar()
+    local db = xiv.db()
+    if db.comboBar then
+        db.comboTargetLook = db.comboTargetLook or jobGauge.LIMIT
+        db.comboPlateLook = db.comboPlateLook or jobGauge.LIMIT
+    end
+    db.comboBar = nil
+end
+
+xiv.TargetBar.target.gauge.frame:HookScript("OnSizeChanged", function()
+    if jobGauge.owned(jobGauge.class) and lookOf("target") == jobGauge.PLAIN then
+        placeTargetPlain()
+    end
+end)
+
+xiv.onLoad(function()
+    adoptBar()
+    jobGauge.refresh()
+end)
 
 xiv.on("PLAYER_TARGET_CHANGED", retarget)
 xiv.on("COMBO_TARGET_CHANGED", retarget)

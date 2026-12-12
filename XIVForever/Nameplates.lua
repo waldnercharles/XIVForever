@@ -65,7 +65,7 @@ plates.GROUPS = {
     { key = "faction", bar = "never", job = true, guild = true, colors = { "faction" } },
     { key = "hostile", bar = "always", job = true, guild = true, colors = { "hostile" } },
     { key = "npc", bar = "hurt", title = true, quests = true, colors = { "npc" } },
-    { key = "enemy", bar = "hurt", quests = true, count = false,
+    { key = "enemy", bar = "fight", fights = true, quests = true, count = false,
         colors = { "unengaged", "engaged", "claimed", "defeated" } },
 }
 plates.LISTED = { engaged = true, claimed = true, defeated = true }
@@ -74,6 +74,7 @@ plates.KEEP = { "SoftTargetFrame", "WidgetContainer" }
 plates.READ_EVENTS = { "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CLASSIFICATION_CHANGED" }
 plates.PAINT_EVENTS = { "UNIT_FLAGS", "UNIT_THREAT_LIST_UPDATE", "UNIT_TARGET" }
 plates.HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH" }
+plates.COMBO = "COMBO_POINTS"
 plates.PREDICT_EVENTS = { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_MAXHEALTH" }
 plates.ROSTER_EVENTS = { "GROUP_ROSTER_UPDATE", "FRIENDLIST_UPDATE" }
 
@@ -125,6 +126,7 @@ plates.pending = false
 plates.fighting = false
 plates.byTarget = false
 plates.byCombat = false
+plates.targetView = nil
 plates.heals = false
 plates.shields = false
 plates.predicting = false
@@ -907,12 +909,37 @@ local function arrange(view)
     bound(view, first, last, below)
 end
 
+local function comboOn(view)
+    if view.plate ~= C_NamePlate.GetNamePlateForUnit("target") then
+        return false
+    end
+    return (xiv.ask(GetComboPoints, "player", "target") or 0) > 0
+end
+
 local function fade(view)
-    if view.barMode == "hurt" then
+    local mode = view.barMode
+    if mode == "fight" and (view.category == "engaged" or comboOn(view)) then
+        view.bar.frame:SetAlpha(1)
+        return
+    end
+    if mode == "hurt" or mode == "fight" then
         view.bar.frame:SetAlpha(UnitHealthPercent(view.unit, false, plates.missing))
         return
     end
     view.bar.frame:SetAlpha(1)
+end
+
+local function fadeTarget()
+    local last = plates.targetView
+    local plate = C_NamePlate.GetNamePlateForUnit("target")
+    local view = plate and plates.views[plate]
+    plates.targetView = view
+    if last and last ~= view and last.unit then
+        fade(last)
+    end
+    if view and view.unit then
+        fade(view)
+    end
 end
 
 local function wanted(mode, fighting, targeted)
@@ -959,6 +986,7 @@ local function restyle(view)
             view.group = group
             view.stale = true
         end
+        fade(view)
     end
     local letter = nil
     if view.form == "enemy" then
@@ -1346,7 +1374,7 @@ local function drawSample(view, who, card, category)
     view.barMode = rule.bar
     view.bar.frame:SetShown(rule.bar ~= "never")
     local alpha = 1
-    if rule.bar == "hurt" and card.hp >= 1 then
+    if card.hp >= 1 and (rule.bar == "hurt" or rule.bar == "fight" and category ~= "engaged") then
         alpha = 0
     end
     view.bar.frame:SetAlpha(alpha)
@@ -1606,7 +1634,17 @@ xiv.on("PLAYER_TARGET_CHANGED", function()
     if plates.byTarget then
         showAll()
     end
+    fadeTarget()
 end)
+
+local comboWatch = CreateFrame("Frame")
+comboWatch:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
+comboWatch:SetScript("OnEvent", function(_, _, _, kind)
+    if kind == plates.COMBO then
+        fadeTarget()
+    end
+end)
+plates.comboWatch = comboWatch
 
 xiv.on("PLAYER_REGEN_DISABLED", function()
     plates.fighting = true

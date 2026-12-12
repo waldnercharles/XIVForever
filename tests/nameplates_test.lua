@@ -690,7 +690,7 @@ local widgets = add("nameplate4", { name = "Banner", widgets = true })
 check("plates that only show widgets stay the game's", plates.views[widgets] == nil and widgets.UnitFrame.parent == widgets)
 
 check("each group's settings have their defaults", ns.DEFAULTS.platePartyName == "always"
-    and ns.DEFAULTS.platePartyBar == "hurt" and ns.DEFAULTS.plateAllianceBar == "never" and ns.DEFAULTS.plateEnemyBar == "hurt"
+    and ns.DEFAULTS.platePartyBar == "hurt" and ns.DEFAULTS.plateAllianceBar == "never" and ns.DEFAULTS.plateEnemyBar == "fight"
     and ns.DEFAULTS.plateOtherBar == "hurt" and ns.DEFAULTS.plateHostileBar == "always" and ns.DEFAULTS.plateNpcBar == "hurt"
     and ns.DEFAULTS.plateHostileJob == true and ns.DEFAULTS.plateHostileGuild == true and ns.DEFAULTS.plateNpcJob == nil
     and ns.DEFAULTS.plateColorUnengaged == "xiv" and ns.DEFAULTS.plateHeals == true and ns.DEFAULTS.plateShields == true
@@ -762,8 +762,47 @@ check("until you look away", not pig.words.shown)
 XIVForeverDB.plateEnemyName = nil
 XIVForeverDB.plateEnemyBar = nil
 plates.changed()
-check("back to Always and When hurt", pig.words.shown and pig.bar.frame.shown and issecretvalue(pig.bar.frame.alpha)
-    and pig.bounds.points.TOPLEFT[1] == pig.icon)
+check("back to Always and In a fight, which leaves a foe out of the fight to its HP",
+    pig.words.shown and pig.bar.frame.shown and issecretvalue(pig.bar.frame.alpha) and pig.bounds.points.TOPLEFT[1] == pig.icon)
+units.nameplate14.fighting = true
+fire("UNIT_THREAT_LIST_UPDATE", "nameplate14")
+check("In a fight shows the gauge at full HP once the foe fights you or your group",
+    pig.category == "engaged" and pig.bar.frame.alpha == 1)
+units.nameplate14.fighting = false
+fire("UNIT_THREAT_LIST_UPDATE", "nameplate14")
+check("and hands it back to its HP once the fight ends", pig.category == "unengaged" and issecretvalue(pig.bar.frame.alpha))
+local points = 2
+GetComboPoints = function(unit, target)
+    assert(unit == "player" and target == "target")
+    return points
+end
+units.nameplate14.target = true
+fire("PLAYER_TARGET_CHANGED")
+check("and shows it while you have combo points on your target", pig.bar.frame.alpha == 1)
+local watch = plates.comboWatch
+points = 0
+watch.scripts.OnEvent(watch, "UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+check("until you spend them", issecretvalue(pig.bar.frame.alpha) and watch.events.UNIT_POWER_FREQUENT == "player")
+points = 3
+watch.scripts.OnEvent(watch, "UNIT_POWER_FREQUENT", "player", "ENERGY")
+check("other power changes leave it alone", issecretvalue(pig.bar.frame.alpha))
+watch.scripts.OnEvent(watch, "UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
+check("and it shows again with the next point", pig.bar.frame.alpha == 1)
+units.nameplate14.target = nil
+fire("PLAYER_TARGET_CHANGED")
+check("looking away hands your old target back to its HP", issecretvalue(pig.bar.frame.alpha))
+XIVForeverDB.plateEnemyBar = "hurt"
+plates.changed()
+units.nameplate14.target = true
+units.nameplate14.fighting = true
+fire("UNIT_THREAT_LIST_UPDATE", "nameplate14")
+fire("PLAYER_TARGET_CHANGED")
+check("When hurt goes by HP alone, fight or points", issecretvalue(pig.bar.frame.alpha))
+XIVForeverDB.plateEnemyBar = nil
+plates.changed()
+units.nameplate14.target = nil
+units.nameplate14.fighting = false
+GetComboPoints = nil
 remove("nameplate14")
 units.nameplate1.target = true
 

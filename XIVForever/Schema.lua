@@ -2010,9 +2010,21 @@ local PLATE_NAME_WHEN = {
 
 local PLATE_BAR_WHEN = {
     { value = "always", label = "Always", text = "Always shown, even at full HP." },
+    { value = "fight", label = "In a fight", fights = true,
+        text = "While they fight you or your group, and while you have combo points on them. Otherwise once HP drops below full." },
     { value = "hurt", label = "When hurt", text = "Once HP drops below full." },
     { value = "never", label = "Never", text = "Never shown." },
 }
+
+local function plateBarWhen(fights)
+    local list = {}
+    for _, value in ipairs(PLATE_BAR_WHEN) do
+        if fights or not value.fights then
+            list[#list + 1] = value
+        end
+    end
+    return list
+end
 
 for _, group in ipairs(xiv.Nameplates.GROUPS) do
     local about = PLATE_GROUPS[group.key]
@@ -2031,7 +2043,7 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
     end
     plate({ key = group.nameKey, kind = "choice", label = "Name", values = PLATE_NAME_WHEN,
         text = "When the name shows, with the icons, level, letter and guild beside it. Raid markers always show." })
-    plate({ key = group.barKey, kind = "choice", label = "HP gauge", values = PLATE_BAR_WHEN,
+    plate({ key = group.barKey, kind = "choice", label = "HP gauge", values = plateBarWhen(group.fights),
         text = "When the HP gauge under the name shows." })
     if group.jobKey then
         plate({ key = group.jobKey, kind = "toggle", label = "Class icon",
@@ -2347,146 +2359,200 @@ cast({ key = "castBarScale", tab = "hudCharacter", kind = "range", label = "Elem
 cast({ key = "castBarAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
     format = plain, apply = castBarShow, text = "How see-through the bar is. 100 is invisible." .. CAST_TIP })
 
-local function jobGaugeChanged()
-    xiv.JobGauge.changed()
-end
-
-local function jobGaugeShow()
-    xiv.JobGauge.preview()
-end
-
-local function comboClass()
-    local _, class = UnitClass("player")
-    if not xiv.JobGauge.owned(class) then
-        return "Only rogues and druids have combo points."
+do
+    local function jobGaugeChanged()
+        xiv.JobGauge.changed()
     end
-    return nil
-end
 
-local needsJobGauge = needsAll(comboClass, offUnless("jobGauge", "the job gauge"))
-
-local function job(entry)
-    entry.tab = entry.tab or "combat"
-    entry.section = "Job gauge"
-    entry.needs = entry.needs or needsJobGauge
-    entry.apply = entry.apply or jobGaugeShow
-    return add(entry)
-end
-
-local JOB_TIP = " Shows it for a few seconds as you change it."
-
-local function comboSoundPreview(value)
-    xiv.Sounds.preview(xiv.JobGauge.chimeKey(value))
-end
-
-local function comboRowsOn()
-    if not xiv.setting("comboTarget") and not xiv.setting("comboPlate") then
-        return "Off until On the target bar or On the nameplate is on."
+    local function jobGaugeShow()
+        xiv.JobGauge.preview()
     end
-    return nil
-end
 
-local function comboPipsOnPlate()
-    if xiv.setting("comboBar") then
-        return "Off while Limit Break bar is on: the bar spans the gauge."
+    local function comboClass()
+        local _, class = UnitClass("player")
+        if not xiv.JobGauge.owned(class) then
+            return "Only rogues and druids have combo points."
+        end
+        return nil
     end
-    return nil
-end
 
-local COMBO_SOUNDS = {
-    { value = "none", label = "Silent" },
-    { value = "gaugeChime", label = "Gauge Chime", text = "The older job gauge chime." },
-    { value = "gaugeFull", label = "Gauge Full", text = "The newer chime that plays as a job gauge fills." },
-    { value = "lbCharged", label = "Limit Break Charged", text = "The sound as a Limit Break bar fills." },
-    { value = "lbUnlocked", label = "Limit Break Unlocked" },
-    { value = "lbActivated", label = "Limit Break Activated" },
-}
+    local needsJobGauge = needsAll(comboClass, offUnless("jobGauge", "the job gauge"))
 
-local function comboSounds(...)
-    local list = { ... }
-    for _, value in ipairs(COMBO_SOUNDS) do
-        list[#list + 1] = value
+    local function job(entry)
+        entry.tab = entry.tab or "combat"
+        entry.section = entry.section or "Job gauge"
+        entry.needs = entry.needs or needsJobGauge
+        entry.apply = entry.apply or jobGaugeShow
+        return add(entry)
     end
-    return list
-end
 
-local function comboParamOn()
-    if xiv.setting("comboParam") == "off" then
-        return "Off until By the TP gauge is Under or Right."
+    local JOB_TIP = " Shows it for a few seconds as you change it."
+
+    local function comboSoundPreview(value)
+        xiv.Sounds.preview(xiv.JobGauge.chimeKey(value))
     end
-    return nil
-end
 
-job({ key = "jobGauge", kind = "toggle", label = "Job gauge", needs = comboClass, apply = jobGaugeChanged,
-    text = "Your combo points as a job gauge. Rogues always have it; druids have it in cat form. It shows the points on your target." })
-job({ key = "jobGaugeStyle", kind = "choice", label = "Style", needs = comboClass,
-    text = "Which job's gauge your combo points take. It also sets the pips' color in simple mode and on the XIV+ rows." .. JOB_TIP,
-    values = {
-        { value = "class", label = "By class", text = "Ninja's kunai for rogues, Monk's chakra for druids." },
-        { value = "monk", label = "Monk", text = "Five chakra orbs in a tiger's head. Yellow pips in simple mode." },
-        { value = "ninja", label = "Ninja", text = "Five kunai over a purple swirl. Purple pips in simple mode." },
-    } })
-job({ key = "jobGaugeMode", kind = "choice", label = "Display", text = "How the job gauge looks." .. JOB_TIP,
-    values = {
-        { value = "normal", label = "Normal", text = "The job's full gauge art." },
-        { value = "simple", label = "Simple", text = "A plain row of pips that shows the same points." },
-    } })
-job({ key = "jobGaugePips", kind = "choice", label = "Pips", needs = comboClass,
-    text = "The pips' shape in simple mode and on the XIV+ rows. Their color follows Style." .. JOB_TIP,
-    values = {
-        { value = "style", label = "By style", text = "Chevrons for Monk, diamonds for Ninja." },
+    local function comboAlignOnPlate()
+        if xiv.setting("comboPlateLook") == xiv.JobGauge.LIMIT then
+            return "Off while Look is Limit Break bar: the bar spans the gauge."
+        end
+        return nil
+    end
+
+    local function plainLook(key)
+        return function()
+            if xiv.setting(key) ~= xiv.JobGauge.PLAIN then
+                return "Off unless Look is Plain bar."
+            end
+            return nil
+        end
+    end
+
+    local COMBO_PIPS = {
+        { value = "pips", label = "Same as Pips", text = "The shape the Pips setting picks." },
         { value = "chevron", label = "Chevrons", text = "Monk's gold chevrons." },
         { value = "diamond", label = "Diamonds", text = "Ninja's gold diamonds." },
-        { value = "circle", label = "Circles", text = "XIV+: gold rings holding glass orbs, from Monk's Beast Chakra gauge." },
-    } })
-job({ key = "comboTarget", kind = "toggle", label = "On the target bar", apply = jobGaugeChanged,
-    needs = needsAll(comboClass, offWhileDefault("targetBar", "Target bar")),
-    text = "XIV+: a row of pips under the target bar's left end. The target's statuses move down to make room." })
-job({ key = "comboTargetSize", kind = "range", label = "Pip size", min = 25, max = 150, step = 5, format = percent,
-    apply = jobGaugeChanged, needs = needsAll(comboClass, offUnless("comboTarget", "On the target bar")),
-    text = "XIV+: how big the pips under the target bar are. 100% is the simple gauge's size. With Limit Break bar, how tall the bar is; 100% is the Limit Break gauge's height." })
-job({ key = "comboPlate", kind = "toggle", label = "On the nameplate", apply = jobGaugeChanged,
-    needs = needsAll(comboClass, offWhileDefault("nameplates", "Nameplates")),
-    text = "XIV+: a row of pips under your target's HP gauge on its nameplate." })
-job({ key = "comboPlateSize", kind = "range", label = "Pip size", min = 25, max = 150, step = 5, format = percent,
-    apply = jobGaugeChanged, needs = needsAll(comboClass, offUnless("comboPlate", "On the nameplate")),
-    text = "XIV+: how big the pips on the nameplate are, before the nameplate's own scale. 100% is the simple gauge's size. With Limit Break bar, how tall the bar is; 100% is the Limit Break gauge's height." })
-job({ key = "comboPlateAlign", kind = "choice", label = "Alignment", apply = jobGaugeChanged,
-    needs = needsAll(comboClass, offUnless("comboPlate", "On the nameplate"), comboPipsOnPlate),
-    text = "XIV+: where the pips sit under the nameplate's HP gauge.",
-    values = {
-        { value = "left", label = "Left", text = "The first pip lines up with the gauge's left end." },
-        { value = "center", label = "Center", text = "The row is centered under the gauge." },
-        { value = "right", label = "Right", text = "The last pip lines up with the gauge's right end." },
-    } })
-job({ key = "comboBar", kind = "toggle", label = "Limit Break bar", apply = jobGaugeChanged,
-    needs = needsAll(comboClass, comboRowsOn),
-    text = "XIV+: the target bar and nameplate rows become a Limit Break bar split in five, as wide as the HP gauge above it. Lit cells pulse, and it flashes white as you spend points. The TP row keeps its pips." })
-job({ key = "comboParam", kind = "choice", label = "By the TP gauge", apply = jobGaugeChanged,
-    needs = needsAll(comboClass, offWhileDefault("paramBar", "HP and MP bar")),
-    text = "XIV+: a row of pips with your TP gauge, as a dancer's feathers sit with its Esprit gauge.",
-    values = {
-        { value = "off", label = "Off", text = "No pips by the TP gauge." },
-        { value = "under", label = "Under", text = "Under the gauge after the TP label, with the number moved to the gauge's right end." },
-        { value = "right", label = "Right", text = "Past the gauge's right end." },
-    } })
-job({ key = "comboParamSize", kind = "range", label = "Pip size", min = 25, max = 150, step = 5, format = percent,
-    apply = jobGaugeChanged, needs = needsAll(comboClass, comboParamOn),
-    text = "XIV+: how big the pips by the TP gauge are. 100% is the simple gauge's size." })
-job({ key = "comboSound", kind = "choice", label = "Sound at 5 points", needs = comboClass, apply = comboSoundPreview,
-    preview = comboSoundPreview, picker = true,
-    text = "The sound as your combo points reach 5. It follows Sound Settings' Sounds switch.",
-    values = comboSounds({ value = "style", label = "By style",
-        text = "Monk's chime, as its Chakra gauge chimes at 5. Silent for Ninja, as Kazematoi is." }) })
-job({ key = "comboPointSound", kind = "choice", label = "Sound per point", needs = comboClass, apply = soundPreview,
-    preview = soundPreview, picker = true,
-    text = "XIV+: the sound as you gain each combo point. At 5, Sound at 5 points plays instead unless it's Silent. Limit Break Charged is what a Limit Break bar plays as each bar fills. It follows Sound Settings' Sounds switch.",
-    values = comboSounds() })
-placeRows(job, { tab = "hudCharacter", apply = jobGaugeShow, tip = JOB_TIP }, "jobGauge", "the job gauge", 10, 10)
-job({ key = "jobGaugeScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
-    format = percent, text = "The gauge's size." .. JOB_TIP })
-job({ key = "jobGaugeAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
-    format = plain, text = "How see-through the gauge is. 100 is invisible." .. JOB_TIP })
+        { value = "circle", label = "Circles", text = "Gold rings holding glass orbs, from Monk's Beast Chakra gauge." },
+    }
+
+    local COMBO_BARS = {
+        { value = "limit", label = "Limit Break bar",
+            text = "A Limit Break bar split in five, as wide as the HP gauge above it. Lit cells pulse, and it flashes white as you spend points." },
+        { value = "plain", label = "Plain bar",
+            text = "A bar like the HP gauge above it, split in five, in the style's color. Width sets how much of the gauge it spans. Lit cells pulse, and it flashes white as you spend points." },
+    }
+
+    local function comboLooks(withBars)
+        local list = {}
+        for _, value in ipairs(COMBO_PIPS) do
+            list[#list + 1] = value
+        end
+        if withBars then
+            for _, value in ipairs(COMBO_BARS) do
+                list[#list + 1] = value
+            end
+        end
+        return list
+    end
+
+    local COMBO_SIZE = " With pips, 100% is the simple gauge's size. With Limit Break bar, it sets the bar's height; 100% is the Limit Break gauge's height. With Plain bar, it sets how thick the bar is; 100% is the HP gauge's thickness."
+
+    local COMBO_SOUNDS = {
+        { value = "none", label = "Silent" },
+        { value = "gaugeChime", label = "Gauge Chime", text = "The older job gauge chime." },
+        { value = "gaugeFull", label = "Gauge Full", text = "The newer chime that plays as a job gauge fills." },
+        { value = "lbCharged", label = "Limit Break Charged", text = "The sound as a Limit Break bar fills." },
+        { value = "lbUnlocked", label = "Limit Break Unlocked" },
+        { value = "lbActivated", label = "Limit Break Activated" },
+    }
+
+    local function comboSounds(...)
+        local list = { ... }
+        for _, value in ipairs(COMBO_SOUNDS) do
+            list[#list + 1] = value
+        end
+        return list
+    end
+
+    local function comboParamOn()
+        if xiv.setting("comboParam") == "off" then
+            return "Off until By the TP gauge is Under or Right."
+        end
+        return nil
+    end
+
+    job({ key = "jobGauge", kind = "toggle", label = "Job gauge", needs = comboClass, apply = jobGaugeChanged,
+        text = "Your combo points as a job gauge. Rogues always have it; druids have it in cat form. It shows the points on your target." })
+    job({ key = "jobGaugeStyle", kind = "choice", label = "Style", needs = comboClass,
+        text = "Which job's gauge your combo points take. It also sets the color of the simple pips and of the XIV+ points on the target bar, nameplate and TP gauge." .. JOB_TIP,
+        values = {
+            { value = "class", label = "By class", text = "Ninja's kunai for rogues, Monk's chakra for druids." },
+            { value = "monk", label = "Monk", text = "Five chakra orbs in a tiger's head. Yellow pips in simple mode." },
+            { value = "ninja", label = "Ninja", text = "Five kunai over a purple swirl. Purple pips in simple mode." },
+        } })
+    job({ key = "jobGaugeMode", kind = "choice", label = "Display", text = "How the job gauge looks." .. JOB_TIP,
+        values = {
+            { value = "normal", label = "Normal", text = "The job's full gauge art." },
+            { value = "simple", label = "Simple", text = "A plain row of pips that shows the same points." },
+        } })
+    job({ key = "jobGaugePips", kind = "choice", label = "Pips", needs = comboClass,
+        text = "The pips' shape in simple mode, and wherever an XIV+ Look is Same as Pips. Their color follows Style." .. JOB_TIP,
+        values = {
+            { value = "style", label = "By style", text = "Chevrons for Monk, diamonds for Ninja." },
+            { value = "chevron", label = "Chevrons", text = "Monk's gold chevrons." },
+            { value = "diamond", label = "Diamonds", text = "Ninja's gold diamonds." },
+            { value = "circle", label = "Circles", text = "XIV+: gold rings holding glass orbs, from Monk's Beast Chakra gauge." },
+        } })
+    job({ key = "comboSound", kind = "choice", label = "Sound at 5 points", needs = comboClass, apply = comboSoundPreview,
+        preview = comboSoundPreview, picker = true,
+        text = "The sound as your combo points reach 5. It follows Sound Settings' Sounds switch.",
+        values = comboSounds({ value = "style", label = "By style",
+            text = "Monk's chime, as its Chakra gauge chimes at 5. Silent for Ninja, as Kazematoi is." }) })
+    job({ key = "comboPointSound", kind = "choice", label = "Sound per point", needs = comboClass, apply = soundPreview,
+        preview = soundPreview, picker = true,
+        text = "XIV+: the sound as you gain each combo point. At 5, Sound at 5 points plays instead unless it's Silent. Limit Break Charged is what a Limit Break bar plays as each bar fills. It follows Sound Settings' Sounds switch.",
+        values = comboSounds() })
+
+    local onTargetBar = needsAll(comboClass, offUnless("comboTarget", "On the target bar"))
+    job({ key = "comboTarget", section = "Target bar points", kind = "toggle", label = "On the target bar",
+        apply = jobGaugeChanged, needs = needsAll(comboClass, offWhileDefault("targetBar", "Target bar")),
+        text = "XIV+: your combo points under the target bar's HP gauge. The target's statuses move down to make room." })
+    job({ key = "comboTargetLook", section = "Target bar points", kind = "choice", label = "Look", apply = jobGaugeChanged,
+        needs = onTargetBar, text = "XIV+: how the points under the target bar look.", values = comboLooks(true) })
+    job({ key = "comboTargetSize", section = "Target bar points", kind = "range", label = "Size", min = 25, max = 150,
+        step = 5, format = percent, apply = jobGaugeChanged, needs = onTargetBar,
+        text = "XIV+: how big the points under the target bar are." .. COMBO_SIZE })
+    job({ key = "comboTargetGap", section = "Target bar points", kind = "range", label = "Gap", min = 0, max = 20, step = 1,
+        format = pixels, apply = jobGaugeChanged, needs = onTargetBar,
+        text = "XIV+: the space between the target bar's HP gauge and the points." })
+    job({ key = "comboTargetWidth", section = "Target bar points", kind = "range", label = "Width", min = 20, max = 100,
+        step = 5, format = percent, apply = jobGaugeChanged, needs = needsAll(onTargetBar, plainLook("comboTargetLook")),
+        text = "XIV+: how much of the target bar's HP gauge the Plain bar spans, starting from its left end. 100% is the whole gauge." })
+
+    local onNameplate = needsAll(comboClass, offUnless("comboPlate", "On the nameplate"))
+    job({ key = "comboPlate", section = "Nameplate points", kind = "toggle", label = "On the nameplate",
+        apply = jobGaugeChanged, needs = needsAll(comboClass, offWhileDefault("nameplates", "Nameplates")),
+        text = "XIV+: your combo points under your target's HP gauge on its nameplate. They fade and hide with the HP gauge." })
+    job({ key = "comboPlateLook", section = "Nameplate points", kind = "choice", label = "Look", apply = jobGaugeChanged,
+        needs = onNameplate, text = "XIV+: how the points on the nameplate look.", values = comboLooks(true) })
+    job({ key = "comboPlateSize", section = "Nameplate points", kind = "range", label = "Size", min = 25, max = 150,
+        step = 5, format = percent, apply = jobGaugeChanged, needs = onNameplate,
+        text = "XIV+: how big the points on the nameplate are, before the nameplate's own scale." .. COMBO_SIZE })
+    job({ key = "comboPlateGap", section = "Nameplate points", kind = "range", label = "Gap", min = 0, max = 20, step = 1,
+        format = pixels, apply = jobGaugeChanged, needs = onNameplate,
+        text = "XIV+: the space between the nameplate's HP gauge and the points, before the nameplate's own scale." })
+    job({ key = "comboPlateWidth", section = "Nameplate points", kind = "range", label = "Width", min = 20, max = 100,
+        step = 5, format = percent, apply = jobGaugeChanged, needs = needsAll(onNameplate, plainLook("comboPlateLook")),
+        text = "XIV+: how much of the nameplate's HP gauge the Plain bar spans. Alignment sets which end it starts from. 100% is the whole gauge." })
+    job({ key = "comboPlateAlign", section = "Nameplate points", kind = "choice", label = "Alignment",
+        apply = jobGaugeChanged, needs = needsAll(onNameplate, comboAlignOnPlate),
+        text = "XIV+: where the pips, or a Plain bar narrower than the gauge, sit under the nameplate's HP gauge.",
+        values = {
+            { value = "left", label = "Left", text = "The points line up with the gauge's left end." },
+            { value = "center", label = "Center", text = "The points are centered under the gauge." },
+            { value = "right", label = "Right", text = "The points line up with the gauge's right end." },
+        } })
+
+    job({ key = "comboParam", section = "TP gauge points", kind = "choice", label = "By the TP gauge",
+        apply = jobGaugeChanged, needs = needsAll(comboClass, offWhileDefault("paramBar", "HP and MP bar")),
+        text = "XIV+: a row of pips with your TP gauge, as a dancer's feathers sit with its Esprit gauge.",
+        values = {
+            { value = "off", label = "Off", text = "No pips by the TP gauge." },
+            { value = "under", label = "Under", text = "Under the gauge after the TP label, with the number moved to the gauge's right end." },
+            { value = "right", label = "Right", text = "Past the gauge's right end." },
+        } })
+    job({ key = "comboParamLook", section = "TP gauge points", kind = "choice", label = "Look", apply = jobGaugeChanged,
+        needs = needsAll(comboClass, comboParamOn), text = "XIV+: the pips' shape by the TP gauge.",
+        values = comboLooks(false) })
+    job({ key = "comboParamSize", section = "TP gauge points", kind = "range", label = "Size", min = 25, max = 150,
+        step = 5, format = percent, apply = jobGaugeChanged, needs = needsAll(comboClass, comboParamOn),
+        text = "XIV+: how big the pips by the TP gauge are. 100% is the simple gauge's size." })
+    placeRows(job, { tab = "hudCharacter", apply = jobGaugeShow, tip = JOB_TIP }, "jobGauge", "the job gauge", 10, 10)
+    job({ key = "jobGaugeScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
+        format = percent, text = "The gauge's size." .. JOB_TIP })
+    job({ key = "jobGaugeAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
+        format = plain, text = "How see-through the gauge is. 100 is invisible." .. JOB_TIP })
+end
 
 add({ key = "windowCursor", tab = "appearance", section = "Windows", kind = "choice", label = "Window cursor",
     sample = cursorSample, apply = function()
