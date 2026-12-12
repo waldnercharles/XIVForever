@@ -160,7 +160,7 @@ local C = ns.ControlGuide
 local live = C.frame
 local driver
 for _, f in ipairs(frames) do
-    if f.scripts.OnUpdate then
+    if f.scripts.OnUpdate and f ~= ns.Keybinds.zoom then
         driver = f
     end
 end

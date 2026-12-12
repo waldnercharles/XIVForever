@@ -37,6 +37,7 @@ InCombatLockdown = function() return combat end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 local clock = 0
 GetTime = function() return clock end
+hooksecurefunc = function() end
 securecallfunction = function(fn, ...) return fn(...) end
 CreateFrame = function()
     local frame = {}
@@ -115,7 +116,12 @@ ns.Pad = {
     rebind = function(key) rebinds[key] = ns.setting(key) end,
 }
 ns.Menu = { isOpen = function() return true end }
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "Layout.lua", "GameSettings.lua", "Schema.lua", "Options.lua" }) do
+CLASS_ICON_TCOORDS = {}
+for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+    "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
+    CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
+end
+for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "GameSettings.lua", "Schema.lua", "Options.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

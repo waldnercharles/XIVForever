@@ -46,6 +46,7 @@ xiv.SOUNDS = {
     { key = "tell3", label = "Incoming Tell 3", file = "FFXIV_Incoming_Tell_3.mp3", pool = "short" },
     { key = "linkshell", label = "Linkshell Transmission", file = "FFXIV_Linkshell_Transmission.mp3", pool = "short" },
     { key = "gaugeFull", label = "Gauge Full", file = "FFXIV_Gauge_Full.ogg", pool = "short" },
+    { key = "gaugeChime", label = "Gauge Chime", file = "FFXIV_UI_153.ogg", pool = "short" },
     { key = "lbUnlocked", label = "Limit Break Unlocked", file = "FFXIV_Limit_Break_Unlocked.mp3", pool = "short" },
     { key = "questAccepted", label = "Quest Accepted", file = "FFXIV_Quest_Accepted.ogg", pool = "accept" },
     { key = "questAcceptedHW", label = "Quest Accepted (Heavensward)", file = "FFXIV_Quest_Accepted_HW.ogg", pool = "accept" },

@@ -141,6 +141,13 @@ view.FOOTER_Y = 1240
 view.GLYPH = 40
 view.VALUE_SIZE = 24
 view.ARROW = 14
+view.ARROW_HIT = 32
+view.TRACK_MAX = 300
+view.RANGE_ROOM = 160
+view.RANGE_ARROW = 20
+view.RANGE_PAD = 3
+view.KNOB_INSET = 5
+view.BAR_HIT = 32
 view.FIELD_BODY = 21.5
 view.RING_X = 8
 view.RING_Y = 10
@@ -196,6 +203,7 @@ view.PICK_ROW_H = 52
 view.SWATCH = 24
 view.SWATCH_EDGE = 2
 view.SWATCH_GAP = 12
+view.ICON = 40
 view.PICK_VISIBLE = 8
 view.STRIP_WIDTH = 1480
 view.STRIP_HEIGHT = 156
@@ -541,15 +549,25 @@ local function placeGlyph(glyph, parent, x, cy, alpha)
     glyph.text:SetAlpha(alpha or 1)
 end
 
-local function emit(action, value)
+local function emit(action, value, amount)
     local handler = view.handlers.action
     if handler then
-        handler(action, value)
+        handler(action, value, amount)
     end
 end
 
 function view.onAction(fn)
     view.handlers.action = fn
+end
+
+function view.resetPointer()
+    view.pointerX, view.pointerY = GetCursorPosition()
+    view.priorX, view.priorY = view.pointerX, view.pointerY
+end
+
+function view.pointerMoved()
+    local x, y = GetCursorPosition()
+    return x ~= view.priorX or y ~= view.priorY
 end
 
 local function fitLabel(label, value, room)
@@ -605,9 +623,36 @@ local function showSwatch(swatch, color, parent, x, cy)
     end
 end
 
+local function makeIcon(parent)
+    local icon = xiv.JobIcons.new(parent, "OVERLAY", view.ICON)
+    icon:Hide()
+    return icon
+end
+
+local function markWidth(item)
+    if item.icon then
+        return view.ICON
+    end
+    if item.swatch then
+        return view.SWATCH
+    end
+    return 0
+end
+
+local function showMark(holder, item, parent, x, cy)
+    showSwatch(holder.swatch, item.swatch, parent, x, cy)
+    local icon = item.icon
+    if icon then
+        xiv.JobIcons.paint(holder.icon, icon)
+        placeCenter(holder.icon, parent, x, cy)
+    end
+    xiv.JobIcons.show(holder.icon, icon ~= nil)
+end
+
 local function makeControl(parent)
     local c = {}
     c.swatch = makeSwatch(parent)
+    c.icon = makeIcon(parent)
     c.box = image(parent, "ARTWORK", P.check, P.check.box)
     c.box:SetSize(32, 32)
     c.on = image(parent, "ARTWORK", P.check, P.check.on)
@@ -659,6 +704,7 @@ end
 
 local function hideControl(c)
     showSwatch(c.swatch, nil)
+    xiv.JobIcons.show(c.icon, false)
     c.box:Hide()
     c.on:Hide()
     c.state:Hide()
@@ -795,8 +841,8 @@ local function layoutControl(c, parent, item, x, cy, width)
         return
     end
     if kind == "range" then
-        local trackWidth = math.min(300, width - 140)
-        local inner = trackWidth - 10
+        local trackWidth = math.min(view.TRACK_MAX, width - view.RANGE_ROOM)
+        local inner = trackWidth - 2 * view.KNOB_INSET
         local fraction = 0
         local low, high = xiv.Schema.limits(entry)
         if high > low then
@@ -806,16 +852,24 @@ local function layoutControl(c, parent, item, x, cy, width)
         layoutThree(c.track, parent, x, cy - 8, trackWidth, 16)
         showThree(c.track, true)
         if fraction > 0 then
-            layoutThree(c.fill, parent, x + 5, cy - 3, math.max(6, inner * fraction), 6)
+            layoutThree(c.fill, parent, x + view.KNOB_INSET, cy - 3, math.max(6, inner * fraction), 6)
             showThree(c.fill, true)
         end
-        placeCenter(c.knob, parent, x + 5 + inner * fraction, cy)
+        placeCenter(c.knob, parent, x + view.KNOB_INSET + inner * fraction, cy)
         c.knob:Show()
-        c.value:SetJustifyH("RIGHT")
-        c.value:SetWidth(120)
-        placeRight(c.value, parent, x + width, cy - view.TEXT_LIFT)
-        c.value:SetText(item.valueLabel)
+
+        local back = x + trackWidth + view.RANGE_ARROW
+        local forward = x + width - view.ARROW / 2
+        c.value:SetJustifyH("CENTER")
+        fitValue(c.value, item.valueLabel, forward - back - view.ARROW - 2 * view.RANGE_PAD)
+        placeCenter(c.value, parent, (back + forward) / 2, cy - view.TEXT_LIFT)
         c.value:Show()
+        if item.selected then
+            placeCenter(c.prev, parent, back, cy)
+            placeCenter(c.next, parent, forward, cy)
+            c.prev:Show()
+            c.next:Show()
+        end
         return
     end
     if kind == "action" then
@@ -846,13 +900,14 @@ local function layoutControl(c, parent, item, x, cy, width)
     layoutThree(c.field, parent, x, cy - view.FIELD_BODY, width, 48)
     showThree(c.field, true)
     c.value:SetJustifyH("CENTER")
-    local shift = item.swatch and (view.SWATCH + view.SWATCH_GAP) / 2 or 0
+    local mark = markWidth(item)
+    local shift = mark > 0 and (mark + view.SWATCH_GAP) / 2 or 0
     fitValue(c.value, item.valueLabel, width - 96 - 2 * shift)
     placeCenter(c.value, parent, x + width / 2 + shift, cy - view.TEXT_LIFT)
     c.value:Show()
-    if item.swatch then
+    if mark > 0 then
         local left = x + width / 2 + shift - c.value:GetStringWidth() / 2
-        showSwatch(c.swatch, item.swatch, parent, left - view.SWATCH_GAP - view.SWATCH / 2, cy)
+        showMark(c, item, parent, left - view.SWATCH_GAP - mark / 2, cy)
     end
     if item.selected and not item.picking then
         placeCenter(c.prev, parent, x + 26, cy)
@@ -863,6 +918,73 @@ local function layoutControl(c, parent, item, x, cy, width)
         placeCenter(c.arrow, parent, x + width - 28, cy)
         c.arrow:Show()
     end
+end
+
+local function enterRow(self)
+    view.hoverRow = self.index
+    if not view.sliding and view.pointerMoved() then
+        emit("hover", self.index)
+    end
+end
+
+local function leaveRow(self)
+    if view.hoverRow == self.index then
+        view.hoverRow = nil
+    end
+end
+
+local function barFraction(bar)
+    local x = GetCursorPosition() / bar:GetEffectiveScale()
+    local inner = bar:GetWidth() - 2 * view.KNOB_INSET
+    return math.max(0, math.min(1, (x - bar:GetLeft() - view.KNOB_INSET) / inner))
+end
+
+local function stopSliding(bar)
+    if view.sliding == bar then
+        view.sliding = nil
+    end
+end
+
+local function makeBar(row)
+    local bar = CreateFrame("Frame", nil, row)
+    bar:SetPoint("LEFT", row.control.track.left, "LEFT")
+    bar:SetPoint("RIGHT", row.control.track.right, "RIGHT")
+    bar:SetHeight(view.BAR_HIT)
+    bar:EnableMouse(true)
+    bar.index = row.index
+    bar:SetScript("OnEnter", enterRow)
+    bar:SetScript("OnLeave", leaveRow)
+    bar:SetScript("OnMouseDown", function(self, mouse)
+        if mouse == "LeftButton" then
+            view.sliding = self
+            emit("slide", self.index, barFraction(self))
+        end
+    end)
+    bar:SetScript("OnMouseUp", function(self, mouse)
+        stopSliding(self)
+        if mouse == "RightButton" then
+            emit("back")
+        end
+    end)
+    bar:SetScript("OnHide", stopSliding)
+    bar:Hide()
+    return bar
+end
+
+local function makeArrowHit(row, arrow, step)
+    local hit = CreateFrame("Button", nil, row)
+    hit:SetSize(view.ARROW_HIT, view.ARROW_HIT)
+    hit:SetPoint("CENTER", arrow, "CENTER")
+    hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    hit.index = row.index
+    hit.step = step
+    hit:SetScript("OnEnter", enterRow)
+    hit:SetScript("OnLeave", leaveRow)
+    hit:SetScript("OnClick", function(self, mouse)
+        emit(mouse == "RightButton" and "back" or "step", self.index, self.step)
+    end)
+    hit:Hide()
+    return hit
 end
 
 local function makeRow(parent, index)
@@ -876,9 +998,11 @@ local function makeRow(parent, index)
     row.dot = image(row, "OVERLAY", P.radio, P.radio.on)
     row.dot:SetSize(14, 14)
     row.control = makeControl(row)
-    row:SetScript("OnEnter", function(self)
-        emit("hover", self.index)
-    end)
+    row.bar = makeBar(row)
+    row.back = makeArrowHit(row, row.control.prev, -1)
+    row.forward = makeArrowHit(row, row.control.next, 1)
+    row:SetScript("OnEnter", enterRow)
+    row:SetScript("OnLeave", leaveRow)
     row:SetScript("OnClick", function(self, mouse)
         emit(mouse == "RightButton" and "back" or "click", self.index)
     end)
@@ -984,10 +1108,13 @@ local function makePicker(parent, name)
         row.index = index
         row.label = text(row, view.FONT_BODY, view.VALUE_SIZE, view.TEXT)
         row.swatch = makeSwatch(row)
+        row.icon = makeIcon(row)
         row.dot = image(row, "OVERLAY", P.radio, P.radio.on)
         row.dot:SetSize(14, 14)
         row:SetScript("OnEnter", function(self)
-            emit("pickHover", self.index)
+            if view.pointerMoved() then
+                emit("pickHover", self.index)
+            end
         end)
         row:SetScript("OnClick", function(self, mouse)
             emit(mouse == "RightButton" and "back" or "pickClick", self.index)
@@ -1118,7 +1245,9 @@ local function makeHomeItem(index)
     item.index = index
     item:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     item:SetScript("OnEnter", function(self)
-        emit("homeHover", self.index)
+        if view.pointerMoved() then
+            emit("homeHover", self.index)
+        end
     end)
     item:SetScript("OnClick", function(self, mouse)
         emit(mouse == "RightButton" and "back" or "homeClick", self.index)
@@ -1236,7 +1365,9 @@ local function makeButton(parent, index, label, action, width)
     button.x = 0
     button.y = 0
     button:SetScript("OnEnter", function(self)
-        emit(action .. "Hover", self.index)
+        if view.pointerMoved() then
+            emit(action .. "Hover", self.index)
+        end
     end)
     button:SetScript("OnClick", function(self, mouse)
         emit(mouse == "RightButton" and "back" or action, self.index)
@@ -1480,8 +1611,11 @@ function view.build(header)
     canvas:SetPoint("CENTER", UIParent, "CENTER")
     canvas:EnableMouse(true)
     canvas:EnableMouseWheel(true)
-    canvas:SetScript("OnMouseWheel", function(_, delta)
-        emit("wheel", delta)
+    canvas:SetScript("OnMouseWheel", function(self, delta)
+        view.sliding = nil
+        local left = self:GetRect()
+        local x = GetCursorPosition() / self:GetEffectiveScale() - left
+        emit("wheel", delta, x < view.listLeft)
     end)
     view.canvas = canvas
     view.shade = canvas:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -1906,6 +2040,9 @@ end
 
 local function renderHeading(row, item, width)
     row:SetAlpha(1)
+    row.bar:Hide()
+    row.back:Hide()
+    row.forward:Hide()
     row.section:SetText(string.upper(item.section))
     placeLeft(row.section, row, 20, view.HEAD_TEXT)
     row.section:Show()
@@ -1934,6 +2071,9 @@ local function renderSetting(row, item)
         row.dot:Show()
     end
     layoutControl(row.control, row, item, view.controlLeft, cy, view.controlWidth)
+    row.bar:SetShown(item.entry.kind == "range")
+    row.back:SetShown(row.control.prev:IsShown())
+    row.forward:SetShown(row.control.next:IsShown())
 end
 
 function view.renderRows(items, jump)
@@ -1955,6 +2095,7 @@ function view.renderRows(items, jump)
             place(row, view.canvas, view.listLeft, y)
             row:SetSize(width, height)
             row.top = y
+            row.heading = item.section ~= nil
             row:Show()
             if item.section then
                 renderHeading(row, item, width)
@@ -2265,7 +2406,8 @@ local function pickerWidth(frame, picker, width)
     local widest = 0
     for _, item in ipairs(picker.items) do
         label:SetText(item.label)
-        local indent = item.swatch and view.SWATCH + view.SWATCH_GAP or 0
+        local mark = markWidth(item)
+        local indent = mark > 0 and mark + view.SWATCH_GAP or 0
         widest = math.max(widest, label:GetStringWidth() + indent)
     end
     return math.max(width, widest + view.PICK_TEXT_ROOM)
@@ -2313,9 +2455,10 @@ function view.renderPicker(which, picker, x, y, width, flipAt, up)
             row.label:SetWidth(width - view.PICK_TEXT_ROOM)
             placeCenter(row.dot, row, width - 50, view.PICK_ROW_H / 2)
             row.label:SetText(item.label)
-            local indent = item.swatch and view.SWATCH + view.SWATCH_GAP or 0
+            local mark = markWidth(item)
+            local indent = mark > 0 and mark + view.SWATCH_GAP or 0
             placeLeft(row.label, row, 22 + indent, view.PICK_ROW_H / 2 - view.TEXT_LIFT)
-            showSwatch(row.swatch, item.swatch, row, 22 + view.SWATCH / 2, view.PICK_ROW_H / 2)
+            showMark(row, item, row, 22 + mark / 2, view.PICK_ROW_H / 2)
             row.dot:SetShown(item.current)
             if picker.first + index - 1 == picker.index then
                 frame.cursorY = 12 + (index - 1) * view.PICK_ROW_H
@@ -2457,8 +2600,27 @@ local function bobMarks(now)
     end
 end
 
+local function trackPointer()
+    view.priorX, view.priorY = view.pointerX, view.pointerY
+    view.pointerX, view.pointerY = GetCursorPosition()
+    if view.pointerX == view.priorX and view.pointerY == view.priorY then
+        return
+    end
+
+    if view.sliding then
+        emit("slide", view.sliding.index, barFraction(view.sliding))
+        return
+    end
+
+    local index = view.hoverRow
+    if index and index ~= view.highlightIndex and not view.rows[index].heading then
+        emit("hover", index)
+    end
+end
+
 function view.update()
     local now = GetTime()
+    trackPointer()
     local finished = {}
     for name, anim in pairs(view.anims) do
         local t = 1

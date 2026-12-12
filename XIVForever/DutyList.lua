@@ -291,7 +291,9 @@ local function onClick(hit, button)
     if button == "RightButton" then
         openMenu(row.title.fs, duty.menuFor({ kind = "quest", id = id }))
     elseif IsShiftKeyDown() then
-        C_QuestLog.RemoveQuestWatch(id)
+        if not ChatFrameUtil.TryInsertQuestLinkForQuestID(id) then
+            C_QuestLog.RemoveQuestWatch(id)
+        end
     elseif IsControlKeyDown() then
         if not InCombatLockdown() then
             QuestMapFrame_OpenToQuestDetails(id)

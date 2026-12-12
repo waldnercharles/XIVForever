@@ -453,6 +453,10 @@ local function itemSays(items, unit)
 end
 
 local function bandYards(unit)
+    if InCombatLockdown() then
+        return nil
+    end
+
     local below = nil
     for _, band in ipairs(arrow.BANDS) do
         local answer = itemSays(band.items, unit)

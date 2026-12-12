@@ -41,8 +41,12 @@ ns.clearTempCVar = function(name) temps[name] = nil end
 ns.on = function(event, fn) handlers[event] = handlers[event] or {} table.insert(handlers[event], fn) end
 ns.loadFont = function(path) return loaded[path] == true end
 ns.watchFonts = function(fn) fontWatchers[#fontWatchers + 1] = fn end
-ns.Appearance = { XIV = "xiv", FONT_KEYS = { text = "textFont" }, watch = function(fn) appearanceWatchers[#appearanceWatchers + 1] = fn end }
 ns.TargetBar = { NAME_FONT = "Interface\\AddOns\\XIVForever\\Media\\Fonts\\AxisRegular.ttf" }
+ns.Appearance = { XIV = "xiv", FONT_KEYS = { text = "textFont" }, watch = function(fn) appearanceWatchers[#appearanceWatchers + 1] = fn end,
+    namePath = function()
+        if settings.textFont == "xiv" then return ns.TargetBar.NAME_FONT end
+        return settings.textFont
+    end }
 ns.Nameplates = { shows = function() return showsPlates end, refresh = function() end }
 
 local chunk = assert(loadfile(dir .. "/InstancePlates.lua"))
@@ -70,7 +74,7 @@ local function untouched()
             return false
         end
     end
-    return temps[plates.NAMES_CVAR] == nil and SystemFont_NamePlate.path == "Fonts\\FRIZQT__.TTF"
+    return temps[plates.NAMES_CVAR] == nil and temps[plates.PLAIN_CVAR] == nil and SystemFont_NamePlate.path == "Fonts\\FRIZQT__.TTF"
         and SystemFont_NamePlate_Outlined.path == "Fonts\\FRIZQT__.TTF"
 end
 
@@ -101,6 +105,16 @@ loaded["Fonts\\MORPHEUS.TTF"] = true
 for _, fn in ipairs(fontWatchers) do fn("Fonts\\MORPHEUS.TTF") end
 check("and the names take it once it loads", SystemFont_NamePlate.path == "Fonts\\MORPHEUS.TTF")
 settings.textFont = "xiv"
+
+settings.platePartyInstance = "plain"
+plates.apply()
+check("Plain names hide the plates and let the game write each player's name instead", hidden()
+    and temps[plates.PLAIN_CVAR] == "1" and temps[plates.NAMES_CVAR] == nil
+    and SystemFont_NamePlate.path == "Fonts\\FRIZQT__.TTF")
+place = "none"
+fire("PLAYER_ENTERING_WORLD")
+check("and leaving the dungeon gives names and plates back", untouched())
+place = "raid"
 
 settings.platePartyInstance = "game"
 plates.apply()

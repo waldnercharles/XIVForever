@@ -36,6 +36,7 @@ statusInfo.FILLS = {
 statusInfo.SORTS = { default = "Default", time = "ExpirationOnly", name = "NameOnly" }
 statusInfo.STAGE_PAD = 24
 statusInfo.STAGE_ZOOM = 3
+statusInfo.PART_GAP = 12
 statusInfo.COLOR_KEYS = {
     weapon = "statusColorWeapon",
     consumable = "statusColorConsumable",
@@ -43,21 +44,32 @@ statusInfo.COLOR_KEYS = {
     other = "statusColorOther",
 }
 statusInfo.PLUS = "plus"
+statusInfo.XIV = "xiv"
+statusInfo.SPLIT = "split"
 statusInfo.OTHER = "other"
 statusInfo.WEAPON = "weapon"
 statusInfo.BUFFS = "buffs"
+statusInfo.ENHANCEMENTS = "enhancements"
+statusInfo.EFFECTS = "effects"
 statusInfo.DEBUFFS = "debuffs"
 statusInfo.DISPEL_DEBUFFS = "debuffs+"
+statusInfo.OTHER_CATEGORIES = { "consumable", "world" }
+statusInfo.OTHER_SAMPLES = { consumable = true, world = true, weapon = true }
 statusInfo.ENCHANT_INDEX = 20
 statusInfo.DEBUFF_INDEX = 30
 statusInfo.NO_DISPEL = "None"
 statusInfo.DISPEL_IDS = { { "None", 0 }, { "Magic", 1 }, { "Curse", 2 }, { "Disease", 3 }, { "Poison", 4 }, { "None", 5 } }
+statusInfo.PARTS = {
+    { prefix = "status", name = "XIVForeverStatusInfo", container = "XIVForeverPlayerStatuses" },
+    { prefix = "statusDebuffs", name = "XIVForeverStatusDebuffs", container = "XIVForeverPlayerDebuffs" },
+    { prefix = "statusOther", name = "XIVForeverStatusOther", container = "XIVForeverPlayerOtherStatuses" },
+}
+statusInfo.groups = {}
 statusInfo.enchantEdges = {}
 statusInfo.sampleEdges = {}
 statusInfo.paints = {}
 statusInfo.dispelEdges = {}
 statusInfo.standIns = {}
-statusInfo.fit = xiv.TargetBar.newFit()
 statusInfo.layoutPending = false
 statusInfo.repaintPending = false
 
@@ -74,14 +86,41 @@ statusInfo.veilPending = false
 statusInfo.browsing = false
 statusInfo.previewUntil = 0
 
-local function initBuff(slot)
-    xiv.TargetBar.initStatus(slot, "buff", statusInfo.TIMER_LOOK, statusInfo.fit)
+local function partOf(sample, split)
+    if not split then
+        return 1
+    end
+    if sample.kind == "debuff" then
+        return 2
+    end
+    if statusInfo.OTHER_SAMPLES[sample.category] then
+        return 3
+    end
+    return 1
+end
+
+local function sampleOrder(split)
+    local order = {}
+    for rank = 1, #statusInfo.PARTS do
+        for i, sample in ipairs(statusInfo.SAMPLES) do
+            if partOf(sample, split) == rank then
+                order[#order + 1] = i
+            end
+        end
+    end
+    return order
+end
+
+statusInfo.SAMPLE_ORDERS = { [false] = sampleOrder(false), [true] = sampleOrder(true) }
+
+local function initBuff(slot, fit)
+    xiv.TargetBar.initStatus(slot, "buff", statusInfo.TIMER_LOOK, fit)
     slot:SetCancelAuraButtons(statusInfo.CANCEL)
     slot:SetTooltipAnchorPoint(statusInfo.TOOLTIP)
 end
 
-local function initDebuff(slot)
-    xiv.TargetBar.initStatus(slot, "debuff", statusInfo.TIMER_LOOK, statusInfo.fit)
+local function initDebuff(slot, fit)
+    xiv.TargetBar.initStatus(slot, "debuff", statusInfo.TIMER_LOOK, fit)
     slot:SetTooltipAnchorPoint(statusInfo.TOOLTIP)
 end
 
@@ -129,32 +168,48 @@ statusInfo.dispelCurve = C_CurveUtil.CreateColorCurve()
 statusInfo.dispelCurve:SetType(Enum.LuaCurveType.Step)
 paintDispels()
 
-local function initCategory(key)
+local function buffInit(fit)
+    return function(slot)
+        initBuff(slot, fit)
+    end
+end
+
+local function debuffInit(fit)
+    return function(slot)
+        initDebuff(slot, fit)
+    end
+end
+
+local function categoryInit(key, fit)
     local resolve = categoryOf(key)
     return function(slot)
-        initBuff(slot)
+        initBuff(slot, fit)
         local edge = xiv.TargetBar.addEdge(slot, "buff")
         paint(edge, resolve)
         edge:Show()
     end
 end
 
-local function initEnchant(slot)
-    initBuff(slot)
-    local edge = xiv.TargetBar.addEdge(slot, "buff")
-    paint(edge, categoryOf(statusInfo.WEAPON))
-    edge:SetShown(xiv.setting("statusEdges") == statusInfo.PLUS)
-    statusInfo.enchantEdges[#statusInfo.enchantEdges + 1] = edge
+local function enchantInit(fit)
+    return function(slot)
+        initBuff(slot, fit)
+        local edge = xiv.TargetBar.addEdge(slot, "buff")
+        paint(edge, categoryOf(statusInfo.WEAPON))
+        edge:SetShown(xiv.setting("statusEdges") == statusInfo.PLUS)
+        statusInfo.enchantEdges[#statusInfo.enchantEdges + 1] = edge
+    end
 end
 
 statusInfo.dispelOptions = { style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset, showWhenHarmful = true,
     showWithoutDispelType = true, customDispelColorCurve = statusInfo.dispelCurve }
 
-local function initDispelDebuff(slot)
-    initDebuff(slot)
-    local edge = xiv.TargetBar.addEdge(slot, "debuff")
-    slot:AddDispelTypeTexture(edge, statusInfo.dispelOptions)
-    statusInfo.dispelEdges[#statusInfo.dispelEdges + 1] = { slot = slot, edge = edge }
+local function dispelDebuffInit(fit)
+    return function(slot)
+        initDebuff(slot, fit)
+        local edge = xiv.TargetBar.addEdge(slot, "debuff")
+        slot:AddDispelTypeTexture(edge, statusInfo.dispelOptions)
+        statusInfo.dispelEdges[#statusInfo.dispelEdges + 1] = { slot = slot, edge = edge }
+    end
 end
 
 function statusInfo.repaint()
@@ -186,12 +241,15 @@ local function spellMaps()
     return maps, all
 end
 
+local function splitOn()
+    return xiv.setting("statusSplit") == statusInfo.SPLIT
+end
+
 local function debuffLine()
     return xiv.TargetBar.SLOT.line + xiv.TargetBar.CLEANSE_BOX.h
 end
 
-local function fittedLine(below)
-    local fit = statusInfo.fit
+local function fittedLine(fit, below)
     local line = xiv.TargetBar.snap(fit, xiv.setting("statusLine"))
     if below then
         return line + fit.cleanse
@@ -199,85 +257,138 @@ local function fittedLine(below)
     return line
 end
 
-local function groupLayout(index, below)
-    local line = fittedLine(below)
-    return { elementSpacing = xiv.TargetBar.snap(statusInfo.fit, xiv.setting("statusGap")), lineSpacing = line,
-        groupLineSpacing = line, layoutIndex = index, forceNewLine = below }
+local function groupLayout(fit, index, below, newLine)
+    local line = fittedLine(fit, below)
+    return { elementSpacing = xiv.TargetBar.snap(fit, xiv.setting("statusGap")), lineSpacing = line,
+        groupLineSpacing = line, layoutIndex = index, forceNewLine = newLine }
 end
 
-local function pitch()
-    local fit = statusInfo.fit
+local function layoutOf(group)
+    return groupLayout(group.part.fit, group.index, group.below, group.newLine)
+end
+
+local function pitch(fit)
     return fit.w + xiv.TargetBar.snap(fit, xiv.setting("statusGap"))
 end
 
-local function lineSize()
-    return xiv.setting("statusPerRow") * pitch()
+local function lineSize(fit)
+    return xiv.setting("statusPerRow") * pitch(fit)
 end
 
-local function newStatuses(parent)
-    local auras = CreateFrame("AuraContainer", "XIVForeverPlayerStatuses", parent, "CustomAuraContainerTemplate")
+local function newContainer(part)
+    local auras = CreateFrame("AuraContainer", part.container, part.live, "CustomAuraContainerTemplate")
     auras:SetSize(1, 1)
-    auras:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+    auras:SetPoint("TOPRIGHT", part.live, "TOPRIGHT", 0, 0)
     auras:SetFlowLayoutAnchorPoint("TOPRIGHT")
     auras:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Down)
-    auras:SetFlowLayoutMaximumLineSize(lineSize())
+    auras:SetFlowLayoutMaximumLineSize(lineSize(part.fit))
     auras:SetUnit("player")
-    auras:AddAuraGroup(statusInfo.BUFFS, statusInfo.HELPFUL, { maxFrameCount = statusInfo.MAX_BUFFS,
-        initializeFrame = initBuff, layout = groupLayout(1, false) })
-    local maps, all = spellMaps()
-    local order = xiv.BUFF_CATEGORIES.order
-    for i, key in ipairs(order) do
-        auras:AddAuraGroup(key, statusInfo.HELPFUL, { maxFrameCount = statusInfo.MAX_BUFFS,
-            initializeFrame = initCategory(key), layout = groupLayout(i, false),
-            candidateFilters = { includeSpellIDs = maps[key] } })
-    end
-    auras:AddAuraGroup(statusInfo.OTHER, statusInfo.HELPFUL, { maxFrameCount = statusInfo.MAX_BUFFS,
-        initializeFrame = initCategory(statusInfo.OTHER), layout = groupLayout(#order + 1, false),
-        candidateFilters = { excludeSpellIDs = all } })
-    for _, name in ipairs(statusInfo.ENCHANTS) do
-        auras:AddItemEnchantment(AuraContainerItemEnchantmentSlot[name], { initializeFrame = initEnchant })
-    end
-    auras:SetItemEnchantmentLayout(groupLayout(statusInfo.ENCHANT_INDEX, false))
-    auras:AddAuraGroup(statusInfo.DEBUFFS, statusInfo.HARMFUL, { maxFrameCount = statusInfo.MAX_DEBUFFS,
-        initializeFrame = initDebuff, layout = groupLayout(statusInfo.DEBUFF_INDEX, true) })
-    auras:AddAuraGroup(statusInfo.DISPEL_DEBUFFS, statusInfo.HARMFUL, { maxFrameCount = statusInfo.MAX_DEBUFFS,
-        initializeFrame = initDispelDebuff, layout = groupLayout(statusInfo.DEBUFF_INDEX, true) })
-    auras:SetEnabled(false)
     return auras
 end
 
-local function placeSamples(set)
-    local fit = statusInfo.fit
-    local fill = statusInfo.FILLS[xiv.setting("statusFill")]
-    local perRow, step = xiv.setting("statusPerRow"), pitch()
-    local expiring = xiv.setting("statusExpiring")
-
-    local column, y, kind, widest = 0, 0, "buff", 0
-    for _, sample in ipairs(set.slots) do
-        if sample.kind ~= kind then
-            kind, column = sample.kind, 0
-            y = y + fit.h + fittedLine(true)
-        elseif column == perRow then
-            column = 0
-            y = y + fit.h + fittedLine(kind == "debuff")
-        end
-        sample.slot:ClearAllPoints()
-        sample.slot:SetPoint(fill.point, set.frame, fill.point, fill.sign * column * step, -y)
-        column = column + 1
-        widest = math.max(widest, column)
-
-        local c = sample.expiring and expiring and xiv.TargetBar.EXPIRING_COLOR or statusInfo.TIMER_LOOK.core
-        sample.timer:SetTextColor(c[1], c[2], c[3])
-    end
-    return widest * step, y + fit.h + fittedLine(false)
+local function addGroup(part, group)
+    local max = group.filter == statusInfo.HARMFUL and statusInfo.MAX_DEBUFFS or statusInfo.MAX_BUFFS
+    group.part = part
+    part.auras:AddAuraGroup(group.key, group.filter, { maxFrameCount = max, initializeFrame = group.init,
+        layout = layoutOf(group), candidateFilters = group.filters })
+    statusInfo.groups[#statusInfo.groups + 1] = group
 end
 
-local function newSamples(parent)
+local function addEnchants(part)
+    local init = enchantInit(part.fit)
+    for _, name in ipairs(statusInfo.ENCHANTS) do
+        part.auras:AddItemEnchantment(AuraContainerItemEnchantmentSlot[name], { initializeFrame = init })
+    end
+    part.auras:SetItemEnchantmentLayout(groupLayout(part.fit, statusInfo.ENCHANT_INDEX, false))
+    part.enchants = true
+end
+
+local function addDebuffs(part, index, newLine, split)
+    addGroup(part, { key = statusInfo.DEBUFFS, filter = statusInfo.HARMFUL, init = debuffInit(part.fit),
+        index = index, below = true, newLine = newLine, edges = statusInfo.XIV, split = split })
+    addGroup(part, { key = statusInfo.DISPEL_DEBUFFS, filter = statusInfo.HARMFUL, init = dispelDebuffInit(part.fit),
+        index = index, below = true, newLine = newLine, edges = statusInfo.PLUS, split = split })
+end
+
+local function buildGroups(main, harmful, other)
+    local maps, all = spellMaps()
+    local others, mainOnly = {}, {}
+    for _, key in ipairs(statusInfo.OTHER_CATEGORIES) do
+        mainOnly[key] = false
+        for spell in pairs(maps[key]) do
+            others[spell] = true
+        end
+    end
+
+    local H, X, P = statusInfo.HELPFUL, statusInfo.XIV, statusInfo.PLUS
+    local order = xiv.BUFF_CATEGORIES.order
+    addGroup(main, { key = statusInfo.BUFFS, filter = H, init = buffInit(main.fit), index = 1, edges = X,
+        split = false })
+    addGroup(main, { key = statusInfo.ENHANCEMENTS, filter = H, init = buffInit(main.fit), index = 1, edges = X,
+        split = true, filters = { excludeSpellIDs = others } })
+    for i, key in ipairs(order) do
+        addGroup(main, { key = key, filter = H, init = categoryInit(key, main.fit), index = i, edges = P,
+            split = mainOnly[key], filters = { includeSpellIDs = maps[key] } })
+    end
+    addGroup(main, { key = statusInfo.OTHER, filter = H, init = categoryInit(statusInfo.OTHER, main.fit),
+        index = #order + 1, edges = P, filters = { excludeSpellIDs = all } })
+    addEnchants(main)
+    addDebuffs(main, statusInfo.DEBUFF_INDEX, true, false)
+
+    addDebuffs(harmful, 1, false, nil)
+
+    addGroup(other, { key = statusInfo.EFFECTS, filter = H, init = buffInit(other.fit), index = 1, edges = X,
+        filters = { includeSpellIDs = others } })
+    for i, key in ipairs(statusInfo.OTHER_CATEGORIES) do
+        addGroup(other, { key = key, filter = H, init = categoryInit(key, other.fit), index = i, edges = P,
+            filters = { includeSpellIDs = maps[key] } })
+    end
+    addEnchants(other)
+end
+
+local function placeSamples(set, fit, only)
+    local split = splitOn()
+    local fill = statusInfo.FILLS[xiv.setting("statusFill")]
+    local perRow, step = xiv.setting("statusPerRow"), pitch(fit)
+    local expiring = xiv.setting("statusExpiring")
+    local partGap = xiv.TargetBar.snap(fit, statusInfo.PART_GAP)
+
+    local column, y, kind, part, widest = 0, 0, nil, nil, 0
+    for _, i in ipairs(statusInfo.SAMPLE_ORDERS[split]) do
+        local sample, placed = statusInfo.SAMPLES[i], set.slots[i]
+        local rank = partOf(sample, split)
+        local shown = only == nil or only == rank
+        placed.slot:SetShown(shown)
+        if shown then
+            if column > 0 and (sample.kind ~= kind or rank ~= part) then
+                y = y + fit.h + fittedLine(fit, sample.kind == "debuff")
+                if rank ~= part then
+                    y = y + partGap
+                end
+                column = 0
+            elseif column == perRow then
+                y = y + fit.h + fittedLine(fit, kind == "debuff")
+                column = 0
+            end
+            kind, part = sample.kind, rank
+
+            placed.slot:ClearAllPoints()
+            placed.slot:SetPoint(fill.point, set.frame, fill.point, fill.sign * column * step, -y)
+            column = column + 1
+            widest = math.max(widest, column)
+
+            local c = sample.expiring and expiring and xiv.TargetBar.EXPIRING_COLOR or statusInfo.TIMER_LOOK.core
+            placed.timer:SetTextColor(c[1], c[2], c[3])
+        end
+    end
+    return widest * step, y + fit.h + fittedLine(fit, false)
+end
+
+local function newSamples(parent, fit)
     local set = { frame = CreateFrame("Frame", nil, parent), slots = {}, edges = {} }
     for i, sample in ipairs(statusInfo.SAMPLES) do
         local slot = CreateFrame("Frame", nil, set.frame)
-        local icon, timer, count, cleanse = xiv.TargetBar.dressStatus(slot, sample.kind, statusInfo.TIMER_LOOK,
-            statusInfo.fit)
+        local icon, timer, count, cleanse = xiv.TargetBar.dressStatus(slot, sample.kind, statusInfo.TIMER_LOOK, fit)
         icon:SetTexture(sample.icon)
         timer:SetText(sample.timer)
         count:SetText(sample.count or "")
@@ -300,22 +411,45 @@ local function newSamples(parent)
 end
 
 local S = xiv.TargetBar.SLOT
-local holder = CreateFrame("Frame", "XIVForeverStatusInfo", UIParent)
-xiv.Layout.add("status", holder)
-holder:SetFrameStrata("LOW")
-holder:SetSize(1, 2 * S.h + S.line + debuffLine())
-holder:EnableMouse(false)
-holder:Hide()
-statusInfo.holder = holder
 
-local live = CreateFrame("Frame", nil, holder)
-live:SetAllPoints(holder)
-statusInfo.live = live
-statusInfo.statuses = newStatuses(live)
-statusInfo.samples = newSamples(holder)
-statusInfo.samples.frame:SetAllPoints(holder)
-statusInfo.samples.frame:Hide()
-placeSamples(statusInfo.samples)
+local function newPart(part, rank)
+    part.rank = rank
+    part.fit = xiv.TargetBar.newFit()
+
+    local holder = CreateFrame("Frame", part.name, UIParent)
+    xiv.Layout.add(part.prefix, holder)
+    holder:SetFrameStrata("LOW")
+    holder:SetSize(1, S.h)
+    holder:EnableMouse(false)
+    holder:Hide()
+    part.holder = holder
+
+    local live = CreateFrame("Frame", nil, holder)
+    live:SetAllPoints(holder)
+    part.live = live
+    part.auras = newContainer(part)
+
+    part.samples = newSamples(holder, part.fit)
+    part.samples.frame:SetAllPoints(holder)
+    part.samples.frame:Hide()
+end
+
+for rank, part in ipairs(statusInfo.PARTS) do
+    newPart(part, rank)
+end
+
+local main = statusInfo.PARTS[1]
+buildGroups(main, statusInfo.PARTS[2], statusInfo.PARTS[3])
+for _, part in ipairs(statusInfo.PARTS) do
+    part.auras:SetEnabled(false)
+    placeSamples(part.samples, part.fit, part.rank)
+end
+
+statusInfo.fit = main.fit
+statusInfo.holder = main.holder
+statusInfo.live = main.live
+statusInfo.statuses = main.auras
+statusInfo.samples = main.samples
 
 local function daylightBuffs()
     local api = xiv.daylight()
@@ -406,43 +540,47 @@ local function browsed()
     end
 end
 
-local function sortStatuses(auras, order)
-    local method = AuraContainerSortMethod[statusInfo.SORTS[xiv.setting("statusSort")]]
-    local normal = AuraContainerSortDirection.Normal
-    auras:SetAuraGroupSortMethod(statusInfo.BUFFS, method, normal)
-    for _, key in ipairs(order) do
-        auras:SetAuraGroupSortMethod(key, method, normal)
-    end
-    auras:SetAuraGroupSortMethod(statusInfo.OTHER, method, normal)
-    auras:SetAuraGroupSortMethod(statusInfo.DEBUFFS, method, normal)
-    auras:SetAuraGroupSortMethod(statusInfo.DISPEL_DEBUFFS, method, normal)
-end
-
-local function fitStatuses()
-    local auras = statusInfo.statuses
+local function fitContainer(part)
+    local auras = part.auras
     local fill = statusInfo.FILLS[xiv.setting("statusFill")]
     auras:ClearAllPoints()
-    auras:SetPoint(fill.point, live, fill.point, 0, 0)
+    auras:SetPoint(fill.point, part.live, fill.point, 0, 0)
     auras:SetFlowLayoutAnchorPoint(fill.point)
     auras:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection[fill.grow], AnchorUtil.FlowDirection.Down)
-    auras:SetFlowLayoutMaximumLineSize(lineSize())
-
-    auras:SetAuraGroupLayout(statusInfo.BUFFS, groupLayout(1, false))
-    local order = xiv.BUFF_CATEGORIES.order
-    for i, key in ipairs(order) do
-        auras:SetAuraGroupLayout(key, groupLayout(i, false))
+    auras:SetFlowLayoutMaximumLineSize(lineSize(part.fit))
+    if part.enchants then
+        auras:SetItemEnchantmentLayout(groupLayout(part.fit, statusInfo.ENCHANT_INDEX, false))
     end
-    auras:SetAuraGroupLayout(statusInfo.OTHER, groupLayout(#order + 1, false))
-    auras:SetItemEnchantmentLayout(groupLayout(statusInfo.ENCHANT_INDEX, false))
-    auras:SetAuraGroupLayout(statusInfo.DEBUFFS, groupLayout(statusInfo.DEBUFF_INDEX, true))
-    auras:SetAuraGroupLayout(statusInfo.DISPEL_DEBUFFS, groupLayout(statusInfo.DEBUFF_INDEX, true))
-    sortStatuses(auras, order)
+end
 
-    placeSamples(statusInfo.samples)
-    if statusInfo.stage then
-        placeSamples(statusInfo.stage)
+local function partHeight(part, split)
+    if part.rank == 1 and not split then
+        return 2 * S.h + S.line + debuffLine()
     end
-    xiv.TargetBar.restyleStatuses()
+    return S.h
+end
+
+local function placePart(part, split)
+    local holder, fit = part.holder, part.fit
+    local k = xiv.Layout.scale(part.prefix)
+    holder:SetScale(k)
+    xiv.TargetBar.fitTo(fit, holder)
+    holder:SetSize(lineSize(fit), partHeight(part, split))
+    xiv.Layout.anchor(holder, part.prefix, k)
+    xiv.TargetBar.align(holder, "RIGHT")
+    holder:SetAlpha(1 - xiv.setting(part.prefix .. "Alpha") / 100)
+    fitContainer(part)
+    placeSamples(part.samples, fit, part.rank)
+end
+
+local function arrangeGroups()
+    local method = AuraContainerSortMethod[statusInfo.SORTS[xiv.setting("statusSort")]]
+    local normal = AuraContainerSortDirection.Normal
+    for _, group in ipairs(statusInfo.groups) do
+        local auras = group.part.auras
+        auras:SetAuraGroupLayout(group.key, layoutOf(group))
+        auras:SetAuraGroupSortMethod(group.key, method, normal)
+    end
 end
 
 function statusInfo.layout()
@@ -451,25 +589,26 @@ function statusInfo.layout()
         return
     end
     statusInfo.layoutPending = false
-    local k = xiv.Layout.scale("status")
-    holder:SetScale(k)
-    xiv.TargetBar.fitTo(statusInfo.fit, holder)
-    holder:SetWidth(lineSize())
-    xiv.Layout.anchor(holder, "status", k)
-    xiv.TargetBar.align(holder, "RIGHT")
-    holder:SetAlpha(1 - xiv.setting("statusAlpha") / 100)
-    fitStatuses()
+    local split = splitOn()
+    for _, part in ipairs(statusInfo.PARTS) do
+        placePart(part, split)
+    end
+    arrangeGroups()
+    if statusInfo.stage then
+        placeSamples(statusInfo.stage, statusInfo.fit, nil)
+    end
+    xiv.TargetBar.restyleStatuses()
 end
 
-local function showEdges(plus)
-    local auras = statusInfo.statuses
-    auras:SetAuraGroupEnabled(statusInfo.BUFFS, not plus)
-    for _, key in ipairs(xiv.BUFF_CATEGORIES.order) do
-        auras:SetAuraGroupEnabled(key, plus)
+local function showGroups(split, plus)
+    for _, group in ipairs(statusInfo.groups) do
+        local edges = (group.edges == statusInfo.PLUS) == plus
+        local place = group.split == nil or group.split == split
+        group.part.auras:SetAuraGroupEnabled(group.key, edges and place)
     end
-    auras:SetAuraGroupEnabled(statusInfo.OTHER, plus)
-    auras:SetAuraGroupEnabled(statusInfo.DEBUFFS, not plus)
-    auras:SetAuraGroupEnabled(statusInfo.DISPEL_DEBUFFS, plus)
+    for _, name in ipairs(statusInfo.ENCHANTS) do
+        main.auras:SetItemEnchantmentEnabled(AuraContainerItemEnchantmentSlot[name], not split)
+    end
     for _, edge in ipairs(statusInfo.enchantEdges) do
         edge:SetShown(plus)
     end
@@ -478,22 +617,33 @@ local function showEdges(plus)
     end
 end
 
+local function partShows(part, on, split)
+    return on and (part.rank == 1 or split)
+end
+
 local function showSamples(on)
-    statusInfo.samples.frame:SetShown(on)
-    live:SetAlpha(on and 0 or 1)
+    for _, part in ipairs(statusInfo.PARTS) do
+        part.samples.frame:SetShown(on)
+        part.live:SetAlpha(on and 0 or 1)
+    end
 end
 
 function statusInfo.refresh()
     local on = statusInfo.shows()
+    local split = splitOn()
     local daylight = daylightBuffs()
     statusInfo.on = on
     holdDaylight(on and daylight)
     statusInfo.veilGame(on and not daylight)
-    statusInfo.statuses:SetEnabled(on)
-    showEdges(xiv.setting("statusEdges") == statusInfo.PLUS)
+    for _, part in ipairs(statusInfo.PARTS) do
+        part.auras:SetEnabled(partShows(part, on, split))
+    end
+    showGroups(split, xiv.setting("statusEdges") == statusInfo.PLUS)
     statusInfo.layout()
     showSamples(on and statusInfo.previewUntil > GetTime())
-    holder:SetShown(on)
+    for _, part in ipairs(statusInfo.PARTS) do
+        part.holder:SetShown(partShows(part, on, split))
+    end
 end
 
 function statusInfo.changed()
@@ -503,11 +653,11 @@ end
 function statusInfo.sample(stage)
     local set = statusInfo.stage
     if not set then
-        set = newSamples(stage)
+        set = newSamples(stage, statusInfo.fit)
         statusInfo.stage = set
     end
 
-    local width, height = placeSamples(set)
+    local width, height = placeSamples(set, statusInfo.fit, nil)
     local plus = xiv.setting("statusEdges") == statusInfo.PLUS
     for _, edge in ipairs(set.edges) do
         edge:SetShown(plus)
@@ -516,7 +666,7 @@ function statusInfo.sample(stage)
     local frame = set.frame
     local fill = statusInfo.FILLS[xiv.setting("statusFill")]
     local pad = statusInfo.STAGE_PAD
-    local unit = holder:GetEffectiveScale() / stage:GetEffectiveScale()
+    local unit = main.holder:GetEffectiveScale() / stage:GetEffectiveScale()
     local room = math.min((stage:GetWidth() - 2 * pad) / (width * unit), (stage:GetHeight() - 2 * pad) / (height * unit))
     local zoom = math.max(1, math.min(statusInfo.STAGE_ZOOM, math.floor(room)))
     local scale = zoom * unit

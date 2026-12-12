@@ -31,6 +31,8 @@ hudMenu.OFF = { 165 / 255, 164 / 255, 157 / 255 }
 hudMenu.stack = {}
 hudMenu.frame = nil
 hudMenu.watchers = {}
+hudMenu.unbindPending = false
+hudMenu.BACK = "XIVForeverHudMenuBack"
 
 local function view()
     return xiv.MenuView
@@ -146,6 +148,15 @@ local function build()
         hudMenu.poke()
         settle(self)
     end)
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, delta)
+        hudMenu.scroll(-delta)
+    end)
+    frame.back = CreateFrame("Button", hudMenu.BACK, frame)
+    frame.back:RegisterForClicks("AnyDown")
+    frame.back:SetScript("OnClick", function()
+        hudMenu.back()
+    end)
     frame:Hide()
     hudMenu.frame = frame
     return frame
@@ -240,6 +251,23 @@ function hudMenu.push(items)
     hudMenu.render()
 end
 
+local function bindEscape(frame)
+    if InCombatLockdown() then
+        return
+    end
+    hudMenu.unbindPending = false
+    SetOverrideBindingClick(frame, true, "ESCAPE", hudMenu.BACK, "LeftButton")
+end
+
+local function unbindEscape(frame)
+    if InCombatLockdown() then
+        hudMenu.unbindPending = true
+        return
+    end
+    hudMenu.unbindPending = false
+    ClearOverrideBindings(frame)
+end
+
 function hudMenu.open(anchor, items, onClose)
     local frame = hudMenu.frame or build()
     for i = #hudMenu.stack, 1, -1 do
@@ -248,6 +276,7 @@ function hudMenu.open(anchor, items, onClose)
     hudMenu.onClose = onClose
     place(frame, anchor)
     hudMenu.push(items)
+    bindEscape(frame)
     xiv.Sounds.menu()
 end
 
@@ -259,6 +288,7 @@ function hudMenu.close()
         hudMenu.stack[i] = nil
     end
     hudMenu.frame:Hide()
+    unbindEscape(hudMenu.frame)
     notify()
     local onClose = hudMenu.onClose
     hudMenu.onClose = nil
@@ -288,6 +318,16 @@ function hudMenu.step(dir)
         index = #menu.items
     elseif index > #menu.items then
         index = 1
+    end
+    hudMenu.select(index)
+    xiv.Sounds.cursor()
+end
+
+function hudMenu.scroll(dir)
+    local menu = top()
+    local index = math.max(1, math.min(#menu.items, menu.index + dir))
+    if index == menu.index then
+        return
     end
     hudMenu.select(index)
     xiv.Sounds.cursor()
@@ -327,4 +367,16 @@ end
 
 xiv.on("PLAYER_REGEN_DISABLED", function()
     hudMenu.close()
+end)
+
+xiv.on("PLAYER_REGEN_ENABLED", function()
+    if hudMenu.unbindPending and not hudMenu.isOpen() then
+        unbindEscape(hudMenu.frame)
+    end
+end)
+
+xiv.on("GLOBAL_MOUSE_DOWN", function()
+    if hudMenu.isOpen() and not hudMenu.frame:IsMouseOver() then
+        hudMenu.close()
+    end
 end)

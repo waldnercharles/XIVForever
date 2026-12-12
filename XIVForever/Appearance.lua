@@ -30,6 +30,14 @@ appearance.loading = {}
 appearance.watchers = {}
 appearance.pending = false
 
+function appearance.namePath()
+    local chosen = xiv.setting(appearance.FONT_KEYS.text)
+    if chosen == appearance.XIV then
+        return xiv.TargetBar.NAME_FONT
+    end
+    return chosen
+end
+
 function appearance.scaled(size)
     return size * xiv.setting("textScale") / 100
 end

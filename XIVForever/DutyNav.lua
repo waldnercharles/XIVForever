@@ -321,7 +321,7 @@ end
 
 function dutyNav.show()
     local row, part = dutyNav.selection()
-    if not row and xiv.HudMenu.isOpen() then
+    if not row and xiv.HudMenu.onClose == menuClosed then
         xiv.HudMenu.close()
     end
     xiv.DutyList.showCursor(row, part)

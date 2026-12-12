@@ -92,6 +92,9 @@ ns.MenuView = {
     poke = function() return poking end,
 }
 ns.Sounds = { cursor = function() end }
+local rows = {}
+ns.ContextMenu = { isRow = function(button) return rows[button] == true end }
+ns.HudMenu = { HAND_X = 12 }
 load("WindowCursor.lua")
 
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
@@ -132,6 +135,24 @@ SmartNavigation.shown = false
 SmartNavigation.currentButton = nil
 live.scripts.OnUpdate(live, 0)
 check("and it hides with the game's cursor", not live.shown)
+
+local row = newObject("Button")
+function row:GetRect() return 300, 400, 150, 22 end
+rows[row] = true
+SmartNavigation.shown = true
+SmartNavigation.currentButton = row
+C.paint()
+live.scripts.OnUpdate(live, 0)
+check("on a context menu row the tip sits as far into the row as in the HUD menu", live.shown
+    and near(live.points.RIGHT.x, 300 + 12) and near(live.points.RIGHT.y, 411 - 32 * C.TIP_DROP))
+poking = 0
+live.scripts.OnUpdate(live, 0)
+check("and rests back by the poke's reach", near(live.points.RIGHT.x, 312 - 0.1 * HAND_W))
+poking = 1
+rows[row] = nil
+SmartNavigation.shown = false
+SmartNavigation.currentButton = nil
+live.scripts.OnUpdate(live, 0)
 
 local stage = CreateFrame("Frame")
 stage:SetSize(788, 340)

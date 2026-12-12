@@ -435,9 +435,7 @@ local function newView(parent)
     view.icon:SetSize(plates.ICON.size, plates.ICON.size)
     view.icon:Hide()
 
-    view.job = words:CreateTexture(nil, "ARTWORK")
-    view.job:SetTexture(xiv.PartyList.ATLAS)
-    view.job:SetSize(plates.JOB.size, plates.JOB.size)
+    view.job = xiv.JobIcons.new(words, "ARTWORK", plates.JOB.size)
     view.job:Hide()
 
     view.quest = badge:CreateTexture(nil, "ARTWORK")
@@ -582,13 +580,12 @@ local function setLevel(view, level)
 end
 
 local function setJob(view, class)
-    local cell = class and xiv.PartyList.CELLS[class]
-    view.jobShown = cell ~= nil
-    if not cell then
-        return
+    view.jobClass = class
+    local icon = xiv.JobIcons.of(class)
+    view.jobShown = icon ~= nil
+    if icon then
+        xiv.JobIcons.paint(view.job, icon, view.unit, class, xiv.setting("platePortrait"))
     end
-    local S = xiv.PartyList.ATLAS_SIZE
-    view.job:SetTexCoord(cell[1] / S, (cell[1] + cell[3]) / S, cell[2] / S, (cell[2] + cell[4]) / S)
 end
 
 local function setTitle(view, title)
@@ -825,7 +822,7 @@ local function arrange(view)
     targetBar.showText(view.unknown, enemy and view.digitCount == 0)
     showGlyph(view.letterGlyph, view.letter ~= nil)
     view.icon:SetShown(enemy and view.rank ~= nil)
-    view.job:SetShown(job)
+    xiv.JobIcons.show(view.job, job)
     targetBar.showText(view.tag, tag)
     targetBar.showText(view.title, title)
     showGlyph(view.open, title)
@@ -1068,6 +1065,7 @@ local function read(view)
     targetBar.setText(view.name, UnitName(unit))
     view.tagShown = false
     view.jobShown = false
+    view.jobClass = nil
     view.rank = nil
     view.digitCount = 0
     if view.form == "enemy" then
@@ -1259,6 +1257,7 @@ end
 function plates.changed()
     configure()
     for _, view in pairs(plates.byUnit) do
+        setJob(view, view.jobClass)
         lookUp(view)
         paint(view, view.category)
         view.stale = true

@@ -141,6 +141,10 @@ targetBar.CAST_EVENTS = {
 targetBar.standIns = {}
 targetBar.veilWanted = false
 targetBar.veilPending = false
+targetBar.clicksPending = false
+targetBar.VEIL_SCALE = 0.01
+targetBar.MENU_GAP = 12
+targetBar.CLICK_LIFT = 20
 
 local T = targetBar.TEXEL
 local CAP = targetBar.CAP
@@ -655,7 +659,7 @@ local function groupLayout(fit, index)
 end
 
 local function statusTop(view)
-    return targetBar.SLOT.y + view.h - targetBar.BAR.h
+    return targetBar.SLOT.y + view.h - targetBar.BAR.h + view.drop
 end
 
 local function fitStatuses(view)
@@ -704,7 +708,7 @@ local function newView(parent, name, unit, layout)
     holder:EnableMouse(false)
 
     local view = { unit = unit, holder = holder, layout = layout, on = false, kind = nil, class = nil,
-        percentMode = false, sampleUntil = 0, w = w, h = h }
+        percentMode = false, sampleUntil = 0, w = w, h = h, drop = 0 }
     view.gauge = newGauge(holder, w, h)
     view.gauge.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
     local clip = CreateFrame("Frame", nil, view.gauge.fill)
@@ -773,6 +777,92 @@ dressFocus(focus)
 targetBar.focus = focus
 
 targetBar.views = { target, focus }
+
+local function unitTip(self)
+    GameTooltip_SetDefaultAnchor(GameTooltip, self)
+    GameTooltip:SetUnit(self:GetAttribute("unit"))
+end
+
+targetBar.unitTip = unitTip
+
+local function newClick(name, over, unit, lift)
+    local click = CreateFrame("Button", name, UIParent, "SecureUnitButtonTemplate")
+    click:SetFrameStrata("LOW")
+    click:SetFrameLevel(over:GetFrameLevel() + lift)
+    click:RegisterForClicks("AnyUp")
+    click:SetAttribute("unit", unit)
+    click:SetAttribute("*type1", "target")
+    click:SetAttribute("*type2", "togglemenu")
+    click:SetScript("OnEnter", unitTip)
+    click:SetScript("OnLeave", GameTooltip_Hide)
+    click:Hide()
+    return click
+end
+
+target.click = newClick("XIVForeverTargetBarClick", target.holder, "target", targetBar.CLICK_LIFT)
+focus.click = newClick("XIVForeverFocusBarClick", focus.holder, "focus", targetBar.CLICK_LIFT)
+target.tot.click = newClick("XIVForeverTargetTargetClick", target.tot.gauge.frame, "targettarget", targetBar.CLICK_LIFT * 2)
+
+local function besideTarget()
+    if target.tot.frame:IsShown() then
+        return target.tot.gauge.frame
+    end
+    return target.holder
+end
+
+target.click.beside = besideTarget
+target.tot.click.beside = besideTarget
+focus.click.beside = function() return focus.holder end
+
+function targetBar.placeMenu(click)
+    local menu = Menu.GetManager():GetOpenMenu()
+    if not menu then
+        return
+    end
+    menu:ClearAllPoints()
+    menu:SetPoint("LEFT", click.beside(), "RIGHT", targetBar.MENU_GAP, 0)
+end
+
+local function menuBeside(click, button)
+    if button == "RightButton" then
+        targetBar.placeMenu(click)
+    end
+end
+
+target.click:SetScript("PostClick", menuBeside)
+focus.click:SetScript("PostClick", menuBeside)
+target.tot.click:SetScript("PostClick", menuBeside)
+
+local function cover(click, frame, to)
+    local point, _, relativePoint, x, y = frame:GetPoint(1)
+    click:SetScale(frame:GetEffectiveScale() / UIParent:GetEffectiveScale())
+    click:ClearAllPoints()
+    click:SetPoint(point, to, relativePoint, x, y)
+    click:SetSize(frame:GetSize())
+end
+
+local function watch(click, on)
+    if on then
+        RegisterUnitWatch(click)
+        return
+    end
+    UnregisterUnitWatch(click)
+    click:Hide()
+end
+
+function targetBar.watchClicks()
+    if InCombatLockdown() then
+        targetBar.clicksPending = true
+        return
+    end
+    targetBar.clicksPending = false
+    cover(target.click, target.holder, UIParent)
+    cover(focus.click, focus.holder, UIParent)
+    cover(target.tot.click, target.tot.gauge.frame, target.click)
+    watch(target.click, target.on)
+    watch(focus.click, focus.on)
+    watch(target.tot.click, target.on and xiv.setting("targetTot"))
+end
 
 function targetBar.kindOf(unit)
     if UnitCanAttack("player", unit) then
@@ -1087,8 +1177,18 @@ end
 
 local veil = CreateFrame("Frame", nil, UIParent)
 veil:SetAlpha(0)
+veil:SetScale(targetBar.VEIL_SCALE)
 veil:EnableMouse(false)
 targetBar.veil = veil
+
+local function placeGameMenu(frame)
+    if frame ~= TargetFrame or frame:GetParent() ~= veil or not target.holder:IsVisible() then
+        return
+    end
+    targetBar.placeMenu(target.click)
+end
+
+hooksecurefunc("TargetFrame_OpenMenu", placeGameMenu)
 
 function targetBar.veilGame(on)
     targetBar.veilWanted = on
@@ -1159,6 +1259,7 @@ function targetBar.layout()
     for _, view in ipairs(targetBar.views) do
         place(view)
     end
+    targetBar.watchClicks()
 end
 
 function targetBar.refresh()
@@ -1419,6 +1520,9 @@ xiv.on("PLAYER_REGEN_ENABLED", function()
     combatChanged()
     if targetBar.veilPending then
         targetBar.veilGame(targetBar.veilWanted)
+    end
+    if targetBar.clicksPending then
+        targetBar.watchClicks()
     end
     if targetBar.fitPending then
         fitStatuses(target)

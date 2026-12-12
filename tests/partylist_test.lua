@@ -57,8 +57,10 @@ local function newObject(kind, name, parent)
         for point, v in pairs(self.points) do return point, v[1], v[2], v[3], v[4] end
     end
     function o:SetPoint(point, rel, relPoint, x, y) self.points[point] = { rel, relPoint, x, y } end
+    function o:SetHitRectInsets(...) self.hitInsets = { ... } end
     function o:ClearAllPoints() self.points = {} end
     function o:SetSize(w, h) self.width, self.height = w, h end
+    function o:SetWidth(w) self.width = w end
     function o:SetFrameLevel(l) self.level = l end
     function o:GetFrameLevel() return self.level end
     function o:GetParent() return self.parent end
@@ -77,6 +79,7 @@ local function newObject(kind, name, parent)
     function o:SetVertexColor(r, g, b, a) self.color = { r, g, b, a } end
     function o:SetStatusBarColor(r, g, b, a) self.color = { r, g, b, a } end
     function o:SetTexture(t) self.texture = t end
+    function o:SetColorTexture(r, g, b) self.texture, self.color = "color", { r, g, b } end
     function o:SetAtlas(a) self.atlas = a end
     function o:SetDesaturated(v) self.desaturated = v end
     function o:SetTexCoord(...) self.coords = { ... } end
@@ -97,9 +100,25 @@ local function newObject(kind, name, parent)
     return o
 end
 
+local visible = true
+UnitIsVisible = function() return visible end
+SetPortraitTexture = function(texture, unit, unmasked)
+    texture.texture = "portrait:" .. unit
+    texture.unmasked = unmasked
+end
+
 CreateFrame = function(kind, name, parent, template)
     local o = newObject(kind, name, parent)
     o.secure = template and template:find("Secure") and true or nil
+    if kind == "PlayerModel" then
+        function o:SetUnit(u) self.loaded = u return true end
+        function o:SetShown(v)
+            local was = self.shown
+            self.shown = v and true or false
+            if self.shown and not was and self.scripts.OnShow then self.scripts.OnShow(self) end
+        end
+        function o:SetDesaturation(v) self.desaturation = v end
+    end
     if kind == "AuraContainer" then
         o.groups = {}
         o.enabled = false
@@ -131,7 +150,9 @@ function UIParent:GetEffectiveScale() return 768 / 1080 end
 GetPhysicalScreenSize = function() return 1920, 1080 end
 function UIParent:GetHeight() return 1080 end
 GetTime = function() return now end
+hooksecurefunc = function() end
 securecallfunction = function(fn, ...) return fn(...) end
+GameTooltip_Hide = function() end
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 Enum = {
     StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
@@ -228,7 +249,13 @@ end
 
 load("Core.lua")
 load("Media.lua")
+CLASS_ICON_TCOORDS = {}
+for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+    "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
+    CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
+end
 load("Appearance.lua")
+load("JobIcons.lua")
 load("Layout.lua")
 load("GlowText.lua")
 ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 } }
@@ -276,7 +303,10 @@ check("five rows, all secure unit buttons", #rows == 5 and rows[1].secure and ro
 check("the list stays hidden until the test starts", not holder.shown)
 check("rows step down by 40 at 1080p", rows[2].points.TOPLEFT[4] == -40 and rows[5].points.TOPLEFT[4] == -160)
 check("placed and scaled like the target bar", holder.scale == 1 and holder.points.TOPLEFT[3] == 24 and holder.points.TOPLEFT[4] == -300)
-check("clicks target, right click opens the menu", rows[1].attrs.type1 == "target" and rows[1].attrs.type2 == "togglemenu")
+check("clicks target, right click opens the menu, with or without Shift, Ctrl or Alt", rows[1].attrs["*type1"] == "target"
+    and rows[1].attrs["*type2"] == "togglemenu")
+check("pointing at a row shows that member's tooltip", rows[1].scripts.OnEnter == ns.TargetBar.unitTip
+    and rows[1].scripts.OnLeave == GameTooltip_Hide)
 check("each row has its own status container for real units", rows[1].statuses.groups.debuffs.filter == "HARMFUL"
     and rows[1].statuses.groups.buffs.filter == "HELPFUL|PLAYER" and not rows[1].statuses.enabled)
 check("party debuffs that can be cleansed get FFXIV's white bar", rows[1].statuses.groups.debuffs.slot.dispel
@@ -294,7 +324,8 @@ check("D-pad targeting and the party tiles are told", refreshes == 1 and updates
 local mine = rows[1]
 check("row 1 is you, as a real unit", mine.attrs.unit == "player" and mine.unit == "player")
 check("your name with your surname", mine.name.fs.text == "Lyse Hext" and mine.name.rings[2].copies[8].text == "Lyse Hext")
-check("your job icon comes from the atlas", mine.job.texture == list.ATLAS and mine.job.coords[1] == 256 / 512)
+check("a priest shows White Mage from the job atlas", mine.job.shown and mine.job.texture == ns.JobIcons.ATLAS
+    and mine.job.coords[1] == 7 / 8 and mine.job.coords[3] == 2 / 8)
 check("three level digits for level 100", shownDigits(mine) == 3)
 check("hidden health goes straight to the number and the bar", mine.health.fs.text == "secret"
     and issecretvalue(mine.hp.fill.value) and mine.hp.fill.max == 3412)
@@ -314,7 +345,8 @@ check("the party tiles get you and four samples", #samples == 5 and samples[1].u
     and samples[2].sample == 2 and samples[5].sample == 5 and samples[3].frame == rows[3].tile)
 
 check("sample rows have no unit to click", rows[2].attrs.unit == nil and rows[2].sample == list.SAMPLES[1])
-check("samples get FFXIV job icons and your level", rows[2].job.coords[1] == 0 and shownDigits(rows[2]) == 3)
+check("samples get XIV job icons and your level", rows[2].job.coords[1] == 4 / 8 and rows[2].job.coords[3] == 2 / 8
+    and shownDigits(rows[2]) == 3)
 check("the sample name", rows[3].name.fs.text == "Stormhoof")
 
 local r2, r3, r4, r5 = rows[2], rows[3], rows[4], rows[5]
@@ -524,6 +556,109 @@ mine.body.scripts.OnEvent(mine.body, "UNIT_SPELLCAST_START", "player")
 check("with casts off, the name line stays", not mine.casting and mine.name.fs.shown)
 me.cast = nil
 XIVForeverDB.partyCasts = nil
+
+local function iconColumn(row)
+    return row.points.TOPLEFT[3], row.tile.points.TOPLEFT[3], row.leader.points.TOPLEFT[3], row.center.points.CENTER[3]
+end
+local rowX, tileX, leaderX, centerX = iconColumn(rows[2])
+XIVForeverDB.partyJob = false
+list.changed()
+list.layout()
+check("Display class icons off hides every row's icon", not mine.job.shown and not rows[2].job.shown)
+local shift = -rows[2].points.TOPLEFT[3]
+local x2, tile2, leader2, center2 = iconColumn(rows[2])
+check("and moves the rows left by the icon's width, on whole pixels", rowX == 0
+    and shift == ns.TargetBar.snap(list.grid, -list.ICON.x) and math.abs(shift - 35.6) < 1)
+check("the crown and highlight stay at the list's left edge", math.abs(tile2 - (tileX + shift)) < 1e-9
+    and math.abs(leader2 - (leaderX + shift)) < 1e-9 and math.abs(rows[2].tile.width - (list.TILE.w - shift)) < 1e-9)
+check("and the ready-check mark hangs left of the bars, under the crown", rows[2].center.points.CENTER[3] == list.ORIGIN.x
+    + list.BESIDE.x and rows[2].center.width == list.BESIDE.size)
+check("and clicks start where the list does", rows[2].hitInsets[1] == shift)
+XIVForeverDB.partyJob = nil
+list.changed()
+list.layout()
+local x3, tile3 = iconColumn(rows[2])
+check("and on brings them back where they were", mine.job.shown and rows[2].job.shown and x3 == rowX and tile3 == tileX
+    and rows[2].hitInsets[1] == 0 and rows[2].center.width == list.CENTER_SIZE)
+
+XIVForeverDB.classIcons = "wow"
+list.changed()
+check("WoW icons use the game's class art", mine.job.texture == ns.JobIcons.WOW
+    and same(mine.job.coords, CLASS_ICON_TCOORDS.PRIEST) and mine.job.coords[4] == CLASS_ICON_TCOORDS.PRIEST[4])
+check("and draw no framed art", not mine.job.art.shown)
+XIVForeverDB.classIcons = "framed"
+list.changed()
+check("WoW framed puts the class art inside the XIV ring", mine.job.shown and mine.job.texture == ns.JobIcons.ATLAS
+    and mine.job.coords[1] == 3 / 8 and mine.job.coords[3] == 5 / 8 and mine.job.art.shown
+    and mine.job.art.texture == ns.JobIcons.WOW and mine.job.art.coords[1] > CLASS_ICON_TCOORDS.PRIEST[1])
+XIVForeverDB.partyJob = false
+list.changed()
+check("and Display class icons off hides the art too", not mine.job.shown and not mine.job.art.shown)
+XIVForeverDB.partyJob = nil
+XIVForeverDB.classIcons = "custom"
+XIVForeverDB.classIconPRIEST = "xiv28"
+list.changed()
+check("Custom shows the icon chosen for the class", mine.job.texture == ns.JobIcons.ATLAS and mine.job.coords[1] == 3 / 8
+    and mine.job.coords[3] == 3 / 8 and not mine.job.art.shown)
+check("on every member of that class", rows[2].job.texture == ns.JobIcons.ATLAS and rows[2].job.coords[1] == 3 / 8)
+XIVForeverDB.classIconPRIEST = "xiv999"
+list.changed()
+check("a saved icon that no longer exists falls back to XIV", mine.job.coords[1] == 7 / 8)
+XIVForeverDB.classIcons, XIVForeverDB.classIconPRIEST = nil, nil
+list.changed()
+
+XIVForeverDB.partyPortrait = "portrait"
+list.changed()
+check("Portrait draws your square portrait inside the XIV ring", mine.job.shown and mine.job.texture == ns.JobIcons.ATLAS
+    and mine.job.coords[1] == 3 / 8 and mine.job.art.shown and mine.job.art.texture == "portrait:player"
+    and mine.job.art.unmasked == true and not mine.job.model.shown)
+visible = false
+mine.body.scripts.OnEvent(mine.body, "UNIT_PORTRAIT_UPDATE", "player")
+check("someone out of sight shows their XIV class icon", mine.job.shown and not mine.job.art.shown
+    and mine.job.coords[1] == 7 / 8)
+visible = true
+mine.body.scripts.OnEvent(mine.body, "UNIT_PORTRAIT_UPDATE", "player")
+check("and their portrait comes back once they're seen", mine.job.art.shown and mine.job.art.texture == "portrait:player")
+XIVForeverDB.partyPortrait = "model"
+ns.role = function() return "DAMAGER" end
+list.changed()
+check("3D portrait shows the model with the ring over it", mine.job.model.shown and mine.job.model.unit == "player"
+    and not mine.job.shown and not mine.job.art.shown)
+local function backAt(row, column)
+    local t = row.job.model.back
+    local edge = 7 / 512
+    return t.texture == ns.JobIcons.ATLAS and math.abs(t.coords[1] - (column / 8 + edge)) < 1e-9
+        and math.abs(t.coords[3] - (5 / 8 + edge)) < 1e-9 and t.color[1] == 1
+end
+check("behind it, your own talents pick your role's XIV tile", backAt(mine, 6))
+check("and a member's class picks theirs", backAt(rows[2], 5))
+UnitGroupRolesAssigned = function() return "TANK" end
+mine.body.scripts.OnEvent(mine.body, "UNIT_MODEL_CHANGED", "player")
+check("a chosen group role wins", backAt(mine, 4))
+UnitGroupRolesAssigned = function() return "NONE" end
+XIVForeverDB.portraitBack = "class"
+list.changed()
+check("Class shades the grey tile in the class color", mine.job.model.back.coords[1] > 7 / 8 - 1e-9
+    and mine.job.model.back.color[1] == RAID_CLASS_COLORS.PRIEST.r)
+XIVForeverDB.portraitBack = "black"
+list.changed()
+check("Black fills it with black", mine.job.model.back.texture == "color" and same(mine.job.model.back.color, { 0, 0, 0 }))
+XIVForeverDB.portraitBack = nil
+mine.job.model.unit, mine.job.model.loaded = nil, nil
+mine.job.model:Hide()
+mine.body.scripts.OnEvent(mine.body, "UNIT_MODEL_CHANGED", "player")
+check("a model loads its unit once it shows", mine.job.model.shown and mine.job.model.unit == "player"
+    and mine.job.model.loaded == "player")
+mine.job.model.loaded = nil
+mine.body.scripts.OnEvent(mine.body, "UNIT_MODEL_CHANGED", "player")
+check("and a shown model loads it at once", mine.job.model.loaded == "player")
+XIVForeverDB.partyJob = false
+list.changed()
+check("and icons off hide the model too", not mine.job.model.shown and not mine.job.shown)
+XIVForeverDB.partyJob, XIVForeverDB.partyPortrait = nil, nil
+list.changed()
+check("Class icon takes the model away again", mine.job.shown and not mine.job.model.shown and mine.job.texture == ns.JobIcons.ATLAS
+    and mine.job.coords[1] == 7 / 8)
 
 XIVForeverDB.partyRange = 80
 list.changed()

@@ -51,8 +51,18 @@ local function follow()
     local scale = nav:GetEffectiveScale() / frame:GetEffectiveScale()
     local menu = xiv.MenuView
     local gap = menu.POKE.reach * length() * (1 - menu.poke(GetTime()))
-    local left, bottom, width, height = nav:GetRect()
+    local button = nav.currentButton
     frame:ClearAllPoints()
+    if not state.vertical and xiv.ContextMenu.isRow(button) then
+        local k = button:GetEffectiveScale() / frame:GetEffectiveScale()
+        local left, bottom, _, height = button:GetRect()
+        local x = (left + xiv.HudMenu.HAND_X) * k - gap
+        local y = (bottom + height / 2) * k - cursor.HEIGHT * cursor.TIP_DROP
+        frame:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", x, y)
+        return
+    end
+
+    local left, bottom, width, height = nav:GetRect()
     if state.vertical then
         local x = (left + width / 2) * scale + cursor.HEIGHT * cursor.TIP_DROP
         local y = (bottom + height) * scale + cursor.TIP_INSET - gap

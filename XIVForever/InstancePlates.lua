@@ -9,6 +9,8 @@ instancePlates.HIDE_CVARS = {
     "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyPlayerTotems",
 }
 instancePlates.NAMES_CVAR = "nameplateShowOnlyNameForFriendlyPlayerUnits"
+instancePlates.PLAIN_CVAR = "UnitNameFriendlyPlayerName"
+instancePlates.HIDING = { hide = true, plain = true }
 instancePlates.FONTS = { "SystemFont_NamePlate", "SystemFont_NamePlate_Outlined" }
 instancePlates.GAME = "game"
 
@@ -26,14 +28,6 @@ function instancePlates.wanted()
         return instancePlates.GAME
     end
     return xiv.setting("platePartyInstance")
-end
-
-local function namePath()
-    local chosen = xiv.setting(xiv.Appearance.FONT_KEYS.text)
-    if chosen == xiv.Appearance.XIV then
-        return xiv.TargetBar.NAME_FONT
-    end
-    return chosen
 end
 
 local function restyle(path)
@@ -61,7 +55,7 @@ local function dress(mode)
         restore()
         return
     end
-    local path = namePath()
+    local path = xiv.Appearance.namePath()
     instancePlates.face = path
     if xiv.loadFont(path) then
         restyle(path)
@@ -77,7 +71,7 @@ function instancePlates.apply()
     local mode = instancePlates.wanted()
 
     for _, name in ipairs(instancePlates.HIDE_CVARS) do
-        if mode == "hide" then
+        if instancePlates.HIDING[mode] then
             xiv.setTempCVar(name, "0")
         else
             xiv.clearTempCVar(name)
@@ -87,6 +81,11 @@ function instancePlates.apply()
         xiv.setTempCVar(instancePlates.NAMES_CVAR, "1")
     else
         xiv.clearTempCVar(instancePlates.NAMES_CVAR)
+    end
+    if mode == "plain" then
+        xiv.setTempCVar(instancePlates.PLAIN_CVAR, "1")
+    else
+        xiv.clearTempCVar(instancePlates.PLAIN_CVAR)
     end
     dress(mode)
 

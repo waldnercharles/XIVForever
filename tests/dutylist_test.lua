@@ -17,6 +17,8 @@ IsInInstance = function() return inInstance, inInstance and "party" or "none" en
 GetInstanceInfo = function() return zoneText, inInstance and "party" or "none", 1, "Normal", 5, 0, false, 36 end
 GetRealZoneText = function() return zoneText end
 IsShiftKeyDown = function() return shift end
+local chatOpen, linked = false, nil
+ChatFrameUtil = { TryInsertQuestLinkForQuestID = function(id) if chatOpen then linked = id end return chatOpen end }
 IsControlKeyDown = function() return ctrl end
 local server = 50000
 GetServerTime = function() return server end
@@ -55,6 +57,8 @@ local function newObject(kind)
     function o:SetFrameStrata() end
     function o:SetFrameLevel() end
     function o:EnableMouse(v) self.mouse = v and true or false end
+    function o:EnableMouseWheel(v) self.wheel = v and true or false end
+    function o:IsMouseOver() return self.over == true end
     function o:IsMouseEnabled() return self.mouse end
     function o:GetChildren() return table.unpack(self.children) end
     function o:SetAlpha(v) self.alpha = v end
@@ -102,6 +106,13 @@ local function newObject(kind)
     end
     return o
 end
+
+local overrides = {}
+SetOverrideBindingClick = function(owner, _, key, target)
+    overrides[owner] = overrides[owner] or {}
+    overrides[owner][key] = target
+end
+ClearOverrideBindings = function(owner) overrides[owner] = nil end
 
 local frames = {}
 CreateFrame = function(kind, name, parent, template)
@@ -687,9 +698,18 @@ hit.scripts.OnClick(hit, "LeftButton")
 ctrl = false
 check("Ctrl-click opens it in the quest log", opened == 101)
 shift = true
+chatOpen = true
+hit.scripts.OnClick(hit, "LeftButton")
+check("Shift-click with the chat box open links the quest there", linked == 101 and watched[2] == 101)
+chatOpen = false
 hit.scripts.OnClick(hit, "LeftButton")
 shift = false
-check("Shift-click stops tracking it", watched[2] == 102)
+check("Shift-click otherwise stops tracking it", watched[2] == 102)
+hit.scripts.OnClick(hit, "RightButton")
+settle()
+check("a right-click opens the quest's menu, and the list's next refresh leaves it open", ns.HudMenu.isOpen()
+    and ns.HudMenu.stack[1].items[1].label == "Focus")
+ns.HudMenu.close()
 watched = { 103, 101, 102 }
 XIVForeverDB.dutyTips = false
 XIVForeverDB.dutyClicks = false
@@ -1264,6 +1284,28 @@ check("its entries do what they say, then the cursor is back on the list", opene
 press("XIVForeverDutySub")
 press("XIVForeverDutyCancel")
 check("B closes the menu first", not menu.isOpen() and header:GetAttribute("xiv-mode") == "list")
+
+press("XIVForeverDutySub")
+check("Esc closes the menu too, while it's open, on the key's press so the game never sees it",
+    overrides[menu.frame].ESCAPE == menu.BACK and menu.frame.back.clicks[1] == "AnyDown")
+menu.frame.back.scripts.OnClick(menu.frame.back)
+check("and lets go of Esc after", not menu.isOpen() and overrides[menu.frame] == nil
+    and header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutySub")
+menu.frame.over = true
+fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+check("a click on the menu keeps it open", menu.isOpen())
+menu.frame.over = false
+fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+check("a click anywhere else closes it", not menu.isOpen() and overrides[menu.frame] == nil
+    and header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutySub")
+menu.frame.scripts.OnMouseWheel(menu.frame, 1)
+check("the wheel stops at the top", menu.stack[1].index == 1)
+menu.frame.scripts.OnMouseWheel(menu.frame, -1)
+menu.frame.scripts.OnMouseWheel(menu.frame, -1)
+check("and moves one entry per notch", menu.stack[1].index == 3)
+press("XIVForeverDutyCancel")
 
 press("XIVForeverDutyUp")
 press("XIVForeverDutyConfirm")

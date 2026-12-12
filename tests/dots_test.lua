@@ -203,6 +203,19 @@ clock = 70
 cast(MOONFIRE)
 hit(70.1, PHYSICAL, nil, "DODGE")
 check("a dodge is a swing's, never a spell DoT's", dots.left(BOAR) == 51)
+hit(70.1, PHYSICAL, nil, "MISS")
+check("so is a physical miss a moment after the cast", dots.left(BOAR) == 51)
+
+reset()
+clock = 72
+cast(MOONFIRE)
+hit(72, PHYSICAL, nil, "MISS")
+check("a spell's miss comes as physical in its cast's frame and takes the DoT back", dots.left(BOAR) == 0)
+
+reset()
+hit(74, PHYSICAL, nil, "MISS")
+cast(MOONFIRE)
+check("also when the miss comes first in that frame", dots.left(BOAR) == 0)
 
 reset()
 clock = 80

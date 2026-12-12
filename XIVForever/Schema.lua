@@ -30,7 +30,7 @@ schema.TABS = {
     { key = "status", page = "UI Settings", label = "Status",
         help = "Change your status bar and every status icon." },
     { key = "combat", page = "UI Settings", label = "Combat",
-        help = "Change your cast bar and the damage numbers." },
+        help = "Change your cast bar, your job gauge and the damage numbers." },
     { key = "banners", page = "UI Settings", label = "Banners",
         help = "Choose which banners, zone titles, countdowns and pop-ups appear." },
     { key = "duty", page = "UI Settings", label = "Duty List",
@@ -62,7 +62,7 @@ schema.TABS = {
     { key = "hudHotbars", page = "HUD Layout", label = "Hotbars",
         help = "Move, resize and fade the cross hotbar and each half of the W cross hotbar, and fine-tune their spacing." },
     { key = "hudCharacter", page = "HUD Layout", label = "Character",
-        help = "Move, resize and fade your HP and MP bar, EXP bar, rested moon, cast bar and status bar." },
+        help = "Move, resize and fade your HP and MP bar, EXP bar, rested moon, cast bar, job gauge and status bars." },
     { key = "hudTarget", page = "HUD Layout", label = "Target & Party",
         help = "Move, resize and fade the target and focus bars and the party list." },
     { key = "hudDuty", page = "HUD Layout", label = "Duty",
@@ -144,6 +144,10 @@ local function restedSample(stage)
     return xiv.Rested.sample(stage)
 end
 
+local function jobGaugeSample(stage)
+    return xiv.JobGauge.sample(stage)
+end
+
 local function dutySample(stage)
     return xiv.DutyList.sample(stage)
 end
@@ -174,8 +178,11 @@ schema.SAMPLES = {
     ["Focus target bar"] = targetSample,
     ["Your status effects"] = statusSample,
     ["Status icons"] = statusSample,
+    ["Enfeeblements"] = statusSample,
+    ["Other effects"] = statusSample,
     ["Party list"] = partySample,
     ["Party status effects"] = partySample,
+    ["Class icons"] = partySample,
     ["Cast bar"] = castSample,
     ["Damage numbers"] = damageSample,
     ["Text about you"] = damageSample,
@@ -200,6 +207,7 @@ schema.SAMPLES = {
     ["Countdown"] = countdownSample,
     ["Obtained pop-ups"] = obtainedSample,
     ["Rested marker"] = restedSample,
+    ["Job gauge"] = jobGaugeSample,
     ["Duty List"] = dutySample,
     ["Duty List look"] = dutySample,
     ["Polestar"] = dutySample,
@@ -214,12 +222,16 @@ schema.ELEMENTS = {
     ["Focus target bar"] = { "focus" },
     ["Your status effects"] = { "status" },
     ["Status icons"] = { "status" },
+    ["Enfeeblements"] = { "statusDebuffs" },
+    ["Other effects"] = { "statusOther" },
     ["Party list"] = { "party" },
     ["Party status effects"] = { "party" },
+    ["Class icons"] = { "party" },
     ["Cast bar"] = { "castBar" },
     ["HP and MP"] = { "param" },
     ["EXP bar"] = { "exp" },
     ["Rested marker"] = { "rested" },
+    ["Job gauge"] = { "jobGauge" },
     ["General Settings"] = XHB,
     ["Cross Hotbar"] = XHB,
     ["Cross Hotbar Transparency"] = XHB,
@@ -1168,6 +1180,11 @@ end
 add({ key = "eventLog", tab = "other", section = "Troubleshooting", kind = "toggle", label = "Keep an event log.",
     text = "Records button presses and other events so problems can be tracked down. Type /xiv mark the moment something goes wrong." })
 
+local function worldNamesLogin()
+    local note = xiv.WorldNames.loginNote()
+    return note, note ~= nil
+end
+
 local function appearanceChanged()
     xiv.Appearance.refresh()
     xiv.TargetBar.preview("target")
@@ -1176,7 +1193,7 @@ local function appearanceChanged()
 end
 
 add({ key = "textFont", tab = "appearance", section = "Appearance", kind = "choice", label = "Text font",
-    apply = appearanceChanged, values = function() return xiv.Appearance.fonts() end,
+    apply = appearanceChanged, login = worldNamesLogin, values = function() return xiv.Appearance.fonts() end,
     text = "The font for names, labels and other words on the target and focus bars, party list, nameplates, cast bar, damage numbers and loot pop-ups. Zone titles and banners keep their own lettering. XIV keeps each element's own font. Fonts other addons share through LibSharedMedia are listed too." })
 add({ key = "numberFont", tab = "appearance", section = "Appearance", kind = "choice", label = "Number font",
     apply = appearanceChanged, values = function() return xiv.Appearance.fonts() end,
@@ -1198,6 +1215,66 @@ add({ key = "colorSoftness", tab = "appearance", section = "Appearance", kind = 
 add({ key = "colorBrightness", tab = "appearance", section = "Appearance", kind = "range", label = "Color brightness",
     min = 40, max = 100, step = 5, format = percent, apply = appearanceChanged,
     text = "How bright XIV+ colors are. 100% is full brightness." })
+
+local function classIconsChanged()
+    xiv.PartyList.changed()
+    xiv.PartyList.preview()
+    xiv.Nameplates.changed()
+end
+
+local function needsModels()
+    if xiv.setting("partyPortrait") ~= "model" then
+        return "Off until Party list is set to 3D portrait."
+    end
+    return nil
+end
+
+local function needsCustomIcons()
+    if xiv.setting("classIcons") ~= "custom" then
+        return "Off until Class icons is set to Custom."
+    end
+    return nil
+end
+
+add({ key = "classIcons", tab = "appearance", section = "Class icons", kind = "choice", label = "Class icons",
+    apply = classIconsChanged,
+    text = "The icons left of names on the party list and on players' nameplates. Party list and Nameplates below can show portraits instead. Display class icons under Party List and Class icon under Nameplate Settings turn them off.",
+    values = {
+        { value = "xiv", label = "XIV", text = "Each class takes the XIV job closest to it: Warrior, Paladin, Archer, Rogue, White Mage, Sage, Black Mage, Summoner and Conjurer." },
+        { value = "wow", label = "WoW", text = "The game's own class icons." },
+        { value = "framed", label = "WoW framed", text = "The game's own class icons inside the XIV bronze frame." },
+        { value = "custom", label = "Custom", text = "Choose each class's icon below, from every XIV job and every WoW class, framed or not." },
+    } })
+add({ key = "partyPortrait", tab = "appearance", section = "Class icons", kind = "choice", label = "Party list",
+    apply = classIconsChanged,
+    text = "What the party list shows left of each member's name. A member too far away to see, or offline, shows their class icon.",
+    values = {
+        { value = "icon", label = "Class icon", text = "Their class icon, as Class icons sets it." },
+        { value = "portrait", label = "Portrait", text = "Their face, as on the game's unit frames, inside the XIV bronze frame." },
+        { value = "model", label = "3D portrait", text = "Their head, moving and blinking, inside the XIV bronze frame." },
+    } })
+add({ key = "platePortrait", tab = "appearance", section = "Class icons", kind = "choice", label = "Nameplates",
+    apply = classIconsChanged,
+    text = "What players' nameplates show left of the name. A player too far away to see shows their class icon.",
+    values = {
+        { value = "icon", label = "Class icon", text = "Their class icon, as Class icons sets it." },
+        { value = "portrait", label = "Portrait", text = "Their face, as on the game's unit frames, inside the XIV bronze frame." },
+    } })
+add({ key = "portraitBack", tab = "appearance", section = "Class icons", kind = "choice", label = "3D portrait background",
+    needs = needsModels, apply = classIconsChanged,
+    text = "What shows behind each head on the party list. Flat portraits bring their own black background.",
+    values = {
+        { value = "role", label = "Role", text = "Blue for tanks, green for healers and red for everyone else, as on XIV job icons. In a group finder group each member's chosen role decides; elsewhere your own talents decide yours and a member's class decides theirs: warriors and paladins count as tanks, priests, shamans and druids as healers." },
+        { value = "class", label = "Class", text = "The same shading in each member's class color." },
+        { value = "black", label = "Black", text = "Plain black." },
+    } })
+for _, class in ipairs(xiv.JobIcons.CLASSES) do
+    if class.playable then
+        add({ key = class.key, tab = "appearance", section = "Class icons", kind = "choice", label = class.label,
+            needs = needsCustomIcons, apply = classIconsChanged, swatches = true, picker = true,
+            values = xiv.JobIcons.CHOICES, text = "The icon every " .. class.label .. " shows." })
+    end
+end
 
 local function targetChanged()
     xiv.TargetBar.changed()
@@ -1397,6 +1474,8 @@ party({ key = "partyColors", kind = "choice", label = "Colors",
         { value = "xiv", label = "XIV", text = "Pale blue for everyone, as in the original." },
         { value = "plus", label = "XIV+", text = "Each member takes their class color, softened by Color softness and Color brightness under Appearance." },
     } })
+party({ key = "partyJob", kind = "toggle", label = "Display class icons.",
+    text = "Each member's class icon left of their name. Class icons under UI Settings > General chooses which icons." })
 party({ key = "partyHealth", kind = "choice", label = "HP",
     text = "How each member's HP reads at the end of their HP bar.",
     values = {
@@ -1702,8 +1781,46 @@ bar({ key = "statusScale", tab = "hudCharacter", kind = "range", label = "Elemen
     text = "The size of the bar and its statuses." })
 bar({ key = "statusAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1, format = plain,
     text = "How see-through the bar is. 100 is invisible." })
+bar({ key = "statusSplit", kind = "choice", label = "Layout",
+    text = "Whether your statuses share one bar or split into three you can place apart.",
+    values = {
+        { value = "single", label = "Single element", text = "Buffs, weapon enchants and debuffs share one bar, with debuffs on a row of their own." },
+        { value = "split", label = "Split into 3 groups", text = "Enhancements, enfeeblements and other effects each get a bar of their own, as in the original. Other effects are food, elixirs, flasks, world buffs and weapon enchants. Move, size and fade each bar under HUD Layout." },
+    } })
+
+local function needsSplit()
+    local off = needsStatusInfo()
+    if off then
+        return off
+    end
+    if xiv.setting("statusSplit") ~= "split" then
+        return "Only while Layout under Status is Split into 3 groups."
+    end
+    return nil
+end
+
+local STATUS_PARTS = {
+    { prefix = "statusDebuffs", section = "Enfeeblements", name = "the enfeeblements bar", what = "your debuffs" },
+    { prefix = "statusOther", section = "Other effects", name = "the other effects bar",
+        what = "your food, elixirs, flasks, world buffs and weapon enchants" },
+}
+
+for _, part in ipairs(STATUS_PARTS) do
+    local function partRow(entry)
+        entry.section = part.section
+        entry.needs = needsSplit
+        entry.tab = "hudCharacter"
+        return status(entry)
+    end
+    placeRows(partRow, { apply = statusShow, tip = STATUS_TIP }, part.prefix, part.name, 5, 2)
+    partRow({ key = part.prefix .. "Scale", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
+        format = percent, text = "The size of the bar holding " .. part.what .. "." })
+    partRow({ key = part.prefix .. "Alpha", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
+        format = plain, text = "How see-through the bar is. 100 is invisible." })
+end
+
 bar({ key = "statusPerRow", kind = "range", label = "Icons per row", min = 1, max = 40, step = 1, format = plain,
-    text = "How many statuses fit on a row before the next row starts. This sets the bar's width. Debuffs always start a row of their own." })
+    text = "How many statuses fit on a row before the next row starts. This sets the bar's width. Debuffs always start a row of their own. Split into 3 groups, each bar takes this width." })
 bar({ key = "statusGap", kind = "range", label = "Icon spacing", min = 0, max = 20, step = 1, format = pixels,
     text = "The gap between statuses in a row." })
 bar({ key = "statusLine", kind = "range", label = "Row spacing", min = 0, max = 30, step = 1, format = pixels,
@@ -1823,8 +1940,8 @@ end
 local needsPlates = offWhileDefault("nameplates", "Nameplates")
 
 add({ key = "nameplates", tab = "nameplates", section = "Nameplates", kind = "choice", label = "Nameplates",
-    apply = platesShow, combat = true,
-    text = withNote("Nameplates", "XIV Forever's names over enemies, players and NPCs: rank icons, levels, enemy-list letters and quest frames on enemies, job icons and guild tags on players, titles and quest markers on NPCs, an HP gauge, and raid markers. Players and Enemies & NPCs choose what shows for each group. Shows on the nameplates the game draws, so turn on enemy or friendly nameplates to see them."),
+    apply = platesShow, combat = true, login = worldNamesLogin,
+    text = withNote("Nameplates", "XIV Forever's names over enemies, players and NPCs: rank icons, levels, enemy-list letters and quest frames on enemies, class icons and guild tags on players, titles and quest markers on NPCs, an HP gauge, and raid markers. Players and Enemies & NPCs choose what shows for each group. Shows on the nameplates the game draws, so turn on enemy or friendly nameplates to see them."),
     values = {
         { value = "ffxiv", label = "XIV Forever", text = "Replaces the game's nameplates with XIV Forever's names." },
         { value = "game", label = "Default", text = "The game's own nameplates, with health bars, casts and debuffs." },
@@ -1844,6 +1961,18 @@ add({ key = "plateShields", needs = needsPlates, tab = "nameplates", section = "
 add({ key = "plateDots", needs = needsPlates, tab = "nameplates", section = "HP gauge", kind = "toggle",
     label = "Damage over time left", apply = platesChanged,
     text = "XIV+: darkens the part of an enemy's gauge that your damage over time will still take. It's an estimate from your casts and the game's spell data, and the damage meter refines it after each fight." })
+
+local function worldNamesShow()
+    xiv.WorldNames.refresh()
+end
+
+add({ key = "plateOwnName", needs = needsPlates, tab = "players", section = "You", kind = "choice",
+    label = "Your name", apply = worldNamesShow, login = worldNamesLogin,
+    text = "The game gives your own character no nameplate, so your name over your head needs a stand-in.",
+    values = {
+        { value = "off", label = "Off", text = "No name over your head. The game's own My name option decides." },
+        { value = "game", label = "Game's name", text = "The name the game draws, right over your head but in the game's color, size and shadow. It takes the nameplates' lettering (Text font) from your next login; /reload isn't enough." },
+    } })
 
 local PLATE_GROUPS = {
     party = { tab = "players", section = "Party members", text = "Players in your party." },
@@ -1905,7 +2034,8 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
     plate({ key = group.barKey, kind = "choice", label = "HP gauge", values = PLATE_BAR_WHEN,
         text = "When the HP gauge under the name shows." })
     if group.jobKey then
-        plate({ key = group.jobKey, kind = "toggle", label = "Job icon", text = "The job icon left of the name." })
+        plate({ key = group.jobKey, kind = "toggle", label = "Class icon",
+            text = "Their class icon left of the name. Class icons under UI Settings > General chooses which icons." })
         plate({ key = group.guildKey, kind = "toggle", label = "Guild", text = "Their guild in «» after the name." })
     end
     local extra = group.extraKeys
@@ -1959,6 +2089,7 @@ add({ key = "platePartyInstance", needs = needsPlates, tab = "players", section 
     values = {
         { value = "hide", label = "Hidden", text = "No plates over your group or their pets. The party list shows everyone." },
         { value = "names", label = "Names only", text = "The game's plates with just the name, in the nameplates' font (Text font)." },
+        { value = "plain", label = "Plain names", text = "No plates; the game writes each player's name over their head instead, as it does your own, in the nameplates' font. A font change reaches these names at your next login." },
         { value = "game", label = "Game's plates", text = "The game's own plates, HP bar and all." },
     } })
 
@@ -2216,6 +2347,147 @@ cast({ key = "castBarScale", tab = "hudCharacter", kind = "range", label = "Elem
 cast({ key = "castBarAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
     format = plain, apply = castBarShow, text = "How see-through the bar is. 100 is invisible." .. CAST_TIP })
 
+local function jobGaugeChanged()
+    xiv.JobGauge.changed()
+end
+
+local function jobGaugeShow()
+    xiv.JobGauge.preview()
+end
+
+local function comboClass()
+    local _, class = UnitClass("player")
+    if not xiv.JobGauge.owned(class) then
+        return "Only rogues and druids have combo points."
+    end
+    return nil
+end
+
+local needsJobGauge = needsAll(comboClass, offUnless("jobGauge", "the job gauge"))
+
+local function job(entry)
+    entry.tab = entry.tab or "combat"
+    entry.section = "Job gauge"
+    entry.needs = entry.needs or needsJobGauge
+    entry.apply = entry.apply or jobGaugeShow
+    return add(entry)
+end
+
+local JOB_TIP = " Shows it for a few seconds as you change it."
+
+local function comboSoundPreview(value)
+    xiv.Sounds.preview(xiv.JobGauge.chimeKey(value))
+end
+
+local function comboRowsOn()
+    if not xiv.setting("comboTarget") and not xiv.setting("comboPlate") then
+        return "Off until On the target bar or On the nameplate is on."
+    end
+    return nil
+end
+
+local function comboPipsOnPlate()
+    if xiv.setting("comboBar") then
+        return "Off while Limit Break bar is on: the bar spans the gauge."
+    end
+    return nil
+end
+
+local COMBO_SOUNDS = {
+    { value = "none", label = "Silent" },
+    { value = "gaugeChime", label = "Gauge Chime", text = "The older job gauge chime." },
+    { value = "gaugeFull", label = "Gauge Full", text = "The newer chime that plays as a job gauge fills." },
+    { value = "lbCharged", label = "Limit Break Charged", text = "The sound as a Limit Break bar fills." },
+    { value = "lbUnlocked", label = "Limit Break Unlocked" },
+    { value = "lbActivated", label = "Limit Break Activated" },
+}
+
+local function comboSounds(...)
+    local list = { ... }
+    for _, value in ipairs(COMBO_SOUNDS) do
+        list[#list + 1] = value
+    end
+    return list
+end
+
+local function comboParamOn()
+    if xiv.setting("comboParam") == "off" then
+        return "Off until By the TP gauge is Under or Right."
+    end
+    return nil
+end
+
+job({ key = "jobGauge", kind = "toggle", label = "Job gauge", needs = comboClass, apply = jobGaugeChanged,
+    text = "Your combo points as a job gauge. Rogues always have it; druids have it in cat form. It shows the points on your target." })
+job({ key = "jobGaugeStyle", kind = "choice", label = "Style", needs = comboClass,
+    text = "Which job's gauge your combo points take. It also sets the pips' color in simple mode and on the XIV+ rows." .. JOB_TIP,
+    values = {
+        { value = "class", label = "By class", text = "Ninja's kunai for rogues, Monk's chakra for druids." },
+        { value = "monk", label = "Monk", text = "Five chakra orbs in a tiger's head. Yellow pips in simple mode." },
+        { value = "ninja", label = "Ninja", text = "Five kunai over a purple swirl. Purple pips in simple mode." },
+    } })
+job({ key = "jobGaugeMode", kind = "choice", label = "Display", text = "How the job gauge looks." .. JOB_TIP,
+    values = {
+        { value = "normal", label = "Normal", text = "The job's full gauge art." },
+        { value = "simple", label = "Simple", text = "A plain row of pips that shows the same points." },
+    } })
+job({ key = "jobGaugePips", kind = "choice", label = "Pips", needs = comboClass,
+    text = "The pips' shape in simple mode and on the XIV+ rows. Their color follows Style." .. JOB_TIP,
+    values = {
+        { value = "style", label = "By style", text = "Chevrons for Monk, diamonds for Ninja." },
+        { value = "chevron", label = "Chevrons", text = "Monk's gold chevrons." },
+        { value = "diamond", label = "Diamonds", text = "Ninja's gold diamonds." },
+        { value = "circle", label = "Circles", text = "XIV+: gold rings holding glass orbs, from Monk's Beast Chakra gauge." },
+    } })
+job({ key = "comboTarget", kind = "toggle", label = "On the target bar", apply = jobGaugeChanged,
+    needs = needsAll(comboClass, offWhileDefault("targetBar", "Target bar")),
+    text = "XIV+: a row of pips under the target bar's left end. The target's statuses move down to make room." })
+job({ key = "comboTargetSize", kind = "range", label = "Pip size", min = 25, max = 150, step = 5, format = percent,
+    apply = jobGaugeChanged, needs = needsAll(comboClass, offUnless("comboTarget", "On the target bar")),
+    text = "XIV+: how big the pips under the target bar are. 100% is the simple gauge's size. With Limit Break bar, how tall the bar is; 100% is the Limit Break gauge's height." })
+job({ key = "comboPlate", kind = "toggle", label = "On the nameplate", apply = jobGaugeChanged,
+    needs = needsAll(comboClass, offWhileDefault("nameplates", "Nameplates")),
+    text = "XIV+: a row of pips under your target's HP gauge on its nameplate." })
+job({ key = "comboPlateSize", kind = "range", label = "Pip size", min = 25, max = 150, step = 5, format = percent,
+    apply = jobGaugeChanged, needs = needsAll(comboClass, offUnless("comboPlate", "On the nameplate")),
+    text = "XIV+: how big the pips on the nameplate are, before the nameplate's own scale. 100% is the simple gauge's size. With Limit Break bar, how tall the bar is; 100% is the Limit Break gauge's height." })
+job({ key = "comboPlateAlign", kind = "choice", label = "Alignment", apply = jobGaugeChanged,
+    needs = needsAll(comboClass, offUnless("comboPlate", "On the nameplate"), comboPipsOnPlate),
+    text = "XIV+: where the pips sit under the nameplate's HP gauge.",
+    values = {
+        { value = "left", label = "Left", text = "The first pip lines up with the gauge's left end." },
+        { value = "center", label = "Center", text = "The row is centered under the gauge." },
+        { value = "right", label = "Right", text = "The last pip lines up with the gauge's right end." },
+    } })
+job({ key = "comboBar", kind = "toggle", label = "Limit Break bar", apply = jobGaugeChanged,
+    needs = needsAll(comboClass, comboRowsOn),
+    text = "XIV+: the target bar and nameplate rows become a Limit Break bar split in five, as wide as the HP gauge above it. Lit cells pulse, and it flashes white as you spend points. The TP row keeps its pips." })
+job({ key = "comboParam", kind = "choice", label = "By the TP gauge", apply = jobGaugeChanged,
+    needs = needsAll(comboClass, offWhileDefault("paramBar", "HP and MP bar")),
+    text = "XIV+: a row of pips with your TP gauge, as a dancer's feathers sit with its Esprit gauge.",
+    values = {
+        { value = "off", label = "Off", text = "No pips by the TP gauge." },
+        { value = "under", label = "Under", text = "Under the gauge after the TP label, with the number moved to the gauge's right end." },
+        { value = "right", label = "Right", text = "Past the gauge's right end." },
+    } })
+job({ key = "comboParamSize", kind = "range", label = "Pip size", min = 25, max = 150, step = 5, format = percent,
+    apply = jobGaugeChanged, needs = needsAll(comboClass, comboParamOn),
+    text = "XIV+: how big the pips by the TP gauge are. 100% is the simple gauge's size." })
+job({ key = "comboSound", kind = "choice", label = "Sound at 5 points", needs = comboClass, apply = comboSoundPreview,
+    preview = comboSoundPreview, picker = true,
+    text = "The sound as your combo points reach 5. It follows Sound Settings' Sounds switch.",
+    values = comboSounds({ value = "style", label = "By style",
+        text = "Monk's chime, as its Chakra gauge chimes at 5. Silent for Ninja, as Kazematoi is." }) })
+job({ key = "comboPointSound", kind = "choice", label = "Sound per point", needs = comboClass, apply = soundPreview,
+    preview = soundPreview, picker = true,
+    text = "XIV+: the sound as you gain each combo point. At 5, Sound at 5 points plays instead unless it's Silent. Limit Break Charged is what a Limit Break bar plays as each bar fills. It follows Sound Settings' Sounds switch.",
+    values = comboSounds() })
+placeRows(job, { tab = "hudCharacter", apply = jobGaugeShow, tip = JOB_TIP }, "jobGauge", "the job gauge", 10, 10)
+job({ key = "jobGaugeScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
+    format = percent, text = "The gauge's size." .. JOB_TIP })
+job({ key = "jobGaugeAlpha", tab = "hudCharacter", kind = "range", label = "Transparency", min = 0, max = 100, step = 1,
+    format = plain, text = "How see-through the gauge is. 100 is invisible." .. JOB_TIP })
+
 add({ key = "windowCursor", tab = "appearance", section = "Windows", kind = "choice", label = "Window cursor",
     sample = cursorSample, apply = function()
         xiv.WindowCursor.paint()
@@ -2224,6 +2496,12 @@ add({ key = "windowCursor", tab = "appearance", section = "Windows", kind = "cho
     values = {
         { value = "ffxiv", label = "XIV Forever", text = "A pointing hand, with the cursor sound as it moves." },
         { value = "game", label = "Default", text = "The default arrow, without a sound." },
+    } })
+add({ key = "contextMenus", tab = "appearance", section = "Windows", kind = "choice", label = "Context menus",
+    text = "The menus that open on a target, a party member, a name in chat, the minimap and drop-down lists. A change shows the next time a menu opens.",
+    values = {
+        { value = "ffxiv", label = "XIV Forever", text = "A grey box with warm white entries and a dark band on the one you're on." },
+        { value = "game", label = "Default", text = "The game's own menus." },
     } })
 add({ key = "settingsColumn", tab = "appearance", section = "Windows", kind = "choice", label = "Settings sections",
     text = "How the column of sections down the left of this window looks.",

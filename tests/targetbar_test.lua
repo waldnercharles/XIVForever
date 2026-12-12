@@ -18,6 +18,7 @@ local function newObject(kind, name, parent)
         return nil
     end })
     function o:SetScript(k, fn) self.scripts[k] = fn end
+    function o:SetAttribute(k, v) self.attrs = self.attrs or {} self.attrs[k] = v end
     function o:Show() self.shown = true end
     function o:Hide() self.shown = false end
     function o:SetShown(v) self.shown = v and true or false end
@@ -48,6 +49,7 @@ local function newObject(kind, name, parent)
     function o:SetSize(w, h) self.width, self.height = w, h end
     function o:SetWidth(w) self.width = w end
     function o:GetWidth() return self.width end
+    function o:GetSize() return self.width, self.height end
     function o:GetHeight() return self.height end
     function o:SetFrameLevel(l) self.level = l end
     function o:GetFrameLevel() return self.level end
@@ -139,6 +141,8 @@ CreateFrame = function(kind, name, parent, template)
         o.enchants = {}
         function o:AddItemEnchantment(which, options) self.enchants[which] = newSlot(self, options.initializeFrame) end
         function o:SetItemEnchantmentLayout(layout) self.enchantLayout = layout end
+        o.enchantOn = {}
+        function o:SetItemEnchantmentEnabled(which, v) self.enchantOn[which] = v end
         function o:SetFlowLayoutMaximumLineSize(size) self.lineSize = size end
         function o:SetFlowLayoutAnchorPoint(point) self.flowAnchor = point end
         function o:SetFlowLayoutGrowthDirection(along, down) self.growth = { along, down } end
@@ -158,6 +162,11 @@ function UIParent:GetHeight() return 1080 end
 GetTime = function() return now end
 fontsLoading = {}
 securecallfunction = function(fn, ...) return fn(...) end
+local watched = {}
+local hooks = {}
+hooksecurefunc = function(name, fn) hooks[name] = fn end
+RegisterUnitWatch = function(frame) watched[frame] = true end
+UnregisterUnitWatch = function(frame) watched[frame] = nil end
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 Enum = {
     StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
@@ -311,7 +320,23 @@ fire("PLAYER_LOGIN")
 
 check("nothing shows without a target", not target.holder.shown and not focus.holder.shown)
 check("both bars are on by default", target.on and focus.on)
-check("the game's target and focus frames are veiled, not hidden", TargetFrame.parent == bar.veil and FocusFrame.parent == bar.veil and bar.veil.alpha == 0 and TargetFrame.mouse == false)
+local openMenu = newObject("Frame", "Menu")
+Menu = { GetManager = function() return { GetOpenMenu = function() return openMenu end } end }
+target.holder:Show()
+hooks.TargetFrame_OpenMenu(TargetFrame)
+check("the controller's target menu opens to the right of the target bar, as the game's does beside its frame",
+    openMenu.points.LEFT and openMenu.points.LEFT[1] == target.holder and openMenu.points.LEFT[2] == "RIGHT")
+target.tot.frame:Show()
+hooks.TargetFrame_OpenMenu(TargetFrame)
+check("and past the target's target when that shows", openMenu.points.LEFT[1] == target.tot.gauge.frame)
+target.tot.frame:Hide()
+openMenu:ClearAllPoints()
+_G.XIVForeverFocusBarClick.scripts.PostClick(_G.XIVForeverFocusBarClick, "RightButton")
+check("a right-click's menu opens beside its own bar too", openMenu.points.LEFT[1] == focus.holder)
+target.holder:Hide()
+check("the game's target and focus frames are veiled, not hidden, and shrunk to a speck so no part catches the mouse",
+    TargetFrame.parent == bar.veil and FocusFrame.parent == bar.veil and bar.veil.alpha == 0 and bar.veil.shown
+    and bar.veil.scale == bar.VEIL_SCALE and TargetFrame.mouse == false)
 check("at 100% the bar is FFXIV's size at 1080p, 96 px from the top", target.holder.scale == 1 and target.holder.points.TOP[3] == 35 and target.holder.points.TOP[4] == -96)
 check("the focus bar sits where FFXIV's does", focus.holder.points.TOP[3] == 518 and focus.holder.points.TOP[4] == -178)
 check("the HP bar is 434 by 7", target.holder.width == 434 and target.holder.height == 7)
@@ -630,10 +655,36 @@ check("it follows the settings", not panel.target.tot.frame.shown and not panel.
 XIVForeverDB.targetTot, XIVForeverDB.targetStatuses, XIVForeverDB.focusBar = nil, nil, nil
 check("and is drawn once", bar.sample(stage) == root and bar.panel == panel)
 
+local click, focusClick, totClick = _G.XIVForeverTargetBarClick, _G.XIVForeverFocusBarClick, _G.XIVForeverTargetTargetClick
+check("the target bar takes mouse clicks: left targets, right opens the unit's menu", click.attrs.unit == "target"
+    and click.attrs["*type1"] == "target" and click.attrs["*type2"] == "togglemenu" and click.parent == UIParent)
+check("and so do the focus bar and the target's target", focusClick.attrs.unit == "focus" and totClick.attrs.unit == "targettarget"
+    and totClick.attrs["*type2"] == "togglemenu")
+check("each shows while its unit exists", watched[click] and watched[focusClick] and watched[totClick])
+local clickAt = click:GetPoint()
+check("they copy the bars' places but anchor to the screen, so the bars stay free to show and hide in a fight",
+    click.points[clickAt][1] == UIParent and clickAt == target.holder:GetPoint() and click.width == target.holder.width
+    and focusClick.points[focusClick:GetPoint()][1] == UIParent and totClick.points.TOPLEFT[1] == click
+    and totClick.width == target.tot.gauge.frame.width)
+XIVForeverDB.targetTot = false
+bar.changed()
+check("no target's target click while that gauge is off", not watched[totClick] and not totClick.shown and watched[click])
+XIVForeverDB.targetTot = nil
+combat = true
+XIVForeverDB.focusBar = false
+bar.changed()
+check("in a fight the clicks wait", watched[focusClick] and bar.clicksPending)
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+check("until it ends", not watched[focusClick] and not focusClick.shown and not bar.clicksPending)
+XIVForeverDB.focusBar = nil
+bar.changed()
+
 XIVForeverDB.targetBar = "game"
 bar.changed()
 check("Game's own puts the game's frames back", not target.on and not focus.on and TargetFrame.parent == UIParent and FocusFrame.parent == UIParent and TargetFrame.mouse == true)
 check("and stops reading auras", not statuses.enabled)
+check("and leaves clicks to the game's frames", not watched[click] and not watched[focusClick] and not watched[totClick])
 combat = true
 XIVForeverDB.targetBar = nil
 bar.changed()
@@ -979,6 +1030,65 @@ XIVForeverDB.statusFill = nil
 XIVForeverDB.statusEdges = "xiv"
 info.sample(stageFrame)
 check("its edges follow the setting", not set.edges[1].shown)
+
+local harmful, others = XIVForeverPlayerDebuffs, XIVForeverPlayerOtherStatuses
+check("one bar by default: the split bars stay hidden and off", ns.DEFAULTS.statusSplit == "single"
+    and not XIVForeverStatusDebuffs.shown and not XIVForeverStatusOther.shown and not harmful.enabled and not others.enabled
+    and mine.enchantOn[0] == true and mine.groups.consumable.enabled == false and not mine.groups.enhancements.enabled)
+XIVForeverDB.statusSplit = "split"
+info.changed()
+check("split into 3 groups, each bar shows on its own", info.holder.shown and XIVForeverStatusDebuffs.shown
+    and XIVForeverStatusOther.shown and mine.enabled and harmful.enabled and others.enabled
+    and harmful.unit == "player" and others.unit == "player")
+check("enhancements leave food, world buffs and enchants to Other", mine.groups.enhancements.enabled
+    and not mine.groups.buffs.enabled and mine.groups.enhancements.options.candidateFilters.excludeSpellIDs[19705]
+    and mine.groups.enhancements.options.candidateFilters.excludeSpellIDs[22888]
+    and not mine.groups.enhancements.options.candidateFilters.excludeSpellIDs[1126]
+    and mine.enchantOn[0] == false and mine.enchantOn[1] == false and mine.enchantOn[2] == false)
+check("Other holds them, enchants included", others.groups.effects.enabled
+    and others.groups.effects.options.candidateFilters.includeSpellIDs[19705]
+    and others.groups.effects.options.candidateFilters.includeSpellIDs[22888]
+    and not others.groups.effects.options.candidateFilters.includeSpellIDs[1126]
+    and others.enchants[0] and others.enchants[2] and others.enchantLayout.layoutIndex == info.ENCHANT_INDEX)
+check("enfeeblements move to their own bar", not mine.groups.debuffs.enabled and not mine.groups["debuffs+"].enabled
+    and harmful.groups.debuffs.enabled and not harmful.groups["debuffs+"].enabled
+    and harmful.groups.debuffs.slot.dispel ~= nil and not harmful.groups.debuffs.options.layout.forceNewLine)
+check("each bar has its own place, below the first", XIVForeverStatusDebuffs.points.TOPRIGHT[2] == "TOPRIGHT"
+    and near(XIVForeverStatusDebuffs.points.TOPRIGHT[4], -62) and near(XIVForeverStatusOther.points.TOPRIGHT[4], -112)
+    and near(info.holder.height, bar.SLOT.h))
+XIVForeverDB.statusDebuffsScale = 150
+XIVForeverDB.statusOtherAlpha = 40
+info.changed()
+check("and its own size and transparency", near(XIVForeverStatusDebuffs.scale, 1.5) and near(info.holder.scale, 1)
+    and near(XIVForeverStatusOther.alpha, 0.6) and info.holder.alpha == 1)
+XIVForeverDB.statusDebuffsScale = nil
+XIVForeverDB.statusOtherAlpha = nil
+XIVForeverDB.statusEdges = nil
+info.changed()
+check("XIV+ edges keep categories on their bars", mine.groups.DRUID.enabled and not mine.groups.consumable.enabled
+    and not mine.groups.world.enabled and mine.groups.other.enabled and not mine.groups.enhancements.enabled
+    and others.groups.consumable.enabled and others.groups.world.enabled and not others.groups.effects.enabled
+    and harmful.groups["debuffs+"].enabled and not harmful.groups.debuffs.enabled)
+info.preview()
+local function samplesShown(part, list)
+    for i in ipairs(info.SAMPLES) do
+        if (part.samples.slots[i].slot.shown == true) ~= (list[i] == true) then return false end
+    end
+    return true
+end
+local P = info.PARTS
+check("samples show on the bar they belong to", samplesShown(P[1], { true, true, true, true, nil, nil, true })
+    and samplesShown(P[2], { [8] = true, [9] = true, [10] = true }) and samplesShown(P[3], { [5] = true, [6] = true })
+    and P[2].samples.frame.shown and P[3].samples.frame.shown)
+check("the first sample on each bar starts at its corner", near(P[2].samples.slots[8].slot.points.TOPRIGHT[4], 0)
+    and near(P[3].samples.slots[5].slot.points.TOPRIGHT[4], 0) and near(P[3].samples.slots[6].slot.points.TOPRIGHT[3], -pitch))
+run(5)
+XIVForeverDB.statusSplit = nil
+XIVForeverDB.statusEdges = "xiv"
+info.changed()
+check("and back to one bar", not XIVForeverStatusDebuffs.shown and not XIVForeverStatusOther.shown and not harmful.enabled
+    and mine.groups.buffs.enabled and mine.groups.debuffs.enabled and mine.enchantOn[0] == true
+    and samplesShown(P[1], { true, true, true, true, true, true, true, true, true, true }))
 
 combat = true
 XIVForeverDB.statusInfo = "game"

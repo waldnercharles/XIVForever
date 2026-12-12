@@ -9,17 +9,6 @@ from PIL import Image
 SOURCE = "https://v2.xivapi.com/api/asset?path={}&format=png"
 FONT4 = "common/font/font4.tex"
 FONT7 = "common/font/font7.tex"
-JOB_ICON = "ui/icon/062000/{}_hr1.tex"
-
-JOBS = [
-    ("WARRIOR", "062121"), ("PALADIN", "062119"), ("HUNTER", "062105"), ("ROGUE", "062129"),
-    ("PRIEST", "062124"), ("SHAMAN", "062140"), ("MAGE", "062125"), ("WARLOCK", "062127"),
-    ("DRUID", "062106"), ("DEATHKNIGHT", "062132"), ("MONK", "062120"), ("DEMONHUNTER", "062130"),
-    ("EVOKER", "062135"),
-]
-JOB_SIZE = 64
-JOB_TOP = 288
-JOBS_PER_ROW = 8
 
 ATLAS = (512, 512)
 BAND = 96
@@ -116,12 +105,6 @@ def bake(media):
         atlas.alpha_composite(layer(ring(padded, scale, *EDGE)), (x, y + BAND))
         atlas.alpha_composite(layer(ring(padded, scale, *HALO)), (x, y + 2 * BAND))
         cells[name] = (x, y, w, h)
-    for index, (cls, icon) in enumerate(JOBS):
-        image = fetch(JOB_ICON.format(icon)).resize((JOB_SIZE, JOB_SIZE), Image.LANCZOS)
-        x = (index % JOBS_PER_ROW) * JOB_SIZE
-        y = JOB_TOP + (index // JOBS_PER_ROW) * JOB_SIZE
-        atlas.alpha_composite(image, (x, y))
-        cells[cls] = (x, y, JOB_SIZE, JOB_SIZE)
     atlas.save(os.path.join(media, "Textures", "PartyList.tga"), compression="tga_rle")
     print("partyList.CELLS = {")
     for name, (x, y, w, h) in cells.items():

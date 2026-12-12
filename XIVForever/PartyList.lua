@@ -32,19 +32,6 @@ partyList.CELLS = {
     d7 = { 280, 48, 34, 35 },
     d8 = { 314, 48, 35, 35 },
     d9 = { 349, 48, 35, 35 },
-    WARRIOR = { 0, 288, 64, 64 },
-    PALADIN = { 64, 288, 64, 64 },
-    HUNTER = { 128, 288, 64, 64 },
-    ROGUE = { 192, 288, 64, 64 },
-    PRIEST = { 256, 288, 64, 64 },
-    SHAMAN = { 320, 288, 64, 64 },
-    MAGE = { 384, 288, 64, 64 },
-    WARLOCK = { 448, 288, 64, 64 },
-    DRUID = { 0, 352, 64, 64 },
-    DEATHKNIGHT = { 64, 352, 64, 64 },
-    MONK = { 128, 352, 64, 64 },
-    DEMONHUNTER = { 192, 352, 64, 64 },
-    EVOKER = { 256, 352, 64, 64 },
 }
 partyList.GLYPH_SCALE = { box = 0.4029, lv = 0.3709, digit = 0.3798 }
 partyList.DIGIT_CELLS = { "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9" }
@@ -65,9 +52,10 @@ partyList.BAR = { w = 87.5, h = 7.5, foot = 1.2, over = 1 }
 partyList.MP_X = 105
 partyList.NAME_BASE = -2
 partyList.NUMBER_BASE = 14.6
-partyList.ICON = { x = -35.6, y = -23, size = 28.75 }
-partyList.LEADER = { x = -41.7, y = -23.6, size = 11 }
+partyList.ICON = { x = -35.6, y = -20, size = 28.75 }
+partyList.LEADER = { x = -41.7, y = -20.6, size = 11 }
 partyList.CENTER_SIZE = 20
+partyList.BESIDE = { x = -8, y = -1, size = 14 }
 partyList.LINE = { box = 0.2, boxDrop = 0.6, lvGap = 2.1, digitGap = 1.4, glyphDrop = 0.5, nameGap = 3.8, slack = 0.35, digits = 3 }
 partyList.CAST = { x = 3, y = -20.6, w = 189, h = 5.6, textRight = 189, textBase = -2.5 }
 partyList.STATUS = { x = 203, y = -27.5, gap = 2, max = 5, slots = 3 }
@@ -394,14 +382,34 @@ local function newStatuses(row, index)
     return auras
 end
 
+local function placeMarks(row, shift)
+    local T, L, I = partyList.TILE, partyList.LEADER, partyList.ICON
+    row.tile:ClearAllPoints()
+    place(row.tile, "TOPLEFT", row, T.x + shift, T.y)
+    row.tile:SetWidth(T.w - shift)
+    row.leader:ClearAllPoints()
+    place(row.leader, "TOPLEFT", row, L.x + shift, L.y)
+    row.center:ClearAllPoints()
+    if shift > 0 then
+        local B = partyList.BESIDE
+        row.center:SetSize(B.size, B.size)
+        place(row.center, "CENTER", row, B.x, B.y)
+        return
+    end
+    row.center:SetSize(partyList.CENTER_SIZE, partyList.CENTER_SIZE)
+    place(row.center, "CENTER", row, I.x + I.size / 2, I.y + I.size / 2)
+end
+
 local function newRow(holder, index, name, fit)
     local R = partyList.ROW_SIZE
     local row
     if name then
         row = CreateFrame("Button", name, holder, "SecureUnitButtonTemplate")
         row:RegisterForClicks("AnyUp")
-        row:SetAttribute("type1", "target")
-        row:SetAttribute("type2", "togglemenu")
+        row:SetAttribute("*type1", "target")
+        row:SetAttribute("*type2", "togglemenu")
+        row:SetScript("OnEnter", xiv.TargetBar.unitTip)
+        row:SetScript("OnLeave", GameTooltip_Hide)
         row.xivPartyRow = true
     else
         row = CreateFrame("Frame", nil, holder)
@@ -413,7 +421,6 @@ local function newRow(holder, index, name, fit)
     local T = partyList.TILE
     local tile = CreateFrame("Frame", nil, row)
     tile:SetSize(T.w, T.h)
-    place(tile, "TOPLEFT", row, T.x, T.y)
     tile:SetFrameLevel(level + 1)
     tile:EnableMouse(false)
     row.tile = tile
@@ -426,9 +433,7 @@ local function newRow(holder, index, name, fit)
     row.body = body
 
     local I = partyList.ICON
-    local job = body:CreateTexture(nil, "ARTWORK")
-    job:SetTexture(partyList.ATLAS)
-    job:SetSize(I.size, I.size)
+    local job = xiv.JobIcons.new(body, "ARTWORK", I.size, true)
     place(job, "TOPLEFT", row, I.x, I.y)
     row.job = job
 
@@ -451,15 +456,13 @@ local function newRow(holder, index, name, fit)
     local leader = words:CreateTexture(nil, "OVERLAY", nil, 3)
     leader:SetAtlas(partyList.LEADER_ATLAS)
     leader:SetSize(L.size, L.size)
-    place(leader, "TOPLEFT", row, L.x, L.y)
     leader:Hide()
     row.leader = leader
 
     local center = words:CreateTexture(nil, "OVERLAY", nil, 4)
-    center:SetSize(partyList.CENTER_SIZE, partyList.CENTER_SIZE)
-    place(center, "CENTER", row, I.x + I.size / 2, I.y + I.size / 2)
     center:Hide()
     row.center = center
+    placeMarks(row, 0)
 
     row.box = newGlyph(words)
     paintGlyph(row.box, partyList.BOX_TEXT)
@@ -543,15 +546,13 @@ local function setLevel(row, level)
     layoutLine(row, text)
 end
 
-local function setJob(row, class)
-    row.job:SetShown(class ~= nil)
-    if not class then
-        return
+local function setJob(row, class, unit)
+    row.jobClass, row.jobUnit = class, unit
+    local icon = xiv.setting("partyJob") and xiv.JobIcons.of(class) or nil
+    if icon then
+        xiv.JobIcons.paint(row.job, icon, unit, class, xiv.setting("partyPortrait"))
     end
-    local cell = partyList.CELLS[class]
-    assert(cell, class)
-    local S = partyList.ATLAS_SIZE
-    row.job:SetTexCoord(cell[1] / S, (cell[1] + cell[3]) / S, cell[2] / S, (cell[2] + cell[4]) / S)
+    xiv.JobIcons.show(row.job, icon ~= nil)
 end
 
 local function classLook(class)
@@ -599,7 +600,7 @@ local function paint(row, dim, class)
     end
     paintGauge(row.hp, gauge)
     paintGauge(row.mp, dim and partyList.DIM_GAUGE or partyList.GAUGE)
-    row.job:SetDesaturated(dim)
+    xiv.JobIcons.desaturate(row.job, dim)
 end
 
 local function showCast(row, on)
@@ -743,7 +744,7 @@ end
 local function readUnit(row)
     local unit = row.unit
     local _, class = UnitClass(unit)
-    setJob(row, class)
+    setJob(row, class, unit)
     setLevel(row, UnitLevel(unit))
     readName(row)
     readState(row)
@@ -753,6 +754,10 @@ local function readUnit(row)
     readCast(row)
     readCenter(row)
     readLeader(row)
+end
+
+local function readPortrait(row)
+    setJob(row, row.jobClass, row.unit)
 end
 
 partyList.HANDLERS = {}
@@ -769,15 +774,22 @@ for _, event in ipairs(partyList.STATE_EVENTS) do
         readHealth(row)
     end
 end
+partyList.HANDLERS.UNIT_CONNECTION = function(row)
+    readState(row)
+    readHealth(row)
+    readPortrait(row)
+end
 for event in pairs(xiv.TargetBar.CAST_EVENTS) do
     partyList.HANDLERS[event] = readCast
 end
 partyList.HANDLERS.UNIT_NAME_UPDATE = function(row)
     readName(row)
     local _, class = UnitClass(row.unit)
-    setJob(row, class)
+    setJob(row, class, row.unit)
     readState(row)
 end
+partyList.HANDLERS.UNIT_PORTRAIT_UPDATE = readPortrait
+partyList.HANDLERS.UNIT_MODEL_CHANGED = readPortrait
 partyList.HANDLERS.UNIT_LEVEL = function(row)
     setLevel(row, UnitLevel(row.unit))
 end
@@ -933,9 +945,19 @@ local function rowOffset(index)
     return (index - 1) * xiv.setting("partySpacing")
 end
 
+local function iconShift(grid)
+    if xiv.setting("partyJob") then
+        return 0
+    end
+    return xiv.TargetBar.snap(grid, -partyList.ICON.x)
+end
+
 local function placeRows(rows, parent, grid)
+    local shift = iconShift(grid)
     for index, row in ipairs(rows) do
-        row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -xiv.TargetBar.snap(grid, rowOffset(index)))
+        row:SetPoint("TOPLEFT", parent, "TOPLEFT", -shift, -xiv.TargetBar.snap(grid, rowOffset(index)))
+        row:SetHitRectInsets(shift, 0, 0, 0)
+        placeMarks(row, shift)
     end
 end
 
@@ -1142,6 +1164,9 @@ function partyList.refresh()
 end
 
 function partyList.changed()
+    for _, row in ipairs(partyList.rows) do
+        setJob(row, row.jobClass, row.jobUnit)
+    end
     partyList.refresh()
 end
 
@@ -1237,7 +1262,7 @@ local function selfSample()
     local _, class = UnitClass("player")
     local P = partyList.PANEL
     return { name = UnitName("player"), class = class, health = P.health, power = P.power,
-        mana = UnitPowerType("player") == partyList.MANA, cast = "" }
+        mana = UnitPowerType("player") == partyList.MANA, cast = "", unit = "player" }
 end
 
 local function drawPanel(panel)
@@ -1245,7 +1270,7 @@ local function drawPanel(panel)
     for index, row in ipairs(panel.rows) do
         local sample = partyList.SAMPLES[index - 1] or selfSample()
         row.sample = sample
-        setJob(row, sample.class)
+        setJob(row, sample.class, sample.unit)
         setLevel(row, level)
         G.set(row.name, sample.name)
         G.set(row.castText, sample.cast)
@@ -1261,11 +1286,16 @@ end
 
 local function panelSize()
     local P, S = partyList.PANEL, partyList.STATUS
+    local shift = 0
+    if not xiv.setting("partyJob") then
+        shift = -partyList.ICON.x
+    end
     local width = partyList.ROW_SIZE.w
     if xiv.setting("partyStatuses") ~= "none" then
         local reach = P.columns * (xiv.TargetBar.SLOT.w + S.gap) * xiv.setting("partyStatusSize") / 100
         width = math.max(width, partyList.ORIGIN.x + S.x + reach)
     end
+    width = width - shift
     return width, (partyList.ROWS - 1) * xiv.setting("partySpacing") + P.h
 end
 

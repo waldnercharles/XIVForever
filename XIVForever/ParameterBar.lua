@@ -87,6 +87,7 @@ local FILL_W = F.w * T
 local FILL_H = F.h * T
 local LABEL_BASE = -(paramBar.LABEL.y + paramBar.CAP * paramBar.LABEL.size)
 local VALUE_BASE = -(paramBar.VALUE.y + paramBar.CAP * paramBar.VALUE.size)
+local TRACK_END = (paramBar.TRACK.cellX + paramBar.TRACK.w) * T
 
 local function crop(texture, x, y, w, h)
     texture:SetTexture(paramBar.ATLAS)
@@ -163,6 +164,10 @@ local function stretchGauge(gauge, stretch)
     gauge.timer:SetWidth(w)
     gauge.over:ClearAllPoints()
     gauge.over:SetPoint("TOPLEFT", gauge.meter:GetStatusBarTexture(), "TOPRIGHT", -w, 0)
+    if gauge.valueRight then
+        A.place(gauge.value.fs, "RIGHT", frame, "TOPLEFT", TRACK_END + stretch, VALUE_BASE, paramBar.CAP)
+        return
+    end
     A.place(gauge.value.fs, "CENTER", frame, "TOPLEFT", paramBar.VALUE.x + stretch / 2, VALUE_BASE, paramBar.CAP)
 end
 
@@ -170,7 +175,7 @@ local function newGauge(owner, kind)
     local frame = CreateFrame("Frame", nil, owner)
     frame:SetSize(paramBar.WIDTH, paramBar.HEIGHT)
     local level = frame:GetFrameLevel()
-    local gauge = { frame = frame, kind = kind }
+    local gauge = { frame = frame, kind = kind, valueRight = false }
 
     local meter = newMeter(frame)
     meter:SetPoint("TOPLEFT", frame, "TOPLEFT", F.cellX * T, -F.cellY * T)
@@ -643,6 +648,15 @@ xiv.Layout.add("param", holder)
 
 function paramBar.shows()
     return xiv.setting("paramBar") == "ffxiv"
+end
+
+function paramBar.valueRight(on)
+    local tp = live.gauges.tp
+    if tp.valueRight == on then
+        return
+    end
+    tp.valueRight = on
+    stretchGauge(tp, stretchFor())
 end
 
 function paramBar.refresh()

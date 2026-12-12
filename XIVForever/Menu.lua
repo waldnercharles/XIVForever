@@ -75,6 +75,7 @@ menu.state = {
     tab = 1,
     selected = nil,
     first = 1,
+    follow = true,
     before = {},
     session = false,
     opener = nil,
@@ -235,6 +236,7 @@ local function restoreRow()
         state.selected = nextEntry(rows, 0, 1)
     end
     state.first = store.first[tabKey()] or 1
+    state.follow = true
     keepVisible(rows)
 end
 
@@ -245,13 +247,13 @@ local function valueText(entry, value)
     return schema.label(entry, value)
 end
 
-local function swatchOf(entry, value)
+local function markOf(entry, value)
     if not entry.swatches then
         return nil
     end
     for _, item in ipairs(schema.values(entry)) do
         if item.value == value then
-            return item.swatch
+            return item
         end
     end
     return nil
@@ -297,13 +299,15 @@ local function itemFor(item, selected)
     local entry = item.entry
     local value = schema.get(entry)
     local before = entry.key and menu.state.before[entry.key]
+    local mark = markOf(entry, value)
     local out = {
         entry = entry,
         value = value,
         valueLabel = valueText(entry, value),
         selected = selected,
         list = isList(entry),
-        swatch = swatchOf(entry, value),
+        swatch = mark and mark.swatch,
+        icon = mark and mark.icon,
         changed = entry.key ~= nil and value ~= entry.default,
         off = entry.needs and entry.needs() or nil,
     }
@@ -833,7 +837,9 @@ local function renderWindow(jump)
     local changed = dirty()
     view.renderColumn(menu.GROUPS, group, state.area == "column", xiv.setting("settingsColumn"))
     view.renderTabs(menu.GROUPS[group].tabs, state.tab)
-    keepVisible(rows)
+    if state.follow then
+        keepVisible(rows)
+    end
 
     local items = {}
     for index = state.first, lastVisible(rows) do
@@ -1268,7 +1274,8 @@ local function openPicker(entry)
     local items = {}
     local index = 1
     for i, item in ipairs(list) do
-        items[i] = { label = item.label, value = item.value, current = item.value == value, swatch = item.swatch }
+        items[i] = { label = item.label, value = item.value, current = item.value == value, swatch = item.swatch,
+            icon = item.icon }
         if item.value == value then
             index = i
         end
@@ -2019,6 +2026,9 @@ end
 
 local function onKey(nav, down)
     local state = menu.state
+    if down then
+        state.follow = true
+    end
     if nav.action == "try" then
         menu.tryPress(down)
         return
@@ -2039,7 +2049,35 @@ local function onKey(nav, down)
     menu.press(nav.action)
 end
 
-local function onView(action, value)
+local function slide(index, fraction)
+    local state = menu.state
+    local entry = menu.rows()[index].entry
+    local low, high = schema.limits(entry)
+
+    local moved = index ~= state.selected or state.area ~= "page"
+    state.selected = index
+    state.area = "page"
+    state.follow = false
+
+    if schema.set(entry, low + fraction * (high - low)) or moved then
+        xiv.Sounds.cursor()
+        menu.render()
+    end
+end
+
+local function scroll(step)
+    local state = menu.state
+    local rows = menu.rows()
+    if step < 0 and state.first == 1 or step > 0 and lastVisible(rows) == #rows then
+        return
+    end
+
+    state.first = state.first + step
+    state.follow = false
+    menu.render(true)
+end
+
+local function onView(action, value, amount)
     local state = menu.state
     if state.capture then
         return
@@ -2106,22 +2144,34 @@ local function onView(action, value)
         end
         return
     end
-    local rows = menu.rows()
     if action == "hover" or action == "click" then
         local index = state.first + value - 1
-        if rows[index].entry and (state.area == "page" or action == "click") then
-            local same = index == state.selected and state.area == "page"
-            if not same then
-                state.slot = 1
-                xiv.Sounds.cursor()
-            end
-            state.selected = index
-            state.area = "page"
-            if action == "click" and same then
-                activate(rows[index].entry)
-            end
-            menu.render()
+        local same = index == state.selected and state.area == "page"
+        if action == "hover" and (same or state.area ~= "page") then
+            return
         end
+
+        local entry = menu.rows()[index].entry
+        if not entry then
+            return
+        end
+
+        if not same then
+            state.slot = 1
+            xiv.Sounds.cursor()
+        end
+        state.selected = index
+        state.area = "page"
+        state.follow = false
+        if action == "click" and same then
+            activate(entry)
+        end
+        menu.render()
+    elseif action == "step" then
+        change(menu.rows()[state.first + value - 1].entry, amount)
+        menu.render()
+    elseif action == "slide" then
+        slide(state.first + value - 1, amount)
     elseif action == "tab" then
         setTab(value)
         xiv.Sounds.switch()
@@ -2150,8 +2200,12 @@ local function onView(action, value)
         pressButton(value)
     elseif action == "closeWindow" then
         leaveWindow("home")
+    elseif action == "wheel" and amount then
+        if state.area == "column" then
+            menu.press(value > 0 and "up" or "down", true)
+        end
     elseif action == "wheel" then
-        menu.press(value > 0 and "up" or "down", true)
+        scroll(value > 0 and -1 or 1)
     elseif action == "back" then
         menu.press("back")
     end
@@ -2233,7 +2287,9 @@ function menu.build()
         end
     end)
     doer:SetScript("OnEnter", function()
-        onView("askHover", 1)
+        if view.pointerMoved() then
+            onView("askHover", 1)
+        end
     end)
     menu.doer = doer
     for _, category in ipairs(main.CATEGORIES) do
@@ -2305,6 +2361,8 @@ function menu.open()
     state.tryDown = nil
     state.focus = false
     state.ask = nil
+    state.follow = true
+    view.resetPointer()
     view.setStyle(xiv.Pad.style())
     view.fit()
     view.showStrip(false)

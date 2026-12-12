@@ -94,6 +94,9 @@ GetPhysicalScreenSize = function() return 1920, 1080 end
 function UIParent:GetHeight() return 1080 end
 function UIParent:GetEffectiveScale() return 0.75 end
 securecallfunction = function(fn, ...) return fn(...) end
+local watched = {}
+RegisterUnitWatch = function(frame) watched[frame] = true end
+UnregisterUnitWatch = function(frame) watched[frame] = nil end
 GetTime = function() return 100 end
 CurveConstants = { ScaleTo100 = "ScaleTo100" }
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
@@ -131,6 +134,9 @@ rawset(_G, "TargetFrame", newObject("Button", "TargetFrame", UIParent))
 rawset(_G, "FocusFrame", newObject("Button", "FocusFrame", UIParent))
 NamePlateSetupOptions = { setup = true }
 hooksecurefunc = function(target, name, fn)
+    if type(target) == "string" then
+        return
+    end
     local original = target[name]
     target[name] = function(...)
         original(...)
@@ -191,9 +197,11 @@ C_QuestLog = {
     UnitIsRelatedToActiveQuest = function(u) return unitOf(u).related == true end,
 }
 local itemReach, unitYards, itemsLoaded = {}, {}, {}
+local itemChecks = 0
 C_Item = {
     RequestLoadItemDataByID = function(id) itemsLoaded[id] = true end,
     IsItemInRange = function(id, u)
+        itemChecks = itemChecks + 1
         local yards = unitYards[u]
         if not yards or not itemReach[id] then
             return nil
@@ -280,7 +288,13 @@ end
 local arrowUpdates = 0
 load("Core.lua")
 load("Media.lua")
+CLASS_ICON_TCOORDS = {}
+for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+    "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
+    CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
+end
 load("Appearance.lua")
+load("JobIcons.lua")
 load("Layout.lua")
 ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 } }
 load("DotSpells.lua")
@@ -775,6 +789,29 @@ XIVForeverDB.platePartyBar = nil
 plates.changed()
 check("and everything comes back", friend.job.shown and friend.tag.fs.shown and colored(friend.name.fs, COLORS.party.core)
     and friend.bar.frame.shown and issecretvalue(friend.bar.frame.alpha))
+
+check("a priest's icon is White Mage from the job atlas", friend.job.texture == ns.JobIcons.ATLAS and friend.job.coords[1] == 7 / 8)
+XIVForeverDB.classIcons = "wow"
+plates.changed()
+check("Class icons WoW repaints shown plates with the game's class art", friend.job.shown
+    and friend.job.texture == ns.JobIcons.WOW and not keeper.job.shown)
+XIVForeverDB.classIcons = nil
+plates.changed()
+check("and XIV paints them back", friend.job.texture == ns.JobIcons.ATLAS)
+UnitIsVisible = function() return true end
+SetPortraitTexture = function(texture, unit) texture.texture = "portrait:" .. unit end
+XIVForeverDB.partyPortrait = "model"
+plates.changed()
+check("portraits on the party list leave nameplates their class icons", friend.job.shown and not friend.job.art.shown
+    and friend.job.texture == ns.JobIcons.ATLAS)
+XIVForeverDB.partyPortrait = nil
+XIVForeverDB.platePortrait = "portrait"
+plates.changed()
+check("Nameplates Portrait draws the flat portrait in the ring", friend.job.shown and friend.job.model == nil
+    and friend.job.art.shown and friend.job.art.texture == "portrait:" .. friend.unit)
+XIVForeverDB.platePortrait = nil
+plates.changed()
+check("and Class icon takes it away", friend.job.shown and not friend.job.art.shown)
 
 friend.tag.fs.size = friend.tag.fs.size * 1.5
 for _, fn in ipairs(ns.fontWatchers) do fn("Fonts\\late.ttf") end
@@ -1312,6 +1349,15 @@ for _ = 1, 30 do
     ally.step(nil, 0.1)
 end
 check("arriving there", math.abs(ally.yards - 6.5) < 0.01)
+combat = true
+itemChecks = 0
+unitYards.softfriend = 30
+for _ = 1, 5 do
+    ally.step(nil, 0.1)
+end
+check("in a fight it asks no range item, since the game blocks them there", itemChecks == 0)
+check("and holds the last reading", math.abs(ally.yards - 6.5) < 0.01)
+combat = false
 unitYards.softfriend = nil
 for _ = 1, 5 do
     ally.step(nil, 0.1)

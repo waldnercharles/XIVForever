@@ -203,7 +203,12 @@ ns.Sounds = { EVENTS = {}, WINDOWS = {}, byKey = {}, fire = function(event) soun
 ns.Nameplates = { GROUPS = {} }
 ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = { 0.9, 0.12, 0.1 } },
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
-for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+CLASS_ICON_TCOORDS = {}
+for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+    "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
+    CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
+end
+for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -395,8 +400,14 @@ check("with smart targeting off, R1 and L1 cycle plainly", header.attrs["xiv-r1-
 XIVForeverDB.targetSmart = nil
 ns.Crossbar.refresh()
 
+local layerKeys = {}
+for n = 1, header.attrs["xiv-nlayer"] do
+    layerKeys[header.attrs["xiv-layer-key-" .. n]] = header.attrs["xiv-layer-cmd-" .. n]
+end
 check("the L1 + R1 layer knows L1's button and every shortcut", header.attrs["xiv-layer"] == 1 and header.attrs["xiv-l1-index"] == 5
-    and header.attrs["xiv-nlayer"] == #ns.Keybinds.LAYER and header.attrs["xiv-layer-key-1"] == "PAD4" and header.attrs["xiv-layer-cmd-1"] == "TOGGLECHARACTER0")
+    and header.attrs["xiv-nlayer"] == #ns.Keybinds.LAYER - 1 and header.attrs["xiv-layer-key-1"] == "PAD4" and header.attrs["xiv-layer-cmd-1"] == "TOGGLECHARACTER0")
+check("L1 + R1 + R3 looks behind, and zoom takes the stick itself", layerKeys.PADRSTICK == "CLICK XIVForeverLookBehind:LeftButton"
+    and layerKeys.PADRSTICKUP == nil and layerKeys.PADRSTICKDOWN == nil)
 XIVForeverDB.keyLayer = false
 ns.Crossbar.refresh()
 check("turning the layer off leaves L1 + R1 to sets", header.attrs["xiv-layer"] == 0)
@@ -817,6 +828,46 @@ for _, key in ipairs({ "xhbScale", "xhbHelp", "xhbGuide", "xhbFadeActive", "xhbF
     "xhbLabelFont", "xhbLabelSize" }) do
     XIVForeverDB[key] = nil
 end
+
+local zoomed, flips, taking = 0, 0, nil
+local pad = { stickCount = 2, sticks = { { x = 0, y = 0 }, { x = 0, y = 0 } } }
+C_GamePad = {
+    GetDeviceMappedState = function() return pad end,
+    StickIndexToConfigName = function(index) return index == 1 and "Camera" or "Movement" end,
+}
+function CameraZoomIn(amount) zoomed = zoomed + amount end
+function CameraZoomOut(amount) zoomed = zoomed - amount end
+function FlipCameraYaw() flips = flips + 1 end
+local zoom = ns.Keybinds.zoom
+function zoom:EnableGamePadStick(on) taking = on end
+header:SetAttribute("xiv-layer-on", 1)
+check("holding L1 + R1 watches the camera stick", zoom.shown and zoom.stick == 2 and taking == nil)
+pad.sticks[2].y = 0.1
+zoom.scripts.OnUpdate(zoom, 0.1)
+check("a small push leaves the camera alone", zoomed == 0 and taking == nil)
+pad.sticks[2].x, pad.sticks[2].y = 0.9, 0.5
+zoom.scripts.OnUpdate(zoom, 0.1)
+check("a sideways push still turns the camera", zoomed == 0 and taking == nil)
+pad.sticks[2].x, pad.sticks[2].y = 0, 1
+zoom.scripts.OnUpdate(zoom, 0.1)
+check("pushing up takes the stick and zooms in", taking == true and zoomed > 0)
+zoom.scripts.OnGamepadStick(zoom, "Movement", 0, 0)
+zoom.scripts.OnGamepadStick(zoom, "Camera", 0, -1)
+local before = zoomed
+zoom.scripts.OnUpdate(zoom, 0.1)
+check("pulling down zooms out", zoomed < before and taking == true)
+zoom.scripts.OnGamepadStick(zoom, "Camera", 0, 0)
+check("centring the stick gives it back", taking == false and zoom.taken == false)
+local behind = _G.XIVForeverLookBehind
+behind.scripts.OnClick(behind, "LeftButton", true)
+check("R3 down looks behind", flips == 1)
+behind.scripts.OnClick(behind, "LeftButton", false)
+check("R3 up looks ahead again", flips == 2)
+behind.scripts.OnClick(behind, "LeftButton", true)
+pad.sticks[2].y = -1
+zoom.scripts.OnUpdate(zoom, 0.1)
+header:SetAttribute("xiv-layer-on", nil)
+check("letting go of L1 or R1 looks ahead and frees the stick", flips == 4 and not zoom.shown and taking == false)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

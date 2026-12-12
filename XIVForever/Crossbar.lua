@@ -1255,11 +1255,15 @@ function crossbar.configure()
     end
     header:SetAttribute("xiv-nmod", #modKeys)
     header:SetAttribute("xiv-consume", crossbar.consumeMacro())
-    for n, entry in ipairs(xiv.Keybinds.LAYER) do
-        header:SetAttribute("xiv-layer-key-" .. n, entry.key)
-        header:SetAttribute("xiv-layer-cmd-" .. n, entry.command)
+    local nlayer = 0
+    for _, entry in ipairs(xiv.Keybinds.LAYER) do
+        if entry.command then
+            nlayer = nlayer + 1
+            header:SetAttribute("xiv-layer-key-" .. nlayer, entry.key)
+            header:SetAttribute("xiv-layer-cmd-" .. nlayer, entry.command)
+        end
     end
-    header:SetAttribute("xiv-nlayer", #xiv.Keybinds.LAYER)
+    header:SetAttribute("xiv-nlayer", nlayer)
     local duty = xiv.Pad.variants(xiv.Pad.DUTY_KEY)
     for v, name in ipairs(duty) do
         header:SetAttribute("xiv-duty-key-" .. v, name)

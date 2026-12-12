@@ -79,6 +79,9 @@ C_Spell.GetSpellName = C_Spell.GetSpellName or function(id) return "Spell " .. i
 InCombatLockdown = function() return combat end
 securecallfunction = function(fn, ...) return fn(...) end
 hooksecurefunc = function(t, name, fn)
+    if type(t) == "string" then
+        return
+    end
     local orig = t[name]
     t[name] = function(...)
         local r = { orig(...) }
@@ -281,7 +284,12 @@ ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = {
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Party.lua", "Crossbar.lua", "GameSettings.lua", "PartyNav.lua", "Schema.lua" }) do
+CLASS_ICON_TCOORDS = {}
+for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+    "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
+    CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
+end
+for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Party.lua", "Crossbar.lua", "GameSettings.lua", "PartyNav.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

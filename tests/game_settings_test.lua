@@ -58,6 +58,8 @@ InCombatLockdown = function() return combat end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 GetTime = function() return 0 end
 securecallfunction = function(fn, ...) return fn(...) end
+local hooks = {}
+hooksecurefunc = function(name, fn) hooks[name] = fn end
 CreateFrame = function()
     local frame = {}
     function frame:RegisterEvent(event) handlers[event] = true end
@@ -87,7 +89,12 @@ ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = {
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "Layout.lua", "GameSettings.lua", "Schema.lua" }) do
+CLASS_ICON_TCOORDS = {}
+for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+    "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
+    CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
+end
+for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "GameSettings.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -203,6 +210,24 @@ check("moving, fighting or casting turns with the camera only when moving out of
 fire("PLAYER_REGEN_DISABLED")
 check("and always in one", now("GamePadTurnWithCamera") == "2")
 fire("PLAYER_REGEN_ENABLED")
+hooks.ToggleAutoRun()
+check("auto-run turns you with the camera, so the right stick steers it", now("GamePadTurnWithCamera") == "2")
+fire("PLAYER_STOPPED_MOVING")
+check("stopping goes back to turning only when moving", now("GamePadTurnWithCamera") == "0")
+hooks.StartAutoRun()
+fire("PLAYER_REGEN_DISABLED")
+fire("PLAYER_REGEN_ENABLED")
+check("a fight during auto-run keeps the steering", now("GamePadTurnWithCamera") == "2")
+hooks.StopAutoRun()
+check("the stop binding ends it too", now("GamePadTurnWithCamera") == "0")
+set("gameTurnWithCamera", 0)
+fire("PLAYER_REGEN_DISABLED")
+hooks.ToggleAutoRun()
+check("auto-run steers in a fight even with When moving", now("GamePadTurnWithCamera") == "2")
+fire("PLAYER_STOPPED_MOVING")
+check("and stopping goes back to When moving", now("GamePadTurnWithCamera") == "0")
+fire("PLAYER_REGEN_ENABLED")
+set("gameTurnWithCamera", 3)
 set("gameMovement", "tank")
 check("the dungeon role row is off for other movement types", schema.byKey.gameMovementRole.needs() ~= nil)
 place, groupRole = "party", "HEALER"

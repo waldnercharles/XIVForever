@@ -48,8 +48,10 @@ game.BLIZZARD = {
 game.MOVE_KEYS = { gameMoveAngle = true, gameMoveAngleCombat = true, gameTurnWithCamera = true }
 game.TURN_OUT_OF_FIGHT = { [0] = 0, [1] = 0, [2] = 2, [3] = 0 }
 game.TURN_IN_FIGHT = { [0] = 0, [1] = 2, [2] = 2, [3] = 2 }
+game.TURN_AUTO_RUN = 2
 game.SOFT_PEACE = 4
 game.fighting = false
+game.autoRunning = false
 
 game.SMOOTH = { moving = 1, always = 2, never = 0 }
 
@@ -69,6 +71,9 @@ local function moveAngle()
 end
 
 local function turnWithCamera(value)
+    if game.autoRunning then
+        return tostring(game.TURN_AUTO_RUN)
+    end
     local turns = game.fighting and game.TURN_IN_FIGHT or game.TURN_OUT_OF_FIGHT
     return tostring(turns[value])
 end
@@ -83,7 +88,7 @@ end
 game.CVARS = {
     { key = "gameMoveAngle", cvars = { "GamePadFaceMovementMaxAngle", "GamePadFaceMovementMaxAngleCombat" }, value = moveAngle,
         fight = true, switch = true },
-    { key = "gameTurnWithCamera", cvars = { "GamePadTurnWithCamera" }, value = turnWithCamera, fight = true, switch = true },
+    { key = "gameTurnWithCamera", cvars = { "GamePadTurnWithCamera" }, value = turnWithCamera, fight = true, switch = true, autoRun = true },
     { key = "gameFaceMount", cvars = { "GamePadFaceMovementMount", "GamePadFaceMovementSwimming", "GamePadFaceMovementFreeFlying" } },
     { key = "gameRunThreshold", cvars = { "GamePadRunThreshold" }, scale = 0.01, fight = true },
     { key = "gameYawSpeed", cvars = { "GamePadCameraYawSpeed" }, scale = 0.01, fight = true },
@@ -189,6 +194,21 @@ function game.switchFight(fighting)
     local gamepad = game.gamepad()
     for _, entry in ipairs(game.CVARS) do
         if entry.switch and (gamepad or not entry.gamepadLayer) then
+            writeEntry(entry)
+        end
+    end
+end
+
+function game.steerAutoRun(on)
+    if on == game.autoRunning then
+        return
+    end
+    game.autoRunning = on
+    if not game.managed() then
+        return
+    end
+    for _, entry in ipairs(game.CVARS) do
+        if entry.autoRun then
             writeEntry(entry)
         end
     end
@@ -356,6 +376,18 @@ xiv.on("PLAYER_TALENT_UPDATE", game.refreshAuto)
 xiv.on("ACTIVE_TALENT_GROUP_CHANGED", game.refreshAuto)
 xiv.on("PLAYER_ROLES_ASSIGNED", game.refreshAuto)
 xiv.on("INPUT_DEVICE_INTERFACE_TRANSITION", soon)
+xiv.on("PLAYER_STOPPED_MOVING", function()
+    game.steerAutoRun(false)
+end)
+hooksecurefunc("ToggleAutoRun", function()
+    game.steerAutoRun(true)
+end)
+hooksecurefunc("StartAutoRun", function()
+    game.steerAutoRun(true)
+end)
+hooksecurefunc("StopAutoRun", function()
+    game.steerAutoRun(false)
+end)
 xiv.on("PLAYER_REGEN_DISABLED", function()
     game.switchFight(true)
 end)

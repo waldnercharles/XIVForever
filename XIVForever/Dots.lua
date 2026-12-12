@@ -238,11 +238,11 @@ local function outcomeWindow(dot)
     return dots.OUTCOME
 end
 
-local function fits(dot, school)
-    if dot.spell.school == dots.PHYSICAL then
-        return school == dots.PHYSICAL
+local function fits(dot, school, sameFrame)
+    if school == dot.spell.school then
+        return true
     end
-    return school == dot.spell.school
+    return sameFrame and school == dots.PHYSICAL
 end
 
 local function takeBack(pending)
@@ -307,7 +307,7 @@ function dots.onCast(guid, spellID)
     dots.pending = pending
 
     local a = dots.avoid
-    if a.key == key and now - a.at <= dots.LOOKBACK and fits(dot, a.school) then
+    if a.key == key and now - a.at <= dots.LOOKBACK and fits(dot, a.school, a.at == now) then
         takeBack(pending)
     end
     hear(true)
@@ -321,7 +321,7 @@ local function avoided(key, school, now)
     if not pending or pending.dot.key ~= key or now - pending.at > outcomeWindow(pending.dot) then
         return false
     end
-    if not fits(pending.dot, school) then
+    if not fits(pending.dot, school, now == pending.at) then
         return false
     end
     takeBack(pending)

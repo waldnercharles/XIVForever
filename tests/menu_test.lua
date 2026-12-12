@@ -49,6 +49,7 @@ local function newObject(kind, name)
         if was and hook then hook(self) end
     end
     function o:SetShown(v) if v then self:Show() else self:Hide() end end
+    function o:SetTexture(t) self.texture = t end
     function o:Click(button, down) local fn = self.scripts.OnClick if fn then fn(self, button, down) end end
     function o:SetParent(p) self.parent = p end
     function o:SetPoint(p, rel, relPoint, x, y)
@@ -97,6 +98,8 @@ UIParent = newObject("Frame", "UIParent")
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = newObject("GameTooltip", "GameTooltip")
 GetTime = function() return now end
+local pointerX, pointerY = 0, 0
+GetCursorPosition = function() return pointerX, pointerY end
 UnitClass = function() return "Mage", "MAGE" end
 RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
 GetBindingAction = function() return "" end
@@ -245,7 +248,13 @@ local function load(file)
 end
 load("Core.lua")
 load("Media.lua")
+CLASS_ICON_TCOORDS = {}
+for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+    "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
+    CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
+end
 load("Appearance.lua")
+load("JobIcons.lua")
 load("Layout.lua")
 load("Log.lua")
 ns.say = function(text) said[#said + 1] = text end
@@ -316,8 +325,10 @@ ns.Damage = { note = function() return nil end, loginNote = function() return lo
     end }
 ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = { 0.9, 0.12, 0.1 } },
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
+ns.JobGauge = { owned = function(class) return class == "ROGUE" or class == "DRUID" end, changed = function() end,
+    preview = function() end, sample = function() return nil end }
 local paramSample, expSample = nil, nil
-ns.ParameterBar = { HP_SWATCH = { 0.45, 0.66, 0.18 }, changed = function() end,
+ns.ParameterBar ={ HP_SWATCH = { 0.45, 0.66, 0.18 }, changed = function() end,
     sample = function(stage)
         paramSample = paramSample or CreateFrame("Frame", nil, stage)
         return paramSample, 1
@@ -357,6 +368,7 @@ ns.PartyList = { note = function() return nil end, changed = function() end, pre
     end }
 ns.Nameplates = { note = function() return nil end, refresh = function() end, daylight = function() return false end,
     GROUPS = {}, sample = function() return nil end }
+ns.WorldNames = { loginNote = function() return nil end, refresh = function() end }
 ns.StatusInfo = { note = function() return nil end, changed = function() end, preview = function() end,
     repaint = function() end,
     sample = function(stage)
@@ -906,6 +918,31 @@ tap("activate")
 check("UI Settings opens on General, with Appearance first", onTab("appearance") and selected().key == "textFont")
 check("Appearance previews the target bar in the side panel", view.stage.shown and targetSampled == view.stage
     and targetSample.shown and view.stage.caption.text == "Preview")
+XIVForeverDB.classIcons = "custom"
+tap("nextSection")
+check("Class icons follows Appearance", selected().key == "classIcons")
+tap("down")
+check("Party list follows it", selected().key == "partyPortrait")
+tap("down")
+check("then Nameplates", selected().key == "platePortrait")
+tap("down")
+check("then 3D portrait background, off until the party list shows 3D portraits", selected().key == "portraitBack"
+    and schema.byKey.portraitBack.needs() == "Off until Party list is set to 3D portrait.")
+tap("down")
+check("a class row shows its icon beside the value", selected().key == "classIconWARRIOR"
+    and shownRow("Warrior").control.icon.shown and shownRow("Warrior").control.icon.texture == ns.JobIcons.ATLAS)
+tap("activate")
+local iconRows = 0
+for _, row in ipairs(view.picker.rows) do
+    if row.shown and row.icon.shown and row.icon.texture ~= nil then iconRows = iconRows + 1 end
+end
+check("its picker shows every icon beside its name", menu.state.picker ~= nil and menu.state.picker.items[1].icon ~= nil
+    and iconRows == view.PICK_VISIBLE and #menu.state.picker.items == #ns.JobIcons.CHOICES)
+tap("back")
+check("back leaves the class's icon alone", menu.state.picker == nil and XIVForeverDB.classIconWARRIOR == nil)
+XIVForeverDB.classIcons = nil
+tap("prevSection")
+check("and L2 goes back to Appearance", selected().key == "textFont")
 local function shownTabCount()
     local count = 0
     for _, button in ipairs(view.tabs) do if button.shown then count = count + 1 end end
@@ -1530,6 +1567,181 @@ check("No then leaves as asked", not menu.isOpen() and not menu.state.session an
 tick(0.2)
 loginNote, sinceLogin = nil, {}
 schema.set(schema.byKey.xhbTapTicks, schema.byKey.xhbTapTicks.default)
+
+menu.open()
+local homeAt = menu.state.item
+local slidUnder = view.homeItems[homeAt % #menu.homeItems(menu.state.category) + 1]
+slidUnder.scripts.OnEnter(slidUnder)
+check("on the main menu, an entry that slides under a still pointer isn't chosen", menu.state.item == homeAt)
+pointerX = pointerX + 10
+slidUnder.scripts.OnEnter(slidUnder)
+check("one the pointer moves onto is", menu.state.item == slidUnder.index)
+menu.close()
+tick(0.2)
+
+openSettings()
+view.tiles[4].scripts.OnClick(view.tiles[4], "LeftButton")
+tap("right")
+for _ = 1, 12 do
+    if onTab("crossbar") then break end
+    tap("nextTab")
+end
+for _ = 1, 40 do tap("up") end
+local function shownRows()
+    local count = 0
+    for _, r in ipairs(view.rows) do if r.shown then count = count + 1 end end
+    return count
+end
+local function settingRows()
+    local out = {}
+    for _, r in ipairs(view.rows) do
+        if r.shown and not r.heading then out[#out + 1] = r end
+    end
+    return out
+end
+local function wheel(delta) view.canvas.scripts.OnMouseWheel(view.canvas, delta) end
+view.canvas.rect = { 0, 0, 1920, 1080 }
+pointerX = view.listLeft + 200
+tick(0)
+check("the Cross tab is longer than the list, so it scrolls", onTab("crossbar") and menu.state.first == 1
+    and #menu.rows() > shownRows())
+
+local chosen = menu.state.selected
+local chosenLabel = selected().label
+cursors, bumps = 0, 0
+wheel(-1)
+check("one wheel notch scrolls the list one row and keeps the selection, without a sound", menu.state.first == 2
+    and menu.state.selected == chosen and view.rows[1].label.text == chosenLabel and view.highlightIndex == 1
+    and cursors == 0 and bumps == 0)
+wheel(-1)
+check("the next notch takes the selection out of view, and the highlight with it", menu.state.first == 3
+    and menu.state.selected == chosen and view.highlightIndex == nil and not view.highlight.shown)
+
+local stillUnder = settingRows()[2]
+tick(0)
+stillUnder.scripts.OnEnter(stillUnder)
+tick(0)
+check("a row that scrolls under a still pointer doesn't take the selection", menu.state.selected == chosen and cursors == 0)
+stillUnder.scripts.OnLeave(stillUnder)
+
+local entered = nil
+for _, r in ipairs(settingRows()) do
+    local below = menu.rows()[menu.state.first + r.index]
+    if not entered and r ~= stillUnder and r.index > 1 and below and below.entry then entered = r end
+end
+pointerX = pointerX + 30
+entered.scripts.OnEnter(entered)
+check("entering a row after the pointer moves selects it", menu.state.selected == menu.state.first + entered.index - 1
+    and view.highlightIndex == entered.index and cursors == 1)
+local hovered = menu.state.selected
+tick(0)
+wheel(-1)
+tick(0)
+check("the wheel under a resting pointer leaves that selection alone", menu.state.selected == hovered
+    and view.highlightIndex == entered.index - 1)
+pointerX = pointerX + 2
+tick(0)
+check("moving the pointer within the row now under it selects that row", menu.state.selected == hovered + 1
+    and view.highlightIndex == entered.index and cursors == 2)
+entered.scripts.OnLeave(entered)
+
+for _ = 1, 8 do wheel(-1) end
+check("the wheel can scroll the selection away", view.highlightIndex == nil)
+local beforeKey = menu.state.selected
+tap("down")
+check("the next key press moves the selection as usual and brings it back into view", menu.state.selected > beforeKey
+    and view.highlightIndex ~= nil and view.rows[view.highlightIndex].label.text == selected().label)
+for _ = 1, 60 do wheel(-1) end
+local lastRow = menu.rows()[#menu.rows()]
+check("the wheel stops at the bottom with the last row in view", view.rows[shownRows()].label.text == lastRow.entry.label)
+for _ = 1, 60 do wheel(1) end
+check("and at the top", menu.state.first == 1)
+pointerX = view.listLeft - 50
+tick(0)
+local page = menu.state.tab
+wheel(-1)
+check("over the section column the wheel leaves the list alone while the list has focus", menu.state.first == 1
+    and menu.state.tab == page and menu.state.area == "page")
+pointerX = view.listLeft + 200
+tick(0)
+
+local function selectedRow() return view.rows[view.highlightIndex] end
+local function click(hit, mouse) hit.scripts.OnClick(hit, mouse or "LeftButton") end
+schema.set(schema.byKey.xhbActivation, "hold")
+for _ = 1, 40 do
+    if selected().key == "xhbActivation" then break end
+    tap("down")
+end
+check("a selected choice shows clickable arrows on its field", selected().key == "xhbActivation"
+    and selectedRow().back.shown and selectedRow().forward.shown and not selectedRow().bar.shown)
+click(selectedRow().forward)
+check("clicking the right arrow steps to the next value, like right", ns.setting("xhbActivation") == "toggle")
+click(selectedRow().back)
+check("the left arrow steps back, like left", ns.setting("xhbActivation") == "hold")
+click(selectedRow().back)
+check("and wraps round as left does", ns.setting("xhbActivation") == "mixed")
+schema.set(schema.byKey.xhbActivation, "hold")
+
+for _ = 1, 40 do
+    if selected().key == "xhbTapTicks" then break end
+    tap("down")
+end
+schema.set(schema.byKey.xhbTapTicks, 3)
+menu.render()
+local slider = selectedRow()
+check("a selected slider shows arrows beside its value", selected().key == "xhbTapTicks" and slider.back.shown
+    and slider.forward.shown and slider.bar.shown)
+cursors, bumps = 0, 0
+click(slider.back)
+check("its left arrow steps the value down, with the cursor sound", ns.setting("xhbTapTicks") == 2 and cursors == 1)
+click(slider.forward) click(slider.forward) click(slider.forward)
+check("its right arrow steps it up", ns.setting("xhbTapTicks") == 5)
+click(slider.forward)
+check("and stops at the end with the blocked sound, as right does", ns.setting("xhbTapTicks") == 5 and bumps == 1)
+click(slider.back, "RightButton")
+check("a right-click on an arrow goes back, like any right-click", menu.state.area == "column"
+    and ns.setting("xhbTapTicks") == 5)
+tap("right")
+
+tap("up")
+local rangeRow = rowFor("WXHB input timer:")
+check("an unselected slider keeps its bar clickable, without arrows", selected().key ~= "xhbTapTicks"
+    and rangeRow.bar.shown and not rangeRow.back.shown)
+local bar = rangeRow.bar
+bar.GetLeft = function() return 100 end
+bar.GetWidth = function() return 210 end
+local hideBar = bar.Hide
+bar.Hide = function(self)
+    local was = self.shown
+    hideBar(self)
+    if was then self.scripts.OnHide(self) end
+end
+local inner = 210 - 2 * view.KNOB_INSET
+schema.set(schema.byKey.xhbTapTicks, 2)
+pointerX = 100 + view.KNOB_INSET + 0.6 * inner
+bar.scripts.OnMouseDown(bar, "LeftButton")
+check("a click on a slider's bar selects it and sets the value under the pointer, snapped to its step",
+    selected().key == "xhbTapTicks" and ns.setting("xhbTapTicks") == 4)
+pointerX = 100 + view.KNOB_INSET + 0.45 * inner
+tick(0)
+check("dragging along the bar follows the pointer", ns.setting("xhbTapTicks") == 3)
+local passing = nil
+for _, r in ipairs(settingRows()) do
+    if r.index ~= view.highlightIndex and not passing then passing = r end
+end
+pointerX = pointerX - 400
+passing.scripts.OnEnter(passing)
+tick(0)
+check("rows the pointer crosses during a drag don't take the selection, and the value stops at the bar's end",
+    selected().key == "xhbTapTicks" and ns.setting("xhbTapTicks") == 2)
+passing.scripts.OnLeave(passing)
+bar.scripts.OnMouseUp(bar, "LeftButton")
+pointerX = 100 + view.KNOB_INSET + inner
+tick(0)
+check("letting go ends the drag", ns.setting("xhbTapTicks") == 2)
+schema.set(schema.byKey.xhbTapTicks, schema.byKey.xhbTapTicks.default)
+menu.close()
+tick(0.2)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then
