@@ -58,12 +58,17 @@ InCombatLockdown = function() return combat end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 GetTime = function() return 0 end
 securecallfunction = function(fn, ...) return fn(...) end
+SetOverrideBinding = function() end
+ClearOverrideBindings = function() end
 local hooks = {}
 hooksecurefunc = function(name, fn) hooks[name] = fn end
 CreateFrame = function()
     local frame = {}
     function frame:RegisterEvent(event) handlers[event] = true end
-    function frame:SetScript(_, fn)
+    function frame:SetScript(name, fn)
+        if name ~= "OnEvent" then
+            return
+        end
         frame.onEvent = fn
         handlers.frame = frame
     end
@@ -94,7 +99,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "GameSettings.lua", "Schema.lua" }) do
+for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

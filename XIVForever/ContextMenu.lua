@@ -29,6 +29,7 @@ menus.boxes = {}
 menus.owner = {}
 menus.skins = {}
 menus.marks = {}
+menus.lit = nil
 
 local function wanted()
     return xiv.setting("contextMenus") == "ffxiv"
@@ -87,13 +88,25 @@ local function showBand(skin, row, alpha)
 end
 
 local function track(skin)
-    local lit, alpha = nil, 0
-    for _, row in ipairs(skin.rows) do
-        local highlight = row.highlight
-        if highlight:IsShown() then
-            lit, alpha = row, highlight:GetAlpha()
-        end
+    local lit = skin.lit
+    if lit and not lit.highlight:IsShown() then
+        lit = nil
     end
+    for _, row in ipairs(skin.rows) do
+        local shown = row.highlight:IsShown()
+        if shown and (not skin.shown[row] or not lit) then
+            lit = row
+        end
+        skin.shown[row] = shown
+    end
+
+    if lit and lit ~= skin.lit then
+        menus.lit = lit
+    elseif not lit and menus.lit == skin.lit then
+        menus.lit = nil
+    end
+
+    local alpha = lit and lit.highlight:GetAlpha() or 0
     if lit == skin.lit and alpha == skin.alpha then
         return
     end
@@ -119,7 +132,7 @@ local function newSkin(proxy)
     band.left:Hide()
     band.rest:Hide()
 
-    local skin = { proxy = proxy, frame = frame, band = band, rows = {}, titles = {}, pending = {}, frames = {}, lit = nil, alpha = 0 }
+    local skin = { proxy = proxy, frame = frame, band = band, rows = {}, titles = {}, pending = {}, frames = {}, shown = {}, lit = nil, alpha = 0 }
     frame:SetScript("OnUpdate", function()
         track(skin)
     end)
@@ -394,6 +407,10 @@ local function onClose(_, proxy)
         return
     end
 
+    if menus.lit and menus.owner[menus.lit] == skin then
+        menus.lit = nil
+    end
+
     skin.frame:Hide()
     rawget(proxy, "FrameGlow").GlowTexture:SetAlpha(1)
     for _, frame in ipairs(skin.frames) do
@@ -405,6 +422,7 @@ local function onClose(_, proxy)
     wipe(skin.rows)
     wipe(skin.titles)
     wipe(skin.pending)
+    wipe(skin.shown)
     skin.lit, skin.alpha = nil, 0
     showBand(skin, nil, 0)
 end

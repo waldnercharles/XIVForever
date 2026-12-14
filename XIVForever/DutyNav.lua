@@ -7,6 +7,10 @@ dutyNav.CLAIM = "duty-nav"
 dutyNav.CONFIRM = "PAD1"
 dutyNav.CANCEL = "PAD2"
 dutyNav.SUB = "PAD3"
+dutyNav.UP = "PADDUP"
+dutyNav.DOWN = "PADDDOWN"
+dutyNav.LEFT = "PADDLEFT"
+dutyNav.RIGHT = "PADDRIGHT"
 dutyNav.STEPS = {
     { name = "XIVForeverDutyUp", dir = -1 },
     { name = "XIVForeverDutyDown", dir = 1 },
@@ -54,7 +58,10 @@ local BIND = [[
         end
     end
     self:SetBindingClick(true, self:GetAttribute("xiv-key-cancel"), "XIVForeverDutyCancel")
-    self:SetBindingClick(true, self:GetAttribute("xiv-key-hud"), "XIVForeverDutyOpen")
+    local hud = self:GetAttribute("xiv-key-hud")
+    if hud then
+        self:SetBindingClick(true, hud, "XIVForeverDutyOpen")
+    end
 ]]
 
 local OPEN = [[
@@ -341,14 +348,14 @@ function dutyNav.leave()
 end
 
 local function configure(header)
-    header:SetAttribute("xiv-key-up", xiv.setting("navKeyUp"))
-    header:SetAttribute("xiv-key-down", xiv.setting("navKeyDown"))
-    header:SetAttribute("xiv-key-left", xiv.setting("navKeyLeft"))
-    header:SetAttribute("xiv-key-right", xiv.setting("navKeyRight"))
+    header:SetAttribute("xiv-key-up", dutyNav.UP)
+    header:SetAttribute("xiv-key-down", dutyNav.DOWN)
+    header:SetAttribute("xiv-key-left", dutyNav.LEFT)
+    header:SetAttribute("xiv-key-right", dutyNav.RIGHT)
     header:SetAttribute("xiv-key-confirm", dutyNav.CONFIRM)
     header:SetAttribute("xiv-key-cancel", dutyNav.CANCEL)
     header:SetAttribute("xiv-key-sub", dutyNav.SUB)
-    header:SetAttribute("xiv-key-hud", xiv.setting("dutyKeyNav"))
+    header:SetAttribute("xiv-key-hud", xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil)
 end
 
 function dutyNav.write(rows, count)
@@ -390,7 +397,7 @@ function dutyNav.write(rows, count)
         end
         SecureHandlerExecute(header, BIND)
     end
-    local key = xiv.setting("dutyNav") and xiv.DutyList.shows() and xiv.setting("dutyKeyNav") or nil
+    local key = xiv.setting("dutyNav") and xiv.DutyList.shows() and xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil
     if key ~= dutyNav.claimed then
         dutyNav.claimed = key
         if key then

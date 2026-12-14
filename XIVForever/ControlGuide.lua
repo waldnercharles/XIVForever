@@ -42,12 +42,26 @@ guide.STYLES = {
     pills = { pills = true, core = { 1, 1, 1 }, glow = { 1, 1, 1 }, shadow = true },
     duty = { cloud = 0.45, fade = 0.55, core = rgb(205, 230, 240), glow = rgb(22, 86, 114) },
 }
-guide.POINT = {
-    both = "Target Under Cursor",
-    enemy = "Target Enemy Under Cursor",
-    friend = "Target Friend Under Cursor",
+guide.CLICKS = { { key = "PADLSTICK", game = "Auto-Run" }, { key = "PADRSTICK", game = "Ping" } }
+guide.KEY_ORDER = {
+    PAD4 = 1, PAD2 = 2, PAD3 = 3, PAD1 = 4, PADDUP = 5, PADDRIGHT = 6, PADDDOWN = 7, PADDLEFT = 8,
+    PADLSTICK = 9, PADRSTICK = 10, PADFORWARD = 11, PADBACK = 12, PADRSTICKVERTICAL = 13,
+}
+guide.GAME_SHORTCUTS = {
+    { key = "PADDUP", label = "Quest Tracker" },
+    { key = "PADDDOWN", label = "Chat" },
+    { key = "PADDLEFT", label = "Previous Action Page" },
+    { key = "PADDRIGHT", label = "Next Action Page" },
+    { key = "PAD4", label = "Buffs" },
+    { key = "PAD1", label = "Focus Target" },
+    { key = "PAD3", label = "Draw or Sheathe" },
+    { key = "PAD2", label = "Bags" },
+    { key = "PADRSTICK", label = "Flip Camera" },
+    { key = "PADLSTICK", label = "Center Camera" },
+    { key = "PADRSTICKVERTICAL", label = "Zoom" },
 }
 guide.FACE = { up = "PAD4", down = "PAD1", left = "PAD3", right = "PAD2" }
+guide.FACE_ORDER = { "PAD4", "PAD2", "PAD3", "PAD1" }
 guide.DPAD = { up = "PADDUP", down = "PADDDOWN", left = "PADDLEFT", right = "PADDRIGHT" }
 guide.SET_KEYS = {}
 guide.SET_LABELS = {}
@@ -81,6 +95,9 @@ local function drawn(key)
 end
 
 local function one(label, key)
+    if key == "" then
+        return
+    end
     if drawn(key) then
         add(label, key)
         return
@@ -89,6 +106,9 @@ local function one(label, key)
 end
 
 local function two(label, a, b)
+    if a == "" or b == "" then
+        return
+    end
     if drawn(a) and drawn(b) then
         add(label, a, b)
         return
@@ -112,12 +132,11 @@ local function leftRight(label, left, right)
     two(label, left, right)
 end
 
-local function binding(label, value)
-    local first = xiv.Pad.slots(value)[1]
-    if first == "" then
+local function chord(label, value)
+    if value == "" then
         return
     end
-    local parts = xiv.Pad.parts(first)
+    local parts = xiv.Controls.parts(value)
     if #parts == 1 and drawn(parts[1].key) then
         add(label, parts[1].key)
         return
@@ -126,11 +145,11 @@ local function binding(label, value)
         add(label, parts[1].key, parts[2].key)
         return
     end
-    add(xiv.Pad.describe(first) .. ": " .. label)
+    add(xiv.Controls.describe(value) .. ": " .. label)
 end
 
 local function setKeys()
-    return xiv.Crossbar.enabled and xiv.setting("xhbSetChange")
+    return xiv.Crossbar.enabled and xiv.setting("xhbSetChange") and xiv.Pad.SET_KEY ~= ""
 end
 
 local function layerKeys()
@@ -173,15 +192,41 @@ local function navRows()
     leftRight("Cycle Enemies", P.NAV_LEFT, P.NAV_RIGHT)
 end
 
+local function l1Label()
+    local run = xiv.AutoRun
+    if run.on and run.hold then
+        return xiv.Actions.get("autoRun").label .. ", (Hold) Shortcuts"
+    end
+    if run.on then
+        return xiv.Actions.get("autoRun").label
+    end
+    if run.hold then
+        return "(Hold) Shortcuts"
+    end
+    return nil
+end
+
+local function faceRows()
+    for _, key in ipairs(guide.FACE_ORDER) do
+        local owner = xiv.Controls.owner(key)
+        if owner and xiv.Controls.isGeneric(owner) then
+            one(owner.label, key)
+        end
+    end
+end
+
 local function playRows()
     local P = xiv.Pad
     if setKeys() then
-        one(xiv.setting("xhbSetTap") == "set" and "Next Set, (Hold) Choose Set" or "Next Enemy, (Hold) Choose Set",
-            P.SET_KEY)
+        local tap = xiv.Controls.tapOf(P.SET_KEY)
+        one((tap and tap.label or "Next Enemy") .. ", (Hold) Choose Set", P.SET_KEY)
     else
         one("(Tap/Hold) Enemy Targeting", "PADRSHOULDER")
     end
-    if raidNav() then
+    local l1 = l1Label()
+    if l1 then
+        one(l1, "PADLSHOULDER")
+    elseif raidNav() then
         one("(Hold) Alliance List", P.NAV_MOD)
     else
         one("(Tap/Hold) Friendly Targeting", "PADLSHOULDER")
@@ -194,22 +239,16 @@ local function playRows()
     if xiv.setting("nav") then
         navRows()
     end
-    if xiv.setting("keySheathe") then
-        one("Draw or Sheathe", xiv.Keybinds.SHEATHE_KEY)
-    else
-        one("Auto-Run", "PADLSTICK")
-    end
-    local point = guide.POINT[xiv.setting("keyPoint")]
-    if point then
-        one(point, xiv.Keybinds.POINT_KEY)
-    else
-        one("Ping", "PADRSTICK")
+    faceRows()
+    for _, click in ipairs(guide.CLICKS) do
+        local owner = xiv.Controls.owner(click.key)
+        one(owner and owner.label or click.game, click.key)
     end
     if xiv.setting("mainMenu") == "ffxiv" and not InCombatLockdown() then
-        binding("Main Menu", xiv.setting("menuKey"))
+        chord("Main Menu", xiv.Controls.first("mainMenu"))
     end
-    if xiv.setting("dutyNav") and xiv.DutyList.shows() then
-        binding("Duty List Cursor", xiv.setting("dutyKeyNav"))
+    if xiv.setting("dutyNav") and xiv.DutyList.shows() and P.HUD ~= "" then
+        chord("Duty List Cursor", P.HUD)
     end
 end
 
@@ -237,24 +276,52 @@ local function hostileRows()
     one("(Hold) Shortcuts", "PADLSHOULDER")
 end
 
+local function sortedRows(list)
+    table.sort(list, function(a, b)
+        return (guide.KEY_ORDER[a.key] or 99) < (guide.KEY_ORDER[b.key] or 99)
+    end)
+    for _, entry in ipairs(list) do
+        one(entry.label, entry.key)
+    end
+end
+
 local function gameShortcutRows()
-    one("Quest Tracker", "PADDUP")
-    one("Chat", "PADDDOWN")
-    add("Action Page", "DIRPADHORIZONTAL")
-    one("Buffs", "PAD4")
-    one("Focus Target", "PAD1")
-    one("Draw or Sheathe", "PAD3")
-    one("Bags", "PAD2")
-    one("Flip Camera", "PADRSTICK")
-    one("Center Camera", "PADLSTICK")
-    add("Zoom", "PADRSTICKVERTICAL")
+    local list = {}
+    local taken = {}
+    for _, entry in ipairs(xiv.Controls.generic(xiv.Controls.LAYER)) do
+        list[#list + 1] = { label = entry.action.label, key = entry.key }
+        taken[entry.key] = true
+    end
+    for _, row in ipairs(guide.GAME_SHORTCUTS) do
+        if not taken[row.key] then
+            list[#list + 1] = row
+        end
+    end
+    sortedRows(list)
 end
 
 local function layerRows()
-    for _, entry in ipairs(xiv.Keybinds.LAYER) do
-        if entry.label then
-            one(entry.label, entry.glyph or entry.key)
-        end
+    local list = {}
+    for _, entry in ipairs(xiv.Controls.generic(xiv.Controls.LAYER)) do
+        list[#list + 1] = { label = entry.action.label, key = entry.key }
+    end
+    if xiv.Keybinds.zoomOn() then
+        list[#list + 1] = { label = xiv.Actions.get("zoom").label, key = "PADRSTICKVERTICAL" }
+    end
+    sortedRows(list)
+end
+
+local function l1Rows()
+    local list = {}
+    for _, entry in ipairs(xiv.Controls.generic(xiv.Controls.L1)) do
+        list[#list + 1] = { label = entry.action.label, key = entry.key }
+    end
+    if xiv.Controls.stickHeld("zoom") == xiv.Controls.L1 then
+        list[#list + 1] = { label = xiv.Actions.get("zoom").label, key = "PADRSTICKVERTICAL" }
+    end
+    sortedRows(list)
+    if raidNav() and xiv.Pad.NAV_MOD == "PADLSHOULDER" then
+        leftRight("Alliance List", xiv.Pad.NAV_LEFT, xiv.Pad.NAV_RIGHT)
     end
 end
 
@@ -295,6 +362,7 @@ guide.ROWS = {
     hostile = hostileRows,
     shortcuts = gameShortcutRows,
     layer = layerRows,
+    l1 = l1Rows,
     pick = pickRows,
     window = windowRows,
     duty = dutyRows,
@@ -338,6 +406,9 @@ local function state()
             return "dutyMenu"
         end
         return "duty"
+    end
+    if xiv.Keybinds.l1Held then
+        return "l1"
     end
     local held = GamepadMode.GetTargetingModifierVisualState()
     if GamepadMode.IsHUDBindingModifierDown() or held == GamepadTargetingState.BOTH then

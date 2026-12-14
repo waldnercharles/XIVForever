@@ -19,6 +19,8 @@ local state = {
     vertical = false,
     lastButton = nil,
     lastFrame = nil,
+    mouse = false,
+    seenLit = nil,
 }
 cursor.state = state
 
@@ -74,13 +76,28 @@ local function follow()
     frame:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", x, y)
 end
 
+local function watchMouse(button)
+    local menus = xiv.ContextMenu
+    if not menus.isRow(button) then
+        state.mouse = false
+        return
+    end
+
+    local lit = menus.lit
+    if lit ~= state.seenLit then
+        state.seenLit = lit
+        state.mouse = state.mouse or (lit ~= nil and lit ~= button)
+    end
+end
+
 local function showing()
     local nav = SmartNavigation
-    return wanted() and nav:IsVisible() and nav:GetAlpha() > 0 and nav.currentButton ~= nil and nav:GetLeft() ~= nil
+    return wanted() and not state.mouse and nav:IsVisible() and nav:GetAlpha() > 0 and nav.currentButton ~= nil and nav:GetLeft() ~= nil
 end
 
 local function update()
     local nav = SmartNavigation
+    watchMouse(nav.currentButton)
     if not showing() then
         state.frame:Hide()
         return
@@ -120,6 +137,8 @@ local function moved(nav)
     end
     state.lastButton = button
     state.lastFrame = frame
+    state.mouse = false
+    state.seenLit = xiv.ContextMenu.lit
     cursor.paint()
 end
 

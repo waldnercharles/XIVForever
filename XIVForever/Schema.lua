@@ -4,14 +4,15 @@ local schema = {}
 xiv.Schema = schema
 
 schema.PAGES = {
-    { label = "Control Settings", short = "Control" },
-    { label = "UI Settings", short = "UI" },
-    { label = "Nameplate Settings", short = "Nameplates" },
-    { label = "Hotbar Settings", short = "Hotbars" },
-    { label = "Sound Settings", short = "Sounds" },
-    { label = "Gamepad Settings", short = "Gamepad" },
-    { label = "Other Settings", short = "Other" },
-    { label = "HUD Layout", short = "HUD Layout" },
+    { label = "Control Settings", short = "Control", icon = 1 },
+    { label = "UI Settings", short = "UI", icon = 2 },
+    { label = "Nameplate Settings", short = "Nameplates", icon = 3 },
+    { label = "Hotbar Settings", short = "Hotbars", icon = 4 },
+    { label = "Sound Settings", short = "Sounds", icon = 5 },
+    { label = "Gamepad Settings", short = "Gamepad", icon = 6 },
+    { label = "Keybind", short = "Keybind", icon = 9 },
+    { label = "Other Settings", short = "Other", icon = 7 },
+    { label = "HUD Layout", short = "HUD Layout", icon = 8 },
 }
 
 schema.TABS = {
@@ -56,7 +57,17 @@ schema.TABS = {
     { key = "windows", page = "Sound Settings", label = "Windows",
         help = "Choose the sounds windows make as they open and close." },
     { key = "gamepad", page = "Gamepad Settings", label = "Gamepad",
-        help = "Rebind XIV Forever's buttons, and choose the shortcuts, what Start opens and the control guide." },
+        help = "Choose which menu Open Main Menu opens, and the control guide." },
+    { key = "bind_movement", page = "Keybind", label = "Movement",
+        help = "Choose the buttons and keys that move you and the camera." },
+    { key = "bind_targeting", page = "Keybind", label = "Targeting",
+        help = "Choose the buttons and keys that pick targets, and the D-pad targeting buttons." },
+    { key = "bind_shortcuts", page = "Keybind", label = "Shortcuts",
+        help = "Choose the buttons and keys that open windows and menus." },
+    { key = "bind_system", page = "Keybind", label = "System",
+        help = "Choose the buttons and keys for settings, chat, the interface and logging out." },
+    { key = "bind_hotbar", page = "Keybind", label = "Hotbar",
+        help = "Choose the buttons that bring up the cross hotbar, change sets and reach the duty action and edit mode." },
     { key = "other", page = "Other Settings", label = "Other",
         help = "Choose how XIV Forever works alongside other addons, keep an event log, or reset every setting." },
     { key = "hudHotbars", page = "HUD Layout", label = "Hotbars",
@@ -356,6 +367,9 @@ end
 
 local function smartChanged()
     crossbarChanged()
+    if xiv.Keybinds then
+        xiv.Keybinds.claim()
+    end
     if xiv.PartyNav then
         xiv.PartyNav.refresh()
     end
@@ -654,13 +668,6 @@ add({ key = "xhbTapTicks", tab = "crossbar", section = "W Cross Hotbar Display S
 add({ key = "xhbSetChange", tab = "crossbar", section = "Hotbar Sets", kind = "toggle", label = "Change sets with R1.",
     combat = true, apply = crossbarChanged,
     text = "Hold R1 and press a button to pick a hotbar set. When off, R1 does its usual job." })
-add({ key = "xhbSetTap", tab = "crossbar", section = "Hotbar Sets", kind = "choice", label = "Tap R1:",
-    combat = true, apply = crossbarChanged,
-    text = "What a quick tap of R1 does.",
-    values = {
-        { value = "game", label = "Default", text = "R1 does its usual job, such as targeting the nearest enemy." },
-        { value = "set", label = "Next set", text = "Steps to the next set that has abilities." },
-    } })
 add({ key = "xhbForms", tab = "crossbar", section = "Hotbar Sets", kind = "toggle", label = "Sets follow forms.",
     combat = true, apply = crossbarChanged,
     text = "Forms and stances, such as druid forms and stealth, get their own sets (5 to 8)." })
@@ -1025,114 +1032,76 @@ add({ key = "navKeep", needs = needsNav, tab = "targeting", section = "Target Ci
     label = "Keep the target circle after an action.", apply = navChanged,
     text = "The target circle stays on after each helpful action, until you pick someone else or press Cancel." })
 
-local function padKey(key)
-    return function()
-        if xiv.Pad then
-            xiv.Pad.rebind(key)
-        end
-    end
-end
-
-local SWAP_TIP = " Picking a button that's already in use swaps the two."
-
-add({ key = "xhbKeyLeft", needs = needsCrossbar, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Highlight Left Hotbar",
-    combat = true, apply = padKey("xhbKeyLeft"),
-    text = "Brings up the left side of the cross hotbar." .. SWAP_TIP })
-add({ key = "xhbKeyRight", needs = needsCrossbar, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Highlight Right Hotbar",
-    combat = true, apply = padKey("xhbKeyRight"),
-    text = "Brings up the right side of the cross hotbar." .. SWAP_TIP })
-add({ key = "xhbKeySet", needs = needsAll(needsCrossbar, offUnless("xhbSetChange", "Change sets with R1")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Change Hotbar Set",
-    combat = true, apply = padKey("xhbKeySet"),
-    text = "Tap to cycle through your sets, or hold and press a button to pick one." .. SWAP_TIP })
-add({ key = "xhbKeyDuty", needs = needsAll(needsCrossbar, offUnless("xhbDuty", "duty action input")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Duty Action",
-    combat = true, apply = padKey("xhbKeyDuty"),
-    text = "While you hold a trigger, uses the extra action." .. SWAP_TIP })
-add({ key = "xhbKeyEdit", needs = needsAll(needsCrossbar, offUnless("xhbEdit", "edit mode")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Edit Hotbar",
-    combat = true, apply = padKey("xhbKeyEdit"),
-    text = "While you hold a trigger, starts or ends edit mode." .. SWAP_TIP })
-
-local NAV_SWAP = " Picking a button that's already in use swaps the two."
-
-add({ key = "navKeyUp", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
-    label = "Move Cursor up/Cycle up through Party List", slots = true, combat = true, apply = padKey("navKeyUp"),
-    text = "Cycles up through the party list. With the Healer D-pad, moves to the frame above." .. NAV_SWAP })
-add({ key = "navKeyDown", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
-    label = "Move Cursor down/Cycle down through Party List", slots = true, combat = true, apply = padKey("navKeyDown"),
-    text = "Cycles down through the party list. With the Healer D-pad, moves to the frame below." .. NAV_SWAP })
-add({ key = "navKeyLeft", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
-    label = "Move Cursor/Target Cursor Left", slots = true, combat = true, apply = padKey("navKeyLeft"),
-    text = "Cycles back through enemies. With the Healer D-pad, moves to the frame on the left." .. NAV_SWAP })
-add({ key = "navKeyRight", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
-    label = "Move Cursor/Target Cursor Right", slots = true, combat = true, apply = padKey("navKeyRight"),
-    text = "Cycles forward through enemies. With the Healer D-pad, moves to the frame on the right." .. NAV_SWAP })
-add({ key = "navKeyMod", needs = needsAll(needsNav, offUnless("navRaid", "raid cycling")), tab = "gamepad", section = "Button Configuration", kind = "button", label = "Cycle through Alliance List",
-    combat = true, apply = padKey("navKeyMod"),
-    text = "Hold and press left or right to cycle through the other raid groups." .. NAV_SWAP })
-add({ key = "navKeyConfirm", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Confirm",
-    slots = true, combat = true, apply = padKey("navKeyConfirm"),
-    text = "Makes the party member in the target circle your target. Otherwise the button does its usual job." .. NAV_SWAP })
-add({ key = "navKeyCancel", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button", label = "Cancel",
-    slots = true, combat = true, apply = padKey("navKeyCancel"),
-    text = "Clears the target circle. Otherwise the button does its usual job." .. NAV_SWAP })
-add({ key = "navKeyNext", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
-    label = "Cycle through Enemies (Nearest to Farthest)", combat = true, apply = padKey("navKeyNext"),
-    text = "With the Healer D-pad, a quick flick cycles forward through enemies." .. NAV_SWAP })
-add({ key = "navKeyPrev", needs = needsNav, tab = "gamepad", section = "Button Configuration", kind = "button",
-    label = "Cycle through Enemies (Farthest to Nearest)", combat = true, apply = padKey("navKeyPrev"),
-    text = "With the Healer D-pad, a quick flick cycles back through enemies." .. NAV_SWAP })
-
 local function dutyChanged()
     xiv.DutyList.changed()
 end
 
 local needsDutyList = offWhileDefault("dutyList", "Duty List")
 
-add({ key = "dutyKeyNav", tab = "gamepad", section = "Button Configuration", kind = "button", label = "HUD Select", combat = true,
-    needs = needsAll(needsDutyList, offUnless("dutyNav", "Controller cursor")), apply = dutyChanged,
-    text = "The button that puts the cursor on the Duty List. Back by default, as in the original. Edit Hotbar keeps Back while you hold a trigger." })
-
-local function keybindsChanged()
-    if xiv.Keybinds then
-        xiv.Keybinds.claim()
-    end
-end
-
-local function needsLayerKeys()
-    if xiv.setting("xhbKeySet") == xiv.Keybinds.LAYER_MOD then
-        return "Off while Change Hotbar Set is on L1."
-    end
-    return nil
-end
-
-add({ key = "keyLayer", needs = needsAll(needsCrossbar, offUnless("xhbSetChange", "Change sets with R1"), needsLayerKeys),
-    tab = "gamepad", section = "Shortcuts", kind = "toggle", label = "Open windows with L1 + R1.",
-    combat = true, apply = crossbarChanged,
-    text = "Hold L1 and R1, then press Y for Character, B for Bags, X for the Map or A for the Spellbook. The D-pad opens Talents, Professions, the Group Finder and Friends." })
-add({ key = "keySheathe", tab = "gamepad", section = "Shortcuts", kind = "toggle", label = "L3 draws and sheathes your weapon.",
-    combat = true, apply = keybindsChanged,
-    text = "Auto-run moves to L1 + R1 + L3." })
-add({ key = "keyPoint", tab = "gamepad", section = "Shortcuts", kind = "choice", label = "R3 targets",
-    combat = true, apply = keybindsChanged,
-    text = "R3 targets what's under the cursor, or your soft target.",
-    values = {
-        { value = "both", label = "Anything", text = "Any unit under the cursor, then the soft enemy, then the soft friend." },
-        { value = "enemy", label = "Enemies", text = "Only live enemies." },
-        { value = "friend", label = "Friends", text = "Only friends, dead ones too, so you can resurrect them." },
-        { value = "game", label = "Default", text = "R3 does its usual job." },
-    } })
-
-local needsMainMenu = offWhileDefault("mainMenu", "Main menu")
-
 add({ key = "mainMenu", tab = "gamepad", section = "Main Menu", kind = "choice", label = "Main menu",
     apply = menuKeyChanged,
-    text = "Choose what opens when you press Start.",
+    text = "Choose what Open Main Menu opens. It's Start until you change it under Keybind.",
     values = {
-        { value = "ffxiv", label = "XIV Forever", text = "Start opens this main menu. In combat, it opens the default menu." },
+        { value = "ffxiv", label = "XIV Forever", text = "Opens this main menu. In combat, it opens the default menu." },
         { value = "game", label = "Default", text = "Start opens the default menu. Open this one from the Esc menu or with /xiv." },
     } })
-add({ key = "menuKey", needs = needsMainMenu, tab = "gamepad", section = "Main Menu", kind = "binding", label = "Open main menu",
-    start = true, apply = menuKeyChanged,
-    text = "Pick a slot, press A, then press the new button. Hold L2 or R2 first to pair it with a trigger." })
+
+local function controlsChanged()
+    xiv.Pad.apply()
+end
+
+local needsSetChange = needsAll(needsCrossbar, offUnless("xhbSetChange", "Change sets with R1"))
+
+local KEYBIND_OFF = {
+    xhbLeft = needsCrossbar,
+    xhbRight = needsCrossbar,
+    setPick = needsSetChange,
+    setNext = needsCrossbar,
+    setPrev = needsCrossbar,
+    dutyAction = needsAll(needsCrossbar, offUnless("xhbDuty", "duty action input")),
+    editHotbar = needsAll(needsCrossbar, offUnless("xhbEdit", "edit mode")),
+    navUp = needsNav,
+    navDown = needsNav,
+    navLeft = needsNav,
+    navRight = needsNav,
+    navMod = needsAll(needsNav, offUnless("navRaid", "raid cycling")),
+    navConfirm = needsNav,
+    navCancel = needsNav,
+    navNext = needsNav,
+    navPrev = needsNav,
+    hudSelect = needsAll(needsDutyList, offUnless("dutyNav", "Controller cursor")),
+    mainMenu = offWhileDefault("mainMenu", "Main menu"),
+}
+
+local function controlsPreset()
+    xiv.Controls.switch()
+    controlsChanged()
+end
+
+add({ key = "controls", tab = "bind_movement", kind = "choice", label = "Preset",
+    combat = true, apply = controlsPreset,
+    text = "Sets every row on these tabs. Each preset keeps the rows you change while it's chosen, so switching back brings your changes back.",
+    values = {
+        { value = "xivforever", label = "XIV Forever", text = "The cross hotbar on L2 and R2, sets and enemy targeting on R1, shortcuts on L1 + R1, and the face buttons, L1 and the D-pad's game uses left to the game." },
+        { value = "xiv", label = "XIV", text = "Every button where XIV puts it. A selects a target and then acts on it, B cancels, X opens the map and Y jumps. L1 starts auto-run while you move and holds the shortcuts: L1 + R1 draws your weapon or dismounts, L1 + right stick zooms, L1 + D-pad up and down step through the enemies fighting you, L1 + a face button picks what D-pad left and right cycle, L1 + Back hides the interface and L1 + Start takes a screenshot. L3 draws your weapon and R3 changes the camera." },
+        { value = "wow", label = "WoW", text = "The game's own controller layout beside the cross hotbar on L2 and R2. L1 and R1 hold the game's friendly and enemy targeting, L1 + R1 holds its shortcuts, with D-pad left and right changing sets, and the face buttons and D-pad do what the game gives them. L3 starts auto-run, R3 pings, Back puts the cursor on the Duty List and Start opens the game's radial menu." },
+    } })
+
+add({ id = "controlsReset", tab = "bind_movement", kind = "action", label = "Reset to Preset", button = "Reset",
+    ask = "Put every row on these tabs back where the chosen preset has it? Your changes to the other presets stay.",
+    run = function()
+        xiv.Controls.reset()
+        controlsChanged()
+    end,
+    text = "Puts every row on these tabs back where the chosen preset has it. Your changes to the other presets stay." })
+
+local KEYBIND_TIP = " To set it, press A, hold any of L1, R1, L2, R2, Back and Start, then press and let go of a button. A key works too."
+
+for _, action in ipairs(xiv.Actions.LIST) do
+    add({ key = xiv.Controls.PREFIX .. action.key, chord = action.key, tab = "bind_" .. action.tab, kind = "chord",
+        label = action.label, needs = KEYBIND_OFF[action.key], combat = true, apply = controlsChanged,
+        text = action.help .. KEYBIND_TIP })
+end
 
 local function guideChanged()
     xiv.ControlGuide.changed()
@@ -1168,6 +1137,23 @@ add({ key = "guideBacking", needs = needsGuide, tab = "gamepad", section = "Cont
         { value = "blue", label = "Blue", text = "A soft blue glow behind each line that runs into the next, in the blue of the cross hotbar's help, with white text." },
         { value = "pills", label = "Pills", text = "A blue pill behind each label, as the cross hotbar's help draws them." },
         { value = "duty", label = "Duty List", text = "A fainter blue glow behind each line with the Duty List's pale blue text." },
+    } })
+
+local function hintsChanged()
+    xiv.MenuView.setStyle(xiv.Pad.style())
+    xiv.Keybinds.hints()
+    viewChanged()
+    xiv.ControlGuide.changed()
+end
+
+add({ key = "buttonHints", tab = "gamepad", section = "Button Hints", kind = "choice", label = "Button icons",
+    apply = hintsChanged,
+    text = "How XIV Forever draws buttons: on the cross hotbar, in the control guide and menus, and over what you can use in front of you, where it shows the button that uses it.",
+    values = {
+        { value = "auto", label = "Auto", text = "Matches your controller: letters on Xbox-style pads, shapes on PlayStation pads." },
+        { value = "native", label = "Auto (Native)", text = "As Auto, but the game draws its own icon over what you can use. It shows the game's interact button, even when Select Target is on another button." },
+        { value = "letters", label = "Letters", text = "A, B, X and Y on every pad." },
+        { value = "shapes", label = "Shapes", text = "Cross, circle, square and triangle on every pad." },
     } })
 
 local function needsMenuGuard()
@@ -1645,7 +1631,7 @@ duty({ key = "dutyTips", kind = "toggle", label = "Quest tooltips",
 duty({ key = "dutyClicks", kind = "toggle", label = "Clicks",
     text = "Click a quest to focus it (click again to stop), Shift-click to stop tracking it, Ctrl-click to open it in the quest log, and right-click for a menu. Click Polestar's next step to choose a guide. The game's quest focus is what Polestar Quest Focus follows." })
 duty({ key = "dutyNav", kind = "toggle", label = "Controller cursor",
-    text = "The HUD Select button, set in Gamepad Settings, puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B or HUD Select again leaves. Key items work in fights." })
+    text = "The HUD Select button, set under Keybind, puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B or HUD Select again leaves. Key items work in fights." })
 look({ key = "dutyNameSize", kind = "range", label = "Name size", min = 50, max = 200, step = 5, format = percent,
     text = "The size of each quest's name and icon." })
 look({ key = "dutyStepSize", kind = "range", label = "Step size", min = 50, max = 200, step = 5, format = percent,
@@ -2879,11 +2865,8 @@ function schema.label(entry, value)
     if entry.kind == "action" then
         return ""
     end
-    if entry.kind == "binding" then
-        return xiv.Pad.describeSlots(value)
-    end
-    if entry.kind == "button" then
-        return xiv.Pad.describe(value)
+    if entry.kind == "chord" then
+        return xiv.Controls.describeValue(entry.chord, value)
     end
     if entry.kind == "sets" then
         local list = {}

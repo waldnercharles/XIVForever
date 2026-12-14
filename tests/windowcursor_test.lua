@@ -93,7 +93,7 @@ ns.MenuView = {
 }
 ns.Sounds = { cursor = function() end }
 local rows = {}
-ns.ContextMenu = { isRow = function(button) return rows[button] == true end }
+ns.ContextMenu = { isRow = function(button) return rows[button] == true end, lit = nil }
 ns.HudMenu = { HAND_X = 12 }
 load("WindowCursor.lua")
 
@@ -149,6 +149,32 @@ poking = 0
 live.scripts.OnUpdate(live, 0)
 check("and rests back by the poke's reach", near(live.points.RIGHT.x, 312 - 0.1 * HAND_W))
 poking = 1
+ns.ContextMenu.lit = row
+live.scripts.OnUpdate(live, 0)
+check("the game's cursor lighting its own row keeps the hand", live.shown)
+local hovered = newObject("Button")
+ns.ContextMenu.lit = hovered
+live.scripts.OnUpdate(live, 0)
+check("the mouse lighting another row hides the hand, as FFXIV shows none for the mouse", not live.shown)
+ns.ContextMenu.lit = nil
+live.scripts.OnUpdate(live, 0)
+C.paint()
+check("and it stays hidden when the mouse leaves the menu", not live.shown)
+local next = newObject("Button")
+function next:GetRect() return 300, 378, 150, 22 end
+rows[next] = true
+ns.ContextMenu.lit = hovered
+SmartNavigation.currentButton = next
+SmartNavigation:SelectButton(next)
+check("the D-pad brings it back on the game's row", live.shown and near(live.points.RIGHT.y, 389 - 32 * C.TIP_DROP))
+live.scripts.OnUpdate(live, 0)
+check("the mouse row still lit from before the move doesn't hide it", live.shown)
+ns.ContextMenu.lit = next
+live.scripts.OnUpdate(live, 0)
+check("nor does the game's row lighting a frame later", live.shown)
+ns.ContextMenu.lit = nil
+rows[next] = nil
+SmartNavigation.currentButton = row
 rows[row] = nil
 SmartNavigation.shown = false
 SmartNavigation.currentButton = nil

@@ -42,7 +42,10 @@ securecallfunction = function(fn, ...) return fn(...) end
 CreateFrame = function()
     local frame = {}
     function frame:RegisterEvent() end
-    function frame:SetScript(_, fn)
+    function frame:SetScript(name, fn)
+        if name ~= "OnEvent" then
+            return
+        end
         frame.onEvent = fn
         handlers.frame = frame
     end
@@ -109,19 +112,15 @@ ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = {
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
-local rebinds = {}
-ns.Pad = {
-    KEY_SETTINGS = { LEFT_TRIGGER = "xhbKeyLeft", RIGHT_TRIGGER = "xhbKeyRight", SET_KEY = "xhbKeySet", DUTY_KEY = "xhbKeyDuty",
-        EDIT_KEY = "xhbKeyEdit" },
-    rebind = function(key) rebinds[key] = ns.setting(key) end,
-}
+local applied = {}
+ns.Pad = { apply = function() applied[#applied + 1] = ns.Controls.value("xhbLeft") end }
 ns.Menu = { isOpen = function() return true end }
 CLASS_ICON_TCOORDS = {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "GameSettings.lua", "Schema.lua", "Options.lua" }) do
+for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Schema.lua", "Options.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -197,8 +196,7 @@ XIVForeverDB.gameSaved = { cameraSmoothStyle = "2" }
 cvars.cameraSmoothStyle = "1"
 set("statusSort", "name")
 set("xhbAlways", false)
-set("xhbKeyLeft", "PADLSHOULDER")
-rebinds = {}
+ns.Controls.assign("xhbLeft", 1, "PADLSHOULDER")
 
 local resetRow = nil
 for _, entry in ipairs(schema.list) do
@@ -233,8 +231,8 @@ check("and takes the game's settings off the temporary layer", next(temps) == ni
 check("and puts back a value an earlier version saved", cvars.cameraSmoothStyle == "2" and XIVForeverDB.gameSaved == nil)
 check("the menu's place and the cross hotbar slots stay", XIVForeverDB.menu.section == "UI Settings"
     and XIVForeverCharDB.crossbar.sets[1][1] == "slot")
-check("moved trigger buttons go back through the rebind, so the game's modifier emulation follows",
-    rebinds.xhbKeyLeft == "PADLTRIGGER" and XIVForeverDB.xhbKeyLeft == nil)
+check("moved trigger buttons go back through the pad, so the game's modifier emulation follows",
+    #applied == 1 and applied[1] == "PADLTRIGGER" and XIVForeverDB.bind_xhbLeft == nil)
 check("then the interface reloads", reloads == 1)
 
 clock = 20

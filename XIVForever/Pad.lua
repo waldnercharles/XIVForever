@@ -4,15 +4,17 @@ local pad = {}
 xiv.Pad = pad
 
 pad.SLOT_KEYS = { "PADDUP", "PADDLEFT", "PADDRIGHT", "PADDDOWN", "PAD4", "PAD3", "PAD2", "PAD1" }
-pad.LEFT_TRIGGER = xiv.DEFAULTS.xhbKeyLeft
-pad.RIGHT_TRIGGER = xiv.DEFAULTS.xhbKeyRight
-pad.SET_KEY = xiv.DEFAULTS.xhbKeySet
-pad.DUTY_KEY = xiv.DEFAULTS.xhbKeyDuty
-pad.EDIT_KEY = xiv.DEFAULTS.xhbKeyEdit
-pad.KEY_SETTINGS = {
-    LEFT_TRIGGER = "xhbKeyLeft", RIGHT_TRIGGER = "xhbKeyRight", SET_KEY = "xhbKeySet", DUTY_KEY = "xhbKeyDuty", EDIT_KEY = "xhbKeyEdit",
-}
 pad.TRIGGER_FIELDS = { "LEFT_TRIGGER", "RIGHT_TRIGGER" }
+pad.MOVE_STICK = {
+    { key = "PADLSTICKUP", angle = 0, x = 0, y = 1 },
+    { key = "PADLSTICKRIGHT", angle = 90, x = 1, y = 0 },
+    { key = "PADLSTICKLEFT", angle = 90, x = -1, y = 0 },
+    { key = "PADLSTICKDOWN", angle = 180, x = 0, y = -1 },
+}
+pad.MOVE_KEYS = {}
+for _, direction in ipairs(pad.MOVE_STICK) do
+    pad.MOVE_KEYS[direction.key] = true
+end
 pad.EMULATE = {
     { cvar = "GamePadEmulateAlt", prefix = "ALT" },
     { cvar = "GamePadEmulateCtrl", prefix = "CTRL" },
@@ -20,6 +22,7 @@ pad.EMULATE = {
 }
 pad.ORDER = { ALT = 1, CTRL = 2, SHIFT = 3 }
 pad.ALL_PREFIXES = { "", "SHIFT-", "CTRL-", "ALT-", "CTRL-SHIFT-", "ALT-SHIFT-", "ALT-CTRL-", "ALT-CTRL-SHIFT-" }
+pad.HINT_STYLES = { letters = "Letters", shapes = "Shapes" }
 pad.indexCache = {}
 
 local function readCVar(name)
@@ -138,6 +141,11 @@ pad.NAMES = {
 }
 
 function pad.style()
+    local chosen = pad.HINT_STYLES[xiv.setting("buttonHints")]
+    if chosen then
+        return chosen
+    end
+
     local gamepad = rawget(_G, "C_GamePad")
     if type(gamepad) ~= "table" or type(gamepad.GetActiveDeviceID) ~= "function" or type(gamepad.GetDeviceMappedState) ~= "function" then
         return "Letters"
@@ -181,13 +189,6 @@ function pad.emulatedBy(mod)
         end
     end
     return nil
-end
-
-function pad.isModifier(key)
-    if pad.MODIFIER_KEYS[key] then
-        return true
-    end
-    return pad.modifierOf(key) ~= nil
 end
 
 function pad.chord(key)
@@ -243,55 +244,6 @@ function pad.parts(binding)
     return out
 end
 
-pad.BIND_SLOTS = 2
-
-function pad.slots(value)
-    local list = {}
-    local text = type(value) == "string" and value or ""
-    for part in (text .. "|"):gmatch("([^|]*)|") do
-        list[#list + 1] = part
-    end
-    for index = 1, pad.BIND_SLOTS do
-        list[index] = list[index] or ""
-    end
-    return list
-end
-
-function pad.withSlot(value, slot, binding)
-    local list = pad.slots(value)
-    for index = 1, pad.BIND_SLOTS do
-        if index ~= slot and list[index] == binding then
-            list[index] = ""
-        end
-    end
-    list[slot] = binding or ""
-    local last = pad.BIND_SLOTS
-    while last > 0 and list[last] == "" do
-        last = last - 1
-    end
-    if last == 0 then
-        return ""
-    end
-    local out = {}
-    for index = 1, last do
-        out[index] = list[index]
-    end
-    return table.concat(out, "|")
-end
-
-function pad.describeSlots(value, style)
-    local names = {}
-    for _, binding in ipairs(pad.slots(value)) do
-        if binding ~= "" then
-            names[#names + 1] = pad.describe(binding, style)
-        end
-    end
-    if #names == 0 then
-        return "Not set"
-    end
-    return table.concat(names, ", ")
-end
-
 function pad.describe(binding, style)
     if type(binding) ~= "string" or binding == "" then
         return "Not set"
@@ -342,33 +294,26 @@ function pad.isSlotKey(key)
 end
 
 function pad.load()
-    for field, setting in pairs(pad.KEY_SETTINGS) do
-        pad[field] = xiv.setting(setting)
+    for _, action in ipairs(xiv.Actions.LIST) do
+        if action.pad then
+            pad[action.pad] = xiv.Controls.padKey(action)
+        end
     end
     pad.forget()
 end
 
-function pad.rebind(setting)
-    local field = nil
-    for name, other in pairs(pad.KEY_SETTINGS) do
-        if other == setting then
-            field = name
-        end
+function pad.apply()
+    local before = {}
+    for _, trigger in ipairs(pad.TRIGGER_FIELDS) do
+        before[trigger] = pad[trigger]
     end
-    local new = xiv.setting(setting)
-    local old = pad[field]
-    for _, other in pairs(pad.KEY_SETTINGS) do
-        if other ~= setting and xiv.setting(other) == new then
-            xiv.store(other, old)
-        end
-    end
+    pad.load()
     local moves = {}
     for _, trigger in ipairs(pad.TRIGGER_FIELDS) do
-        local before = pad[trigger]
-        local after = xiv.setting(pad.KEY_SETTINGS[trigger])
-        if before ~= after then
+        local after = pad[trigger]
+        if before[trigger] ~= after and after ~= "" then
             for _, entry in ipairs(pad.EMULATE) do
-                if readCVar(entry.cvar) == before then
+                if readCVar(entry.cvar) == before[trigger] then
                     moves[#moves + 1] = { cvar = entry.cvar, value = after }
                 end
             end
@@ -377,7 +322,9 @@ function pad.rebind(setting)
     for _, move in ipairs(moves) do
         C_CVar.SetCVar(move.cvar, move.value)
     end
-    pad.load()
+    if xiv.Keybinds then
+        xiv.Keybinds.claim()
+    end
     if xiv.Crossbar then
         xiv.Crossbar.refresh()
     end
@@ -387,7 +334,15 @@ function pad.rebind(setting)
     if xiv.PartyNav then
         xiv.PartyNav.refresh()
     end
+    if xiv.Menu then
+        xiv.Menu.claimOpen()
+    end
+    if xiv.DutyList then
+        xiv.DutyList.refresh()
+    end
 end
+
+pad.load()
 
 xiv.onLoad(pad.load)
 

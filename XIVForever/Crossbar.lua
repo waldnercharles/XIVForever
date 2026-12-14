@@ -43,8 +43,6 @@ crossbar.CALM = {
     605, 627, 1293, 10911, 10912, 10913, 10914, 11446, 15690,
     20066,
 }
-crossbar.TARGET_PREV_KEY = "PADLSHOULDER"
-crossbar.TARGET_PREV = "/targetenemy 1"
 crossbar.TAP_DEFAULT = "/targetenemy"
 crossbar.TAP_MACROS = {
     TARGETNEARESTENEMY = "/targetenemy",
@@ -70,7 +68,13 @@ crossbar.NATIVE_PAGE = 28
 crossbar.NATIVE_SPAN = 124
 crossbar.NATIVE_OFFSET = { L = 3, R = 11, B = 19 }
 crossbar.NATIVE_ORDER = { 2, 1, 3, 4, 6, 5, 7, 8 }
-crossbar.FRIENDLY_SELF = 8
+crossbar.BAR_WATCH = 8
+crossbar.GAME_BARS = {
+    { bar = "friendlyTargetingBar", owner = "XIVForeverBarFriendly" },
+    { bar = "hostileTargetingBar", owner = "XIVForeverBarHostile" },
+    { bar = "shortcutsBar", owner = "XIVForeverBarShortcuts", layer = true },
+}
+crossbar.STEPS = { { name = "XIVForeverSetNext", step = 1 }, { name = "XIVForeverSetPrev", step = -1 } }
 crossbar.KEYBOARD = { { 13, 72 }, { 145, 180 }, { 73, 120 } }
 crossbar.WATCHED = {
     ["xiv-mode"] = true,
@@ -83,7 +87,7 @@ crossbar.WATCHED = {
 }
 crossbar.built = false
 crossbar.guard = nil
-crossbar.friendlyWatched = false
+crossbar.barOwners = {}
 crossbar.editorWatched = false
 crossbar.enabled = false
 crossbar.wanted = nil
@@ -108,7 +112,13 @@ local APPLY = [[
     end
     if mode == "PICK" and self:GetAttribute("xiv-layer-on") == 1 then
         for n = 1, self:GetAttribute("xiv-nlayer") or 0 do
-            self:SetBinding(true, self:GetAttribute("xiv-layer-key-" .. n), self:GetAttribute("xiv-layer-cmd-" .. n))
+            local key = self:GetAttribute("xiv-layer-key-" .. n)
+            local command = self:GetAttribute("xiv-layer-cmd-" .. n)
+            if command then
+                self:SetBinding(true, key, command)
+            else
+                self:SetBindingClick(true, key, self:GetAttribute("xiv-layer-click-" .. n))
+            end
         end
         return
     end
@@ -151,11 +161,14 @@ local APPLY = [[
             end
         end
     end
-    if mode ~= "PICK" and target ~= "XIVForeverEdit" and self:GetAttribute("xiv-target-cycle") == 1 then
-        for v = 1, self:GetAttribute("xiv-nprev") or 0 do
-            local key = self:GetAttribute("xiv-prev-key-" .. v)
-            if key then
-                self:SetBindingClick(true, key, "XIVForeverTargetPrev")
+    if mode ~= "PICK" and target ~= "XIVForeverEdit" then
+        for v = 1, self:GetAttribute("xiv-ntc") or 0 do
+            local key = self:GetAttribute("xiv-tc-key-" .. v)
+            local command = self:GetAttribute("xiv-tc-cmd-" .. v)
+            if command then
+                self:SetBinding(true, key, command)
+            else
+                self:SetBindingClick(true, key, self:GetAttribute("xiv-tc-click-" .. v))
             end
         end
     end
@@ -351,16 +364,20 @@ local EDITOR_HIDE = [[
     end
 ]]
 
-local FRIENDLY_SHOW = [[
-    for n = 1, owner:GetAttribute("xiv-l1-keys") or 0 do
-        owner:SetBindingClick(true, owner:GetAttribute("xiv-l1-key-" .. n), owner:GetAttribute("xiv-l1-click-" .. n))
+local BAR_SHOW = [[
+    for n = 1, owner:GetAttribute("xiv-keys") do
+        local key = owner:GetAttribute("xiv-key-" .. n)
+        local command = owner:GetAttribute("xiv-cmd-" .. n)
+        if command then
+            owner:SetBinding(true, key, command)
+        else
+            owner:SetBindingClick(true, key, owner:GetAttribute("xiv-click-" .. n))
+        end
     end
 ]]
 
-local FRIENDLY_HIDE = [[
-    for n = 1, owner:GetAttribute("xiv-l1-keys") or 0 do
-        owner:ClearBinding(owner:GetAttribute("xiv-l1-key-" .. n))
-    end
+local BAR_HIDE = [[
+    owner:ClearBindings()
 ]]
 
 local TRIGGER_CORE = [[
@@ -509,34 +526,54 @@ local SETKEY = [[
     if cur ~= "PICK" then
         return
     end
-    local list = "all"
-    if PlayerInCombat() then
-        if h:GetAttribute("xiv-drawn-custom") == 1 then
-            list = "drawn"
-        end
-    elseif h:GetAttribute("xiv-sheathed-custom") == 1 then
-        list = "sheathed"
-    end
-    local prefix = "xiv-cycle-" .. list .. "-"
-    local count = h:GetAttribute(prefix .. "n") or 0
     local tap = not h:GetAttribute("xiv-picked")
         and (h:GetAttribute("xiv-r1-ticks") or 0) < (h:GetAttribute("xiv-holdticks") or 3)
     if tap and not (lt or rt) and not editing and h:GetAttribute("xiv-r1-step") ~= 1 then
         self:SetAttribute("macrotext", h:GetAttribute("xiv-r1-tap"))
         self:SetAttribute("type", "macro")
-    elseif tap and count > 0 then
-        local form = h:GetAttribute("xiv-formset") or 0
-        local current = form > 0 and form or (h:GetAttribute("xiv-set") or 1)
-        local nextSet = h:GetAttribute(prefix .. "1")
-        for i = 1, count do
-            if h:GetAttribute(prefix .. i) == current then
-                nextSet = h:GetAttribute(prefix .. (i % count + 1))
-            end
-        end
-        h:SetAttribute("xiv-formset", 0)
-        h:SetAttribute("xiv-set", nextSet)
+    elseif tap then
+        h:RunAttribute("xiv-step", 1)
     end
     h:RunAttribute("xiv-unpick", lt, rt)
+]]
+
+local STEP = [[
+    local step = ...
+    local list = "all"
+    if PlayerInCombat() then
+        if self:GetAttribute("xiv-drawn-custom") == 1 then
+            list = "drawn"
+        end
+    elseif self:GetAttribute("xiv-sheathed-custom") == 1 then
+        list = "sheathed"
+    end
+    local prefix = "xiv-cycle-" .. list .. "-"
+    local count = self:GetAttribute(prefix .. "n") or 0
+    if count == 0 then
+        return
+    end
+
+    local form = self:GetAttribute("xiv-formset") or 0
+    local current = form > 0 and form or (self:GetAttribute("xiv-set") or 1)
+    local nextSet = self:GetAttribute(prefix .. (step > 0 and 1 or count))
+    for i = 1, count do
+        if self:GetAttribute(prefix .. i) == current then
+            nextSet = self:GetAttribute(prefix .. ((i - 1 + step) % count + 1))
+        end
+    end
+    self:SetAttribute("xiv-formset", 0)
+    self:SetAttribute("xiv-set", nextSet)
+]]
+
+local STEP_KEY = [[
+    if not down then
+        return
+    end
+    owner:RunAttribute("xiv-step", self:GetAttribute("xiv-step"))
+    local mode = owner:GetAttribute("xiv-mode")
+    if mode == "L" or mode == "R" then
+        owner:RunAttribute("xiv-apply")
+    end
 ]]
 
 local UNPICK = [[
@@ -1052,6 +1089,7 @@ function crossbar.build()
     header:SetAttribute("xiv-trigger", TRIGGER_CORE)
     header:SetAttribute("xiv-sync", SYNC)
     header:SetAttribute("xiv-unpick", UNPICK)
+    header:SetAttribute("xiv-step", STEP)
     header:SetAttribute("_onstate-xivtick", TICK)
     header:SetAttribute("_onstate-xivform", FORM)
     header:SetAttribute("_onstate-xivmods", MODS)
@@ -1104,17 +1142,21 @@ function crossbar.build()
     setKey:SetAttribute("useOnKeyDown", false)
     setKey:HookScript("OnClick", crossbar.stopGameAim)
     makeButton("XIVForeverLayerKey", header, LAYER_KEY)
-    local prev = CreateFrame("Button", "XIVForeverTargetPrev", header, "SecureActionButtonTemplate")
-    prev:RegisterForClicks("AnyDown", "AnyUp")
-    prev:SetAttribute("type", "macro")
-    prev:SetAttribute("useOnKeyDown", true)
-    crossbar.targetPrev = prev
+    for _, step in ipairs(crossbar.STEPS) do
+        local button = makeButton(step.name, header, STEP_KEY)
+        button:SetAttribute("xiv-step", step.step)
+    end
     RegisterStateDriver(header, "xivtick", "idle")
     RegisterStateDriver(header, "xivfight", "[combat] 1; 0")
     local guard = CreateFrame("Frame", "XIVForeverGuard", header, "SecureHandlerStateTemplate")
     guard:SetAttribute("_onstate-xivguard", GUARD)
     RegisterStateDriver(guard, "xivguard", "[combat] watch; idle")
     crossbar.guard = guard
+    for index, game in ipairs(crossbar.GAME_BARS) do
+        local owner = CreateFrame("Frame", game.owner, UIParent, "SecureHandlerBaseTemplate")
+        owner:SetAttribute("xiv-keys", 0)
+        crossbar.barOwners[index] = owner
+    end
     header:HookScript("OnAttributeChanged", onAttribute)
     crossbar.built = true
     return true
@@ -1187,6 +1229,41 @@ function crossbar.tapMacro()
     return xiv.Keybinds.cycle(crossbar.TAP_DEFAULT)
 end
 
+function crossbar.tapFor(action)
+    if not action or action.key == "setNext" then
+        return crossbar.tapMacro()
+    end
+    xiv.Keybinds.prepare(action)
+    return xiv.Controls.tapText(action) or crossbar.tapMacro()
+end
+
+crossbar.CYCLES = { nextEnemy = true, prevEnemy = true }
+
+function crossbar.cyclesOnSetKey()
+    if not xiv.setting("xhbTargetCycle") then
+        return false
+    end
+    for _, entry in ipairs(xiv.Controls.generic(xiv.Controls.TRIGGER)) do
+        if entry.action.key == "nextEnemy" and entry.key == xiv.Pad.SET_KEY then
+            return true
+        end
+    end
+    return false
+end
+
+function crossbar.triggerChords()
+    local list = {}
+    local cycle = xiv.setting("xhbTargetCycle")
+    for _, entry in ipairs(xiv.Controls.generic(xiv.Controls.TRIGGER)) do
+        local cycles = crossbar.CYCLES[entry.action.key]
+        local onSetKey = entry.action.key == "nextEnemy" and entry.key == xiv.Pad.SET_KEY
+        if not onSetKey and (cycle or not cycles) then
+            list[#list + 1] = entry
+        end
+    end
+    return list
+end
+
 function crossbar.consumeMacro()
     local bar = GamepadMainActionBarFrame.PageUnit.actionBars.shortcutsBar
     return "/click " .. bar.dpadLeftButton:GetName()
@@ -1207,18 +1284,13 @@ function crossbar.configure()
     header:SetAttribute("xiv-wxonce", xiv.setting("xhbWXOnce") and 1 or 0)
     header:SetAttribute("xiv-lrbar", (xiv.setting("xhbLR") and activation ~= "toggle") and 1 or 0)
     header:SetAttribute("xiv-setchange", xiv.setting("xhbSetChange") and 1 or 0)
-    header:SetAttribute("xiv-r1-step", xiv.setting("xhbSetTap") == "set" and 1 or 0)
-    header:SetAttribute("xiv-r1-tap", crossbar.tapMacro())
-    header:SetAttribute("xiv-target-cycle", xiv.setting("xhbTargetCycle") and 1 or 0)
+    local tap = xiv.Controls.tapOf(xiv.Pad.SET_KEY)
+    header:SetAttribute("xiv-r1-step", (tap and tap.key == "setNext") and 1 or 0)
+    header:SetAttribute("xiv-r1-tap", crossbar.tapFor(tap))
+    header:SetAttribute("xiv-target-cycle", crossbar.cyclesOnSetKey() and 1 or 0)
     header:SetAttribute("xiv-target-next", xiv.Keybinds.cycle(crossbar.TAP_DEFAULT))
-    crossbar.targetPrev:SetAttribute("macrotext", xiv.Keybinds.cycle(crossbar.TARGET_PREV))
     header:SetAttribute("xiv-autoattack", xiv.setting("xhbAutoAttack") and 1 or 0)
     header:SetAttribute("xiv-attackhold", xiv.setting("xhbAttackHold") and 1 or 0)
-    local prevKeys = xiv.Pad.variants(crossbar.TARGET_PREV_KEY)
-    for v, name in ipairs(prevKeys) do
-        header:SetAttribute("xiv-prev-key-" .. v, name)
-    end
-    header:SetAttribute("xiv-nprev", #prevKeys)
     local ticks = tonumber(xiv.setting("xhbTapTicks")) or 2
     header:SetAttribute("xiv-dtticks", math.max(2, math.min(5, math.floor(ticks))))
     header:SetAttribute("xiv-holdticks", crossbar.HOLD_TICKS)
@@ -1256,26 +1328,41 @@ function crossbar.configure()
     header:SetAttribute("xiv-nmod", #modKeys)
     header:SetAttribute("xiv-consume", crossbar.consumeMacro())
     local nlayer = 0
-    for _, entry in ipairs(xiv.Keybinds.LAYER) do
-        if entry.command then
+    for _, entry in ipairs(xiv.Controls.generic(xiv.Controls.LAYER)) do
+        local kind, target = xiv.Keybinds.prepare(entry.action)
+        if kind then
             nlayer = nlayer + 1
             header:SetAttribute("xiv-layer-key-" .. nlayer, entry.key)
-            header:SetAttribute("xiv-layer-cmd-" .. nlayer, entry.command)
+            header:SetAttribute("xiv-layer-cmd-" .. nlayer, kind == "command" and target or nil)
+            header:SetAttribute("xiv-layer-click-" .. nlayer, kind == "click" and target or nil)
         end
     end
     header:SetAttribute("xiv-nlayer", nlayer)
+    local ntc = 0
+    for _, entry in ipairs(crossbar.triggerChords()) do
+        local kind, target = xiv.Keybinds.prepare(entry.action)
+        if kind then
+            for _, key in ipairs(xiv.Pad.variants(entry.key)) do
+                ntc = ntc + 1
+                header:SetAttribute("xiv-tc-key-" .. ntc, key)
+                header:SetAttribute("xiv-tc-cmd-" .. ntc, kind == "command" and target or nil)
+                header:SetAttribute("xiv-tc-click-" .. ntc, kind == "click" and target or nil)
+            end
+        end
+    end
+    header:SetAttribute("xiv-ntc", ntc)
     local duty = xiv.Pad.variants(xiv.Pad.DUTY_KEY)
     for v, name in ipairs(duty) do
         header:SetAttribute("xiv-duty-key-" .. v, name)
     end
     header:SetAttribute("xiv-nduty", #duty)
-    header:SetAttribute("xiv-duty", (xiv.setting("xhbDuty") and rawget(_G, "ExtraActionButton1")) and 1 or 0)
+    header:SetAttribute("xiv-duty", (xiv.setting("xhbDuty") and xiv.Pad.DUTY_KEY ~= "" and rawget(_G, "ExtraActionButton1")) and 1 or 0)
     local editKeys = xiv.Pad.variants(xiv.Pad.EDIT_KEY)
     for v, name in ipairs(editKeys) do
         header:SetAttribute("xiv-edit-key-" .. v, name)
     end
     header:SetAttribute("xiv-nedit", #editKeys)
-    header:SetAttribute("xiv-edit", xiv.setting("xhbEdit") and 1 or 0)
+    header:SetAttribute("xiv-edit", (xiv.setting("xhbEdit") and xiv.Pad.EDIT_KEY ~= "") and 1 or 0)
     local nvar = 0
     for i, key in ipairs(xiv.Pad.SLOT_KEYS) do
         local list = xiv.Pad.variants(key)
@@ -1298,11 +1385,30 @@ function crossbar.configure()
     return true
 end
 
-function crossbar.bareKeys()
-    local keys = {}
+local function gameTopBar()
     local frame = rawget(_G, "GamepadMainActionBarFrame")
     local unit = frame and frame.PageUnit
-    local bar = unit and unit.actionBars and unit.actionBars.topBar
+    return unit and unit.actionBars and unit.actionBars.topBar
+end
+
+function crossbar.interactKeys()
+    local bar = gameTopBar()
+    if not bar then
+        return {}
+    end
+
+    local interact = bar.Right.ActionButton1
+    for index = 1, crossbar.SLOTS do
+        if bar:GetActionButtonByIndex(index) == interact then
+            return { GetBindingKey("GAMEPADACTIONBUTTON" .. index) }
+        end
+    end
+    assert(false, "game bar has no interact slot")
+end
+
+function crossbar.bareKeys()
+    local keys = {}
+    local bar = gameTopBar()
     if not bar then
         return keys, "no game bar"
     end
@@ -1370,54 +1476,92 @@ function crossbar.watchEditor()
     crossbar.editorWatched = true
 end
 
-function crossbar.friendlyKeys()
-    local guard = crossbar.guard
-    local frame = rawget(_G, "GamepadMainActionBarFrame")
-    local unit = frame and frame.PageUnit
-    local bar = unit and unit.actionBars and unit.actionBars.friendlyTargetingBar
-    local count = 0
-    if bar then
-        if not crossbar.friendlyWatched then
-            local button = bar:GetActionButtonByIndex(crossbar.FRIENDLY_SELF)
-            SecureHandlerWrapScript(button, "OnShow", guard, FRIENDLY_SHOW)
-            SecureHandlerWrapScript(button, "OnHide", guard, FRIENDLY_HIDE)
-            crossbar.friendlyWatched = true
-        end
-        for index = 1, crossbar.SLOTS do
-            local name = bar:GetActionButtonByIndex(index):GetName()
+local function barTargets(bar, layer)
+    local commands, clicks = {}, {}
+    for index = 1, crossbar.SLOTS do
+        local name = bar:GetActionButtonByIndex(index):GetName()
+        if name then
             for _, key in ipairs({ GetBindingKey("GAMEPADACTIONBUTTON" .. index) }) do
-                if name then
-                    count = count + 1
-                    guard:SetAttribute("xiv-l1-key-" .. count, key)
-                    guard:SetAttribute("xiv-l1-click-" .. count, name)
-                end
+                clicks[key] = name
             end
         end
     end
-    guard:SetAttribute("xiv-l1-keys", count)
+    if layer then
+        for _, entry in ipairs(xiv.Controls.generic(xiv.Controls.LAYER)) do
+            local kind, target = xiv.Keybinds.prepare(entry.action)
+            if kind == "command" then
+                commands[entry.key], clicks[entry.key] = target, nil
+            elseif kind == "click" then
+                commands[entry.key], clicks[entry.key] = nil, target
+            end
+        end
+    end
+    return commands, clicks
+end
+
+local function writeTargets(owner, commands, clicks)
+    local count = 0
+    for key, command in pairs(commands) do
+        count = count + 1
+        owner:SetAttribute("xiv-key-" .. count, key)
+        owner:SetAttribute("xiv-cmd-" .. count, command)
+        owner:SetAttribute("xiv-click-" .. count, nil)
+    end
+    for key, click in pairs(clicks) do
+        count = count + 1
+        owner:SetAttribute("xiv-key-" .. count, key)
+        owner:SetAttribute("xiv-cmd-" .. count, nil)
+        owner:SetAttribute("xiv-click-" .. count, click)
+    end
+    owner:SetAttribute("xiv-keys", count)
+end
+
+function crossbar.gameBarKeys()
+    local frame = rawget(_G, "GamepadMainActionBarFrame")
+    local unit = frame and frame.PageUnit
+    local bars = unit and unit.actionBars
+    if not bars then
+        return
+    end
+
+    for index, game in ipairs(crossbar.GAME_BARS) do
+        local bar = bars[game.bar]
+        if bar then
+            local owner = crossbar.barOwners[index]
+            if not owner.xivWatched then
+                local button = bar:GetActionButtonByIndex(crossbar.BAR_WATCH)
+                SecureHandlerWrapScript(button, "OnShow", owner, BAR_SHOW)
+                SecureHandlerWrapScript(button, "OnHide", owner, BAR_HIDE)
+                owner.xivWatched = true
+            end
+            writeTargets(owner, barTargets(bar, game.layer))
+        end
+    end
 end
 
 function crossbar.claim()
     local bare, summary = crossbar.bareKeys()
     xiv.Binds.claim("bare", bare, false)
     xiv.Log.add("bare", summary)
-    crossbar.friendlyKeys()
+    crossbar.gameBarKeys()
     crossbar.watchEditor()
     local keys = {}
-    for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad.LEFT_TRIGGER)) do
-        keys[key] = "XIVForeverTriggerL"
-    end
-    for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad.RIGHT_TRIGGER)) do
-        keys[key] = "XIVForeverTriggerR"
+    for _, field in ipairs(xiv.Pad.TRIGGER_FIELDS) do
+        if xiv.Pad[field] ~= "" then
+            for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad[field])) do
+                keys[key] = field == "LEFT_TRIGGER" and "XIVForeverTriggerL" or "XIVForeverTriggerR"
+            end
+        end
     end
     if crossbar.editorShown() then
         xiv.Binds.release("xhb-triggers")
     else
         xiv.Binds.claim("xhb-triggers", keys, false, true)
     end
-    if not xiv.setting("xhbSetChange") then
+    if not xiv.setting("xhbSetChange") or xiv.Pad.SET_KEY == "" then
         xiv.Binds.release("xhb-setkey")
         crossbar.guardKeys(keys)
+        xiv.Keybinds.claim()
         return
     end
     local setKeys = {}
@@ -1426,6 +1570,7 @@ function crossbar.claim()
     end
     xiv.Binds.claim("xhb-setkey", setKeys, true)
     crossbar.guardKeys(keys, setKeys)
+    xiv.Keybinds.claim()
 end
 
 function crossbar.setWindow(game)
@@ -1524,6 +1669,7 @@ function crossbar.disable()
     end
     crossbar.hideNative(false)
     crossbar.notify()
+    xiv.Keybinds.claim()
     return true
 end
 
@@ -1621,7 +1767,7 @@ end)
 xiv.on("UPDATE_BINDINGS", function()
     local header = crossbar.header
     if header and not InCombatLockdown() then
-        header:SetAttribute("xiv-r1-tap", crossbar.tapMacro())
+        header:SetAttribute("xiv-r1-tap", crossbar.tapFor(xiv.Controls.tapOf(xiv.Pad.SET_KEY)))
     end
 end)
 

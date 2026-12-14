@@ -171,6 +171,7 @@ function game.apply()
     if not fighting then
         game.restoreSaved()
     end
+    xiv.AutoRun.angles()
     if not game.managed() then
         return
     end
@@ -204,6 +205,7 @@ function game.steerAutoRun(on)
         return
     end
     game.autoRunning = on
+    xiv.AutoRun.steer()
     if not game.managed() then
         return
     end
@@ -232,6 +234,7 @@ function game.stop()
             C_CVar.SetTempCVar(name, value)
         end
     end
+    xiv.AutoRun.angles()
 end
 
 local function setKey(key, value)

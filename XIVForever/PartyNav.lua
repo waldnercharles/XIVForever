@@ -3,11 +3,6 @@ local _, xiv = ...
 local nav = {}
 xiv.PartyNav = nav
 
-nav.KEY_SETTINGS = {
-    NAV_UP = "navKeyUp", NAV_DOWN = "navKeyDown", NAV_LEFT = "navKeyLeft", NAV_RIGHT = "navKeyRight",
-    NAV_MOD = "navKeyMod", NAV_CONFIRM = "navKeyConfirm", NAV_CANCEL = "navKeyCancel",
-    NAV_NEXT = "navKeyNext", NAV_PREV = "navKeyPrev",
-}
 nav.STEPS = {
     { name = "XIVForeverNavUp", dir = "up", key = "NAV_UP" },
     { name = "XIVForeverNavDown", dir = "down", key = "NAV_DOWN" },
@@ -24,15 +19,19 @@ nav.RAID_SIZE = 40
 nav.RAID_GROUPS = 8
 nav.SELF_GAP = 40
 nav.CLAIM = "party-nav"
+nav.FILTER = "XIVForeverFilter_"
+nav.FILTERS = {
+    { key = "friends", next = "/targetfriend", prev = "/targetfriend 1", label = "D-pad: friends and NPCs" },
+    { key = "enemies", next = "/targetenemy", prev = "/targetenemy 1", label = "D-pad: enemies" },
+    { key = "party", next = "/targetparty", prev = "/targetparty 1", label = "D-pad: party members" },
+    { key = "players", next = "/targetfriendplayer", prev = "/targetfriendplayer 1", label = "D-pad: players" },
+}
+nav.DEFAULT_FILTER = 2
 
 nav.built = false
 nav.wrapped = false
 nav.pending = false
 nav.crossbarOn = nil
-
-for field, setting in pairs(nav.KEY_SETTINGS) do
-    xiv.Pad.KEY_SETTINGS[field] = setting
-end
 
 local BIND_PICK = [[
     self:ClearBindings()
@@ -262,6 +261,13 @@ local FLICK = [[
     self:SetAttribute("macrotext", h:GetAttribute(dir == "next" and "xiv-target-next" or "xiv-target-prev"))
 ]]
 
+local FILTER = [[
+    owner:SetAttribute("xiv-target-next", self:GetAttribute("xiv-next"))
+    owner:SetAttribute("xiv-target-prev", self:GetAttribute("xiv-prev"))
+    owner:SetAttribute("xiv-filter", self:GetAttribute("xiv-index"))
+    return false
+]]
+
 local TICK = [[
     if newstate ~= "idle" then
         return
@@ -282,6 +288,8 @@ local function onAttribute(header, name, value)
         xiv.Party.update()
     elseif name == "xiv-test" then
         xiv.Party.update()
+    elseif name == "xiv-filter" then
+        UIErrorsFrame:AddMessage(nav.FILTERS[value].label, 1, 1, 1)
     end
 end
 
@@ -316,6 +324,11 @@ function nav.build()
         local button = makeButton(flick.name, FLICK, true)
         button:SetAttribute("xiv-dir", flick.dir)
         button:SetAttribute("useOnKeyDown", false)
+    end
+    for index, filter in ipairs(nav.FILTERS) do
+        local button = makeButton(nav.FILTER .. filter.key, FILTER)
+        button:SetAttribute("xiv-index", index)
+        button:SetAttribute("useOnKeyDown", true)
     end
     makeButton("XIVForeverNavConfirm", CONFIRM):SetAttribute("useOnKeyDown", true)
     makeButton("XIVForeverNavCancel", CANCEL)
@@ -365,8 +378,14 @@ function nav.configure()
     header:SetAttribute("xiv-confirm", keyOrNil(pad.NAV_CONFIRM))
     header:SetAttribute("xiv-cancel", keyOrNil(pad.NAV_CANCEL))
     header:SetAttribute("xiv-flick-window", nav.FLICK_TICKS)
-    header:SetAttribute("xiv-target-next", xiv.Keybinds.cycle("/targetenemy"))
-    header:SetAttribute("xiv-target-prev", xiv.Keybinds.cycle("/targetenemy 1"))
+    for index, filter in ipairs(nav.FILTERS) do
+        local button = _G[nav.FILTER .. filter.key]
+        button:SetAttribute("xiv-next", xiv.Keybinds.cycle(filter.next))
+        button:SetAttribute("xiv-prev", xiv.Keybinds.cycle(filter.prev))
+    end
+    local chosen = _G[nav.FILTER .. nav.FILTERS[header:GetAttribute("xiv-filter") or nav.DEFAULT_FILTER].key]
+    header:SetAttribute("xiv-target-next", chosen:GetAttribute("xiv-next"))
+    header:SetAttribute("xiv-target-prev", chosen:GetAttribute("xiv-prev"))
 end
 
 function nav.roster()
@@ -664,21 +683,27 @@ function nav.keys()
     local pad = xiv.Pad
     local keys = {}
     for _, step in ipairs(nav.STEPS) do
-        keys[pad[step.key]] = step.name
+        if pad[step.key] ~= "" then
+            keys[pad[step.key]] = step.name
+        end
     end
     if xiv.setting("navRaid") and pad.NAV_MOD ~= "" and IsInRaid() then
-        for _, key in ipairs(pad.allVariants(pad.NAV_MOD)) do
-            keys[key] = "XIVForeverNavMod"
+        if not xiv.AutoRun.claims(pad.NAV_MOD) then
+            for _, key in ipairs(pad.allVariants(pad.NAV_MOD)) do
+                keys[key] = "XIVForeverNavMod"
+            end
         end
         local prefix = pad.modifierOf(pad.NAV_MOD)
-        if prefix then
+        if prefix and pad.NAV_LEFT ~= "" and pad.NAV_RIGHT ~= "" then
             keys[prefix .. "-" .. pad.NAV_LEFT] = "XIVForeverNavLeft"
             keys[prefix .. "-" .. pad.NAV_RIGHT] = "XIVForeverNavRight"
         end
     end
     if nav.header:GetAttribute("xiv-mode") == "healer" then
         for _, flick in ipairs(nav.FLICKS) do
-            keys[pad[flick.key]] = flick.name
+            if pad[flick.key] ~= "" then
+                keys[pad[flick.key]] = flick.name
+            end
         end
     end
     return keys

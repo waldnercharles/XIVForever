@@ -52,8 +52,11 @@ DutyList.lua
 HudMenu.lua
 QuestProgress.lua
 Rested.lua
+Actions.lua
+Controls.lua
 Pad.lua
 Binds.lua
+AutoRun.lua
 Keybinds.lua
 Crossbar.lua
 Placement.lua

@@ -581,6 +581,20 @@ check("a disabled row's band dims like the game's", band.left._.points.TOPLEFT.r
 f[4].highlight:Hide()
 update(frame)
 check("and goes when the cursor leaves", not band.left._.shown and not band.rest._.shown)
+check("leaving no row lit", C.lit == nil)
+
+f[2].highlight:Show()
+update(frame)
+f[5].highlight:Show()
+update(frame)
+check("with two rows lit, the band takes the newer one", band.left._.points.TOPLEFT.rel == f[5] and C.lit == f[5])
+update(frame)
+check("and keeps it", band.left._.points.TOPLEFT.rel == f[5] and C.lit == f[5])
+f[5].highlight:Hide()
+update(frame)
+check("when that one goes, the band falls back to the row still lit", band.left._.points.TOPLEFT.rel == f[2] and C.lit == f[2])
+f[2].highlight:Hide()
+update(frame)
 
 specs[8].selected = false
 local before = #skin.rows
@@ -594,10 +608,13 @@ check("the glow stays hidden", proxy.FrameGlow.GlowTexture._.alpha == 0)
 
 local reused = { f[1], f[6], f[3] }
 check("an open menu's buttons count as rows for the window cursor", C.isRow(reused[3]) and not C.isRow(proxy))
+f[2].highlight:Show()
+update(frame)
 closeMenu(menu)
 check("closing hides the box and gives the glow back", not frame._.shown and proxy.FrameGlow.GlowTexture._.alpha == 1)
 check("and hides every mark", not shownMarks(reused[2]) and not shownMarks(reused[3]))
-check("and forgets the rows", next(C.owner) == nil and #skin.rows == 0 and #skin.frames == 0 and not C.isRow(reused[3]))
+check("and forgets the rows", next(C.owner) == nil and #skin.rows == 0 and #skin.frames == 0 and not C.isRow(reused[3])
+    and C.lit == nil and next(skin.shown) == nil)
 
 XIVForeverDB.contextMenus = "game"
 local plain = openMenu({

@@ -89,9 +89,6 @@ local function addButton(layout, name, text, onClick, tip)
 end
 
 local function addEntry(category, layout, entry)
-    if entry.kind == "binding" or entry.kind == "sets" or entry.kind == "button" then
-        return
-    end
     if entry.kind == "action" then
         addButton(layout, entry.label, xiv.Schema.button(entry), entry.optionsRun or entry.run, xiv.Schema.text(entry))
         return
@@ -117,7 +114,7 @@ local function register()
     for _, tab in ipairs(schema.TABS) do
         local section = nil
         for _, entry in ipairs(schema.list) do
-            if entry.tab == tab.key and entry.kind ~= "binding" and entry.kind ~= "sets" and entry.kind ~= "button" then
+            if entry.tab == tab.key and entry.kind ~= "chord" and entry.kind ~= "sets" and not entry.menuOnly then
                 if entry.section ~= section then
                     section = entry.section
                     addHeader(layout, tab.page .. " / " .. tab.label .. ": " .. section)
@@ -157,10 +154,8 @@ function options.resetAll()
     if xiv.GameSettings.managed() then
         xiv.GameSettings.stop()
     end
-    for _, key in pairs(xiv.Pad.KEY_SETTINGS) do
-        options.set(key, xiv.DEFAULTS[key])
-    end
     xiv.resetSettings()
+    xiv.Pad.apply()
     ReloadUI()
 end
 

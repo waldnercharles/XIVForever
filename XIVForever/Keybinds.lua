@@ -4,25 +4,8 @@ local keybinds = {}
 xiv.Keybinds = keybinds
 
 keybinds.LAYER_MOD = "PADLSHOULDER"
-keybinds.LAYER = {
-    { key = "PAD4", command = "TOGGLECHARACTER0", label = "Character" },
-    { key = "PAD2", command = "OPENALLBAGS", label = "Bags" },
-    { key = "PAD3", command = "TOGGLEWORLDMAP", label = "Map" },
-    { key = "PAD1", command = "TOGGLESPELLBOOK", label = "Spellbook" },
-    { key = "PADDUP", command = "TOGGLETALENTS", label = "Talents" },
-    { key = "PADDRIGHT", command = "TOGGLEPROFESSIONBOOK", label = "Professions" },
-    { key = "PADDDOWN", command = "TOGGLEGROUPFINDER", label = "Group Finder" },
-    { key = "PADDLEFT", command = "TOGGLEFRIENDSTAB", label = "Friends" },
-    { key = "PADLSTICK", command = "TOGGLEAUTORUN", label = "Auto-Run" },
-    { key = "PADRSTICK", command = "CLICK XIVForeverLookBehind:LeftButton", label = "Look Behind" },
-    { key = "PADFORWARD", command = "OPENRADIAL", label = "Game Menu" },
-    { key = "PADBACK", command = "TOGGLEUI", label = "Hide Interface" },
-    { key = "PADRSTICKUP", label = "Zoom", glyph = "PADRSTICKVERTICAL" },
-}
 keybinds.ZOOM_TAKE = 0.25
 keybinds.ZOOM_SPEED = 20
-keybinds.SHEATHE_KEY = "PADLSTICK"
-keybinds.POINT_KEY = "PADRSTICK"
 keybinds.POINT = {
     both = "/target [@mouseover,exists][@softenemy,harm,nodead][@softfriend,help]",
     enemy = "/target [@mouseover,harm,nodead][@softenemy,harm,nodead]",
@@ -36,11 +19,34 @@ keybinds.CYCLES = {
     ["/targetfriend"] = keybinds.FRIEND,
     ["/targetfriendplayer"] = keybinds.FRIEND,
 }
+keybinds.ACT = "[@target,exists] 1; [@softinteract,exists] 1; [@mouseover,exists] 0; [@softenemy,harm,nodead] 0; "
+    .. "[@softfriend,help] 0; 1"
+keybinds.SELECT = "selectTarget"
+keybinds.NATIVE = "native"
+keybinds.THIRD_PERSON = 15
 keybinds.pending = false
-keybinds.pointer = nil
 keybinds.zoom = nil
+keybinds.select = nil
+keybinds.hint = nil
 keybinds.layerHeld = false
+keybinds.l1Held = false
 keybinds.flipped = false
+keybinds.thirdZoom = keybinds.THIRD_PERSON
+
+local SELECT_APPLY = [[
+    self:ClearBindings()
+    if not self:GetAttribute("xiv-act") and not self:GetAttribute("xiv-object") then
+        return
+    end
+    for n = 1, self:GetAttribute("xiv-nselect") do
+        self:SetBinding(true, self:GetAttribute("xiv-select-" .. n), "INTERACTTARGET")
+    end
+]]
+
+local SELECT_STATE = [[
+    self:SetAttribute("xiv-act", (newstate == 1 or newstate == "1") and 1 or nil)
+    self:RunAttribute("xiv-apply")
+]]
 
 function keybinds.cycle(text)
     local command, back = string.match(text, "^(/%a+)(.*)$")
@@ -59,8 +65,15 @@ function keybinds.cycle(text)
         .. "\n" .. text
 end
 
+function keybinds.zoomOn()
+    return xiv.Controls.stickHeld("zoom") == xiv.Controls.LAYER
+end
+
 function keybinds.layerOn()
-    return xiv.setting("keyLayer") and xiv.Pad.SET_KEY ~= keybinds.LAYER_MOD
+    if xiv.Pad.SET_KEY ~= xiv.Controls.R1 then
+        return false
+    end
+    return keybinds.zoomOn() or #xiv.Controls.generic(xiv.Controls.LAYER) > 0
 end
 
 local function zoomCamera(self, elapsed)
@@ -122,19 +135,13 @@ local function lookBehind(_, _, down)
     keybinds.unflip()
 end
 
-function keybinds.layerChanged()
-    local held = xiv.Crossbar.header:GetAttribute("xiv-layer-on") == 1
-    if held == keybinds.layerHeld then
-        return
-    end
-
+local function holdZoom(held)
     local zoom = keybinds.zoom
     if held then
         zoom.stick = cameraStick()
         zoom.speed = tonumber(C_CVar.GetCVar("cameraZoomSpeed")) or keybinds.ZOOM_SPEED
         zoom.y = 0
         zoom:Show()
-        keybinds.layerHeld = true
         return
     end
 
@@ -143,7 +150,146 @@ function keybinds.layerChanged()
         letGo(zoom)
     end
     keybinds.unflip()
-    keybinds.layerHeld = false
+end
+
+function keybinds.layerChanged()
+    local held = xiv.Crossbar.header:GetAttribute("xiv-layer-on") == 1
+    if held == keybinds.layerHeld then
+        return
+    end
+
+    keybinds.layerHeld = held and keybinds.zoomOn()
+    holdZoom(keybinds.layerHeld)
+end
+
+function keybinds.l1Changed(down)
+    if down == keybinds.l1Held then
+        return
+    end
+
+    keybinds.l1Held = down
+    if xiv.Controls.stickHeld("zoom") == xiv.Controls.L1 then
+        holdZoom(down)
+        return
+    end
+    keybinds.unflip()
+end
+
+function keybinds.firstPerson()
+    local zoom = GetCameraZoom()
+    if zoom > 0 then
+        keybinds.thirdZoom = zoom
+        CameraZoomIn(zoom)
+        return
+    end
+    CameraZoomOut(keybinds.thirdZoom)
+end
+
+local function buildSelect()
+    local header = CreateFrame("Frame", "XIVForeverSelect", UIParent, "SecureHandlerStateTemplate")
+    header:SetAttribute("xiv-apply", SELECT_APPLY)
+    header:SetAttribute("xiv-nselect", 0)
+    header:SetAttribute("_onstate-act", SELECT_STATE)
+    RegisterStateDriver(header, "act", keybinds.ACT)
+    keybinds.select = header
+end
+
+local function hintGlyph(soft)
+    local glyph = soft.xivHint
+    if glyph then
+        return glyph
+    end
+    glyph = soft:CreateTexture(nil, "OVERLAY")
+    glyph:SetPoint("CENTER", soft.Icon, "CENTER")
+    soft.xivHint = glyph
+    return glyph
+end
+
+local function hintKey()
+    if xiv.setting("buttonHints") == keybinds.NATIVE then
+        return nil
+    end
+
+    local header = keybinds.select
+    local cells = xiv.MenuView.CELLS
+    for n = 1, header:GetAttribute("xiv-nselect") do
+        local key = header:GetAttribute("xiv-select-" .. n)
+        if cells[key] then
+            return key
+        end
+    end
+    for _, key in ipairs(xiv.Crossbar.interactKeys()) do
+        if cells[key] then
+            return key
+        end
+    end
+    return nil
+end
+
+local function hintPlate(plate)
+    if plate:IsForbidden() then
+        return
+    end
+    local soft = plate.UnitFrame.SoftTargetFrame
+    local icon = soft.Icon
+    local glyph = hintGlyph(soft)
+    local key = keybinds.hint
+    if not key or not icon:IsShown() then
+        icon:SetAlpha(1)
+        glyph:Hide()
+        return
+    end
+
+    local view = xiv.MenuView
+    local cell = view.CELLS[key]
+    local height = icon:GetHeight()
+    glyph:SetTexture(view.TEXTURES .. (view.GLYPH_FILES[xiv.Pad.style()] or view.GLYPH_FILES.Letters))
+    glyph:SetTexCoord(cell[1] / view.GLYPH_TEXTURE_W, (cell[1] + cell[3]) / view.GLYPH_TEXTURE_W,
+        cell[2] / view.GLYPH_TEXTURE_H, (cell[2] + cell[4]) / view.GLYPH_TEXTURE_H)
+    glyph:SetSize(cell[3] * height / cell[4], height)
+    glyph:Show()
+    icon:SetAlpha(0)
+end
+
+function keybinds.hints()
+    keybinds.hint = hintKey()
+    for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
+        hintPlate(plate)
+    end
+end
+
+local function objectAhead()
+    return not xiv.Binds.inFight and UnitIsGameObject("softinteract") or nil
+end
+
+local function softChanged()
+    local header = keybinds.select
+    local object = objectAhead()
+    if InCombatLockdown() or header:GetAttribute("xiv-object") == object then
+        return
+    end
+    header:SetAttribute("xiv-object", object)
+    header:Execute([[ self:RunAttribute("xiv-apply") ]])
+end
+
+function keybinds.selectKeys()
+    if InCombatLockdown() then
+        return
+    end
+
+    local header = keybinds.select
+    local count = 0
+    for _, entry in ipairs(xiv.Controls.generic("")) do
+        if entry.action.key == keybinds.SELECT and not xiv.Binds.stepped[entry.key] then
+            count = count + 1
+            header:SetAttribute("xiv-select-" .. count, entry.key)
+        end
+    end
+    header:SetAttribute("xiv-nselect", count)
+    header:SetAttribute("xiv-object", objectAhead())
+    header:Execute([[ self:RunAttribute("xiv-apply") ]])
+
+    keybinds.hints()
 end
 
 local function buildCamera()
@@ -159,12 +305,69 @@ local function buildCamera()
     behind:SetScript("OnClick", lookBehind)
 end
 
-local function buildPointer()
-    local button = CreateFrame("Button", "XIVForeverPoint", UIParent, "SecureActionButtonTemplate")
+function keybinds.run(action)
+    if action.settings then
+        xiv.Menu.openTo(action)
+        return
+    end
+    action.run()
+end
+
+local function insecureDoer(action, name)
+    local button = CreateFrame("Button", name, UIParent)
     button:RegisterForClicks("AnyDown")
-    button:SetAttribute("type", "macro")
-    button:SetAttribute("useOnKeyDown", true)
+    button:SetScript("OnClick", function()
+        keybinds.run(action)
+    end)
     return button
+end
+
+local function secureDoer(action, name)
+    local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+    button:RegisterForClicks("AnyDown")
+    button:SetAttribute("useOnKeyDown", true)
+    if action.item then
+        button:SetAttribute("type", "item")
+        button:SetAttribute("item", "item:" .. action.item)
+    else
+        button:SetAttribute("type", "macro")
+    end
+    return button
+end
+
+function keybinds.doer(action)
+    local name = xiv.Controls.doerName(action)
+    local button = rawget(_G, name)
+    if not button then
+        if action.run or action.settings then
+            button = insecureDoer(action, name)
+        else
+            button = secureDoer(action, name)
+        end
+    end
+    if action.macro then
+        button:SetAttribute("macrotext", xiv.Actions.macroText(action))
+    end
+    return button
+end
+
+function keybinds.prepare(action)
+    if action.macro or action.item or action.run or action.settings then
+        keybinds.doer(action)
+    end
+    return xiv.Controls.route(action)
+end
+
+function keybinds.holdKeys()
+    local keys = {}
+    if xiv.Crossbar.enabled then
+        keys[xiv.Pad.LEFT_TRIGGER] = true
+        keys[xiv.Pad.RIGHT_TRIGGER] = true
+        if xiv.setting("xhbSetChange") then
+            keys[xiv.Pad.SET_KEY] = true
+        end
+    end
+    return keys
 end
 
 function keybinds.claim()
@@ -174,25 +377,33 @@ function keybinds.claim()
     end
     keybinds.pending = false
 
-    local sheathe = {}
-    if xiv.setting("keySheathe") then
-        sheathe[keybinds.SHEATHE_KEY] = "TOGGLESHEATH"
+    local holds = keybinds.holdKeys()
+    local clicks = {}
+    local commands = {}
+    for _, entry in ipairs(xiv.Controls.generic("")) do
+        local tap = entry.action.key == "setNext" and entry.key == xiv.Pad.SET_KEY
+        if not holds[entry.key] and not tap and not xiv.AutoRun.takes(entry) then
+            local kind, target = keybinds.prepare(entry.action)
+            if kind == "command" then
+                commands[entry.key] = target
+            elseif kind == "click" then
+                clicks[entry.key] = target
+            end
+        end
     end
-    xiv.Binds.claim("sheathe", sheathe, true, false, true)
-
-    keybinds.pointer = keybinds.pointer or buildPointer()
-    local macro = keybinds.POINT[xiv.setting("keyPoint")]
-    local point = {}
-    if macro then
-        keybinds.pointer:SetAttribute("macrotext", macro)
-        point[keybinds.POINT_KEY] = "XIVForeverPoint"
-    end
-    xiv.Binds.claim("point", point, true)
+    xiv.Binds.claim("chords", clicks, true)
+    xiv.Binds.claim("chords-cmd", commands, true, false, true)
+    xiv.AutoRun.apply()
     return true
 end
 
 xiv.on("PLAYER_LOGIN", function()
     buildCamera()
+    buildSelect()
+    hooksecurefunc(NamePlateDriverFrame, "UpdateSoftTargetIconInternal", function(_, plate)
+        hintPlate(plate)
+    end)
+    xiv.Binds.onCommit(keybinds.selectKeys)
     xiv.Crossbar.onChange(keybinds.layerChanged)
     keybinds.claim()
 end)
@@ -202,3 +413,5 @@ xiv.on("PLAYER_REGEN_ENABLED", function()
         keybinds.claim()
     end
 end)
+
+xiv.on("PLAYER_SOFT_INTERACT_CHANGED", softChanged)

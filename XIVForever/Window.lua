@@ -217,10 +217,10 @@ local function section(parent, layer, index, sublevel)
     return texture
 end
 
-function window.tile(parent, index)
+function window.tile(parent, icon)
     local tile = {}
-    tile.icon = section(parent, "ARTWORK", index, 0)
-    tile.flash = section(parent, "ARTWORK", index, 1)
+    tile.icon = section(parent, "ARTWORK", icon, 0)
+    tile.flash = section(parent, "ARTWORK", icon, 1)
     tile.flash:SetBlendMode("ADD")
     tile.frame = atlas(parent, "ARTWORK", P.tile, 2)
     tile.glow = atlas(parent, "ARTWORK", P.glow, 3)

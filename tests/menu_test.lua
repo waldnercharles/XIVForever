@@ -123,7 +123,12 @@ hooksecurefunc = function(a, b, c)
     local orig = _G[a]
     _G[a] = function(...) local r = { orig(...) } b(...) return unpack(r) end
 end
+SecureHandlerSetFrameRef = function() end
 local sits = 0
+NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
+C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
+softObject = false
+UnitIsGameObject = function(unit) return unit == "softinteract" and softObject end
 SitStandOrDescendStart = function() sits = sits + 1 end
 characterToggles = {}
 ToggleCharacter = function(tab) characterToggles[#characterToggles + 1] = tab end
@@ -156,7 +161,9 @@ IsShiftKeyDown = IsShiftKeyDown or function() return false end
 IsControlKeyDown = IsControlKeyDown or function() return false end
 IsAltKeyDown = IsAltKeyDown or function() return false end
 padHeld = {}
-C_GamePad = { ButtonBindingToIndex = function(key) if key == "PADLTRIGGER" then return 6 end if key == "PADRTRIGGER" then return 7 end if key == "PADFORWARD" then return 9 end return nil end, GetDeviceMappedState = function() return { buttons = padHeld } end }
+C_GamePad = { ButtonBindingToIndex = function(key) if key == "PADLTRIGGER" then return 6 end if key == "PADRTRIGGER" then return 7 end if key == "PADFORWARD" then return 9 end return nil end, GetDeviceMappedState = function() return { buttons = padHeld } end,
+    ApplyConfigs = function() padConfigs = padConfigs + 1 end }
+padConfigs = 0
 local cvarWrites = {}
 local cvarValues = {}
 local baseGetCVar = C_CVar.GetCVar
@@ -168,7 +175,12 @@ InputUtil = { GetCurrentInterfaceStyle = function() return 1 end, IsGamepadUIEna
 Enum = Enum or {}
 Enum.InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }
 Enum.BindingContext = { GamepadModeInGameCore = 9 }
-GamepadMainActionBarFrame = { PageUnit = { actionBars = { shortcutsBar = { dpadLeftButton = { GetName = function() return "GameShortcutsLeft" end } } } } }
+GamepadMainActionBarFrame = { PageUnit = { actionBars = { shortcutsBar = { dpadLeftButton = { GetName = function() return "GameShortcutsLeft" end },
+    GetActionButtonByIndex = function(self, index)
+        self.buttons = self.buttons or {}
+        self.buttons[index] = self.buttons[index] or { wraps = {}, GetName = function() return "GameShortcuts" .. index end }
+        return self.buttons[index]
+    end } } } }
 GamepadMode = { FrameControlsManager = { shown = 0 }, PopupHandler = { visiblePopups = {} } }
 function GamepadMode.FrameControlsManager:GetShownFrameCount() return self.shown end
 function GamepadMode.FrameControlsManager:FrameShown() end
@@ -341,7 +353,7 @@ ns.ExpBar = { changed = function() end,
 ns.Obtained = { note = function() return nil end, changed = function() end, preview = function() end,
     sample = function() return nil end }
 ns.Rested = { refresh = function() end, preview = function() end, sample = function() return nil end }
-ns.DutyList = { MOST = 10, note = function() return nil end, changed = function() end, preview = function() end,
+ns.DutyList = { MOST = 10, note = function() return nil end, changed = function() end, refresh = function() end, preview = function() end,
     sample = function() return nil end }
 local leftHudSelect = 0
 ns.DutyNav = { leave = function() leftHudSelect = leftHudSelect + 1 end, watchMenu = function() end }
@@ -384,7 +396,7 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         targetSample = targetSample or CreateFrame("Frame", nil, stage)
         return targetSample, 1
     end }
-for _, file in ipairs({ "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end
 local crossbarSampled, crossbarSample = nil, nil
@@ -485,7 +497,7 @@ end
 
 local function homeLabel()
     local item = menu.homeItems(menu.state.category)[menu.state.item]
-    return item.label or ns.Menu.GROUPS[item.settings].label
+    return item.menu or item.label or ns.Menu.GROUPS[item.settings].label
 end
 
 _G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
@@ -570,7 +582,7 @@ _G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
 tap("right") tap("right")
 check("System starts on XIV Forever Settings", menu.state.category == 7 and homeLabel() == "XIV Forever Settings"
     and view.homeHelp.text:find("hotbars") ~= nil)
-check("XIV Forever has two entries in System: its settings, then HUD Layout", homeItems():find("XIV Forever Settings,HUD Layout,Edit Mode") ~= nil)
+check("XIV Forever has three entries in System: its settings, Keybind, then HUD Layout", homeItems():find("XIV Forever Settings,Keybind,HUD Layout,Edit Mode") ~= nil)
 local function homeRow(label)
     for _, item in ipairs(view.homeItems) do
         if item.shown and item.label.text == label then return item end
@@ -647,11 +659,11 @@ cursors = 0
 tap("down") tap("down") tap("down")
 check("down moves through the sections, showing each one's page at once", section() == "Hotbar Settings"
     and onTab("display") and menu.state.area == "column" and view.columnLabel.text == "Hotbar Settings" and cursors == 3)
-for _ = 1, 4 do tap("down") end
+for _ = 1, 5 do tap("down") end
 bumps = 0
 tap("down")
 check("the column ends at HUD Layout and goes no further", section() == "HUD Layout" and bumps == 1)
-for _ = 1, 4 do tap("up") end
+for _ = 1, 5 do tap("up") end
 tap("activate")
 check("A moves into Hotbar Settings on Display, the original's first tab", menu.state.area == "page" and onTab("display")
     and selected().key == "xhbCooldownText" and view.highlight.shown and not view.columnLabel.shown)
@@ -829,91 +841,166 @@ check("Gamepad Settings follows Sound Settings, as in the original's System Conf
 check("with one tab it has no tab row, and its list starts higher", not view.tabs[1].shown and not view.tabs[2].shown
     and view.listTop == view.LIST_TOP_PLAIN)
 tap("activate")
-check("Gamepad Settings opens on Button Configuration", onTab("gamepad") and selected().key == "xhbKeyLeft" and footer("Set button") ~= nil and footer("Reset") ~= nil)
-check("HUD Select sits with the other buttons", schema.byKey.dutyKeyNav.tab == "gamepad" and schema.byKey.dutyKeyNav.section == "Button Configuration")
+check("Gamepad Settings opens on its first row", onTab("gamepad") and selected().key == "mainMenu")
 local function rowFor(label)
     for _, r in ipairs(view.rows) do if r.label.shown and r.label.text == label then return r end end
     return nil
 end
-check("with D-pad targeting on, its button rows show normally", menu.rows ~= nil and schema.byKey.navKeyLeft.needs() == nil)
-XIVForeverDB.nav = false
-menu.render()
-check("with it off, its rows say so, and which switch turns them on", schema.byKey.navKeyLeft.needs() == "Off until D-pad targeting is on.")
-XIVForeverDB.nav = true
-XIVForeverDB.xhbDuty = false
-check("the Duty Action row is off while duty action input is off", schema.byKey.xhbKeyDuty.needs() == "Off until duty action input is on.")
-XIVForeverDB.xhbDuty = nil
-menu.render()
-local padCatcher = _G.XIVForeverMenuCatcher
-tap("activate")
-padCatcher.scripts.OnGamePadButtonDown(padCatcher, "PAD1")
-check("a slot button can't become Highlight Left Hotbar", menu.state.capture ~= nil)
-padCatcher.scripts.OnGamePadButtonDown(padCatcher, "PADLSHOULDER")
-check("LB becomes Highlight Left Hotbar", XIVForeverDB.xhbKeyLeft == "PADLSHOULDER" and ns.Pad.LEFT_TRIGGER == "PADLSHOULDER" and menu.state.capture == nil)
-check("the modifier the cross hotbar listens for moves with it", cvarValues.GamePadEmulateShift == "PADLSHOULDER")
-tap("down") tap("down")
-check("the Change Hotbar Set row", selected().key == "xhbKeySet")
-tap("activate")
-padCatcher.scripts.OnGamePadButtonDown(padCatcher, "PADLSHOULDER")
-check("taking LB for Change Hotbar Set swaps it with Highlight Left Hotbar", XIVForeverDB.xhbKeySet == "PADLSHOULDER" and XIVForeverDB.xhbKeyLeft == "PADRSHOULDER")
-check("and the modifier follows Highlight Left Hotbar to RB", cvarValues.GamePadEmulateShift == "PADRSHOULDER" and ns.Pad.SET_KEY == "PADLSHOULDER")
-tap("reset")
-tap("up") tap("up")
-tap("reset")
-check("resetting both puts LT and RB back", ns.setting("xhbKeyLeft") == "PADLTRIGGER" and ns.setting("xhbKeySet") == "PADRSHOULDER" and cvarValues.GamePadEmulateShift == "PADLTRIGGER")
-tap("nextSection")
-check("R2 reaches the shortcuts", selected().key == "keyLayer")
-tap("nextSection")
-check("R2 reaches the Main menu switch", selected().key == "mainMenu")
-tap("down")
-check("the open-menu binding sits under it", selected().key == "menuKey")
-check("the binding row starts on its primary slot", menu.state.slot == 1 and footer("Slot") ~= nil and footer("Clear") ~= nil)
-tap("activate")
-check("selecting the binding waits for a button", menu.state.capture ~= nil and _G.XIVForeverMenuCatcher.shown and next(mbind()) == nil)
-local catcher = _G.XIVForeverMenuCatcher
-catcher.scripts.OnGamePadButtonDown(catcher, "PADLTRIGGER")
-check("a trigger alone is held as a modifier, not bound", menu.state.capture ~= nil)
-shift = true
-catcher.scripts.OnGamePadButtonDown(catcher, "PADBACK")
-shift = false
-check("L2 + Back is bound to the primary slot", XIVForeverDB.menuKey == "SHIFT-PADBACK" and menu.state.capture == nil and not catcher.shown)
-check("the menu keys come back after", mbind()["PADDUP"] == "XIVForeverMenuKey_up")
-check("the new binding opens the menu", owner()["SHIFT-PADBACK"] == "XIVForeverMenuOpen" and owner()["PADBACK"] == nil)
-tap("activate")
-catcher.scripts.OnGamePadButtonDown(catcher, "PADFORWARD")
-check("Start can be bound back to the main menu", ns.setting("menuKey") == "PADFORWARD" and menu.state.capture == nil and owner()["PADFORWARD"] == "XIVForeverMenuOpen")
-tap("activate")
-shift = true
-catcher.scripts.OnGamePadButtonDown(catcher, "PADBACK")
-shift = false
-tap("activate")
-catcher.scripts.OnKeyDown(catcher, "ESCAPE")
-check("Escape cancels the wait", XIVForeverDB.menuKey == "SHIFT-PADBACK" and menu.state.capture == nil)
-tap("activate")
-tick(7)
-check("the wait times out", menu.state.capture == nil and mbind()["PADDUP"] == "XIVForeverMenuKey_up")
-tap("right")
-check("right picks the secondary slot", menu.state.slot == 2)
-tap("activate")
-catcher.scripts.OnKeyDown(catcher, "F10")
-check("a key goes in the secondary slot", XIVForeverDB.menuKey == "SHIFT-PADBACK|F10" and owner()["F10"] == "XIVForeverMenuOpen" and owner()["SHIFT-PADBACK"] == "XIVForeverMenuOpen")
-tap("activate")
-shift = true
-catcher.scripts.OnGamePadButtonDown(catcher, "PADBACK")
-shift = false
-check("binding the primary's button to the secondary moves it", XIVForeverDB.menuKey == "|SHIFT-PADBACK" and owner()["F10"] == nil)
-tap("reset")
-check("X clears the selected slot", XIVForeverDB.menuKey == "" and owner()["SHIFT-PADBACK"] == nil)
-tap("left")
-tap("activate")
-catcher.scripts.OnGamePadButtonDown(catcher, "PADBACK")
-check("Back alone opens the menu with any trigger held", XIVForeverDB.menuKey == "PADBACK" and owner()["PADBACK"] == "XIVForeverMenuOpen" and owner()["CTRL-SHIFT-PADBACK"] == "XIVForeverMenuOpen")
 
 tap("nextTab")
 check("a page with one tab stays on it", onTab("gamepad"))
 tap("back")
 check("back on Gamepad Settings", section() == "Gamepad Settings" and menu.state.area == "column")
-for _ = 1, 4 do tap("up") end
+tap("down")
+check("Keybind follows Gamepad Settings", section() == "Keybind")
+tap("activate")
+check("Keybind opens on Movement, on the preset", onTab("bind_movement") and selected().key == "controls")
+local softIcon = newObject("Texture")
+softIcon.shown = true
+function softIcon:IsShown() return self.shown end
+function softIcon:GetHeight() return 20 end
+local soft = newObject("Frame")
+soft.Icon = softIcon
+local plate = newObject("Frame")
+plate.UnitFrame = { SoftTargetFrame = soft }
+function plate:IsForbidden() return false end
+C_NamePlate.GetNamePlates = function() return { plate } end
+XIVForeverDB.bind_jump = "PAD3"
+tap("right")
+check("the XIV preset puts every row where XIV has it and keeps your XIV Forever change for later",
+    ns.setting("controls") == "xiv" and ns.Controls.value("jump") == "PAD4" and XIVForeverDB.bind_jump == nil
+    and XIVForeverDB.controlsKept.xivforever.jump == "PAD3"
+    and ns.Controls.value("selectTarget") == "PAD1" and ns.Controls.value("hideUI") == "PADLSHOULDER+PADBACK")
+local select = _G.XIVForeverSelect
+check("A acts on a target in the XIV preset: the select keys follow the row, and the driver watches the target",
+    select:GetAttribute("xiv-nselect") == 1 and select:GetAttribute("xiv-select-1") == "PAD1"
+    and rawget(select, "drivers").act == ns.Keybinds.ACT and owner()["PAD1"] ~= nil)
+check("the game's interact glyph over the thing in front gives way to A, the key that acts on it",
+    softIcon.alpha == 0 and soft.xivHint.shown and soft.xivHint.texture:find("ButtonsXbox") ~= nil)
+softObject = true
+fire("PLAYER_SOFT_INTERACT_CHANGED")
+check("a mailbox or herb in front makes A use it, since the driver can't see objects", select:GetAttribute("xiv-object") == true)
+fire("PLAYER_REGEN_DISABLED")
+check("but not in a fight, where the flag would go stale", select:GetAttribute("xiv-object") == nil)
+fire("PLAYER_REGEN_ENABLED")
+check("and it comes back after", select:GetAttribute("xiv-object") == true)
+softObject = false
+fire("PLAYER_SOFT_INTERACT_CHANGED")
+check("and goes when the object does", select:GetAttribute("xiv-object") == nil)
+XIVForeverDB.buttonHints = "native"
+ns.Keybinds.hints()
+check("Auto (Native) leaves the game's own icon", softIcon.alpha == 1 and not soft.xivHint.shown)
+XIVForeverDB.buttonHints = "shapes"
+ns.Keybinds.hints()
+check("Shapes draws shapes whatever the pad says", softIcon.alpha == 0 and soft.xivHint.texture:find("ButtonsPS") ~= nil)
+XIVForeverDB.buttonHints = nil
+ns.Keybinds.hints()
+XIVForeverDB.bind_map = "PAD3|F7"
+tap("left")
+check("and the game's glyph comes back when nothing selects", softIcon.alpha == 1 and not soft.xivHint.shown)
+check("and XIV Forever puts today's controls back with your change, keeping the XIV one",
+    ns.setting("controls") == "xivforever" and ns.Controls.value("jump") == "PAD3"
+    and ns.Controls.value("zoom") == "PADLSHOULDER+PADRSHOULDER+PADRSTICKVERTICAL"
+    and XIVForeverDB.bind_map == nil and XIVForeverDB.controlsKept.xiv.map == "PAD3|F7" and XIVForeverDB.controlsKept.xivforever == nil)
+check("A's select keys go with it", select:GetAttribute("xiv-nselect") == 0)
+tap("down")
+check("Reset to Preset follows the preset", selected().id == "controlsReset")
+tap("activate")
+check("and asks first, with No chosen", menu.state.ask ~= nil and menu.state.ask.focus == 2)
+tap("activate")
+check("No leaves your rows as they were", menu.state.ask == nil and ns.Controls.value("jump") == "PAD3")
+tap("down")
+check("Auto-run follows it", selected().key == "bind_autoRun")
+padConfigs = 0
+check("the footer offers to set and clear a cell, and move between the two", footer("Set button") ~= nil and footer("Clear") ~= nil
+    and footer("Slot") ~= nil)
+local catcher = _G.XIVForeverMenuCatcher
+local function chordPress(...)
+    local buttons = { ... }
+    for _, button in ipairs(buttons) do catcher.scripts.OnGamePadButtonDown(catcher, button) end
+    catcher.scripts.OnGamePadButtonUp(catcher, buttons[#buttons])
+end
+local function letGo(...)
+    for _, button in ipairs({ ... }) do catcher.scripts.OnGamePadButtonUp(catcher, button) end
+end
+local function layerTarget(button)
+    local header = ns.Crossbar.header
+    for n = 1, header:GetAttribute("xiv-nlayer") or 0 do
+        if header:GetAttribute("xiv-layer-key-" .. n) == button then
+            return header:GetAttribute("xiv-layer-cmd-" .. n) or header:GetAttribute("xiv-layer-click-" .. n)
+        end
+    end
+    return nil
+end
+tap("activate")
+check("A waits for buttons", menu.state.capture ~= nil and catcher.shown and next(mbind()) == nil)
+bumps = 0
+chordPress("PADLTRIGGER", "PAD1")
+check("a cross hotbar slot under a trigger is refused, and the wait goes on", bumps == 1 and menu.state.capture ~= nil)
+letGo("PADLTRIGGER")
+chordPress("PAD1", "PAD2")
+check("so is a chord on a button that can't be held", bumps == 2 and menu.state.capture ~= nil)
+letGo("PAD1")
+chordPress("PADLSHOULDER", "PADRSHOULDER", "PAD1")
+check("L1 + R1 + A, set as A is let go, takes the chord from Spellbook", XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1"
+    and XIVForeverDB.bind_spellbook == "" and menu.state.capture == nil and not catcher.shown)
+letGo("PADLSHOULDER", "PADRSHOULDER")
+check("letting go of the held buttons afterwards changes nothing", XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1")
+check("the menu keys come back", mbind()["PADDUP"] == "XIVForeverMenuKey_up")
+check("and the L1 + R1 layer uses it at once", layerTarget("PAD1") == "TOGGLEAUTORUN" and layerTarget("PADLSTICK") == nil)
+tap("right")
+tap("activate")
+catcher.scripts.OnKeyDown(catcher, "F9")
+check("a key goes in the second cell", XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1|F9" and owner()["F9"] == "TOGGLEAUTORUN")
+tap("activate")
+catcher.scripts.OnKeyDown(catcher, "ESCAPE")
+check("Escape stops the wait and changes nothing", menu.state.capture == nil and XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1|F9")
+tap("activate")
+tick(7)
+check("the wait times out", menu.state.capture == nil and mbind()["PADDUP"] == "XIVForeverMenuKey_up")
+tap("reset")
+check("X clears the selected cell", XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1" and owner()["F9"] == nil)
+bumps = 0
+tap("reset")
+check("and an empty cell has nothing to clear", bumps == 1)
+tap("activate")
+catcher.scripts.OnGamePadButtonDown(catcher, "PADLSTICKUP")
+catcher.scripts.OnGamePadButtonUp(catcher, "PADLSTICKUP")
+check("moving with the left stick while it waits changes nothing", menu.state.capture ~= nil
+    and XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1")
+chordPress("PADLSHOULDER")
+check("L1 alone puts Auto-run on L1 while moving, so L1 isn't claimed outright",
+    XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1|PADLSHOULDER" and owner()["PADLSHOULDER"] == nil and ns.AutoRun.on
+    and (overrides["XIVForeverAutoRun"] or {})["PADLSTICKRIGHT"] ~= nil and padConfigs == 1)
+tap("reset")
+check("and clearing it gives the stick back", XIVForeverDB.bind_autoRun == "PADLSHOULDER+PADRSHOULDER+PAD1" and not ns.AutoRun.on
+    and next(overrides["XIVForeverAutoRun"] or {}) == nil and padConfigs == 2)
+tap("left")
+for _ = 1, 7 do tap("down") end
+check("Zoom Camera is on Movement", selected().key == "bind_zoom")
+tap("activate")
+chordPress("PADLSHOULDER", "PADRSHOULDER", "PADRSTICKUP")
+check("zoom takes L1 + R1 and a push of the right stick, which is its preset, so nothing is saved",
+    ns.Controls.value("zoom") == "PADLSHOULDER+PADRSHOULDER+PADRSTICKVERTICAL" and XIVForeverDB.bind_zoom == nil and menu.state.capture == nil)
+letGo("PADLSHOULDER", "PADRSHOULDER")
+tap("activate")
+bumps = 0
+chordPress("PADRSTICKUP")
+check("but not the stick alone", bumps == 1 and menu.state.capture ~= nil)
+tick(7)
+for _ = 1, 4 do tap("nextTab") end
+check("Hotbar is the last tab, on Highlight Left Hotbar", onTab("bind_hotbar") and selected().key == "bind_xhbLeft")
+tap("activate")
+chordPress("PADLSHOULDER")
+check("LB becomes Highlight Left Hotbar, and the alliance list hold swaps to LT", XIVForeverDB.bind_xhbLeft == "PADLSHOULDER"
+    and ns.Pad.LEFT_TRIGGER == "PADLSHOULDER" and XIVForeverDB.bind_navMod == "PADLTRIGGER")
+check("the modifier the cross hotbar listens for moves with it", cvarValues.GamePadEmulateShift == "PADLSHOULDER")
+for _, action in ipairs(ns.Actions.LIST) do XIVForeverDB["bind_" .. action.key] = nil end
+ns.Pad.apply()
+check("putting the rows back puts the trigger back", ns.Pad.LEFT_TRIGGER == "PADLTRIGGER" and cvarValues.GamePadEmulateShift == "PADLTRIGGER"
+    and layerTarget("PADLSTICK") == "TOGGLEAUTORUN")
+tap("back")
+for _ = 1, 5 do tap("up") end
 tap("activate")
 check("UI Settings opens on General, with Appearance first", onTab("appearance") and selected().key == "textFont")
 check("Appearance previews the target bar in the side panel", view.stage.shown and targetSampled == view.stage
@@ -1019,7 +1106,7 @@ tap("back")
 check("back on UI Settings", section() == "UI Settings")
 tap("down")
 check("Nameplate Settings follows", section() == "Nameplate Settings")
-for _ = 1, 5 do tap("down") end
+for _ = 1, 6 do tap("down") end
 check("HUD Layout comes last, as its own entry does in the original", section() == "HUD Layout")
 tap("activate")
 check("HUD Layout opens on Move for the cross hotbar", onTab("hudHotbars") and selected().label == "Move"
@@ -1077,7 +1164,7 @@ tick(0.2)
 menu.open()
 check("with nothing waiting, the menu opens on the main menu again", menu.state.mode == "home"
     and homeLabel() == "XIV Forever Settings")
-tap("down")
+tap("down") tap("down")
 tap("activate")
 check("the HUD Layout entry opens HUD Layout where it was, on the cross hotbar's Move", menu.state.mode == "window"
     and section() == "HUD Layout" and onTab("hudHotbars") and selected().id == "xhbMove")
@@ -1119,7 +1206,7 @@ tap("right")
 check("a banner's height applies and shows a sample", selected().key == "bannerY" and XIVForeverDB.bannerY == 31
     and bannerPreviews[#bannerPreviews] == "questAccept")
 tap("back")
-for _ = 1, 3 do tap("up") end
+for _ = 1, 4 do tap("up") end
 tap("activate")
 check("Sound Settings opens on General", onTab("sounds") and selected().key == "sounds")
 check("a row without a sound offers no Play", footer("Play") == nil)
@@ -1149,7 +1236,7 @@ check("R1 goes to Windows", onTab("windows") and selected().key == "sound_open")
 check("the countdown tick sits with the group's moments", schema.byKey.countdownTick.tab == "moments"
     and schema.byKey.countdownTick.section == "Group")
 tap("back")
-for _ = 1, 2 do tap("down") end
+for _ = 1, 3 do tap("down") end
 tap("activate")
 check("Other Settings opens on Troubleshooting, with no DaylightUI section", onTab("other")
     and selected().key == "eventLog" and schema.byKey.targetBarOverride == nil)
@@ -1182,7 +1269,7 @@ tick(0.1)
 key("left", false)
 check("left on a toggle goes back to the column as B does, and holding it moves no further", menu.state.mode == "window"
     and menu.state.area == "column" and section() == "Other Settings" and ns.setting("eventLog") == true)
-for _ = 1, 3 do tap("up") end
+for _ = 1, 4 do tap("up") end
 check("back on Hotbar Settings", section() == "Hotbar Settings")
 tap("activate")
 check("Hotbar Settings remembers Cross", onTab("crossbar"))
@@ -1270,16 +1357,16 @@ check("it remembers the tab and row", XIVForeverDB.menu.groups["Hotbar Settings"
 SlashCmdList.XIVFOREVER("")
 check("/xiv opens the main menu where it was", menu.isOpen() and menu.state.mode == "home" and homeLabel() == "HUD Layout")
 check("opening the menu ends HUD Select so the menu keeps the pad", leftHudSelect > 0)
-tap("up")
+tap("up") tap("up")
 tap("activate")
 check("XIV Forever Settings reopens the last section other than HUD Layout, on its tab and row",
     section() == "Hotbar Settings" and onTab("crossbar") and selected().key == "xhbActivation")
-for _ = 1, 4 do tap("down") end
+for _ = 1, 5 do tap("down") end
 tap("back")
 tap("activate")
 check("passing through a section counts: leaving from HUD Layout reopens on the section shown before it",
     section() == "Other Settings")
-for _ = 1, 3 do tap("up") end
+for _ = 1, 4 do tap("up") end
 check("back on Hotbar Settings", section() == "Hotbar Settings")
 _G.XIVForeverMenu:Hide()
 check("a fight hiding it closes it cleanly", not menu.isOpen())
@@ -1330,6 +1417,10 @@ tick(0.2)
 GameMenuFrame:InitButtons()
 check("rebuilding the Esc menu reuses the button", _G.XIVForeverGameMenuButton == esc and esc.layoutIndex == 2.5)
 
+ns.Controls.assign("mainMenu", 1, "PADBACK")
+menu.claimOpen()
+check("the main menu can move to Back, which HUD Select gives up", owner()["PADBACK"] == "XIVForeverMenuOpen" and owner()["PADFORWARD"] == nil
+    and ns.Controls.cells("hudSelect")[1] == "")
 SlashCmdList.XIVFOREVER("crossbar")
 check("with the cross hotbar off, the open binding stays", owner()["PADBACK"] == "XIVForeverMenuOpen")
 check("the game's Key Bindings name it", BINDING_NAME_XIVFOREVER_MENU ~= nil and BINDING_HEADER_XIVFOREVER == "XIV Forever")
@@ -1341,6 +1432,9 @@ XIVForeverDB.mainMenu = nil
 menu.claimOpen()
 check("and XIV Forever takes it again", owner()["PADBACK"] == "XIVForeverMenuOpen")
 check("with the main menu on Back, the Start guard stays off", ns.StartGuard.frame:GetAttribute("xiv-guard") == 0)
+XIVForeverDB.bind_mainMenu = nil
+XIVForeverDB.bind_hudSelect = nil
+menu.claimOpen()
 
 menu.open()
 tap("close")
@@ -1490,7 +1584,7 @@ check("Icons and names puts each section's name by its tile and moves the list o
 
 local reloads = 0
 ReloadUI = function() reloads = reloads + 1 end
-view.tiles[7].scripts.OnClick(view.tiles[7], "LeftButton")
+view.tiles[8].scripts.OnClick(view.tiles[8], "LeftButton")
 check("clicking a tile shows its section", section() == "Other Settings" and menu.state.area == "column")
 tap("right")
 for _ = 1, 10 do
@@ -1576,6 +1670,11 @@ check("on the main menu, an entry that slides under a still pointer isn't chosen
 pointerX = pointerX + 10
 slidUnder.scripts.OnEnter(slidUnder)
 check("one the pointer moves onto is", menu.state.item == slidUnder.index)
+tick(1)
+check("pointing at an entry leaves the list where it is", view.homeOffset == homeAt)
+tap("down")
+tick(1)
+check("a press slides the list to the entry after it", view.homeOffset == menu.state.item and menu.state.item ~= slidUnder.index)
 menu.close()
 tick(0.2)
 

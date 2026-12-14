@@ -261,7 +261,9 @@ used), gold titles, FFXIV's grey rounded frame in place of the game's border
 and gold glow, a thin line for each divider, FFXIV's check boxes and radio
 dots, its ▷ on entries that open another menu, and the dark band under the
 row you're on, by D-pad or by mouse. With a controller the hand sits at the
-row's left edge, where FFXIV puts it. The game still builds and runs every
+row's left edge, where FFXIV puts it. Pointing at another row with the mouse
+hides the hand, since FFXIV shows none for the mouse, and the D-pad brings it
+back on the game's row. The game still builds and runs every
 menu: XIV Forever only restyles its rows as they're made and follows the
 selection, so every entry works in a fight as it did before. Default keeps
 the game's look. A change shows the next time a menu opens.
@@ -376,11 +378,48 @@ the corner.
 
   Only the bare buttons go to the strip, so L2 and R2 combinations still
   reach the cross hotbar while you adjust it.
-- **Setting a button.** Gamepad Settings works like FFXIV's keybinds: each command
-  has a primary and a secondary slot. Pick a slot with D-pad ← →, press ✕,
-  then the button or key; hold L2 or R2 first to pair it with them. Start or
-  Escape cancels, and it gives up after 6 seconds. □ clears the slot.
-  Putting one button in both slots moves it to the new slot.
+- **Setting a button.** Keybind works like FFXIV's: each command has two
+  slots. Pick a slot with D-pad ← →, press ✕, hold any of L1, R1, L2, R2,
+  Back and Start, then press and let go of a button, or press a key. Escape
+  cancels, and it gives up after 6 seconds. □ clears the slot. A chord
+  belongs to one command, so setting it takes it from the other.
+- **Presets.** Keybind > Movement > Preset sets every command at once.
+  Each preset keeps the commands you change while it's chosen, so switching
+  back brings them back. Reset to Preset, under it, drops your changes to
+  the chosen preset only.
+  - **XIV Forever** (the default): the cross hotbar on L2 and R2, sets and
+    Next Enemy on R1, shortcuts on L1 + R1. The face buttons and L1 stay
+    the game's.
+  - **XIV**: FFXIV's default layout. A is Select Target/Confirm: with
+    nothing targeted it targets what's under the cursor or your soft
+    target, and with a target, or something to use in front of you, it
+    acts on it (talk, loot, use or attack) through the game's Interact with
+    Target. With nothing to target in front of you, or a mailbox, herb or
+    other object to use out of a fight, A uses it. With a target circle up
+    it confirms the circle. B cancels the circle or drops
+    your target, X opens the map, Y jumps, L3 draws your weapon and R3
+    toggles first person (zooming back out to where you were). R1 taps for
+    the next set and holds to pick one; L2 or R2 + R1 or L1 cycle enemies.
+  - L1 in the XIV preset: pressed while you move, or held while you push
+    the left stick, it starts Auto-run. Held, it gives L1's shortcuts, also
+    while you move: L1 + R1 draws your weapon or dismounts, L1 + right stick
+    zooms, L1 + D-pad up or down steps through the enemies in your fight,
+    L1 + Y, B, X or A picks what D-pad left and right cycle (friends and
+    NPCs, enemies, party members or players), L1 + Back hides the interface
+    and L1 + Start takes a screenshot. L1 + D-pad left or right still steps
+    through the raid. Holding L1 claims it from the game, so its friendly
+    targeting hold is gone in this preset.
+  - **WoW**: the game's own controller layout beside the cross hotbar.
+    L1 and R1 are the game's friendly and enemy targeting (tap for the
+    nearest, hold for its targeting buttons) and L1 + R1 its shortcuts,
+    except D-pad left and right, which change the cross hotbar's set in
+    place of the hidden game bar's page. The face buttons and D-pad press
+    the game's own bar (jump, interact, back, inspect and its D-pad slots),
+    L3 starts Auto-run, R3 pings, Back puts the cursor on the Duty List and
+    Start opens the game's radial menu.
+  - L1 + R1 rows work whichever layer is up: with R1 left to the game
+    (WoW, or Change sets with R1 off), they take their buttons in the
+    game's L1 + R1 shortcuts, and its other shortcuts stay.
 - **Live preview.** The side panel shows a sample of the element a setting
   changes, under its description, redrawn on every change. It is the
   element's true size times the largest whole number up to 3 that fits (the
@@ -615,7 +654,15 @@ overlap.
 | --- | --- | --- |
 | Gamepad Settings > Control Guide > Control guide | XIV Forever, Default (the game's legend), Hidden | XIV Forever |
 | Gamepad Settings > Control Guide > Background | None (bare text with the HUD's glow), Blue (a soft glow behind each line that runs into the next), Pills (FFXIV's hotbar-help pill behind each row), Duty List (the Duty List's blue text on a fainter glow) | Blue |
+| Gamepad Settings > Button Hints > Button icons | Auto (letters or shapes, from the pad), Auto (Native) (as Auto, but the game draws its own interact icon), Letters, Shapes | Auto |
 | HUD Layout > Text & Banners > Control Guide | Move, Anchor, X, Y, Element Size (50 to 200%), Transparency | Top left, 4 and -10 units |
+
+Button icons sets the art of every button XIV Forever draws. Over the unit
+or object you can use in front of you, XIV Forever draws the button that
+uses it (Select Target's button, or else the game's interact button) in
+place of the game's icon, in every preset. Auto (Native) leaves the game's
+icon, which always shows the game's interact button. An object without a
+nameplate keeps the game's icon, since the game draws it in the world.
 
 The blue in Blue and Pills is FFXIV's hotbar-help blue (0, 73, 132). Pills
 are cut from the cross hotbar's art. Blue and Duty List copy Crisis Core

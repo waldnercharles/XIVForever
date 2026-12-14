@@ -86,7 +86,12 @@ for index = 1, 8 do
     topButtons[index].GetName = function(self) return self.name end
 end
 GamepadMainActionBarFrame.PageUnit.actionBars = { topBar = { GetActionButtonByIndex = function(_, index) return topButtons[index] end } }
-GamepadMainActionBarFrame.PageUnit.actionBars.shortcutsBar = { dpadLeftButton = { GetName = function() return "GameShortcutsLeft" end } }
+GamepadMainActionBarFrame.PageUnit.actionBars.shortcutsBar = { dpadLeftButton = { GetName = function() return "GameShortcutsLeft" end },
+    GetActionButtonByIndex = function(self, index)
+        self.buttons = self.buttons or {}
+        self.buttons[index] = self.buttons[index] or { wraps = {}, GetName = function() return "GameShortcuts" .. index end }
+        return self.buttons[index]
+    end }
 local padActions = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD3", "PAD4", "PAD2", "PAD1" }
 GetBindingKey = function(command)
     local index = tonumber(string.match(command, "^GAMEPADACTIONBUTTON(%d)$"))
@@ -130,6 +135,10 @@ hooksecurefunc = function(a, b, c)
     end
 end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
+C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
+UnitIsGameObject = function() return false end
+SecureHandlerSetFrameRef = function() end
 local function flushTimers() local t = timers timers = {} for _, fn in ipairs(t) do fn() end end
 SetOverrideBindingClick = function(owner, prio, key, target, button) overrides[owner.name] = overrides[owner.name] or {} overrides[owner.name][key] = target end
 SetOverrideBinding = function(owner, prio, key, command) overrides[owner.name] = overrides[owner.name] or {} overrides[owner.name][key] = command end
@@ -208,7 +217,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
-for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -376,9 +385,10 @@ GetTime = realTime
 check("a tap of R1 alone cycles from a live enemy target, and with none takes the enemy under the cursor, then the soft target, then the next",
     header.attrs["xiv-r1-tap"] == "/targetenemy [harm,nodead]\n/stopmacro [harm,nodead]\n/target [@mouseover,harm,nodead]\n/stopmacro [@mouseover,harm,nodead]\n/target [@softenemy,harm,nodead]\n/stopmacro [@softenemy,harm,nodead]\n/targetenemy")
 check("L2/R2 + R1 targets the same way", header.attrs["xiv-target-next"] == header.attrs["xiv-r1-tap"])
+XIVForeverDB.bind_nextEnemy = "TRIGGER+PADRSHOULDER"
 gameBindings = { PADRSHOULDER = "TARGETNEARESTENEMYPLAYER" }
 ns.Crossbar.refresh()
-check("and follows R1's game binding", header.attrs["xiv-r1-tap"] == ns.Keybinds.cycle("/targetenemyplayer")
+check("with Next Enemy off R1, the tap follows R1's game binding", header.attrs["xiv-r1-tap"] == ns.Keybinds.cycle("/targetenemyplayer")
     and header.attrs["xiv-r1-tap"]:find("^/targetenemyplayer %[harm,nodead%]\n") ~= nil and header.attrs["xiv-r1-tap"]:sub(-19) == "\n/targetenemyplayer")
 gameBindings = { PADRSHOULDER = "TARGETNEARESTFRIEND" }
 ns.Crossbar.refresh()
@@ -388,58 +398,84 @@ gameBindings = { PADRSHOULDER = "CLICK SomeButton:LeftButton" }
 ns.Crossbar.refresh()
 check("including a click binding", header.attrs["xiv-r1-tap"] == "/click SomeButton LeftButton")
 gameBindings = nil
+XIVForeverDB.bind_nextEnemy = nil
+ns.Controls.assign("character", 2, "PADRSHOULDER")
 ns.Crossbar.refresh()
-check("L1 is ready to target the previous enemy while a trigger is held", header.attrs["xiv-target-cycle"] == 1 and header.attrs["xiv-prev-key-1"] == "PADLSHOULDER"
-    and _G.XIVForeverTargetPrev and _G.XIVForeverTargetPrev.attrs.macrotext == ns.Keybinds.cycle("/targetenemy 1"))
-check("cycling back keeps its direction", _G.XIVForeverTargetPrev.attrs.macrotext:find("^/targetenemy %[harm,nodead%] 1\n") ~= nil
-    and _G.XIVForeverTargetPrev.attrs.macrotext:sub(-15) == "\n/targetenemy 1")
+check("another action mapped to R1 alone takes the tap", header.attrs["xiv-r1-tap"] == "/click CharacterMicroButton"
+    and XIVForeverDB.bind_nextEnemy == "|TRIGGER+PADRSHOULDER")
+XIVForeverDB.bind_character = nil
+XIVForeverDB.bind_nextEnemy = nil
+ns.Crossbar.refresh()
+local trigger = {}
+for n = 1, header.attrs["xiv-ntc"] do
+    trigger[header.attrs["xiv-tc-key-" .. n]] = header.attrs["xiv-tc-click-" .. n] or header.attrs["xiv-tc-cmd-" .. n]
+end
+check("L1 is ready to target the previous enemy while a trigger is held", header.attrs["xiv-target-cycle"] == 1 and trigger.PADLSHOULDER == "XIVForeverDo_prevEnemy"
+    and _G.XIVForeverDo_prevEnemy.attrs.macrotext == ns.Keybinds.cycle("/targetenemy 1"))
+check("cycling back keeps its direction", _G.XIVForeverDo_prevEnemy.attrs.macrotext:find("^/targetenemy %[harm,nodead%] 1\n") ~= nil
+    and _G.XIVForeverDo_prevEnemy.attrs.macrotext:sub(-15) == "\n/targetenemy 1")
+check("R3 with a trigger held uses the duty action, and Back the editor, not the generic list", trigger.PADRSTICK == nil and trigger.PADBACK == nil)
 XIVForeverDB.targetSmart = false
 ns.Crossbar.refresh()
 check("with smart targeting off, R1 and L1 cycle plainly", header.attrs["xiv-r1-tap"] == "/targetenemy" and header.attrs["xiv-target-next"] == "/targetenemy"
-    and _G.XIVForeverTargetPrev.attrs.macrotext == "/targetenemy 1")
+    and _G.XIVForeverDo_prevEnemy.attrs.macrotext == "/targetenemy 1")
 XIVForeverDB.targetSmart = nil
+XIVForeverDB.xhbTargetCycle = false
+ns.Crossbar.refresh()
+check("with cycling under a trigger off, neither shoulder targets", header.attrs["xiv-target-cycle"] == 0 and header.attrs["xiv-ntc"] == 0)
+XIVForeverDB.xhbTargetCycle = nil
 ns.Crossbar.refresh()
 
 local layerKeys = {}
 for n = 1, header.attrs["xiv-nlayer"] do
-    layerKeys[header.attrs["xiv-layer-key-" .. n]] = header.attrs["xiv-layer-cmd-" .. n]
+    layerKeys[header.attrs["xiv-layer-key-" .. n]] = header.attrs["xiv-layer-click-" .. n] or header.attrs["xiv-layer-cmd-" .. n]
 end
 check("the L1 + R1 layer knows L1's button and every shortcut", header.attrs["xiv-layer"] == 1 and header.attrs["xiv-l1-index"] == 5
-    and header.attrs["xiv-nlayer"] == #ns.Keybinds.LAYER - 1 and header.attrs["xiv-layer-key-1"] == "PAD4" and header.attrs["xiv-layer-cmd-1"] == "TOGGLECHARACTER0")
-check("L1 + R1 + R3 looks behind, and zoom takes the stick itself", layerKeys.PADRSTICK == "CLICK XIVForeverLookBehind:LeftButton"
+    and header.attrs["xiv-nlayer"] == 12 and layerKeys.PAD4 == "TOGGLECHARACTER0" and layerKeys.PAD2 == "OPENALLBAGS")
+check("L1 + R1 + R3 looks behind, and zoom takes the stick itself", layerKeys.PADRSTICK == "XIVForeverLookBehind"
     and layerKeys.PADRSTICKUP == nil and layerKeys.PADRSTICKDOWN == nil)
-XIVForeverDB.keyLayer = false
+local LAYER_ROWS = { "character", "bags", "map", "spellbook", "talents", "professions", "groupFinder", "friends", "autoRun", "lookBehind", "radialMenu", "hideUI", "zoom" }
+for _, key in ipairs(LAYER_ROWS) do
+    XIVForeverDB["bind_" .. key] = ""
+end
 ns.Crossbar.refresh()
-check("turning the layer off leaves L1 + R1 to sets", header.attrs["xiv-layer"] == 0)
-XIVForeverDB.keyLayer = nil
-XIVForeverDB.xhbKeySet = "PADLSHOULDER"
+check("clearing every layer row leaves L1 + R1 to sets", header.attrs["xiv-layer"] == 0)
+XIVForeverDB.bind_zoom = nil
+ns.Crossbar.refresh()
+check("zoom alone keeps the layer", header.attrs["xiv-layer"] == 1 and header.attrs["xiv-nlayer"] == 0)
+for _, key in ipairs(LAYER_ROWS) do
+    XIVForeverDB["bind_" .. key] = nil
+end
+XIVForeverDB.bind_setPick = "PADLSHOULDER"
 ns.Pad.load()
 ns.Crossbar.refresh()
 check("with Change Hotbar Set on L1 there is no layer", header.attrs["xiv-layer"] == 0)
-XIVForeverDB.xhbKeySet = nil
+XIVForeverDB.bind_setPick = nil
 ns.Pad.load()
 ns.Crossbar.refresh()
 
 local bound = overrides.XIVForeverBindOwner
 check("L3 draws and sheathes", bound.PADLSTICK == "TOGGLESHEATH")
-check("R3 targets anything under the cursor, then the soft enemy, then the soft friend", bound.PADRSTICK == "XIVForeverPoint"
-    and _G.XIVForeverPoint.attrs.type == "macro" and _G.XIVForeverPoint.attrs.macrotext == "/target [@mouseover,exists][@softenemy,harm,nodead][@softfriend,help]")
-XIVForeverDB.keyPoint = "friend"
+check("R3 targets anything under the cursor, then the soft enemy, then the soft friend", bound.PADRSTICK == "XIVForeverDo_point"
+    and _G.XIVForeverDo_point.attrs.type == "macro" and _G.XIVForeverDo_point.attrs.macrotext == "/target [@mouseover,exists][@softenemy,harm,nodead][@softfriend,help]")
+XIVForeverDB.bind_point = ""
+XIVForeverDB.bind_pointFriend = "PADRSTICK"
 ns.Keybinds.claim()
-check("R3 can keep to friends", _G.XIVForeverPoint.attrs.macrotext == "/target [@mouseover,help][@softfriend,help]")
-XIVForeverDB.keyPoint = "game"
-XIVForeverDB.keySheathe = false
+bound = overrides.XIVForeverBindOwner
+check("R3 can keep to friends", bound.PADRSTICK == "XIVForeverDo_pointFriend" and _G.XIVForeverDo_pointFriend.attrs.macrotext == "/target [@mouseover,help][@softfriend,help]")
+XIVForeverDB.bind_pointFriend = nil
+XIVForeverDB.bind_stance = ""
 ns.Keybinds.claim()
 bound = overrides.XIVForeverBindOwner
 check("or both stick clicks go back to the game", bound.PADLSTICK == nil and bound.PADRSTICK == nil)
 combat = true
-XIVForeverDB.keyPoint = nil
-XIVForeverDB.keySheathe = nil
+XIVForeverDB.bind_point = nil
+XIVForeverDB.bind_stance = nil
 ns.Keybinds.claim()
 check("a change in a fight waits for the fight to end", overrides.XIVForeverBindOwner.PADLSTICK == nil and ns.Keybinds.pending)
 combat = false
 fire("PLAYER_REGEN_ENABLED")
-check("and then applies", overrides.XIVForeverBindOwner.PADLSTICK == "TOGGLESHEATH" and overrides.XIVForeverBindOwner.PADRSTICK == "XIVForeverPoint")
+check("and then applies", overrides.XIVForeverBindOwner.PADLSTICK == "TOGGLESHEATH" and overrides.XIVForeverBindOwner.PADRSTICK == "XIVForeverDo_point")
 local editor = ns.CrossbarEdit
 header.attrs["xiv-mode"] = "L"
 ns.Crossbar.notify()

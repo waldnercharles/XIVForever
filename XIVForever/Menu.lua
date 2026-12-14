@@ -13,13 +13,14 @@ menu.FAST_RATE = 0.035
 menu.FAST_AFTER = 1.2
 menu.HOLD = 0.35
 menu.CAPTURE_TIME = 6
+menu.CAPTURE_HINT = "Hold the buttons, then let go of one"
 menu.PICKER_MIN = 5
 menu.SETS = 8
 menu.RESTORE_PASSES = 4
 menu.GROUPS = {}
 menu.TAB_GROUPS = {}
 for _, page in ipairs(schema.PAGES) do
-    menu.GROUPS[#menu.GROUPS + 1] = { label = page.label, short = page.short, tabs = {}, ownEntry = false }
+    menu.GROUPS[#menu.GROUPS + 1] = { label = page.label, short = page.short, icon = page.icon, tabs = {}, ownEntry = false }
 end
 for _, category in ipairs(main.CATEGORIES) do
     for _, item in ipairs(category.items) do
@@ -320,18 +321,12 @@ local function itemFor(item, selected)
     if entry.kind == "sets" then
         out.slot = selected and menu.state.slot or nil
     end
-    if entry.kind == "button" then
-        out.slot = selected and 1 or nil
-        local capture = menu.state.capture
-        if capture and capture.entry == entry then
-            out.capture = "Press a button"
-        end
-    end
-    if entry.kind == "binding" then
+    if entry.kind == "chord" then
+        out.cells = xiv.Controls.cells(entry.chord)
         out.slot = selected and menu.state.slot or nil
         local capture = menu.state.capture
         if capture and capture.entry == entry then
-            out.capture = "Press a button"
+            out.capture = "Press buttons"
             out.slot = capture.slot
         end
     end
@@ -348,12 +343,12 @@ local function detailFor(entry)
             end
         end
     end
-    if entry.kind == "binding" then
-        local slots = xiv.Pad.slots(value)
+    if entry.kind == "chord" then
+        local cells = xiv.Controls.cells(entry.chord)
         for index, label in ipairs({ "Primary", "Secondary" }) do
             detail.values[#detail.values + 1] = {
                 label = label,
-                text = xiv.Pad.describe(slots[index]),
+                text = xiv.Controls.describe(cells[index]),
                 current = index == menu.state.slot,
             }
         end
@@ -387,7 +382,7 @@ local function verb(entry)
     if entry.kind == "action" then
         return schema.button(entry)
     end
-    if entry.kind == "binding" or entry.kind == "button" then
+    if entry.kind == "chord" then
         return "Set button"
     end
     if entry.kind == "sets" then
@@ -404,7 +399,7 @@ local function stepped(entry)
 end
 
 local function slotLabel(entry)
-    if entry.kind == "binding" then
+    if entry.kind == "chord" then
         return "Slot"
     end
     if entry.kind == "sets" then
@@ -414,12 +409,12 @@ local function slotLabel(entry)
 end
 
 local function hasSlots(entry)
-    return entry.kind == "binding" or entry.kind == "sets"
+    return entry.kind == "chord" or entry.kind == "sets"
 end
 
 local function canReset(entry)
-    if entry.kind == "binding" then
-        return xiv.Pad.slots(schema.get(entry))[menu.state.slot] ~= ""
+    if entry.kind == "chord" then
+        return xiv.Controls.cells(entry.chord)[menu.state.slot] ~= ""
     end
     return entry.key ~= nil and schema.get(entry) ~= entry.default
 end
@@ -442,18 +437,18 @@ local function playHint(hints, entry)
 end
 
 local function pickerHints()
-    return playHint({
-        { keys = { "DIRPADVERTICAL" }, label = "Move" },
-        { keys = { "PAD1" }, label = "Choose" },
-        { keys = { "PAD2" }, label = "Cancel" },
-    }, menu.state.picker.entry)
+    local picker = menu.state.picker
+    local hints = { { keys = { "DIRPADVERTICAL" }, label = "Move" } }
+    if picker.grouped then
+        hints[#hints + 1] = { keys = { "DIRPADHORIZONTAL" }, label = "Jump" }
+    end
+    hints[#hints + 1] = { keys = { "PAD1" }, label = "Choose" }
+    hints[#hints + 1] = { keys = { "PAD2" }, label = "Cancel" }
+    return playHint(hints, picker.entry)
 end
 
 local function captureHint()
-    if menu.state.capture.entry.start then
-        return { label = "Cancels in " .. captureLeft() }
-    end
-    return { keys = { "PADFORWARD" }, label = "Cancel (" .. captureLeft() .. ")" }
+    return { label = "Cancels in " .. captureLeft() }
 end
 
 local function tabHint(right)
@@ -491,7 +486,7 @@ local function pageHints(entry, changed)
         left[#left + 1] = { keys = { "PAD1" }, label = action }
     end
     left[#left + 1] = { keys = { "PAD2" }, label = "Back" }
-    left[#left + 1] = { keys = { "PAD3" }, label = entry.kind == "binding" and "Clear" or "Reset", dim = not canReset(entry) }
+    left[#left + 1] = { keys = { "PAD3" }, label = entry.kind == "chord" and "Clear" or "Reset", dim = not canReset(entry) }
     left[#left + 1] = { keys = { "PAD4" }, label = "Apply", dim = not changed }
     playHint(left, entry)
 
@@ -510,7 +505,7 @@ local function windowHints(entry, changed)
         }, {}
     end
     if state.capture then
-        return { { label = "Press the button or key to use" } }, { captureHint() }
+        return { { label = menu.CAPTURE_HINT } }, { captureHint() }
     end
     if state.picker then
         return pickerHints(), {}
@@ -527,7 +522,7 @@ end
 local function stripHints(entry)
     local state = menu.state
     if state.capture then
-        return { { label = "Press the button or key to use" }, captureHint() }
+        return { { label = menu.CAPTURE_HINT }, captureHint() }
     end
     if state.picker then
         return pickerHints()
@@ -697,6 +692,7 @@ local function selectCategory(category)
     local wanted = saved().home.items[main.CATEGORIES[category].label]
     state.category = category
     state.item = nil
+    state.anchor = nil
     for index, item in ipairs(items) do
         if item.key == wanted then
             state.item = index
@@ -706,8 +702,9 @@ local function selectCategory(category)
         return
     end
     state.item = 1
+    local home = main.CATEGORIES[category].home
     for index, item in ipairs(items) do
-        if item.home then
+        if item.key == home then
             state.item = index
         end
     end
@@ -810,10 +807,10 @@ local function renderHome(jump)
     end
     local items = {}
     for index, item in ipairs(menu.homeItems(state.category)) do
-        items[index] = { label = item.label, disabled = not main.enabled(item), mark = item.settings ~= nil }
+        items[index] = { label = item.menu or item.label, disabled = not main.enabled(item), mark = item.settings ~= nil }
     end
     local item = homeItem()
-    view.renderHome({ groups = groups, group = state.category, items = items, item = state.item, help = item and item.help or "" }, jump)
+    view.renderHome({ groups = groups, group = state.category, items = items, item = state.item, anchor = state.anchor or state.item, help = item and item.help or "" }, jump)
     view.renderFooter(homeHints(item), {})
     bindSecure(item)
 end
@@ -1273,15 +1270,17 @@ local function openPicker(entry)
     local value = schema.get(entry)
     local items = {}
     local index = 1
+    local grouped = false
     for i, item in ipairs(list) do
         items[i] = { label = item.label, value = item.value, current = item.value == value, swatch = item.swatch,
-            icon = item.icon }
+            icon = item.icon, group = item.group }
         if item.value == value then
             index = i
         end
+        grouped = grouped or item.group ~= nil
     end
     local first = math.max(1, math.min(index - math.floor(view.PICK_VISIBLE / 2), #items - view.PICK_VISIBLE + 1))
-    state.picker = { entry = entry, items = items, index = index, first = first }
+    state.picker = { entry = entry, items = items, index = index, first = first, grouped = grouped }
     state.hold = nil
 end
 
@@ -1306,6 +1305,39 @@ local function pickerMove(step)
     return true
 end
 
+local function groupStart(items, index)
+    local group = items[index].group
+    while index > 1 and items[index - 1].group == group do
+        index = index - 1
+    end
+    return index
+end
+
+local function pickerJump(step)
+    local picker = menu.state.picker
+    local items = picker.items
+    local index = groupStart(items, picker.index)
+    if step < 0 and index == picker.index then
+        if index == 1 then
+            blocked()
+            return false
+        end
+        index = groupStart(items, index - 1)
+    elseif step > 0 then
+        local group = items[index].group
+        repeat
+            index = index + 1
+        until index > #items or items[index].group ~= group
+        if index > #items then
+            blocked()
+            return false
+        end
+    end
+    pickerMove(index - picker.index)
+    picker.first = math.max(1, math.min(index, #items - view.PICK_VISIBLE + 1))
+    return true
+end
+
 local function pickerChoose()
     local state = menu.state
     local picker = state.picker
@@ -1327,8 +1359,8 @@ local function moveSlot(slot)
 end
 
 local function change(entry, step)
-    if entry.kind == "binding" then
-        return moveSlot(step < 0 and 1 or xiv.Pad.BIND_SLOTS)
+    if entry.kind == "chord" then
+        return moveSlot(step < 0 and 1 or xiv.Controls.CELLS)
     end
     if entry.kind == "sets" then
         return moveSlot(math.max(1, math.min(menu.SETS, menu.state.slot + step)))
@@ -1348,12 +1380,14 @@ local function change(entry, step)
 end
 
 local function reset(entry)
-    if entry.kind == "binding" then
-        if schema.set(entry, xiv.Pad.withSlot(schema.get(entry), menu.state.slot, "")) then
-            xiv.Sounds.back()
+    if entry.kind == "chord" then
+        if not canReset(entry) then
+            blocked()
             return
         end
-        blocked()
+        xiv.Controls.assign(entry.chord, menu.state.slot, "")
+        schema.apply(entry)
+        xiv.Sounds.back()
         return
     end
     if schema.put(entry, entry.default) then
@@ -1369,7 +1403,7 @@ local function startCapture(entry)
         blocked()
         return
     end
-    state.capture = { entry = entry, slot = state.slot, started = GetTime(), shown = menu.CAPTURE_TIME }
+    state.capture = { entry = entry, slot = state.slot, started = GetTime(), shown = menu.CAPTURE_TIME, down = {} }
     state.hold = nil
     ClearOverrideBindings(menu.header)
     menu.catcher:Show()
@@ -1386,36 +1420,52 @@ local function stopCapture()
     menu.rebind()
 end
 
-local function captured(key)
-    local state = menu.state
-    local capture = state.capture
-    if not capture or type(key) ~= "string" then
+local function finishCapture(capture, chord)
+    local action = xiv.Actions.get(capture.entry.chord)
+    if not chord or not xiv.Controls.supported(action, chord) then
+        blocked()
+        menu.render()
         return
     end
-    if key == "ESCAPE" or (key == "PADFORWARD" and not capture.entry.start) then
+    stopCapture()
+    xiv.Controls.assign(action.key, capture.slot, chord)
+    schema.apply(capture.entry)
+    xiv.Sounds.accept()
+    menu.render()
+end
+
+local function keyCaptured(key)
+    local capture = menu.state.capture
+    if not capture then
+        return
+    end
+    if key == "ESCAPE" then
         stopCapture()
         xiv.Sounds.back()
         menu.render()
         return
     end
-    if capture.entry.kind == "button" then
-        if not xiv.Pad.isPadKey(key) or (xiv.Pad.isSlotKey(key) and not capture.entry.slots) then
-            return
-        end
-        stopCapture()
-        schema.set(capture.entry, key)
-        xiv.Sounds.accept()
-        menu.render()
+    if xiv.Pad.MODIFIER_KEYS[key] then
         return
     end
-    if xiv.Pad.isModifier(key) then
+    finishCapture(capture, xiv.Pad.chord(key))
+end
+
+local function buttonDown(key)
+    local capture = menu.state.capture
+    if capture and not xiv.Pad.MOVE_KEYS[key] then
+        capture.down[key] = true
+    end
+end
+
+local function buttonUp(key)
+    local capture = menu.state.capture
+    if not capture or not capture.down[key] then
         return
     end
-    local binding = xiv.Pad.chord(key)
-    stopCapture()
-    schema.set(capture.entry, xiv.Pad.withSlot(schema.get(capture.entry), capture.slot, binding))
-    xiv.Sounds.accept()
-    menu.render()
+    local chord = xiv.Controls.capture(xiv.Actions.get(capture.entry.chord), capture.down, key)
+    capture.down = {}
+    finishCapture(capture, chord)
 end
 
 local function play(entry, value)
@@ -1449,7 +1499,7 @@ local function activate(entry)
     elseif entry.kind == "action" then
         pcall(entry.run)
         xiv.Sounds.accept()
-    elseif entry.kind == "binding" or entry.kind == "button" then
+    elseif entry.kind == "chord" then
         startCapture(entry)
     elseif entry.kind == "sets" then
         schema.set(entry, flipSet(schema.get(entry), menu.state.slot))
@@ -1507,6 +1557,8 @@ local function pickerPress(action)
         pickerMove(-1)
     elseif action == "down" then
         pickerMove(1)
+    elseif (action == "left" or action == "right") and state.picker.grouped then
+        pickerJump(action == "left" and -1 or 1)
     elseif action == "activate" then
         pickerChoose()
         xiv.Sounds.accept()
@@ -1873,6 +1925,7 @@ function menu.placeDragged()
 end
 
 local function homePress(action)
+    menu.state.anchor = nil
     if action == "up" then
         homeMove(-1)
     elseif action == "down" then
@@ -2117,6 +2170,7 @@ local function onView(action, value, amount)
             if value == state.item and action == "homeClick" then
                 useItem(homeItem())
             elseif value ~= state.item then
+                state.anchor = state.anchor or state.item
                 state.item = value
                 xiv.Sounds.cursor()
                 rememberHome()
@@ -2310,10 +2364,13 @@ function menu.build()
     catcher:SetPropagateKeyboardInput(false)
     catcher:EnableGamePadButton(true)
     catcher:SetScript("OnKeyDown", function(_, key)
-        captured(key)
+        keyCaptured(key)
     end)
     catcher:SetScript("OnGamePadButtonDown", function(_, key)
-        captured(key)
+        buttonDown(key)
+    end)
+    catcher:SetScript("OnGamePadButtonUp", function(_, key)
+        buttonUp(key)
     end)
     catcher:Hide()
     menu.catcher = catcher
@@ -2442,9 +2499,18 @@ function menu.toggle()
     end
 end
 
+function menu.openTo(item)
+    if menu.isOpen() and menu.state.mode == "window" then
+        return
+    end
+    if menu.isOpen() or menu.open() then
+        openSettings(item)
+    end
+end
+
 function menu.openKeys()
     local keys = {}
-    for _, binding in ipairs(xiv.Pad.slots(xiv.setting("menuKey"))) do
+    for _, binding in ipairs(xiv.Controls.cells("mainMenu")) do
         if binding ~= "" then
             local mods, base = xiv.Pad.split(binding)
             if #mods == 0 and xiv.Pad.isPadKey(base) then

@@ -78,6 +78,10 @@ C_Spell = C_Spell or {}
 C_Spell.GetSpellName = C_Spell.GetSpellName or function(id) return "Spell " .. id end
 InCombatLockdown = function() return combat end
 securecallfunction = function(fn, ...) return fn(...) end
+NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
+C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
+UnitIsGameObject = function() return false end
+SecureHandlerSetFrameRef = function() end
 hooksecurefunc = function(t, name, fn)
     if type(t) == "string" then
         return
@@ -116,14 +120,20 @@ C_CVar = { GetCVar = function(name)
     if name == "GamePadEmulateShift" then return "PADLTRIGGER" end
     if name == "GamePadEmulateCtrl" then return "PADRTRIGGER" end
     return "none"
-end, SetCVar = function() end, SetTempCVar = function() end }
+end, SetCVar = function() end, SetTempCVar = function() end, RemoveTempCVar = function() end }
 date = date or os.date
 GetBuildInfo = GetBuildInfo or function() return "1.60.1" end
 IsShiftKeyDown = IsShiftKeyDown or function() return false end
 IsControlKeyDown = IsControlKeyDown or function() return false end
 IsAltKeyDown = IsAltKeyDown or function() return false end
-GamepadMainActionBarFrame = { PageUnit = { actionBars = { shortcutsBar = { dpadLeftButton = { GetName = function() return "GameShortcutsLeft" end } } } } }
-C_GamePad = { ButtonBindingToIndex = function(key) return INDEX[key] end, GetDeviceMappedState = function() return { buttons = {} } end }
+GetBindingKey = function() return nil end
+GamepadMainActionBarFrame = { PageUnit = { actionBars = { shortcutsBar = { dpadLeftButton = { GetName = function() return "GameShortcutsLeft" end },
+    GetActionButtonByIndex = function(self, index)
+        self.buttons = self.buttons or {}
+        self.buttons[index] = self.buttons[index] or { wraps = {}, GetName = function() return "GameShortcuts" .. index end }
+        return self.buttons[index]
+    end } } } }
+C_GamePad = { ButtonBindingToIndex = function(key) return INDEX[key] end, GetDeviceMappedState = function() return { buttons = {} } end, ApplyConfigs = function() end }
 InputUtil = { GetCurrentInterfaceStyle = function() return 0 end, IsGamepadUIEnabled = function() return false end }
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }, BindingContext = { GamepadModeInGameCore = 9 } }
 C_KeyBindings = { active = true }
@@ -155,6 +165,7 @@ C_Traits = {
 IsInInstance = function() return false, "none" end
 UnitGroupRolesAssigned = function() return "NONE" end
 IsInRaid = function() return inRaid end
+UIErrorsFrame = { AddMessage = function(_, text) errorText = text end }
 GetRaidRosterInfo = function(index)
     local entry = roster[index]
     if not entry then
@@ -289,7 +300,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Pad.lua", "Binds.lua", "Keybinds.lua", "Party.lua", "Crossbar.lua", "GameSettings.lua", "PartyNav.lua", "Schema.lua" }) do
+for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Party.lua", "Crossbar.lua", "GameSettings.lua", "PartyNav.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -304,6 +315,7 @@ local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) 
 local nav = ns.PartyNav
 local schema = ns.Schema
 local function set(key, value) schema.set(schema.byKey[key], value) end
+local function bind(key, chord) ns.Controls.assign(key, 1, chord) ns.Pad.apply() end
 local function owner() return overrides["XIVForeverBindOwner"] or {} end
 local function header() return _G.XIVForeverPartyNav end
 local function pickUnit() return nav.pick() end
@@ -362,14 +374,14 @@ env.SecureCmdOptionParse = function(text)
 end
 
 check("its defaults are in xiv.DEFAULTS", ns.DEFAULTS.nav == true and ns.DEFAULTS.navDpad == "spec" and ns.DEFAULTS.navTargetSelect == false
-    and ns.DEFAULTS.navPets == true and ns.DEFAULTS.navRaid == true and ns.DEFAULTS.navKeyMod == "PADLSHOULDER")
-check("each button joins the Button Configuration swap group", ns.Pad.KEY_SETTINGS.NAV_UP == "navKeyUp" and ns.Pad.KEY_SETTINGS.NAV_PREV == "navKeyPrev")
-check("schema rows read the defaults", schema.byKey.navDpad.default == "spec" and schema.byKey.navKeyConfirm.default == ""
+    and ns.DEFAULTS.navPets == true and ns.DEFAULTS.navRaid == true and ns.Controls.value("navMod") == "PADLSHOULDER")
+check("each button is a row in the action list", ns.Actions.get("navUp").pad == "NAV_UP" and ns.Actions.get("navPrev").pad == "NAV_PREV")
+check("schema rows read the defaults", schema.byKey.navDpad.default == "spec" and ns.Controls.value("navConfirm") == ""
     and schema.byKey.navTargetSelect.label == "Switch target circle to target select.")
 
 check("on by default, as in FFXIV and the design doc", schema.byKey.nav.default == true)
 check("Keep the target circle is on by default", ns.DEFAULTS.navKeep == true)
-XIVForeverDB = { crossbar = true, nav = false, navKeyConfirm = "PAD1", navKeep = false, settingsVersion = ns.SETTINGS_VERSION }
+XIVForeverDB = { crossbar = true, nav = false, bind_navConfirm = "PAD1", navKeep = false, settingsVersion = ns.SETTINGS_VERSION }
 fire("ADDON_LOADED", "XIVForever")
 check("pad fields load from the settings", ns.Pad.NAV_UP == "PADDUP" and ns.Pad.NAV_MOD == "PADLSHOULDER" and ns.Pad.NAV_NEXT == "PADRSTICKRIGHT")
 local frameOf = party()
@@ -522,6 +534,15 @@ check("Targeting: right cycles on from a live enemy target, pointed-at ones firs
     and fired.macrotext:find("^/targetenemy %[harm,nodead%]\n/stopmacro %[harm,nodead%]\n/target %[@mouseover,harm,nodead%]") ~= nil)
 fired = tap(left)
 check("Targeting: left cycles back", fired.macrotext == ns.Keybinds.cycle("/targetenemy 1") and fired.macrotext:sub(-15) == "\n/targetenemy 1")
+combat = true
+tap(_G.XIVForeverFilter_party)
+check("a target filter, even in a fight, turns right and left to party members",
+    tap(right).macrotext == "/targetparty" and tap(left).macrotext == "/targetparty 1" and errorText == "D-pad: party members")
+combat = false
+nav.refresh()
+check("and it stays through a refresh", tap(right).macrotext == "/targetparty")
+tap(_G.XIVForeverFilter_enemies)
+check("Enemies puts the usual cycling back", tap(right).macrotext == ns.Keybinds.cycle("/targetenemy"))
 
 combat = true
 units.party4 = nil
@@ -559,6 +580,30 @@ set("navPets", true)
 ns.Party.scan()
 check("in a raid your party list is your group, in frame order, then their pets", partyList() == "raid1 raid2 player raid4 raid5 raidpet1 raidpet2 pet raidpet4 raidpet5")
 check("in a raid, Cycle through Alliance List (L1) and its chords go to the do-nothing button", owner().PADLSHOULDER == "XIVForeverNavMod" and owner()["SHIFT-PADLSHOULDER"] == "XIVForeverNavMod")
+local function preset(name)
+    ns.store("controls", name)
+    ns.Controls.switch()
+    ns.Pad.apply()
+end
+preset("xiv")
+check("with L1 holding the XIV preset's shortcuts, the raid leaves L1 to them", owner().PADLSHOULDER == nil)
+preset("wow")
+local function barTarget(key)
+    local bar = _G.XIVForeverBarShortcuts
+    for n = 1, bar:GetAttribute("xiv-keys") do
+        if bar:GetAttribute("xiv-key-" .. n) == key then
+            return bar:GetAttribute("xiv-cmd-" .. n) or bar:GetAttribute("xiv-click-" .. n)
+        end
+    end
+    return nil
+end
+check("the WoW preset leaves the D-pad, L1 and R1 to the game and claims no empty key", ns.Pad.SET_KEY == ""
+    and owner().PADDUP == nil and owner().PADLSHOULDER == nil and owner().PADRSHOULDER == nil and owner()[""] == nil
+    and owner().PADLSTICK == "TOGGLEAUTORUN" and owner().PADRSTICK == "TOGGLEPINGSYSTEM")
+check("and the game's L1 + R1 shortcuts change sets on D-pad left and right",
+    barTarget("PADDRIGHT") == "XIVForeverSetNext" and barTarget("PADDLEFT") == "XIVForeverSetPrev")
+preset("xivforever")
+check("and takes it back on XIV Forever", owner().PADLSHOULDER == "XIVForeverNavMod")
 check("the raid list is the other groups, group by group, then empty slots for anyone joining mid-fight", raidList():find("^raid6 raid7 raid8 raid9 raid10 raid11 ") ~= nil and raidList():find("raid40$") ~= nil)
 aimAt("boss")
 enemyUnits.boss = true
@@ -639,25 +684,25 @@ set("navDpad", "target")
 check("D-pad mode Targeting forces Targeting", header().attrs["xiv-mode"] == "target")
 set("navDpad", "spec")
 
-set("navKeyUp", "PADPADDLE1")
+bind("navUp", "PADPADDLE1")
 check("rebinding moves the claim to the new button", owner().PADPADDLE1 == "XIVForeverNavUp" and owner().PADDUP == nil)
-set("navKeyUp", "PADDUP")
-set("navKeyMod", "PADRSHOULDER")
-check("picking Change Hotbar Set's button swaps the two", XIVForeverDB.xhbKeySet == "PADLSHOULDER" and ns.Pad.SET_KEY == "PADLSHOULDER")
+bind("navUp", "PADDUP")
+bind("navMod", "PADRSHOULDER")
+check("picking Change Hotbar Set's button swaps the two", ns.Controls.value("setPick") == "PADLSHOULDER" and ns.Pad.SET_KEY == "PADLSHOULDER")
 check("Auto-Run now listens on R1 and the set key moved to L1", header().attrs["xiv-mod-index"] == 6
     and owner().PADRSHOULDER == "XIVForeverNavMod" and owner().PADLSHOULDER == "XIVForeverSetKey")
-set("navKeyMod", "PADLSHOULDER")
-check("and swapping back restores both", ns.setting("xhbKeySet") == "PADRSHOULDER" and owner().PADLSHOULDER == "XIVForeverNavMod")
-set("navKeyConfirm", "PAD3")
+bind("navMod", "PADLSHOULDER")
+check("and swapping back restores both", ns.Controls.value("setPick") == "PADRSHOULDER" and owner().PADLSHOULDER == "XIVForeverNavMod")
+bind("navConfirm", "PAD3")
 aimAt("boss")
 tap(down)
 check("a rebound Confirm is the one the circle binds", header().bindings.PAD3 == "XIVForeverNavConfirm" and header().bindings.PAD1 == nil)
-set("navKeyConfirm", "")
+bind("navConfirm", "")
 aimAt("boss")
 tap(down)
 check("with Confirm not set, the circle leaves A to jump", header().bindings.PAD1 == nil and header().bindings.PAD3 == nil
     and header().bindings.PAD2 == "XIVForeverNavCancel")
-set("navKeyConfirm", "PAD1")
+bind("navConfirm", "PAD1")
 
 local xhb = _G.XIVForeverCrossbar
 xhb.attrs["xiv-mode"] = "L"

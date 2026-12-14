@@ -741,12 +741,12 @@ local function layoutBindSlot(bind, parent, binding, x, cy, width, prompt)
     bind.text:SetWidth(width - 24)
     placeCenter(bind.text, parent, x + width / 2, cy - view.TEXT_LIFT)
     if prompt or binding == "" then
-        bind.text:SetText(prompt or "Not set")
+        bind.text:SetText(prompt or xiv.Controls.UNSET)
         color(bind.text, prompt and view.BRIGHT or view.MUTED)
         bind.text:Show()
         return
     end
-    local parts = xiv.Pad.parts(binding)
+    local parts = xiv.Controls.parts(binding)
     local count = math.min(3, #parts)
     local widths = {}
     local total = 0
@@ -770,7 +770,7 @@ local function layoutBindSlot(bind, parent, binding, x, cy, width, prompt)
     local gx = x + width / 2 - total / 2
     for index = 1, count do
         if index > 1 then
-            bind.joins[index]:SetText("+")
+            bind.joins[index]:SetText(parts[index].join or "+")
             placeCenter(bind.joins[index], parent, gx + 11, cy - view.TEXT_LIFT)
             bind.joins[index]:Show()
             gx = gx + 22
@@ -789,10 +789,9 @@ end
 local function layoutBinding(c, parent, item, x, cy, width)
     local gap = 16
     local half = (width - gap) / 2
-    local slots = xiv.Pad.slots(item.value)
     for index, bind in ipairs(c.binds) do
         local prompt = item.capture and item.slot == index and item.capture or nil
-        layoutBindSlot(bind, parent, slots[index], x + (index - 1) * (half + gap), cy, half, prompt)
+        layoutBindSlot(bind, parent, item.cells[index], x + (index - 1) * (half + gap), cy, half, prompt)
     end
     if item.slot then
         showRing(c, parent, x + (item.slot - 1) * (half + gap), cy, half, item.capture)
@@ -882,19 +881,12 @@ local function layoutControl(c, parent, item, x, cy, width)
         c.value:Show()
         return
     end
-    if kind == "binding" then
+    if kind == "chord" then
         layoutBinding(c, parent, item, x, cy, width)
         return
     end
     if kind == "sets" then
         layoutSets(c, parent, item, x, cy, width)
-        return
-    end
-    if kind == "button" then
-        layoutBindSlot(c.binds[1], parent, item.value, x, cy, width, item.capture)
-        if item.slot then
-            showRing(c, parent, x, cy, width, item.capture)
-        end
         return
     end
     layoutThree(c.field, parent, x, cy - view.FIELD_BODY, width, 48)
@@ -1320,12 +1312,12 @@ local function flashTiles()
     end
 end
 
-local function makeTile(index)
+local function makeTile(index, icon)
     local button = CreateFrame("Button", nil, view.page)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button.index = index
     button.band = image(button, "BACKGROUND", P.list, P.list.gold)
-    button.tile = xiv.Window.tile(button, index)
+    button.tile = xiv.Window.tile(button, icon)
     xiv.Window.layoutTile(button.tile, button, 0, 0, view.U)
     button.name = text(button, view.FONT_MEDIUM, view.TILE_NAME_SIZE, view.MUTED)
     placeLeft(button.name, button, view.TILE_SIZE + view.TILE_NAME_GAP, view.TILE_SIZE / 2)
@@ -1892,19 +1884,30 @@ local function gap(width)
     return view.POKE.reach * width * (1 - view.poking)
 end
 
+local function homeRowY(index)
+    return view.BAND_Y + view.ITEM_DROP + (index - view.homeOffset) * view.ITEM_STEP
+end
+
 local function positionHomeCursor()
     view.homeCursor:ClearAllPoints()
-    view.homeCursor:SetPoint("RIGHT", view.homeList, "TOPLEFT", view.homeX - 6 - gap(view.HOME_CURSOR_W), -(view.BAND_Y + view.ITEM_DROP + 2))
+    view.homeCursor:SetPoint("RIGHT", view.homeList, "TOPLEFT", view.homeX - 6 - gap(view.HOME_CURSOR_W), -(homeRowY(view.homeSelected) + 2))
+end
+
+local function placeHomeGlow()
+    place(view.homeGlow, view.homeList, view.homeX - view.ITEM_GLOW_PAD, homeRowY(view.homeSelected) - view.ITEM_GLOW_H / 2)
+    positionHomeCursor()
 end
 
 local function layoutHomeList(offset)
     view.homeOffset = offset
     local top = view.HOME_HELP_Y + view.HOME_HELP_ICON
     for index, item in ipairs(view.homeItems) do
-        local cy = view.BAND_Y + view.ITEM_DROP + (index - offset) * view.ITEM_STEP
+        local cy = homeRowY(index)
         place(item, view.homeList, view.homeX, cy - view.ITEM_STEP / 2)
         item:SetAlpha(cy >= top and 1 or 0)
+        item:EnableMouse(cy >= top)
     end
+    placeHomeGlow()
 end
 
 function view.renderHome(home, jump)
@@ -1938,10 +1941,11 @@ function view.renderHome(home, jump)
     local width = 0
     for index, entry in ipairs(home.items) do
         local item = view.homeItems[index] or makeHomeItem(index)
+        local past = index < home.anchor and index ~= home.item
         setGlowText(item.label, entry.label)
         if entry.disabled then
-            colorGlow(item.label, view.ITEM_OFF, view.ITEM_OFF_GLOW, index < home.item and view.ITEM_PAST_ALPHA or 1)
-        elseif index < home.item then
+            colorGlow(item.label, view.ITEM_OFF, view.ITEM_OFF_GLOW, past and view.ITEM_PAST_ALPHA or 1)
+        elseif past then
             colorGlow(item.label, view.ITEM_PAST, view.ITEM_PAST_GLOW, view.ITEM_PAST_ALPHA)
         else
             colorGlow(item.label, view.CREAM, view.AMBER)
@@ -1949,7 +1953,7 @@ function view.renderHome(home, jump)
         if index == home.item then
             width = item.label:GetStringWidth()
         end
-        item.markAlpha = index < home.item and view.ITEM_PAST_ALPHA or 1
+        item.markAlpha = past and view.ITEM_PAST_ALPHA or 1
         item.mark:SetAlpha(item.markAlpha)
         item.mark:SetShown(entry.mark)
         item.markGlow:SetShown(entry.mark)
@@ -1958,16 +1962,17 @@ function view.renderHome(home, jump)
     for index = #home.items + 1, #view.homeItems do
         view.homeItems[index]:Hide()
     end
-    local cy = view.BAND_Y + view.ITEM_DROP
-    place(view.homeGlow, view.homeList, view.homeX - view.ITEM_GLOW_PAD, cy - view.ITEM_GLOW_H / 2)
+    view.homeSelected = home.item
     view.homeGlow:SetSize(width + view.ITEM_GLOW_PAD * 2, view.ITEM_GLOW_H)
-    positionHomeCursor()
+
     local from = view.homeOffset
     if jump or groupChanged or not from then
         stop("homeList")
-        layoutHomeList(home.item)
-    elseif from ~= home.item then
-        animate("homeList", from, home.item, view.GLIDE, layoutHomeList)
+        layoutHomeList(home.anchor)
+    elseif from ~= home.anchor then
+        animate("homeList", from, home.anchor, view.GLIDE, layoutHomeList)
+    else
+        placeHomeGlow()
     end
     if groupChanged and not jump then
         animate("homeFade", 0, 1, view.FADE_IN, function(value)
@@ -2295,7 +2300,7 @@ end
 
 function view.renderColumn(sections, current, focus, style)
     for index, section in ipairs(sections) do
-        local button = view.tiles[index] or makeTile(index)
+        local button = view.tiles[index] or makeTile(index, section.icon)
         button.name:SetText(section.short)
     end
     local width = 0

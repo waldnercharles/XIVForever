@@ -410,7 +410,7 @@ ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = fun
     onCommit = function(fn) commitListeners[#commitListeners + 1] = fn end, stepped = {},
     yieldFocus = function(name) yielding[name] = true end }
 local function commit(game) for _, fn in ipairs(commitListeners) do fn(game or {}) end end
-ns.Pad = { baseKey = function(key) return (string.gsub(key, "^.*%-", "")) end }
+ns.Pad = { HUD = "PADBACK", baseKey = function(key) return (string.gsub(key, "^.*%-", "")) end }
 local function place(region, parent, x, y) region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y) end
 ns.MenuView = {
     PARTS = { cursor = { file = "Cursor", w = 128, h = 128, rect = { 20, 108, 30, 104 } }, frame = {}, list = { gold = {} },

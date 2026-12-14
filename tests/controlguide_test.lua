@@ -38,6 +38,11 @@ local function newObject(kind, name)
     return o
 end
 
+RegisterStateDriver = function() end
+NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
+C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
+UnitIsGameObject = function() return false end
+hooksecurefunc = function() end
 CreateFrame = function(kind, name, parent)
     local o = newObject(kind, name)
     o.parent = parent
@@ -100,12 +105,11 @@ end
 
 load("Core.lua")
 load("Layout.lua")
+load("Actions.lua")
+load("Controls.lua")
 load("Pad.lua")
-for field, setting in pairs({ NAV_UP = "navKeyUp", NAV_DOWN = "navKeyDown", NAV_LEFT = "navKeyLeft",
-    NAV_RIGHT = "navKeyRight", NAV_MOD = "navKeyMod", NAV_NEXT = "navKeyNext", NAV_PREV = "navKeyPrev" }) do
-    ns.Pad.KEY_SETTINGS[field] = setting
-end
-ns.Binds = { claim = function() end, release = function() end, FOCUS_KEY = "PADBACK" }
+ns.Binds = { claim = function() end, release = function() end, onCommit = function() end, stepped = {}, FOCUS_KEY = "PADBACK" }
+ns.AutoRun = { takes = function() return false end, apply = function() end, on = false, hold = false }
 load("Keybinds.lua")
 
 local windows, menuOpen, dutyActive = false, false, false
@@ -201,12 +205,54 @@ check("with what each button does by default", same({
     "(Hold) Shortcuts|PADLSHOULDER|PADRSHOULDER",
     "Cycle Party List|DIRPADVERTICAL|",
     "Cycle Enemies|DIRPADHORIZONTAL|",
-    "Draw or Sheathe|PADLSTICK|",
+    "Draw/Sheathe Weapon|PADLSTICK|",
     "Target Under Cursor|PADRSTICK|",
     "Main Menu|PADFORWARD|",
     "Duty List Cursor|PADBACK|",
 }))
 check("every button has its art", drawnAll())
+
+XIVForeverDB.controls = "xiv"
+ns.AutoRun.on, ns.AutoRun.hold = true, true
+C.fill("play")
+check("the XIV preset shows R1's set tap, L1's run and hold, the face buttons and the stick clicks", same({
+    "Next Hotbar Set, (Hold) Choose Set|PADRSHOULDER|",
+    "Auto-run, (Hold) Shortcuts|PADLSHOULDER|",
+    "Cycle Party List|DIRPADVERTICAL|",
+    "Cycle Enemies|DIRPADHORIZONTAL|",
+    "Jump|PAD4|",
+    "Cancel Target|PAD2|",
+    "Map|PAD3|",
+    "Select Target/Confirm|PAD1|",
+    "Draw/Sheathe Weapon|PADLSTICK|",
+    "Toggle between 1st/3rd Person|PADRSTICK|",
+    "Main Menu|PADFORWARD|",
+    "Duty List Cursor|PADBACK|",
+}))
+C.fill("l1")
+check("and holding L1 shows its shortcuts", same({
+    "Target Filter: Friends and NPCs|PAD4|",
+    "Target Filter: Enemies|PAD2|",
+    "Target Filter: Party Members|PAD3|",
+    "Target Filter: Players|PAD1|",
+    "Cycle Up through Enmity List|PADDUP|",
+    "Cycle Down through Enmity List|PADDDOWN|",
+    "Take Screenshot|PADFORWARD|",
+    "Hide Interface|PADBACK|",
+    "Zoom Camera|PADRSTICKVERTICAL|",
+    "Draw/Sheathe Weapon or Dismount|PADRSHOULDER|",
+}))
+check("all with their art", drawnAll())
+ns.Keybinds.l1Held = true
+tick()
+check("the guide switches to them while L1 is held", C.mode == "l1")
+ns.Keybinds.l1Held = false
+tick()
+check("and back when it's let go", C.mode == "play")
+XIVForeverDB.controls = nil
+ns.AutoRun.on, ns.AutoRun.hold = false, false
+C.changed()
+tick()
 
 local first = C.live.rows[1]
 check("the first glyph is R1's art from the button sheet", first.glyphs[1].texture == "Menu\\ButtonsXbox"
@@ -266,7 +312,7 @@ check("holding R1 lists the sets", live.shown and C.mode == "pick" and same({
 ns.Crossbar.header.attrs["xiv-layer-on"] = 1
 C.update()
 check("L1 + R1 lists the shortcut windows", C.mode == "layer" and C.count == 13 and drawnAll()
-    and C.list[1].label == "Character" and C.list[13].label == "Zoom" and C.list[13].a == "PADRSTICKVERTICAL")
+    and C.list[1].label == "Character" and C.list[13].label == "Zoom Camera" and C.list[13].a == "PADRSTICKVERTICAL")
 check("in two columns of seven and six", near(live.height, 2 * C.INSET + 7 * C.PITCH)
     and C.live.rows[8].text.fs.points.LEFT.x > C.live.rows[1].text.fs.points.LEFT.x + 50)
 local function glowEnd(row) return row.cloud.right.points.TOPLEFT.x + 3 * C.CLOUD.fall - C.CLOUD.right end
@@ -320,13 +366,13 @@ check("the healer D-pad moves a cursor and flicks cycle enemies",
 ns.PartyNav.header.attrs["xiv-mode"] = "target"
 tick()
 
-XIVForeverDB.menuKey = "SHIFT-PADFORWARD"
+XIVForeverDB.bind_mainMenu = "SHIFT-PADFORWARD"
 C.changed()
 check("a menu button paired with L2 shows both", rows():find("Main Menu|PADLTRIGGER|PADFORWARD", 1, true))
-XIVForeverDB.menuKey = "CTRL-M"
+XIVForeverDB.bind_mainMenu = "CTRL-M"
 C.changed()
 check("a keyboard key is named in the label", rows():find("Ctrl + M: Main Menu||", 1, true))
-XIVForeverDB.menuKey = nil
+XIVForeverDB.bind_mainMenu = nil
 
 XIVForeverDB.xhbSetChange = false
 C.changed()
@@ -336,7 +382,7 @@ check("without set picks R1 is the game's again", same({
     "(Hold) Shortcuts|PADLSHOULDER|PADRSHOULDER",
     "Cycle Party List|DIRPADVERTICAL|",
     "Cycle Enemies|DIRPADHORIZONTAL|",
-    "Draw or Sheathe|PADLSTICK|",
+    "Draw/Sheathe Weapon|PADLSTICK|",
     "Target Under Cursor|PADRSTICK|",
     "Main Menu|PADFORWARD|",
     "Duty List Cursor|PADBACK|",
@@ -350,16 +396,43 @@ check("rows it no longer needs drop their glow", C.live.rows[5].cloud.middle.sho
     and not C.live.rows[9].cloud.left.shown)
 visual = GamepadTargetingState.BOTH
 C.update()
-check("both shoulders list the game's shortcuts", C.mode == "shortcuts" and C.count == 10 and drawnAll())
+check("both shoulders list the L1 + R1 rows over the game's shortcuts, which keeps zoom", C.mode == "shortcuts" and same({
+    "Character|PAD4|", "Bags|PAD2|", "Map|PAD3|", "Spellbook|PAD1|", "Talents|PADDUP|", "Professions|PADDRIGHT|",
+    "Group Finder|PADDDOWN|", "Friend List|PADDLEFT|", "Auto-run|PADLSTICK|", "Look Behind|PADRSTICK|",
+    "Radial Menu|PADFORWARD|", "Hide Interface|PADBACK|", "Zoom|PADRSTICKVERTICAL|",
+}) and drawnAll())
 visual = GamepadTargetingState.NONE
 XIVForeverDB.xhbSetChange = nil
-XIVForeverDB.keySheathe = false
-XIVForeverDB.keyPoint = "game"
+XIVForeverDB.bind_stance = ""
+XIVForeverDB.bind_point = ""
 C.changed()
 check("the sticks' own jobs come back when the shortcuts are off",
     rows():find("Auto-Run|PADLSTICK|", 1, true) and rows():find("Ping|PADRSTICK|", 1, true))
-XIVForeverDB.keySheathe = nil
-XIVForeverDB.keyPoint = nil
+XIVForeverDB.bind_stance = nil
+XIVForeverDB.bind_point = nil
+
+XIVForeverDB.controls = "wow"
+ns.Pad.load()
+C.changed()
+check("the WoW preset leaves L1 and R1 to the game, with auto-run on L3, ping on R3 and Start the game's", same({
+    "(Tap/Hold) Enemy Targeting|PADRSHOULDER|",
+    "(Tap/Hold) Friendly Targeting|PADLSHOULDER|",
+    "(Hold) Shortcuts|PADLSHOULDER|PADRSHOULDER",
+    "Auto-run|PADLSTICK|",
+    "Ping|PADRSTICK|",
+    "Duty List Cursor|PADBACK|",
+}))
+visual = GamepadTargetingState.BOTH
+C.update()
+check("and its L1 + R1 keeps the game's shortcuts, with D-pad left and right changing sets", same({
+    "Buffs|PAD4|", "Bags|PAD2|", "Draw or Sheathe|PAD3|", "Focus Target|PAD1|", "Quest Tracker|PADDUP|",
+    "Next Hotbar Set|PADDRIGHT|", "Chat|PADDDOWN|", "Previous Hotbar Set|PADDLEFT|", "Center Camera|PADLSTICK|",
+    "Flip Camera|PADRSTICK|", "Zoom|PADRSTICKVERTICAL|",
+}))
+visual = GamepadTargetingState.NONE
+XIVForeverDB.controls = nil
+ns.Pad.load()
+C.changed()
 
 windows = true
 tick()

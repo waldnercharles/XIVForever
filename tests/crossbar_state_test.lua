@@ -57,7 +57,7 @@ local PREFIX = { "", "SHIFT-", "CTRL-", "CTRL-SHIFT-" }
 local function reset(extra)
     held = {}
     header.attrs = { ["xiv-apply"] = snippets.APPLY, ["xiv-sync"] = snippets.SYNC, ["xiv-trigger"] = snippets.TRIGGER_CORE,
-        ["xiv-unpick"] = snippets.UNPICK }
+        ["xiv-unpick"] = snippets.UNPICK, ["xiv-step"] = snippets.STEP }
     header.bindings = {}
     for i = 1, 8 do presses[i].attrs = {} end
     for k, v in pairs(defaults) do header.attrs[k] = v end
@@ -300,6 +300,26 @@ r1(true) r1(false)
 check("sheathed customization steps only through its hotbars", header.attrs["xiv-set"] == 5)
 r1(true) r1(false)
 check("and wraps within them", header.attrs["xiv-set"] == 1)
+
+local function stepKey(step)
+    local h = handle(step > 0 and "XIVForeverSetNext" or "XIVForeverSetPrev")
+    h.attrs["xiv-step"] = step
+    run(snippets.STEP_KEY, h, "LeftButton", true)
+    run(snippets.STEP_KEY, h, "LeftButton", false)
+end
+reset(lists())
+stepKey(1)
+check("Next Hotbar Set steps once per press, as R1's tap does", header.attrs["xiv-set"] == 2)
+stepKey(-1) stepKey(-1)
+check("Previous Hotbar Set steps back and wraps to the last set", header.attrs["xiv-set"] == 5)
+reset(lists({ ["xiv-set"] = 3 }))
+stepKey(-1)
+check("from a set outside the list, Previous goes to the last one", header.attrs["xiv-set"] == 5)
+reset(lists())
+press("L")
+stepKey(1)
+check("with a side held, its slots follow the new set", header.attrs["xiv-set"] == 2 and action(8) == slotNumber(2, "L", 8))
+release("L")
 env.PlayerInCombat = function() return true end
 reset(lists({ ["xiv-drawn-custom"] = 1 }))
 r1(true) r1(false)
@@ -327,9 +347,9 @@ held[5] = nil
 r1(false)
 check("a long hold without a pick does neither", header.attrs["xiv-set"] == 2 and setKey.attrs.type == nil)
 
-reset(lists({ ["xiv-r1-step"] = 0, ["xiv-target-cycle"] = 1, ["xiv-target-next"] = "/targetenemy", ["xiv-nprev"] = 2, ["xiv-prev-key-1"] = "PADLSHOULDER", ["xiv-prev-key-2"] = "SHIFT-PADLSHOULDER" }))
+reset(lists({ ["xiv-r1-step"] = 0, ["xiv-target-cycle"] = 1, ["xiv-target-next"] = "/targetenemy", ["xiv-ntc"] = 2, ["xiv-tc-key-1"] = "PADLSHOULDER", ["xiv-tc-click-1"] = "XIVForeverDo_prevEnemy", ["xiv-tc-key-2"] = "SHIFT-PADLSHOULDER", ["xiv-tc-click-2"] = "XIVForeverDo_prevEnemy" }))
 press("L")
-check("with a trigger held, L1 targets the previous enemy", bound("PADLSHOULDER") == "XIVForeverTargetPrev" and bound("SHIFT-PADLSHOULDER") == "XIVForeverTargetPrev")
+check("with a trigger held, L1 targets the previous enemy", bound("PADLSHOULDER") == "XIVForeverDo_prevEnemy" and bound("SHIFT-PADLSHOULDER") == "XIVForeverDo_prevEnemy")
 r1(true)
 check("and R1 targets the next enemy on the press, as in FFXIV", setKey.attrs.type == "macro" and setKey.attrs.macrotext == "/targetenemy"
     and setKey.attrs.useOnKeyDown == true and mode() == "L")
@@ -337,7 +357,7 @@ r1(false)
 check("without opening set picking or changing the set", mode() == "L" and header.attrs["xiv-set"] == 1 and setKey.attrs.type == nil)
 release("L")
 check("letting go gives L1 back", bound("PADLSHOULDER") == nil)
-reset(lists({ ["xiv-target-cycle"] = 1, ["xiv-editing"] = 1, ["xiv-nprev"] = 1, ["xiv-prev-key-1"] = "PADLSHOULDER" }))
+reset(lists({ ["xiv-target-cycle"] = 1, ["xiv-editing"] = 1, ["xiv-ntc"] = 1, ["xiv-tc-key-1"] = "PADLSHOULDER", ["xiv-tc-click-1"] = "XIVForeverDo_prevEnemy" }))
 press("L")
 check("in edit mode L1 stays free", bound("PADLSHOULDER") == nil)
 r1(true)
