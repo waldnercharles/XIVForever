@@ -593,6 +593,7 @@ end
 local function setTitle(view, title)
     view.titleShown = type(title) == "string" and title ~= ""
     if view.titleShown then
+        view.titleText = title
         targetBar.setText(view.title, title)
     end
 end
@@ -612,6 +613,7 @@ end
 local function setCount(view, progress)
     view.countShown = progress ~= nil
     if progress then
+        view.countText = progress
         targetBar.setText(view.count, progress)
     end
 end
@@ -619,7 +621,8 @@ end
 local function setTag(view, guild)
     view.tagShown = type(guild) == "string" and guild ~= ""
     if view.tagShown then
-        targetBar.setText(view.tag, "«" .. guild .. "»")
+        view.tagText = "«" .. guild .. "»"
+        targetBar.setText(view.tag, view.tagText)
     end
 end
 
@@ -689,10 +692,25 @@ local function mark(view)
     view.mark:Show()
 end
 
+local ruler = CreateFrame("Frame", nil, UIParent)
+ruler:Hide()
+plates.ruler = ruler:CreateFontString(nil, "OVERLAY")
+
+local function textWidth(text, value, size, role)
+    local width = text.fs:GetStringWidth()
+    if not xiv.isSecret(width) then
+        return width
+    end
+    local fs = plates.ruler
+    xiv.Appearance.face(fs, targetBar.NAME_FONT, size, role)
+    fs:SetText(value)
+    return fs:GetStringWidth()
+end
+
 local function levelWidth(view)
     local width = view.lv.advance
     if view.digitCount == 0 then
-        return width + view.unknown.fs:GetStringWidth()
+        return width + textWidth(view.unknown, "??", plates.NAME_SIZE, xiv.Appearance.NUMBER)
     end
     for i = 1, view.digitCount do
         width = width + view.digits[i].advance
@@ -798,7 +816,7 @@ local function placeQuest(view, rule, count, base, bar, rowLeft, rowRight)
     end
 
     local fs = view.count.fs
-    local width = fs:GetStringWidth()
+    local width = textWidth(view.count, view.countText, plates.NAME_SIZE, xiv.Appearance.NUMBER)
     fs:ClearAllPoints()
     if spot == "nameLeft" or spot == "barLeft" then
         fs:SetPoint("RIGHT", view.quest, "BOTTOM", left, middle)
@@ -836,7 +854,7 @@ local function arrange(view)
     local letterWidth = letterSpan(view)
     local trail = letterWidth
     if tag then
-        trail = trail + plates.TAG_GAP + view.tag.fs:GetStringWidth()
+        trail = trail + plates.TAG_GAP + textWidth(view.tag, view.tagText, plates.NAME_SIZE, xiv.Appearance.TEXT)
     end
 
     local name = view.name.fs
@@ -1306,7 +1324,7 @@ plates.newView = newView
 local function reach(view)
     local block = leadOf(view) + nameWidth(view) + letterSpan(view)
     if view.tagShown then
-        block = block + plates.TAG_GAP + view.tag.fs:GetStringWidth()
+        block = block + plates.TAG_GAP + textWidth(view.tag, view.tagText, plates.NAME_SIZE, xiv.Appearance.TEXT)
     end
     local hang = 0
     if view.jobShown then
@@ -1317,7 +1335,8 @@ local function reach(view)
     local gauge = plates.BAR.w / 2 + plates.FRAME.inset * plates.HR
     local line = 0
     if view.titleShown then
-        line = view.title.fs:GetStringWidth() + view.open.advance + view.close.advance
+        line = textWidth(view.title, view.titleText, plates.NAME_SIZE * view.titleSize, xiv.Appearance.TEXT)
+            + view.open.advance + view.close.advance
     end
     local half = math.max(gauge, block / 2, line / 2)
     local left, right = math.max(half, block / 2 + hang), half

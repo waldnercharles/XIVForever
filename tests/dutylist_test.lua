@@ -7,6 +7,8 @@ local fighting = false
 local inInstance = false
 local zoneText = "Elwynn Forest"
 local shift, ctrl = false, false
+local padUI = false
+InputUtil = { IsGamepadUIEnabled = function() return padUI end }
 
 GetTime = function() return now end
 time = function() return now end
@@ -199,10 +201,10 @@ UNIT_LEVEL_TEMPLATE = "Level %d"
 GetQuestDifficultyColor = function(level) return { r = level / 100, g = 0.5, b = 0.25 } end
 GetQuestLink = function(id) return "|Hquest:" .. id .. "|h" end
 local opened = nil
-local mapped = nil
 QuestMapFrame_OpenToQuestDetails = function(id) opened = id end
 GetQuestUiMapID = function(id) return id + 1000 end
-OpenWorldMap = function(map) mapped = map end
+local titleButtons = {}
+QuestLogQuests_GetQuestButton = function(id) return titleButtons[id] end
 
 local quests = {}
 local watched = {}
@@ -697,6 +699,14 @@ ctrl = true
 hit.scripts.OnClick(hit, "LeftButton")
 ctrl = false
 check("Ctrl-click opens it in the quest log", opened == 101)
+opened = nil
+padUI = true
+ctrl = true
+hit.scripts.OnClick(hit, "LeftButton")
+ctrl = false
+padUI = false
+check("but not with the game's gamepad UI on, where opening the log from addon code blocks the game's own buttons",
+    opened == nil)
 shift = true
 chatOpen = true
 hit.scripts.OnClick(hit, "LeftButton")
@@ -1251,18 +1261,31 @@ press("XIVForeverDutyLeft")
 check("left steps onto its key item, and A then uses it", header:GetAttribute("xiv-part") == "item"
     and header.bindings.PAD1 == "XIVForeverDutyItem2")
 press("XIVForeverDutyRight")
-check("right steps back to the quest", header:GetAttribute("xiv-part") == "title" and header.bindings.PAD1 == "XIVForeverDutyConfirm")
+check("right steps back to the quest", header:GetAttribute("xiv-part") == "title" and header.bindings.PAD1 == "XIVForeverDutyLog")
 press("XIVForeverDutyDown")
 press("XIVForeverDutyLeft")
 check("down reaches the quest's step, which has no key item to step onto", header:GetAttribute("xiv-sel") == 3
     and header:GetAttribute("xiv-part") == "title" and C.row == rows[2] and C.step == 1)
+local logButton, logQuest = _G.XIVForeverDutyLog, _G.XIVForeverDutyLogQuest
+check("A runs a secure macro: the game's Quest Log button, then a click on the quest's own title in it",
+    header.bindings.PAD1 == "XIVForeverDutyLog" and logButton:GetAttribute("type") == "macro"
+    and logButton:GetAttribute("macrotext") == ns.DutyNav.LOG_MACRO and logQuest:GetAttribute("type") == "click")
+titleButtons[101] = newObject("Button")
 opened = nil
-press("XIVForeverDutyConfirm")
-check("A on a step opens the map at the quest", mapped == 1101 and opened == nil and header:GetAttribute("xiv-mode") == "list")
-press("XIVForeverDutyUp")
-press("XIVForeverDutyConfirm")
-check("A on a quest's name opens it in the quest log, and leaves the focus alone", opened == 101 and focused == 0
+press("XIVForeverDutyLogQuest")
+check("A on a step opens the quest's page, whose map shows where the quest is, all through the game's own buttons",
+    logQuest:GetAttribute("clickbutton") == titleButtons[101] and opened == nil
     and header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutyUp")
+logQuest:SetAttribute("clickbutton", nil)
+press("XIVForeverDutyLogQuest")
+check("A on a quest's name opens its page in the quest log, and leaves the focus alone",
+    header.bindings.PAD1 == "XIVForeverDutyLog" and logQuest:GetAttribute("clickbutton") == titleButtons[101]
+    and focused == 0 and opened == nil and header:GetAttribute("xiv-mode") == "list")
+titleButtons[101] = nil
+press("XIVForeverDutyLogQuest")
+check("a quest the log doesn't list (under a closed header) leaves the log on its list", logQuest:GetAttribute("clickbutton") == nil)
+titleButtons[101] = newObject("Button")
 press("XIVForeverDutySub")
 check("X opens a menu for it", header:GetAttribute("xiv-mode") == "menu" and menu.isOpen()
     and menu.stack[1].items[1].label == "Focus" and menu.stack[1].items[2].label == "Open in the quest log"
@@ -1278,9 +1301,16 @@ check("its selected row is FFXIV's dark band, and the hand stands at its left ed
     near(box.band.rest.width, box.width - 2 * menu.BAND.inset - menu.BAND.cap)
     and near(box.band.left.points.TOPLEFT.y, -menu.PAD) and box.cursor.points.RIGHT.x <= menu.HAND_X)
 press("XIVForeverDutyMenuDown")
-press("XIVForeverDutyMenuConfirm")
-check("its entries do what they say, then the cursor is back on the list", opened == 101 and not menu.isOpen()
-    and header:GetAttribute("xiv-mode") == "list" and header.bindings.PAD1 == "XIVForeverDutyConfirm")
+check("on Open in the quest log, A takes the same secure route", header.bindings.PAD1 == "XIVForeverDutyMenuLog"
+    and _G.XIVForeverDutyMenuLog:GetAttribute("macrotext") == ns.DutyNav.LOG_MACRO)
+press("XIVForeverDutyMenuUp")
+check("and the other entries keep the menu's own A", header.bindings.PAD1 == "XIVForeverDutyMenuConfirm")
+press("XIVForeverDutyMenuDown")
+opened = nil
+press("XIVForeverDutyMenuLog")
+check("its entries do what they say, then the cursor is back on the list", opened == nil and not menu.isOpen()
+    and header:GetAttribute("xiv-mode") == "list" and header.bindings.PAD1 == "XIVForeverDutyLog"
+    and header:GetAttribute("xiv-menu-log") == nil and fired[#fired] == "accept")
 press("XIVForeverDutySub")
 press("XIVForeverDutyCancel")
 check("B closes the menu first", not menu.isOpen() and header:GetAttribute("xiv-mode") == "list")
@@ -1412,9 +1442,10 @@ press("XIVForeverDutyDown")
 press("XIVForeverDutySub")
 check("in a fight the quest menu leaves out the quest log", menu.stack[1].items[2].label == "Stop tracking")
 press("XIVForeverDutyCancel")
-opened = nil
-press("XIVForeverDutyConfirm")
-check("and A can't open the quest log until the fight ends", opened == nil and fired[#fired] == "blocked")
+logQuest:SetAttribute("clickbutton", nil)
+press("XIVForeverDutyLogQuest")
+check("in a fight A still opens the quest log, on its list, since buttons can't be retargeted then",
+    header.bindings.PAD1 == "XIVForeverDutyLog" and logQuest:GetAttribute("clickbutton") == nil)
 combat = false
 
 press("XIVForeverDutyCancel")
@@ -1450,7 +1481,7 @@ check("and works again once it's closed", header:GetAttribute("xiv-mode") == "li
 header.bindings = {}
 commit()
 check("a binding change underneath puts the cursor's buttons back on top", header.bindings.PADDUP == "XIVForeverDutyUp"
-    and header.bindings.PAD1 == "XIVForeverDutyConfirm" and header.bindings.PAD2 == "XIVForeverDutyCancel")
+    and header.bindings.PAD1 == "XIVForeverDutyLog" and header.bindings.PAD2 == "XIVForeverDutyCancel")
 header.bindings = {}
 commit({ PADDUP = "QuestMapFrame", PAD1 = "QuestMapFrame" })
 check("but a game window that opens over it keeps its buttons", next(header.bindings) == nil)
@@ -1460,7 +1491,7 @@ press("XIVForeverDutySub")
 fire("PLAYER_REGEN_DISABLED")
 check("a fight starting closes the quest menu and hands the buttons back to the list", not menu.isOpen()
     and header:GetAttribute("xiv-mode") == "list" and header:GetAttribute("xiv-sub") == nil
-    and header.bindings.PAD1 == "XIVForeverDutyConfirm")
+    and header.bindings.PAD1 == "XIVForeverDutyLog")
 fire("PLAYER_REGEN_ENABLED")
 press("XIVForeverDutyCancel")
 

@@ -21,6 +21,8 @@ dutyNav.ACROSS = {
 }
 dutyNav.KEY_ATTRIBUTES = { "xiv-key-up", "xiv-key-down", "xiv-key-left", "xiv-key-right", "xiv-key-confirm",
     "xiv-key-cancel", "xiv-key-sub" }
+dutyNav.LOG_MACRO = "/click QuestLogMicroButton\n/click XIVForeverDutyLogQuest LeftButton 1"
+    .. "\n/click XIVForeverDutyLogQuest LeftButton 0"
 dutyNav.MENU_STEPS = {
     { name = "XIVForeverDutyMenuUp", dir = -1 },
     { name = "XIVForeverDutyMenuDown", dir = 1 },
@@ -43,18 +45,24 @@ local BIND = [[
     if mode == "menu" then
         self:SetBindingClick(true, up, "XIVForeverDutyMenuUp")
         self:SetBindingClick(true, down, "XIVForeverDutyMenuDown")
-        self:SetBindingClick(true, confirm, "XIVForeverDutyMenuConfirm")
+        if self:GetAttribute("xiv-menu-log") == 1 then
+            self:SetBindingClick(true, confirm, "XIVForeverDutyMenuLog")
+        else
+            self:SetBindingClick(true, confirm, "XIVForeverDutyMenuConfirm")
+        end
     else
         self:SetBindingClick(true, up, "XIVForeverDutyUp")
         self:SetBindingClick(true, down, "XIVForeverDutyDown")
         self:SetBindingClick(true, self:GetAttribute("xiv-key-left"), "XIVForeverDutyLeft")
         self:SetBindingClick(true, self:GetAttribute("xiv-key-right"), "XIVForeverDutyRight")
         self:SetBindingClick(true, self:GetAttribute("xiv-key-sub"), "XIVForeverDutySub")
+        local sel = self:GetAttribute("xiv-sel")
         if self:GetAttribute("xiv-part") == "item" then
-            local button = self:GetAttribute("xiv-button-" .. self:GetAttribute("xiv-sel"))
-            self:SetBindingClick(true, confirm, "XIVForeverDutyItem" .. button)
-        else
+            self:SetBindingClick(true, confirm, "XIVForeverDutyItem" .. self:GetAttribute("xiv-button-" .. sel))
+        elseif self:GetAttribute("xiv-guide-" .. sel) == 1 then
             self:SetBindingClick(true, confirm, "XIVForeverDutyConfirm")
+        else
+            self:SetBindingClick(true, confirm, "XIVForeverDutyLog")
         end
     end
     self:SetBindingClick(true, self:GetAttribute("xiv-key-cancel"), "XIVForeverDutyCancel")
@@ -123,26 +131,28 @@ local ACROSS = [[
 
 local CONFIRM = [[
     local h = owner
-    local sel = h:GetAttribute("xiv-sel")
-    if h:GetAttribute("xiv-guide-" .. sel) == 1 then
-        if PlayerInCombat() then
-            h:CallMethod("Blocked")
-            return false
-        end
-        h:SetAttribute("xiv-depth", 1)
-        h:SetAttribute("xiv-mode", "menu")
-        h:Run(h:GetAttribute("xiv-bind"))
-        h:CallMethod("OpenGuides", sel)
+    if PlayerInCombat() then
+        h:CallMethod("Blocked")
         return false
     end
-    h:CallMethod("Confirm", sel)
+    h:SetAttribute("xiv-depth", 1)
+    h:SetAttribute("xiv-mode", "menu")
+    h:SetAttribute("xiv-menu-log", nil)
+    h:Run(h:GetAttribute("xiv-bind"))
+    h:CallMethod("OpenGuides", h:GetAttribute("xiv-sel"))
     return false
+]]
+
+local LOG_QUEST = [[
+    self:SetAttribute("clickbutton", nil)
+    owner:CallMethod("PickQuest", owner:GetAttribute("xiv-sel"))
 ]]
 
 local SUB = [[
     local h = owner
     h:SetAttribute("xiv-depth", 1)
     h:SetAttribute("xiv-mode", "menu")
+    h:SetAttribute("xiv-menu-log", nil)
     h:Run(h:GetAttribute("xiv-bind"))
     h:CallMethod("OpenMenu", h:GetAttribute("xiv-sel"))
     return false
@@ -184,11 +194,21 @@ local MENU_CONFIRM = [[
     return false
 ]]
 
+local MENU_LOG = [[
+    local h = owner
+    h:SetAttribute("xiv-depth", 0)
+    h:SetAttribute("xiv-mode", "list")
+    h:Run(h:GetAttribute("xiv-bind"))
+    h:CallMethod("MenuLog")
+]]
+
 local function makeButton(header, name, snippet)
     local button = CreateFrame("Button", name, header, "SecureActionButtonTemplate")
     button:RegisterForClicks("AnyDown")
     button:SetAttribute("useOnKeyDown", true)
-    SecureHandlerWrapScript(button, "OnClick", header, snippet)
+    if snippet then
+        SecureHandlerWrapScript(button, "OnClick", header, snippet)
+    end
     return button
 end
 
@@ -202,6 +222,7 @@ local function menuClosed()
         return
     end
     header:SetAttribute("xiv-sub", nil)
+    header:SetAttribute("xiv-menu-log", nil)
     if header:GetAttribute("xiv-mode") == "menu" then
         header:SetAttribute("xiv-depth", 0)
         header:SetAttribute("xiv-mode", "list")
@@ -210,18 +231,24 @@ local function menuClosed()
 end
 
 local function selected(item)
-    if not InCombatLockdown() then
-        dutyNav.header:SetAttribute("xiv-sub", item and item.submenu and 1 or nil)
+    if InCombatLockdown() then
+        return
+    end
+    local header = dutyNav.header
+    header:SetAttribute("xiv-sub", item and item.submenu and 1 or nil)
+    local log = item and item.log and 1 or nil
+    if header:GetAttribute("xiv-menu-log") == log then
+        return
+    end
+    header:SetAttribute("xiv-menu-log", log)
+    if header:GetAttribute("xiv-mode") == "menu" then
+        SecureHandlerExecute(header, BIND)
     end
 end
 
 local function anchorOf(index)
     local row = xiv.DutyList.rowOf(entry(index))
     return row and row.title.fs or xiv.DutyList.frame
-end
-
-local function confirm(_, index)
-    xiv.DutyList.open(entry(index))
 end
 
 local function openMenu(_, index)
@@ -251,6 +278,21 @@ end
 
 local function menuConfirm()
     xiv.HudMenu.confirm()
+end
+
+local function pickQuest(_, index)
+    if InCombatLockdown() then
+        return
+    end
+    local button = QuestLogQuests_GetQuestButton(entry(index).id)
+    if button then
+        dutyNav.logQuest:SetAttribute("clickbutton", button)
+    end
+end
+
+local function menuLog()
+    xiv.Sounds.accept()
+    xiv.HudMenu.close()
 end
 
 local function menuBack()
@@ -299,7 +341,17 @@ function dutyNav.build()
         makeButton(header, step.name, MENU_STEP):SetAttribute("xiv-dir", step.dir)
     end
     makeButton(header, "XIVForeverDutyMenuConfirm", MENU_CONFIRM)
-    header.Confirm = confirm
+    local log = makeButton(header, "XIVForeverDutyLog")
+    log:SetAttribute("type", "macro")
+    log:SetAttribute("macrotext", dutyNav.LOG_MACRO)
+    local menuLogButton = makeButton(header, "XIVForeverDutyMenuLog", MENU_LOG)
+    menuLogButton:SetAttribute("type", "macro")
+    menuLogButton:SetAttribute("macrotext", dutyNav.LOG_MACRO)
+    dutyNav.logQuest = makeButton(header, "XIVForeverDutyLogQuest", LOG_QUEST)
+    dutyNav.logQuest:RegisterForClicks("AnyDown", "AnyUp")
+    dutyNav.logQuest:SetAttribute("type", "click")
+    header.PickQuest = pickQuest
+    header.MenuLog = menuLog
     header.OpenMenu = openMenu
     header.OpenGuides = openGuides
     header.MenuStep = menuStep

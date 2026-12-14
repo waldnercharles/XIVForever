@@ -295,7 +295,7 @@ local function onClick(hit, button)
             C_QuestLog.RemoveQuestWatch(id)
         end
     elseif IsControlKeyDown() then
-        if not InCombatLockdown() then
+        if duty.canOpenLog() then
             QuestMapFrame_OpenToQuestDetails(id)
         end
     else
@@ -1900,16 +1900,8 @@ function duty.rowOf(entry)
     return nil
 end
 
-function duty.open(stop)
-    if InCombatLockdown() then
-        xiv.Sounds.blocked()
-        return
-    end
-    if stop.kind == "step" then
-        OpenWorldMap(GetQuestUiMapID(stop.id))
-        return
-    end
-    QuestMapFrame_OpenToQuestDetails(stop.id)
+function duty.canOpenLog()
+    return not InCombatLockdown() and not InputUtil.IsGamepadUIEnabled()
 end
 
 function duty.focus(id)
@@ -2203,8 +2195,10 @@ function duty.menuFor(entry)
         duty.focus(id)
     end }
     if not fight then
-        items[#items + 1] = { label = "Open in the quest log", run = function()
-            QuestMapFrame_OpenToQuestDetails(id)
+        items[#items + 1] = { label = "Open in the quest log", log = true, run = function()
+            if duty.canOpenLog() then
+                QuestMapFrame_OpenToQuestDetails(id)
+            end
         end }
     end
     if watched(id) then

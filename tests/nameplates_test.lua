@@ -455,6 +455,13 @@ check("the job icon hangs left, outside the centring", near(friend.name.fs.point
     and friend.job.width == plates.JOB.size)
 check("their clicks cover the icon to the guild", friend.bounds.points.TOPLEFT[1] == friend.job
     and friend.bounds.points.BOTTOMRIGHT[1] == friend.tag.fs)
+local measure = friend.tag.fs.GetStringWidth
+friend.tag.fs.GetStringWidth = function(fs) return secret(measure(fs)) end
+friend.stale = true
+plates.restyleAll()
+check("a guild that measures secret, as text beside a hidden name does in a dungeon, is measured on a plain string",
+    near(friend.name.fs.points.CENTER[3], -right / 2) and plates.ruler.text == "«Scions»")
+friend.tag.fs.GetStringWidth = measure
 
 local stranger = add("nameplate8", { name = "Thancred", level = 60, player = true, class = "PRIEST" })
 check("other players are light blue", colored(plates.views[stranger].name.fs, COLORS.other.core)
