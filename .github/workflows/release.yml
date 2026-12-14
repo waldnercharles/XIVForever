@@ -19,3 +19,9 @@ jobs:
         with:
           fetch-depth: 0
       - uses: BigWigsMods/packager@v2
+      - name: Attach the music importer downloads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 tools/music_bundle.py dist
+          gh release upload "$GITHUB_REF_NAME" dist/XIVForever-Music-Importer-*

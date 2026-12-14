@@ -217,7 +217,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
-for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

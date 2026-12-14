@@ -56,6 +56,8 @@ schema.TABS = {
         help = "Choose the sounds for alerts and big moments." },
     { key = "windows", page = "Sound Settings", label = "Windows",
         help = "Choose the sounds windows make as they open and close." },
+    { key = "music", page = "Sound Settings", label = "Music",
+        help = "Turn on XIV music, choose how it changes, and pick the music for each zone and dungeon." },
     { key = "gamepad", page = "Gamepad Settings", label = "Gamepad",
         help = "Choose which menu Open Main Menu opens, and the control guide." },
     { key = "bind_movement", page = "Keybind", label = "Movement",
@@ -2741,6 +2743,81 @@ add({ key = "soundSwitch", tab = "sounds", section = "General", kind = "choice",
 add({ key = "soundLeave", tab = "sounds", section = "General", kind = "choice", label = "Leave sound",
     values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
     text = "The sound when B takes the cursor off the Duty List." })
+
+local function musicChanged()
+    xiv.Music.changed()
+end
+
+local function musicPreview(value)
+    xiv.Music.preview(value)
+end
+
+local function musicText()
+    local music = xiv.Music
+    local text = "Plays XIV music in towns, fields, dungeons and fights. Turn off for the usual music."
+    if not music.installed() then
+        return text .. " Needs XIV Forever Music, a pack you build once from your own copy of XIV with the XIV Forever"
+            .. " Music Importer. The steps are in MUSIC.md at github.com/waldnercharles/XIVForever."
+    end
+    local missing = music.missing()
+    if missing > 0 then
+        return text .. " " .. missing .. " tracks are missing from XIV Forever Music. Run the XIV Forever Music Importer"
+            .. " again to add them."
+    end
+    return text
+end
+
+local function hour(value)
+    return string.format("%d:00", value)
+end
+
+local function fadeSeconds(value)
+    return string.format("%.1f s", value)
+end
+
+local function placeText(record)
+    return "The place whose music plays in " .. record.name
+        .. ". Its day, night, battle and boss music follow on their own. Mount and inn music still play over it."
+end
+
+local function addPlaces(section, list)
+    local sorted = {}
+    for _, record in ipairs(list) do
+        if not record.alias then
+            sorted[#sorted + 1] = record
+        end
+    end
+    table.sort(sorted, function(a, b)
+        return a.name < b.name
+    end)
+    for _, record in ipairs(sorted) do
+        add({ key = record.key, tab = "music", section = section, kind = "choice", label = record.name,
+            menuOnly = true, values = xiv.Music.values, preview = musicPreview, picker = true, apply = musicChanged,
+            text = placeText(record) })
+    end
+end
+
+add({ key = "music", tab = "music", section = "Music", kind = "toggle", label = "XIV music", apply = musicChanged,
+    text = musicText })
+add({ key = "musicBattle", tab = "music", section = "Music", kind = "toggle", label = "Battle music",
+    apply = musicChanged, text = "Switches to the place's battle music while you fight, and its boss music in boss fights." })
+add({ key = "musicMount", tab = "music", section = "Music", kind = "toggle", label = "Mount music",
+    apply = musicChanged, text = "Plays the mount theme while you ride outside towns and dungeons." })
+add({ key = "musicFade", tab = "music", section = "Music", kind = "range", label = "Fade out", min = 0, max = 5,
+    step = 0.5, format = fadeSeconds, apply = musicChanged,
+    text = "How long the music takes to fade out when it changes, such as when you cross into another zone or a fight ends. Battle music always cuts in quickly." })
+add({ key = "musicNightFrom", tab = "music", section = "Music", kind = "range", label = "Night from", min = 0, max = 23,
+    step = 1, format = hour, apply = musicChanged,
+    text = "When places with night music change to it, by the server's clock." })
+add({ key = "musicNightUntil", tab = "music", section = "Music", kind = "range", label = "Night until", min = 0,
+    max = 23, step = 1, format = hour, apply = musicChanged,
+    text = "When places change back to their day music, by the server's clock." })
+xiv.Music.row = add({ tab = "music", section = "Where you are", kind = "choice", label = "This zone", menuOnly = true,
+    values = xiv.Music.values, preview = musicPreview, picker = true, apply = musicChanged,
+    text = "The place whose music plays where you are now. This changes the same setting as this zone's or dungeon's row below. Left and right jump between regions and duty types." })
+addPlaces("Zones", xiv.Music.ZONES)
+addPlaces("Dungeons", xiv.Music.DUNGEONS)
+addPlaces("Raids", xiv.Music.RAIDS)
 
 schema.WINDOW_SOUNDS = {
     { value = "ffxiv", label = "XIV Forever", text = "Uses the Window opens and Window closes sounds above." },

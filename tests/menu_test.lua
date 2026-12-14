@@ -396,7 +396,7 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         targetSample = targetSample or CreateFrame("Frame", nil, stage)
         return targetSample, 1
     end }
-for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end
 local crossbarSampled, crossbarSample = nil, nil
@@ -1235,6 +1235,31 @@ tap("nextTab")
 check("R1 goes to Windows", onTab("windows") and selected().key == "sound_open")
 check("the countdown tick sits with the group's moments", schema.byKey.countdownTick.tab == "moments"
     and schema.byKey.countdownTick.section == "Group")
+tap("nextTab")
+check("R1 goes to Music", onTab("music") and selected().key == "music")
+for _ = 1, 20 do
+    if selected().section == "Zones" then break end
+    tap("down")
+end
+tap("activate")
+local picker = menu.state.picker
+check("a zone's picker lists places in groups", selected().section == "Zones" and picker ~= nil and picker.grouped
+    and footer("Jump") ~= nil)
+local start = picker.index
+tap("right")
+local items = picker.items
+check("right jumps to the next group's first place", picker.index > start
+    and items[picker.index].group ~= items[picker.index - 1].group and picker.first == picker.index)
+local group = items[picker.index].group
+tap("down")
+tap("left")
+check("left goes back to the start of this group", picker.index > 1 and items[picker.index].group == group
+    and items[picker.index - 1].group ~= group)
+tap("left")
+check("and again to the start of the one before", items[picker.index].group ~= group
+    and (picker.index == 1 or items[picker.index - 1].group ~= items[picker.index].group))
+tap("back")
+tap("prevTab")
 tap("back")
 for _ = 1, 3 do tap("down") end
 tap("activate")

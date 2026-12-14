@@ -9,6 +9,11 @@ WeakAuras:
 - **Sounds.** FFXIV sounds for 24 game moments, each picked from a dropdown.
   Where the game has its own sound for that moment, the game's file is muted
   while you use an FFXIV one.
+- **Music (prototype).** FFXIV's music in place of WoW's: each zone plays an
+  FFXIV place's day, night, battle and boss music. XIV Forever ships no
+  music; you build the pack once from your own FFXIV install (the free trial
+  is enough) with a download from the releases page. Steps for players:
+  [MUSIC.md](MUSIC.md).
 - **Target markers.** FFXIV's own target arrow, auto-attack circle, focus
   marker and soft-target ring, matched to FFXIV footage in color and motion.
 - **Party list.** FFXIV's own blue box around the party member you target,
@@ -943,6 +948,150 @@ the windows in a group change together:
 | Achievements | XIV Forever |
 
 XIV Forever uses the sounds picked under Window opens and Window closes.
+
+### Music (prototype)
+
+XIV Forever ships no music. `tools/music_import.py` builds a separate
+addon, XIV Forever Music, from your own FFXIV install. The free trial's
+install has every track it uses: A Realm Reborn through Shadowbringers.
+[MUSIC.md](MUSIC.md) has the steps for players.
+
+Players don't need Python, FFmpeg or this repository. `tools/music_bundle.py
+<folder>` builds two downloads, and the release workflow attaches them to
+each GitHub release:
+
+- `XIVForever-Music-Importer-Windows.zip`: `Import XIV Music.bat`, the
+  importer, Python's embeddable package and `ffmpeg.exe`.
+- `XIVForever-Music-Importer-Linux.tar.gz`: `import-xiv-music.sh`, the
+  importer and a static `ffmpeg`. It uses the system's `python3`. A
+  double-click with no terminal opens it again in Konsole, GNOME Terminal or
+  xterm, which waits for Enter at the end.
+
+Both downloads also hold a README and the licenses (`files/licenses/`).
+Python 3.15.3 and FFmpeg n8.1.3 (BtbN's LGPL build) are pinned by URL and
+SHA-256 in `music_bundle.py`. `--cache <folder>` keeps those files between
+runs. The launchers and README live in `tools/music_bundle/`. From the
+repository, run the importer directly:
+
+```
+python tools/music_import.py
+```
+
+It finds WoW Forever's AddOns folder on its own: `World of Warcraft` under
+Program Files, a drive's root or `Games` on Windows; in Steam (Proton)
+prefixes, Wine, Lutris and Bottles prefixes on Linux; and in
+`/Applications` on macOS. It takes the one that has XIV Forever in it. It
+finds FFXIV, the full game or the free trial, on its own in the usual
+places: the official installer's and Steam's Windows install records (both
+Steam apps), every Steam library (Windows, Linux, Flatpak and macOS Steam),
+`SquareEnix\FINAL FANTASY XIV - A Realm Reborn` under Program Files on any
+drive, XIVLauncher on Linux (`~/.xlcore/ffxiv`), Wine and Lutris prefixes,
+and the macOS client and XIV on Mac. It prints both folders it used.
+
+When it finds no WoW Forever, it asks for the folder: the one with
+`_forever_` in it, `_forever_` itself or `Interface/AddOns`. When it finds
+several, it lists them and asks for a number. When it finds no FFXIV, it
+asks for the install folder, `game` or `game/sqpack`. It strips quotes from
+a pasted path. When it doesn't run in a terminal, it asks nothing and stops
+with the message instead. `--addons "<folder>"` and `--game "<folder>"`
+name the folders and skip the search.
+
+It uses `ffmpeg` (or `ffmpeg.exe`) next to the script when there is one,
+otherwise the one on the PATH. It reads the track names from
+`XIVForever/Music.lua` (about 290), finds each file through the game's own
+BGM sheet, and checks that the drive has 7 MB free for each track still to
+build. It unpacks each file from `game/sqpack` (`ffxiv` and `ex1` to `ex3`;
+Ogg Vorbis, or CRI HCA for tracks a later patch re-encoded). It renders
+the intro plus repeats of the game's own loop to about 6 minutes (Ogg
+Vorbis q4, about 6 MB a track). A track with no loop points, which the game
+plays through and starts again, is copied as it is.
+
+It builds four tracks at a time and prints `[done/total]` as each one ends;
+the full pack took 3 minutes on a 24-thread PC. Each track is written to
+`<name>.ogg.part` and renamed when it's complete, so a build that's
+stopped early leaves no broken track. The next run removes leftover
+`.part` files and builds what's missing.
+
+It adds a second of silence for Silent and writes `AddOns/XIVForever_Music`
+with a `Tracks.lua` list. The full pack is about 1.6 GB. Run it again after
+an update to add new tracks; `--force` rebuilds them all. Restart the game
+after a new pack, since `/reload` doesn't find new files. The pack is a
+full copy, so you can uninstall FFXIV afterwards.
+
+Sound Settings > Music has:
+
+- **XIV music** (on), **Battle music** (on) and **Mount music** (on). The
+  first one's help says when the pack is missing tracks that `Music.lua`
+  now uses, and to run the importer again.
+- **Fade out** (2 s): how long the old track fades out when the music
+  changes. The new one fades in over a second. A change back before the
+  fade ends fades the same track back up without restarting it. Battle and
+  boss music fade the old track out in half a second and start at full
+  volume. Fades move the game's Music volume as a temporary value, which
+  only XIV Forever sees and the game drops when it closes. They stay out of
+  the way while the logout scene lowers the sound, and a fade cut off by a
+  reload gives the volume back on the next load.
+- **Night from** (18:00) and **Night until** (6:00), by the server's clock,
+  for the night music of places that have it.
+- **This zone**, under Where you are: the zone or dungeon you're in. It
+  changes the same setting as that place's own row, so you can fix the
+  music where you stand. A zone with no row of its own (one XIV Forever
+  doesn't list) gets one here, keyed by its map, and keeps the usual music
+  until you pick something.
+- One row for each listed zone, dungeon and raid. Each picks Usual music
+  (the game's own), Silent, or one of about 260 FFXIV places. A place brings
+  its own day, night, battle and boss music, so a zone needs one pick. The
+  places are towns, field areas, dungeons, trials and raids, grouped by
+  region and by duty type and expansion. Up and down move through the list;
+  left and right jump to the start of the group, then to the one before or
+  the next. Moving through the picker plays the place under the cursor after
+  a moment; the zone's music comes back when the picker or the menu closes.
+
+These rows stay in XIV Forever's own settings window. The game's Options
+window would put 260 places in one dropdown, so it shows only the rows
+above them.
+
+The places come from FFXIV's own data. Each field map has invisible music
+ranges in its layout files (`planevent.lgb` for A Realm Reborn,
+`planmap.lgb` and `planner.lgb` for the expansions), and each range names a
+BGMSituation row: the day, night and battle tracks. A place is one distinct
+set of tracks, named after the zone where it covers the most ground, or
+"Zone: Area" when it isn't that zone's main music. Towns take the state
+their music switch ends the story in (the Crystarium and Eulmore get their
+night music). Dungeons take the track from InstanceContent or the
+territory's BGMSituation, and their expansion's dungeon boss theme, since
+FFXIV starts boss music from its duty scripts. Trials and raids play their
+fight music throughout. Areas with event, festival, minigame and tavern
+music are left out.
+
+Without the pack nothing changes. With it, the music is picked in this
+order, and a track missing from the pack falls through to the next:
+
+1. In a dungeon or raid: the place's boss track from `ENCOUNTER_START` to
+   `ENCOUNTER_END`, its battle track while in combat (both only with Battle
+   music on), then its night or day track. Dungeons and raids not listed
+   play a default place: the Tam-Tara Deepcroft for dungeons, the Binding
+   Coil for raids.
+2. Outside: the place's battle track in combat, the chocobo theme while
+   mounted, the inn theme while resting unless the place is a town, then the
+   place's night track at night and its day track otherwise.
+
+A zone set to Usual music plays the game's music throughout, battle and
+mount included. Each WoW zone's default place is a judgement call by look
+and mood, spread across all four expansions, such as Elwynn Forest on
+Middle La Noscea, Loch Modan on the Lochs, Silithus on Amh Araeng,
+Scholomance on Akadaemia Anyder and Molten Core on the Bowl of Embers. WoW
+Forever's own dungeons and raids (the Hall of Thanes, Demon Fall Canyon,
+Karazhan Crypts, the Crystal Vale and the rest in its `Map.db2`) have
+defaults picked by name.
+
+Checked offline (`tests/music_test.lua`, `tests/menu_test.lua`): fades,
+crossing back mid-fade, battle cutting in, each choice, night music, a pick
+from an older version falling back to the default, unlisted zones and
+dungeons, This zone following you, previews, group jumps in the picker, the
+logout scene and reloads. The importer was run against the free trial:
+a full build with the Linux download's `ffmpeg`, the Windows download under
+Wine, and its folder prompts in a terminal.
 
 ### With DaylightUI
 
@@ -2846,6 +2995,7 @@ The tests run outside the game with stand-ins for the game's functions. From the
 
 ```
 luajit tests/sounds_test.lua XIVForever
+luajit tests/music_test.lua XIVForever
 luajit tests/crossbar_state_test.lua XIVForever
 luajit tests/crossbar_load_test.lua XIVForever
 luajit tests/menu_test.lua XIVForever
