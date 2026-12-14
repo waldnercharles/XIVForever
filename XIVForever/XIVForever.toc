@@ -48,6 +48,7 @@ NpcTitles.lua
 Nameplates.lua
 InstancePlates.lua
 WorldNames.lua
+OwnPlate.lua
 JobGauge.lua
 DutyList.lua
 HudMenu.lua

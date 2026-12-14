@@ -35,6 +35,7 @@ ns.Appearance = {
     end,
 }
 ns.Nameplates = { refresh = function() end }
+ns.OwnPlate = { MODE = "xiv" }
 
 local chunk = assert(loadfile(dir .. "/WorldNames.lua"))
 chunk("XIVForever", ns)
@@ -61,6 +62,10 @@ settings.plateOwnName = "off"
 names.refresh()
 check("Your name off hands the choice back to the game's option", temps.UnitNameOwn == nil
     and UNIT_NAME_FONT == "Fonts\\ARIALN.TTF")
+
+settings.plateOwnName = "xiv"
+names.refresh()
+check("XIV Forever's own name keeps the game's name off, so only one shows", temps.UnitNameOwn == "0")
 
 settings.plateOwnName = "game"
 settings.nameplates = "game"

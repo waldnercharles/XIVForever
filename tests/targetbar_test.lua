@@ -41,6 +41,7 @@ local function newObject(kind, name, parent)
     function o:GetLeft() return 0 end
     function o:GetRight() return 0 end
     function o:GetTop() return 0 end
+    function o:GetCenter() return 0, self.centerY or 0 end
     function o:GetPoint()
         for point, v in pairs(self.points) do return point, v[1], v[2], v[3], v[4] end
     end
@@ -323,16 +324,22 @@ check("both bars are on by default", target.on and focus.on)
 local openMenu = newObject("Frame", "Menu")
 Menu = { GetManager = function() return { GetOpenMenu = function() return openMenu end } end }
 target.holder:Show()
+target.holder.centerY = 1000 / target.holder:GetEffectiveScale()
+target.tot.gauge.frame.centerY = target.holder.centerY
 hooks.TargetFrame_OpenMenu(TargetFrame)
 check("the controller's target menu opens to the right of the target bar, as the game's does beside its frame",
-    openMenu.points.LEFT and openMenu.points.LEFT[1] == target.holder and openMenu.points.LEFT[2] == "RIGHT")
+    openMenu.points.TOPLEFT and openMenu.points.TOPLEFT[1] == target.holder and openMenu.points.TOPLEFT[2] == "TOPRIGHT")
+check("and hangs down from a bar in the top half, so a long menu clears the screen's top edge",
+    openMenu.points.LEFT == nil and openMenu.points.BOTTOMLEFT == nil)
 target.tot.frame:Show()
 hooks.TargetFrame_OpenMenu(TargetFrame)
-check("and past the target's target when that shows", openMenu.points.LEFT[1] == target.tot.gauge.frame)
+check("and past the target's target when that shows", openMenu.points.TOPLEFT[1] == target.tot.gauge.frame)
 target.tot.frame:Hide()
 openMenu:ClearAllPoints()
+focus.holder.centerY = 100 / focus.holder:GetEffectiveScale()
 _G.XIVForeverFocusBarClick.scripts.PostClick(_G.XIVForeverFocusBarClick, "RightButton")
-check("a right-click's menu opens beside its own bar too", openMenu.points.LEFT[1] == focus.holder)
+check("a right-click's menu opens beside its own bar too, growing up from a bar in the bottom half",
+    openMenu.points.BOTTOMLEFT and openMenu.points.BOTTOMLEFT[1] == focus.holder and openMenu.points.BOTTOMLEFT[2] == "BOTTOMRIGHT")
 target.holder:Hide()
 check("the game's target and focus frames are veiled, not hidden, and shrunk to a speck so no part catches the mouse",
     TargetFrame.parent == bar.veil and FocusFrame.parent == bar.veil and bar.veil.alpha == 0 and bar.veil.shown

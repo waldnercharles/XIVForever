@@ -27,8 +27,11 @@ end
 function worldNames.refresh()
     local on = worldNames.styles()
     setFont(on)
-    if on and xiv.setting("plateOwnName") == worldNames.OWN_MODE then
+    local own = xiv.setting("plateOwnName")
+    if on and own == worldNames.OWN_MODE then
         xiv.setTempCVar(worldNames.OWN_CVAR, "1")
+    elseif on and own == xiv.OwnPlate.MODE then
+        xiv.setTempCVar(worldNames.OWN_CVAR, "0")
     else
         xiv.clearTempCVar(worldNames.OWN_CVAR)
     end

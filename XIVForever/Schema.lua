@@ -1952,6 +1952,18 @@ add({ key = "plateDots", needs = needsPlates, tab = "nameplates", section = "HP 
 
 local function worldNamesShow()
     xiv.WorldNames.refresh()
+    xiv.OwnPlate.refresh()
+end
+
+local function needsOwnPlate()
+    local note = needsPlates()
+    if note then
+        return note
+    end
+    if xiv.setting("plateOwnName") ~= xiv.OwnPlate.MODE then
+        return "Only while Your name is XIV Forever."
+    end
+    return nil
 end
 
 add({ key = "plateOwnName", needs = needsPlates, tab = "players", section = "You", kind = "choice",
@@ -1959,10 +1971,15 @@ add({ key = "plateOwnName", needs = needsPlates, tab = "players", section = "You
     text = "The game gives your own character no nameplate, so your name over your head needs a stand-in.",
     values = {
         { value = "off", label = "Off", text = "No name over your head. The game's own My name option decides." },
+        { value = "xiv", label = "XIV Forever", text = "Your name drawn like the other plates and set up in the rows below, where the game would draw it. It follows your zoom, field of view, race, cat form and mount. Addons can't read the camera's tilt, so it sits a little high when you look down steeply and a little low when you look level. It doesn't follow jumps, or a wall or floor that pushes the camera in. The game's own name stays off." },
         { value = "game", label = "Game's name", text = "The name the game draws, right over your head but in the game's color, size and shadow. It takes the nameplates' lettering (Text font) from your next login; /reload isn't enough." },
     } })
+add({ key = "plateSelfHeight", needs = needsOwnPlate, tab = "players", section = "You", kind = "range",
+    label = "Height", min = 0, max = 200, step = 5, format = percent, apply = function() xiv.OwnPlate.refresh() end,
+    text = "XIV+: how far over your head your name floats. 100% is where the game draws your name. Less brings it down toward your head. It holds at every zoom." })
 
 local PLATE_GROUPS = {
+    self = { tab = "players", section = "You", text = "You, when Your name is XIV Forever.", needs = needsOwnPlate },
     party = { tab = "players", section = "Party members", text = "Players in your party." },
     alliance = { tab = "players", section = "Raid members", text = "Players in your raid but not your party." },
     friend = { tab = "players", section = "Friends", text = "Players on your friends list outside your group." },
@@ -1975,6 +1992,7 @@ local PLATE_GROUPS = {
 }
 
 local PLATE_COLORS = {
+    self = { label = "Color", look = "pale cyan, the same as party members" },
     party = { label = "Color", look = "pale cyan" },
     alliance = { label = "Color", look = "green" },
     friend = { label = "Color", look = "orange" },
@@ -2023,7 +2041,7 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
     local function plate(entry)
         entry.tab = about.tab
         entry.section = about.section
-        entry.needs = entry.needs or needsPlates
+        entry.needs = entry.needs or about.needs or needsPlates
         entry.apply = platesChanged
         entry.sample = groupSample
         entry.text = entry.text .. "\n\n" .. about.text
@@ -2033,6 +2051,21 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
         text = "When the name shows, with the icons, level, letter and guild beside it. Raid markers always show." })
     plate({ key = group.barKey, kind = "choice", label = "HP gauge", values = plateBarWhen(group.fights),
         text = "When the HP gauge under the name shows." })
+    if group.barSpotKey then
+        local barKey = group.barKey
+        local needsBar = needsAll(about.needs or needsPlates, function()
+            if xiv.setting(barKey) == "never" then
+                return "Off while HP gauge is Never."
+            end
+            return nil
+        end)
+        local B = xiv.Nameplates.BAR
+        plate({ key = group.barSpotKey, kind = "choice", label = "HP gauge place", values = xiv.Nameplates.BAR_SPOTS,
+            needs = needsBar, text = "XIV+: where the HP gauge sits. Both places keep it clear of the name and class icon." })
+        plate({ key = group.barYKey, kind = "range", label = "HP gauge up", min = -B.nudge, max = B.nudge, step = 1,
+            format = pixels, needs = needsBar,
+            text = "XIV+: nudges the HP gauge up, or down below 0. A nudge can push it into the name." })
+    end
     if group.jobKey then
         plate({ key = group.jobKey, kind = "toggle", label = "Class icon",
             text = "Their class icon left of the name. Class icons under UI Settings > General chooses which icons." })

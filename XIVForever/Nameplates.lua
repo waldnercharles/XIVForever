@@ -18,7 +18,8 @@ plates.GLYPH_ART = xiv.MEDIA .. "Textures\\NamePlateGlyphs"
 plates.HR = 0.5
 plates.FRAME = { x = 3, y = 1, w = 258, h = 30, inset = 9 }
 plates.TRACK = { 49 / 255, 49 / 255, 49 / 255, 191 / 255 }
-plates.BAR = { w = 120, h = 6, drop = 4 }
+plates.BAR = { w = 120, h = 6, drop = 4, gap = 2, nudge = 40 }
+plates.DESCENT = 0.24
 plates.ICON = { size = 32, cell = 64, top = 64, perRow = 8, reach = 5, rise = 7 }
 plates.RANKS = { minus = 1, trivial = 1, normal = 1, rare = 2, elite = 3, rareelite = 4, worldboss = 6 }
 plates.AGGRESSIVE = 6
@@ -40,10 +41,15 @@ plates.QUEST_SPOTS = {
     { value = "barRight", label = "Right of the HP gauge", text = "Beside the HP gauge, on its right." },
     { value = "below", label = "Below the HP gauge", text = "Under the HP gauge, or under the title when there is one." },
 }
+plates.BAR_SPOTS = {
+    { value = "under", label = "Under the name", text = "Under the name, low enough to clear the class icon and the tails of letters such as g and y." },
+    { value = "over", label = "Over the name", text = "Over the name, clear of the class icon." },
+}
 plates.QUEST_ART = xiv.MEDIA .. "Textures\\QuestMarks"
 plates.TITLE = { gap = 0.67 }
 plates.EXTRAS = { "title", "quests", "count" }
 plates.COLORS = {
+    self = { core = rgb(229, 255, 252), edge = rgb(10, 24, 32), frame = rgb(9, 78, 148) },
     party = { core = rgb(229, 255, 252), edge = rgb(10, 24, 32), frame = rgb(9, 78, 148) },
     alliance = { core = rgb(171, 214, 72), edge = rgb(20, 36, 4), frame = rgb(70, 116, 8) },
     other = { core = rgb(157, 207, 242), edge = rgb(8, 24, 48), frame = rgb(14, 70, 150) },
@@ -58,6 +64,7 @@ plates.COLORS = {
 }
 plates.PICKED = { edge = 0.25, frame = 0.7 }
 plates.GROUPS = {
+    { key = "self", bar = "never", job = true, guild = true, spot = "under", colors = { "self" } },
     { key = "party", bar = "hurt", job = true, guild = true, colors = { "party" } },
     { key = "alliance", bar = "never", job = true, guild = true, colors = { "alliance" } },
     { key = "friend", bar = "never", job = true, guild = true, colors = { "friend" } },
@@ -93,6 +100,8 @@ plates.ENEMY_CARDS = {
     { caption = "Defeated", category = "defeated", fighting = true, targeted = false, hp = 0, letter = 3 },
 }
 plates.SAMPLE_UNITS = {
+    self = { form = "player", category = "self", name = "Brunhild", class = "PALADIN", guild = "Forever",
+        cards = plates.CARDS },
     party = { form = "player", category = "party", name = "Stormhoof", class = "SHAMAN", guild = "Forever",
         cards = plates.CARDS },
     alliance = { form = "player", category = "alliance", name = "Grimtusk", class = "WARRIOR",
@@ -168,6 +177,12 @@ for _, group in ipairs(plates.GROUPS) do
         xiv.DEFAULTS[group.questXKey] = 0
         xiv.DEFAULTS[group.questYKey] = 0
     end
+    if group.spot ~= nil then
+        group.barSpotKey = stem .. "BarSpot"
+        group.barYKey = stem .. "BarY"
+        xiv.DEFAULTS[group.barSpotKey] = group.spot
+        xiv.DEFAULTS[group.barYKey] = 0
+    end
     if group.title ~= nil then
         group.titleSizeKey = stem .. "TitleSize"
         group.titleColorKey = stem .. "TitleColor"
@@ -183,7 +198,7 @@ for _, group in ipairs(plates.GROUPS) do
     end
     plates.rules[group.key] = { name = "always", bar = group.bar, job = group.job == true, guild = group.guild == true,
         title = group.title == true, quests = group.quests == true, count = group.count == true, titleSize = 1,
-        titleColor = nil, questSpot = "name", questX = 0, questY = 0 }
+        titleColor = nil, questSpot = "name", questX = 0, questY = 0, barSpot = "xiv", barY = 0 }
 end
 
 local targetBar = xiv.TargetBar
@@ -256,6 +271,10 @@ local function configure()
             rule.questSpot = xiv.setting(group.questSpotKey)
             rule.questX = xiv.setting(group.questXKey)
             rule.questY = xiv.setting(group.questYKey)
+        end
+        if group.barSpotKey then
+            rule.barSpot = xiv.setting(group.barSpotKey)
+            rule.barY = xiv.setting(group.barYKey)
         end
         if group.titleSizeKey then
             rule.titleSize = xiv.setting(group.titleSizeKey) / 100
@@ -396,7 +415,7 @@ local function newView(parent)
 
     local view = { root = root, unit = nil, plate = nil, category = nil, group = nil, form = nil, player = false,
         townsfolk = false, tagShown = false, jobShown = false, titleShown = false, titleSize = 1, questShown = false,
-        countShown = false, questCell = nil, questLeft = 0, questRight = 0, questBottom = 0, questCeiling = 0, rank = nil, digitCount = 0, letter = nil, labelShown = false, barMode = nil, stale = true,
+        countShown = false, questCell = nil, questLeft = 0, questRight = 0, questBottom = 0, questCeiling = 0, floor = 0, ceiling = 0, rank = nil, digitCount = 0, letter = nil, labelShown = false, barMode = nil, stale = true,
         dotKey = nil }
     view.bar = newBar(root)
     view.bar.frame:Hide()
@@ -744,6 +763,22 @@ local function titleDrop(view)
     return (view.titleSize + plates.TITLE.gap) * capHeight()
 end
 
+local function rowTop(job)
+    local top = capHeight()
+    if job then
+        top = math.max(top, (capHeight() + plates.JOB.size) / 2)
+    end
+    return top
+end
+
+local function rowDepth(job)
+    local depth = plates.DESCENT * xiv.Appearance.scaled(plates.NAME_SIZE)
+    if job then
+        depth = math.max(depth, (plates.JOB.size - capHeight()) / 2)
+    end
+    return depth
+end
+
 local function sizeTitle(view, size)
     if view.titleSize == size then
         return
@@ -894,9 +929,11 @@ local function arrange(view)
 
     local B = plates.BAR
     local below, base, bar = B.drop + B.h, 0, B.drop
+    local floor = rowDepth(job)
     if title then
         sizeTitle(view, rule.titleSize)
         local drop = titleDrop(view)
+        floor = drop + plates.DESCENT * xiv.Appearance.scaled(plates.NAME_SIZE) * view.titleSize
         local line = view.title.fs
         line:ClearAllPoints()
         line:SetPoint("CENTER", view.root, "CENTER", 0, M * view.titleSize - drop)
@@ -908,8 +945,21 @@ local function arrange(view)
             below = bar + B.h
         end
     end
-    placeBar(view, bar)
     local top = 0
+    if rule.barSpot == "under" and not title then
+        bar = math.max(bar, rowDepth(job) + B.gap)
+        below = bar + B.h
+    elseif rule.barSpot == "over" then
+        bar = -(rowTop(job) + B.gap + B.h)
+        below = floor
+    end
+    bar = bar - rule.barY
+    placeBar(view, bar)
+    if view.barMode ~= "never" then
+        top = math.max(top, -bar)
+        floor = math.max(floor, bar + B.h)
+    end
+    view.floor = floor
     if quest then
         local rowLeft = (lead - trail) / 2 - nameWidth(view) / 2 - lead
         if job then
@@ -923,6 +973,7 @@ local function arrange(view)
             top = view.questCeiling
         end
     end
+    view.ceiling = math.max(capHeight(), top)
     liftMark(view, top)
     bound(view, first, last, below)
 end
@@ -1061,6 +1112,9 @@ local function predict(view)
     bar.heal:SetMinMaxValues(0, max)
     bar.heal:SetValue(heal)
 end
+
+plates.health = health
+plates.predict = predict
 
 local function lookUpNpc(view, unit, tip)
     local rule = plates.rules.npc
@@ -1361,6 +1415,8 @@ local function extent(view)
         above = math.max(above, view.questCeiling)
         below = math.max(below, -view.questBottom)
     end
+    above = math.max(above, view.ceiling + P.above - capHeight())
+    below = math.max(below, view.floor + P.below - plates.BAR.drop - plates.BAR.h)
     return above, below
 end
 

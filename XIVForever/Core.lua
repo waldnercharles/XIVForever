@@ -306,6 +306,7 @@ xiv.DEFAULTS = {
     plateDots = true,
     platePartyInstance = "hide",
     plateOwnName = "off",
+    plateSelfHeight = 100,
     focusBar = true,
     focusAt = "TOP",
     focusX = 518,

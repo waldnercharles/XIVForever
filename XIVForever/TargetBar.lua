@@ -819,8 +819,13 @@ function targetBar.placeMenu(click)
     if not menu then
         return
     end
+    local beside = click.beside()
+    local _, y = beside:GetCenter()
+    local high = y * beside:GetEffectiveScale() > UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2
+    local edge = high and "TOP" or "BOTTOM"
+
     menu:ClearAllPoints()
-    menu:SetPoint("LEFT", click.beside(), "RIGHT", targetBar.MENU_GAP, 0)
+    menu:SetPoint(edge .. "LEFT", beside, edge .. "RIGHT", targetBar.MENU_GAP, 0)
 end
 
 local function menuBeside(click, button)

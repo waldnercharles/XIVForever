@@ -1078,6 +1078,41 @@ check("Job icon, Guild and Color reach the preview", not views[1].job.shown and 
 check("without moving the plates or the zoom", zoom == 1 and near(views[1].root.points.CENTER[3], partyAt[1])
     and near(views[3].root.points.CENTER[4], partyAt[2]))
 XIVForeverDB.platePartyJob = nil
+
+do
+    local B, J = plates.BAR, plates.JOB
+    local cap = plates.CAP_HEIGHT
+    local iconLow = -(J.size - cap) / 2
+    local iconHigh = (J.size + cap) / 2
+    local tail = -plates.DESCENT * plates.NAME_SIZE
+    XIVForeverDB.plateSelfBar = "always"
+    plates.changed()
+    plates.sample(stage, "self")
+    local me = views[1]
+    local top = me.bar.frame.points.TOP[4]
+    check("your own gauge sits under the class icon and the tails of g and y, never touching them",
+        me.bar.frame.shown and me.job.shown and top <= iconLow - B.gap + 1e-6 and top <= tail - B.gap + 1e-6
+        and near(me.floor, -top + B.h))
+    plates.sample(stage, "party")
+    check("while party plates keep XIV's spacing", near(views[1].bar.frame.points.TOP[4], -B.drop))
+
+    XIVForeverDB.plateSelfBarSpot = "over"
+    plates.changed()
+    plates.sample(stage, "self")
+    top = me.bar.frame.points.TOP[4]
+    check("Over the name puts the gauge clear above the icon and the name", top - B.h >= iconHigh + B.gap - 1e-6
+        and top - B.h >= cap + B.gap - 1e-6 and near(me.ceiling, top))
+    check("and the plate's lowest edge is the name row's", near(me.floor, -iconLow))
+
+    XIVForeverDB.plateSelfBarY = 5
+    plates.changed()
+    plates.sample(stage, "self")
+    check("HP gauge up nudges it", near(me.bar.frame.points.TOP[4], top + 5))
+    XIVForeverDB.plateSelfBar = nil
+    XIVForeverDB.plateSelfBarSpot = nil
+    XIVForeverDB.plateSelfBarY = nil
+    plates.changed()
+end
 XIVForeverDB.platePartyGuild = nil
 XIVForeverDB.plateColorParty = nil
 plates.changed()
