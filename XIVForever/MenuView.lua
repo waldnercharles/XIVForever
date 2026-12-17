@@ -224,8 +224,8 @@ view.poking = 1
 view.stripBottom = false
 view.PULSE_PERIOD = 1.6
 view.TEXTURES = xiv.MEDIA .. "Textures\\Menu\\"
-view.FONT_BODY = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
-view.FONT_MEDIUM = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
+view.FONT_BODY = xiv.wordFont("AxisRegular.ttf")
+view.FONT_MEDIUM = xiv.wordFont("AxisMedium.ttf")
 view.FONT_CAPS = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 view.FONT_TITLE = xiv.MEDIA .. "Fonts\\TrumpGothicMedium.ttf"
 view.TEXT = { 0.94, 0.92, 0.88 }
@@ -1460,7 +1460,8 @@ local function buildWindow(page)
     floating:SetFrameLevel(page:GetFrameLevel() + view.LABEL_LEVEL)
     view.columnBackdrop = W.backdrop(floating, "OVERLAY", 1)
     W.tintSlices(view.columnBackdrop, 0, 0, 0, view.COLUMN_LABEL_ALPHA)
-    view.columnLabel = floating:CreateFontString(nil, "OVERLAY", nil, 2)
+    view.columnLabel = floating:CreateFontString(nil, "OVERLAY")
+    view.columnLabel:SetDrawLayer("OVERLAY", 2)
     view.columnLabel:SetFont(view.FONT_BODY, view.COLUMN_LABEL_SIZE, "")
     view.columnLabel:SetTextColor(view.CREAM[1], view.CREAM[2], view.CREAM[3])
     view.columnLabel:SetShadowColor(0.05, 0.05, 0.06, 0.9)

@@ -26,7 +26,8 @@ function glowText.new(owner, path, size, rings, role)
     for k, spec in ipairs(rings) do
         local copies = {}
         for i, dir in ipairs(glowText.DIRS) do
-            local copy = owner:CreateFontString(nil, "ARTWORK", nil, k)
+            local copy = owner:CreateFontString(nil, "ARTWORK")
+            copy:SetDrawLayer("ARTWORK", k)
             face(copy, path, size, role)
             copy:SetPoint("CENTER", fs, "CENTER", dir[1] * spec.r, dir[2] * spec.r)
             copies[i] = copy

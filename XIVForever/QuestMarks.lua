@@ -108,6 +108,17 @@ end
 
 marks.kind = kindOf
 
+function marks.level(id)
+    if not marks.db then
+        return nil
+    end
+    local level = marks.db.Quest.questLevel(id)
+    if level and level > 0 then
+        return level
+    end
+    return nil
+end
+
 
 local function done(id)
     return C_QuestLog.IsQuestFlaggedCompleted(id)
@@ -143,7 +154,7 @@ local function given(id)
     return id ~= nil and id ~= 0
 end
 
-local function blocked(Q, id)
+local function barred(Q, id)
     local me = marks.me
     local races = Q.requiredRaces(id)
     if races and races ~= 0 and not hasBit(races, marks.db.Enum.raceMaskById[me.race]) then
@@ -156,17 +167,6 @@ local function blocked(Q, id)
     if Q.requiredSkill(id) or Q.requiredMinRep(id) or Q.requiredMaxRep(id) or Q.requiredRanks(id)
         or given(Q.requiredSpell(id)) or given(Q.requiredSpecialization(id)) then
         return true
-    end
-    local single = Q.preQuestSingle(id)
-    if single and #single > 0 then
-        if not any(single, done) then
-            return true
-        end
-    else
-        local group = Q.preQuestGroup(id)
-        if group and not every(group, done) then
-            return true
-        end
     end
     local parent = Q.parentQuest(id)
     if given(parent) and not taken(parent) then
@@ -196,12 +196,59 @@ local function blocked(Q, id)
     if given(closedBy) and done(closedBy) then
         return true
     end
-    local openedBy = Q.availableStartingWith(id)
-    if given(openedBy) and not finished(openedBy) then
-        return true
-    end
     local most = Q.requiredMaxLevel(id)
     return given(most) and me.level > most
+end
+
+local function awaitedSingle(single)
+    if any(single, done) then
+        return nil, false
+    end
+    for _, q in ipairs(single) do
+        if taken(q) then
+            return q, true
+        end
+    end
+    return single[1], false
+end
+
+local function awaitedGroup(group)
+    local current = nil
+    for _, q in ipairs(group) do
+        if not done(q) then
+            if not taken(q) then
+                return q, false
+            end
+            current = current or q
+        end
+    end
+    return current, current ~= nil
+end
+
+local function awaited(Q, id)
+    local quest, current = nil, false
+    local single = Q.preQuestSingle(id)
+    if single and #single > 0 then
+        quest, current = awaitedSingle(single)
+    else
+        local group = Q.preQuestGroup(id)
+        if group then
+            quest, current = awaitedGroup(group)
+        end
+    end
+    if quest then
+        return quest, current
+    end
+    local openedBy = Q.availableStartingWith(id)
+    if given(openedBy) and not finished(openedBy) then
+        return openedBy, false
+    end
+    return nil, false
+end
+
+local function trivial(Q, id, need)
+    local level = Q.questLevel(id) or need
+    return level > 0 and level < marks.me.level - UnitQuestTrivialLevelRange("player")
 end
 
 local function offered(id)
@@ -209,7 +256,7 @@ local function offered(id)
         return nil
     end
     local Q = marks.db.Quest
-    if blocked(Q, id) then
+    if barred(Q, id) or awaited(Q, id) then
         return nil
     end
     local me = marks.me
@@ -222,11 +269,72 @@ local function offered(id)
         end
         return state, true
     end
-    local level = Q.questLevel(id) or need
-    if level > 0 and level < me.level - UnitQuestTrivialLevelRange("player") then
+    if trivial(Q, id, need) then
         return nil
     end
     return state, false
+end
+
+local function startsAt(unit)
+    local guid = xiv.ask(UnitGUID, unit)
+    if not guid then
+        return nil
+    end
+    local kind, id = string.match(guid, "^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+    if not id then
+        return nil
+    end
+    if kind == "GameObject" then
+        return marks.db.Object.questStarts(tonumber(id))
+    end
+    return marks.db.Npc.questStarts(tonumber(id))
+end
+
+local function lockedEntry(Q, id, above, chains, prereqs)
+    local need = Q.requiredLevel(id) or 0
+    local short = need - marks.me.level
+    local prereq, current = awaited(Q, id)
+    if short > above or (short <= 0 and not prereq) then
+        return nil
+    end
+    if prereq and not (current and chains or not current and prereqs) then
+        return nil
+    end
+
+    local title = Q.name(id)
+    if not title then
+        return nil
+    end
+    local again = hasBit(Q.specialFlags(id) or 0, marks.REPEATABLE)
+    return { id = id, title = title, kind = kindOf(id), state = again and "again" or "offer",
+        need = short > 0 and need or nil, after = prereq and Q.name(prereq), low = trivial(Q, id, need) }
+end
+
+local function byNeed(a, b)
+    local x, y = a.need or 0, b.need or 0
+    if x ~= y then
+        return x < y
+    end
+    return a.id < b.id
+end
+
+function marks.locked(unit, above, chains, prereqs)
+    local list = {}
+    if not marks.db then
+        return list
+    end
+    local starts = startsAt(unit)
+    if not starts then
+        return list
+    end
+    local Q = marks.db.Quest
+    for _, id in ipairs(starts) do
+        if not finished(id) and not barred(Q, id) then
+            list[#list + 1] = lockedEntry(Q, id, above, chains, prereqs)
+        end
+    end
+    table.sort(list, byNeed)
+    return list
 end
 
 

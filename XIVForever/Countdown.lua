@@ -30,7 +30,7 @@ countdown.MESSAGE_FADE = 0.3
 countdown.MESSAGE_DROP = 0.1
 countdown.MESSAGE_SIZE = 0.022
 countdown.MESSAGE_PAD = 0.6
-countdown.MESSAGE_FONT = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
+countdown.MESSAGE_FONT = xiv.wordFont("AxisMedium.ttf")
 countdown.SAMPLE = 6
 countdown.PANEL = { pad = 16, zoom = 1, digit = 5, slack = 1.03 }
 countdown.DAYLIGHT = "pull.enabled"

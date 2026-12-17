@@ -136,6 +136,7 @@ CanShowEncounterJournal = function() return true end
 currencies = 1
 C_CurrencyInfo = { GetCurrencyListSize = function() return currencies end }
 PlaySoundFile = function(path) played[#played + 1] = path end
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 local tickers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
     NewTicker = function(_, fn)
@@ -258,6 +259,7 @@ local function load(file)
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Media.lua")
 CLASS_ICON_TCOORDS = {}
@@ -269,6 +271,7 @@ load("Appearance.lua")
 load("JobIcons.lua")
 load("Layout.lua")
 load("Log.lua")
+ns.QuestMarks = {}
 ns.say = function(text) said[#said + 1] = text end
 ns.SOUNDS = {
     { key = "confirm", label = "Confirm", pool = "short" },
@@ -396,7 +399,7 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         targetSample = targetSample or CreateFrame("Frame", nil, stage)
         return targetSample, 1
     end }
-for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end
 local crossbarSampled, crossbarSample = nil, nil
@@ -460,6 +463,8 @@ padHeld[10] = true
 check("when Start opens the radial anyway, the guard hides it and opens the main menu", radialShows() and menu.isOpen())
 check("and Start closes the menu the same way", radialShows() and not menu.isOpen())
 check("the guard holds the cross hotbar's header", guard.frame:GetFrameRef("xiv-crossbar") == ns.Crossbar.header)
+check("Select rebinds first on a binding commit, so the cross hotbar and then the menu bind after it",
+    ns.Binds.listeners[1] == ns.Keybinds.selectKeys and #ns.Binds.listeners > 2)
 ns.Crossbar.header:SetAttribute("xiv-layer-on", 1)
 check("with L1 + R1 held, Start's radial stays and the menu stays shut", not radialShows() and not menu.isOpen())
 ns.Crossbar.header:SetAttribute("xiv-layer-on", nil)
@@ -509,8 +514,10 @@ check("Character lists the game's panels, with Character in the middle as in FFX
 check("the help line describes the selected entry", view.homeHelp.text:find("vital information") ~= nil)
 check("the footer offers Use and Close", footer("Use") ~= nil and footer("Close") ~= nil and footer("Back") == nil)
 local doer = _G.XIVForeverMenuDo
-check("A on Character clicks the game's own Character button through a secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and mbind()["ENTER"] == "XIVForeverMenuDo" and doer.attrs.type == "click" and doer.attrs.clickbutton == micro.CharacterMicroButton)
+check("A on Character clicks the game's own Character button through a secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and mbind()["ENTER"] == "XIVForeverMenuDo" and doer.attrs.type1 == "click" and doer.attrs.clickbutton == micro.CharacterMicroButton)
 check("the menu's own code never clicks it", micro.CharacterMicroButton.clicks == 0)
+check("the secure button lies over Character's entry, so a left click on it opens Character", doer.allPoints == view.homeItems[menu.state.item]
+    and doer:GetFrameLevel() == view.homeItems[menu.state.item]:GetFrameLevel() + 1)
 bumps = 0
 cursors = 0
 tap("left")
@@ -525,7 +532,8 @@ check("while Talents' button is disabled, A stays the menu's", mbind()["PAD1"] =
 tap("activate")
 check("and does nothing", menu.isOpen() and micro.TalentMicroButton.clicks == 0)
 tap("down")
-check("Currency puts A on the game's own Currency binding", mbind()["PAD1"] == "TOGGLECURRENCY" and doer.attrs.type == nil)
+check("Currency puts A on the game's own Currency binding", mbind()["PAD1"] == "TOGGLECURRENCY" and doer.attrs.type1 == nil)
+check("and the secure button leaves the list, since no click can open the Currency tab without taint", doer.allPoints == nil)
 ToggleCharacter("TokenFrame")
 check("the menu closes once the game opens the tab", not menu.isOpen())
 tick(0.2)
@@ -533,7 +541,9 @@ _G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
 check("it reopens where it was", menu.state.category == 1 and homeLabel() == "Currency")
 tap("up") tap("up") tap("up")
 check("Sit puts A on the game's own Sit/Stand binding, so it stands you up too", homeLabel() == "Sit" and mbind()["PAD1"] == "SITORSTAND"
-    and mbind()["SHIFT-PAD1"] == "SITORSTAND" and mbind()["ENTER"] == "SITORSTAND" and doer.attrs.type == nil)
+    and mbind()["SHIFT-PAD1"] == "SITORSTAND" and mbind()["ENTER"] == "SITORSTAND")
+check("a mouse click on Sit sits you down through the secure button, which lies over its entry", doer.attrs.type1 == "macro"
+    and doer.attrs.macrotext == "/sit" and doer.allPoints == view.homeItems[menu.state.item])
 SitStandOrDescendStart()
 check("sitting closes the menu", sits == 1 and not menu.isOpen())
 tick(0.2)
@@ -559,11 +569,11 @@ tap("right")
 check("Duty starts on the Quest Log", homeLabel() == "Quest Log" and homeItems() == "Quest Log,Group Finder,Adventure Guide,Calendar")
 tap("right") tap("right")
 check("Travel starts on the Map", homeLabel() == "Map" and homeItems() == "Map,Hearthstone")
-check("the Map clicks the minimap's zone button", doer.attrs.type == "click" and doer.attrs.clickbutton == MinimapCluster.ZoneTextButton)
+check("the Map clicks the minimap's zone button", doer.attrs.type1 == "click" and doer.attrs.clickbutton == MinimapCluster.ZoneTextButton)
 tap("down")
-check("Hearthstone uses the item through a secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and _G.XIVForeverMenuDo.attrs.type == "item" and _G.XIVForeverMenuDo.attrs.item == "item:6948")
+check("Hearthstone uses the item through a secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and _G.XIVForeverMenuDo.attrs.type1 == "item" and _G.XIVForeverMenuDo.attrs.item == "item:6948")
 tap("up")
-check("moving back to the Map sets the secure button up for it again", mbind()["PAD1"] == "XIVForeverMenuDo" and doer.attrs.type == "click" and doer.attrs.item == nil)
+check("moving back to the Map sets the secure button up for it again", mbind()["PAD1"] == "XIVForeverMenuDo" and doer.attrs.type1 == "click" and doer.attrs.item == nil)
 tap("right")
 check("Party starts on Party Members, opening the friends window on its Raid tab", homeLabel() == "Party Members" and doer.attrs.macrotext == "/click QuickJoinToastButton\n/click FriendsFrameTab3")
 tap("down")
@@ -572,7 +582,13 @@ tap("up") tap("down")
 inGroup = true
 leader = true
 tap("up") tap("down")
-check("as group leader, A runs /readycheck through the secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and _G.XIVForeverMenuDo.attrs.type == "macro" and _G.XIVForeverMenuDo.attrs.macrotext == "/readycheck")
+check("as group leader, A runs /readycheck through the secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and _G.XIVForeverMenuDo.attrs.type1 == "macro" and _G.XIVForeverMenuDo.attrs.macrotext == "/readycheck")
+_G.XIVForeverMenuDo.scripts.PostClick(_G.XIVForeverMenuDo, "RightButton", true)
+_G.XIVForeverMenuDo.scripts.PostClick(_G.XIVForeverMenuDo, "RightButton", false)
+check("a right click on the secure button goes back, as on any other entry", not menu.isOpen())
+tick(0.2)
+_G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
+check("it reopens on Ready Check", homeLabel() == "Ready Check" and _G.XIVForeverMenuDo.attrs.macrotext == "/readycheck")
 _G.XIVForeverMenuDo.scripts.PostClick(_G.XIVForeverMenuDo, "LeftButton", true)
 check("and the menu closes after it", not menu.isOpen())
 inGroup = false
@@ -875,6 +891,20 @@ local select = _G.XIVForeverSelect
 check("A acts on a target in the XIV preset: the select keys follow the row, and the driver watches the target",
     select:GetAttribute("xiv-nselect") == 1 and select:GetAttribute("xiv-select-1") == "PAD1"
     and rawget(select, "drivers").act == ns.Keybinds.ACT and owner()["PAD1"] ~= nil)
+local crossbarOn = ns.Crossbar.enabled
+ns.Crossbar.enabled = true
+ns.Keybinds.selectKeys()
+check("with Attack never turns off, A starts the attack on a live enemy target instead of toggling it",
+    select:GetAttribute("xiv-nattack") == 1 and select:GetAttribute("xiv-attack-1") == "PAD1"
+    and select:GetAttribute("xiv-attack-button") == ns.Keybinds.ATTACK_BUTTON
+    and rawget(select, "drivers").attack == ns.Keybinds.ATTACK
+    and _G[ns.Keybinds.ATTACK_BUTTON]:GetAttribute("macrotext") == ns.Crossbar.START_ATTACK)
+XIVForeverDB.xhbAttackHold = false
+ns.Keybinds.selectKeys()
+check("and A interacts as before with it off", select:GetAttribute("xiv-nattack") == 0)
+XIVForeverDB.xhbAttackHold = nil
+ns.Crossbar.enabled = crossbarOn
+ns.Keybinds.selectKeys()
 check("the game's interact glyph over the thing in front gives way to A, the key that acts on it",
     softIcon.alpha == 0 and soft.xivHint.shown and soft.xivHint.texture:find("ButtonsXbox") ~= nil)
 softObject = true
@@ -1007,7 +1037,64 @@ check("Appearance previews the target bar in the side panel", view.stage.shown a
     and targetSample.shown and view.stage.caption.text == "Preview")
 XIVForeverDB.classIcons = "custom"
 tap("nextSection")
-check("Class icons follows Appearance", selected().key == "classIcons")
+local uiSize = schema.byKey.uiSize
+check("Default UI Size follows Appearance, 60 to 140% in 5% steps", selected().key == "uiSize" and uiSize.min == 60
+    and uiSize.max == 140 and uiSize.step == 5)
+schema.set(schema.byKey.partyScale, 150)
+schema.put(schema.byKey.targetY, -100)
+for _ = 1, 4 do tap("right") end
+check("changing it leaves every element as it was", ns.setting("uiSize") == 120 and ns.setting("partyScale") == 150
+    and ns.setting("targetScale") == 100)
+tap("down")
+local applyAll = selected()
+check("Apply All follows it", applyAll.id == "uiSizeAll" and applyAll.button == "Apply All")
+tap("activate")
+check("and asks first, with No chosen", menu.state.ask ~= nil and menu.state.ask.focus == 2
+    and view.ask.text.text == applyAll.ask)
+tap("activate")
+check("No leaves the sizes alone", menu.state.ask == nil and ns.setting("partyScale") == 150 and ns.setting("dutyScale") == 100)
+tap("activate") tap("left") tap("activate")
+local allSized = true
+for _, key in ipairs(schema.SIZES) do
+    if key ~= "restedSize" and ns.setting(key) ~= 120 then allSized = false end
+end
+check("Yes sets every element to it, the ones you resized included", menu.state.ask == nil and allSized
+    and ns.setting("partyScale") == 120 and ns.setting("talkScale") == 120 and ns.setting("bannerZoneSize") == 120)
+check("and counts as applied at once, with the Default Size, while other changes still wait for Apply",
+    menu.state.session and menu.state.before.partyScale == 120 and menu.state.before.uiSize == 120
+    and XIVForeverDB.xhbTapTicks == 5 and menu.state.before.xhbTapTicks ~= 5)
+check("and moves each element from its anchor by the same share, so the party list stays clear of the guide",
+    ns.setting("partyY") == -360 and ns.setting("guideY") == -12 and ns.setting("xhbY") == 108
+    and ns.setting("expY") == 48.5 * 120 / 100 and ns.setting("bannerY") == 36 and ns.setting("partyX") == 24 * 120 / 100)
+check("an element you moved moves by the same share", ns.setting("targetY") == schema.clamp(schema.byKey.targetY, -120))
+check("and the moved places count as applied with it", menu.state.before.partyY == -360 and menu.state.before.guideY == -12)
+check("Default on a place follows the Default Size, and the places Apply All set aren't marked changed",
+    schema.default(schema.byKey.partyY) == -360 and schema.default(schema.byKey.expY) == 48.5 * 120 / 100)
+check("the moon on the EXP bar keeps the bar's size, and nameplates, damage numbers and text keep theirs",
+    ns.setting("restedSize") == 100 and ns.setting("plateScale") == 100 and ns.setting("damageSize") == 100
+    and ns.setting("textScale") == 100)
+schema.set(uiSize, 110)
+XIVForeverDB.expBar = "off"
+local bannersBefore = #bannerPreviews
+applyAll.run()
+check("a moon on its own takes the size, and so does the cross hotbar", ns.setting("restedSize") == 110
+    and ns.setting("dutyScale") == 110 and ns.setting("xhbScale") == 110)
+check("and places move from the last size to the new one", ns.setting("partyY") == -330 and ns.setting("restedX") == 275
+    and ns.setting("targetY") == schema.clamp(schema.byKey.targetY, -110))
+check("banners, the zone title and the countdown take theirs quietly, sized as they next show",
+    ns.setting("bannerSize") == 110 and ns.setting("countdownSize") == 110 and #bannerPreviews == bannersBefore)
+XIVForeverDB.expBar = nil
+schema.set(uiSize, 100)
+tap("activate") tap("left") tap("activate")
+check("Apply All at 100% puts every place back, and keeps the one you moved", XIVForeverDB.partyY == nil
+    and XIVForeverDB.guideY == nil and XIVForeverDB.expY == nil and XIVForeverDB.restedX == nil
+    and ns.setting("targetY") == -100)
+schema.put(schema.byKey.targetY, -96)
+check("Apply All at 100% puts every element back", XIVForeverDB.partyScale == nil and XIVForeverDB.restedSize == nil
+    and XIVForeverDB.xhbScale == nil and XIVForeverDB.uiSize == nil and menu.state.before.partyScale == 100
+    and menu.state.before.restedSize == 100 and menu.state.before.uiSize == 100)
+tap("nextSection")
+check("Class icons follows Default UI Size", selected().key == "classIcons")
 tap("down")
 check("Party list follows it", selected().key == "partyPortrait")
 tap("down")
@@ -1029,13 +1116,15 @@ tap("back")
 check("back leaves the class's icon alone", menu.state.picker == nil and XIVForeverDB.classIconWARRIOR == nil)
 XIVForeverDB.classIcons = nil
 tap("prevSection")
-check("and L2 goes back to Appearance", selected().key == "textFont")
+check("and L2 goes back to Default UI Size", selected().key == "uiSize")
+tap("prevSection")
+check("then Appearance", selected().key == "textFont")
 local function shownTabCount()
     local count = 0
     for _, button in ipairs(view.tabs) do if button.shown then count = count + 1 end end
     return count
 end
-check("its tab row shows UI Settings' eight tabs", shownTabCount() == 8)
+check("its tab row shows UI Settings' nine tabs", shownTabCount() == 9)
 local function tabsHoldLabels()
     local padding = view.TAB_EDGE_LEFT + view.TAB_EDGE_RIGHT + 2 * view.TAB_PAD
     for _, button in ipairs(view.tabs) do
@@ -1060,7 +1149,7 @@ for index = 1, 8 do crowded[index] = { label = "A label far too long for any row
 view.renderTabs(crowded, 1)
 check("labels too long for the row shrink their text, down to the smallest size", view.tabs[1].size == view.TAB_MIN_SIZE)
 menu.render()
-check("and the section's own tabs go back to the usual size", view.tabs[1].size == view.TAB_SIZE and shownTabCount() == 8
+check("and the section's own tabs go back to the usual size", view.tabs[1].size == view.TAB_SIZE and shownTabCount() == 9
     and tabsHoldLabels())
 tap("nextTab")
 check("R1 goes to the HP & EXP page, which previews the HP and MP bar", onTab("params")
@@ -1196,6 +1285,20 @@ for _ = 1, 80 do
 end
 tap("right")
 check("a HUD Layout range applies at once", selected().key == "targetX" and XIVForeverDB.targetX == 40 and targetPreviews > 0)
+schema.set(schema.byKey.uiSize, 120)
+for _ = 1, 80 do
+    if selected().key == "partyScale" then break end
+    tap("down")
+end
+tap("reset")
+check("Default puts an element back to the Default Size", selected().key == "partyScale" and ns.setting("partyScale") == 120)
+schema.set(schema.byKey.uiSize, 100)
+tap("reset")
+check("and to 100% once the Default Size is back", XIVForeverDB.partyScale == nil)
+for _ = 1, 80 do
+    if selected().key == "targetX" then break end
+    tap("up")
+end
 tap("nextTab") tap("nextTab")
 check("and twice more Text & Banners", onTab("hudText"))
 for _ = 1, 80 do
@@ -1263,13 +1366,14 @@ tap("prevTab")
 tap("back")
 for _ = 1, 3 do tap("down") end
 tap("activate")
-check("Other Settings opens on Troubleshooting, with no DaylightUI section", onTab("other")
-    and selected().key == "eventLog" and schema.byKey.targetBarOverride == nil)
+check("Other Settings opens on Merchants, with no DaylightUI section", onTab("other")
+    and selected().key == "sellGreys" and schema.byKey.targetBarOverride == nil)
 local resetRow = nil
 for _, entry in ipairs(schema.list) do if entry.id == "resetAll" then resetRow = entry end end
-check("XIV Forever Menus and Reset sit there too", schema.byKey.menuEntries.tab == "other" and resetRow.tab == "other")
+check("Troubleshooting, XIV Forever Menus and Reset sit there too", schema.byKey.eventLog.tab == "other"
+    and schema.byKey.menuEntries.tab == "other" and resetRow.tab == "other")
 tap("activate")
-check("A flips a toggle", XIVForeverDB.eventLog == false)
+check("A flips a toggle", XIVForeverDB.sellGreys == true)
 tap("activate")
 for _ = 1, 10 do
     if selected().id == "resetAll" then break end
@@ -1416,7 +1520,7 @@ tick(0.2)
 SlashCmdList.XIVFOREVER("")
 tap("down")
 check("A on the Game Menu runs the game's own Esc binding", homeLabel() == "Game Menu" and mbind()["PAD1"] == "TOGGLEGAMEMENU" and mbind()["SHIFT-PAD1"] == "TOGGLEGAMEMENU" and mbind()["ENTER"] == "TOGGLEGAMEMENU")
-check("the secure button holds nothing for it", _G.XIVForeverMenuDo.attrs.type == nil)
+check("the secure button holds nothing for it", _G.XIVForeverMenuDo.attrs.type1 == nil)
 GameMenuFrame.hook_OnShow(GameMenuFrame)
 check("the Esc menu showing closes the main menu and frees the pad", not menu.isOpen() and next(mbind()) == nil)
 tick(0.2)
@@ -1424,7 +1528,7 @@ logOutText = "/sleep"
 SlashCmdList.XIVFOREVER("")
 tap("down")
 check("at an inn or in a city, Log Out goes to sleep first", homeLabel() == "Log Out" and mbind()["PAD1"] == "XIVForeverMenuDo"
-    and doer.attrs.type == "macro" and doer.attrs.macrotext == "/sleep")
+    and doer.attrs.type1 == "macro" and doer.attrs.macrotext == "/sleep")
 logOutText = "/logout"
 doer.scripts.PreClick(doer, "LeftButton", true)
 check("it decides again as A goes down, so walking off since logs out instead", doer.attrs.macrotext == "/logout")

@@ -112,6 +112,9 @@ end }
 GetMoneyString = function(money)
     return string.format("%dg %ds %dc", math.floor(money / 10000), math.floor(money / 100) % 100, money % 100)
 end
+BreakUpLargeNumbers = function(n)
+    return (string.gsub(string.reverse(string.gsub(string.reverse(tostring(n)), "(%d%d%d)", "%1,")), "^,", ""))
+end
 
 secretValue = setmetatable({}, { __secret = true })
 issecretvalue = function(v) return type(v) == "table" and getmetatable(v) and getmetatable(v).__secret == true end
@@ -149,7 +152,9 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Money.lua")
 load("Media.lua")
 load("Appearance.lua")
 ns.sharedMedia = function() return lsm end
@@ -291,6 +296,15 @@ b = newest()
 check("money's edge keeps the coins' room without drawing them", b.rows[1].name.text == "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
     and b.rows[1].nameGlows[1].text == "1|TInterface\\Common\\spacer:0:0:2:0|t")
 GetMoneyString = plainMoney
+settle()
+ns.Journal = { ART = "Journal", ATLAS_W = 1024, ATLAS_H = 512, PARTS = { gil = { 816, 888, 0, 72 } } }
+XIVForeverDB.money = "gil"
+fire("CHAT_MSG_MONEY", "You loot 1 Gold")
+run(0.35)
+b = newest()
+check("with Money on Gil, loot money reads as gil beside XIV's gil icon", b.rows[1].name.text == "10,000 gil"
+    and b.rows[1].icon.texture == "Journal")
+XIVForeverDB.money = nil
 settle()
 
 xp = 220

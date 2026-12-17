@@ -7,7 +7,7 @@ local function rgb(r, g, b)
     return { r / 255, g / 255, b / 255 }
 end
 
-duty.FONT = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
+duty.FONT = xiv.wordFont("AxisRegular.ttf")
 duty.ATLAS = xiv.MEDIA .. "Textures\\DutyList"
 duty.ATLAS_SIZE = { 256, 64 }
 duty.CHIPS = { next = { 0, 0, 24, 24 }, done = { 32, 0, 24, 24 } }
@@ -98,6 +98,9 @@ duty.GUIDE_FAILS = {
     tabs = "Polestar has six guides open, its limit. Close one to open another.",
     nothing = "Polestar found nothing left to do for that dungeon.",
 }
+duty.ABANDON = "Abandon \"%s\"?"
+duty.ABANDON_ITEMS = "Abandon \"%s\"? You'll lose %s."
+duty.waypoint = nil
 duty.HAND = 24
 duty.HAND_GAP = 3
 duty.SLIDE = 0.07
@@ -2183,6 +2186,72 @@ local function guideActions(items)
     return items
 end
 
+local function questPoint(id)
+    local map = GetQuestUiMapID(id, true)
+    local pois = map and map > 0 and C_QuestLog.GetQuestsOnMap(map)
+    if pois then
+        for _, poi in ipairs(pois) do
+            if poi.questID == id then
+                return map, poi.x, poi.y
+            end
+        end
+    end
+    return C_QuestLog.GetNextWaypoint(id)
+end
+
+local function waypointItem(items, id)
+    if duty.waypoint == id and C_Map.HasUserWaypoint() then
+        items[#items + 1] = { label = "Remove the waypoint", run = function()
+            C_Map.ClearUserWaypoint()
+            C_SuperTrack.SetSuperTrackedUserWaypoint(false)
+            duty.waypoint = nil
+            queue()
+        end }
+        return
+    end
+    local map, x, y = questPoint(id)
+    if not map or not C_Map.CanSetUserWaypointOnMap(map) then
+        return
+    end
+    items[#items + 1] = { label = "Set a waypoint", run = function()
+        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, x, y))
+        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+        duty.waypoint = id
+        queue()
+    end }
+end
+
+local function linkInChat(id)
+    local link = GetQuestLink(id)
+    if not ChatFrameUtil.InsertLink(link) then
+        ChatFrameUtil.OpenChat(link)
+    end
+end
+
+local function markAbandon(id)
+    local was = C_QuestLog.GetSelectedQuest()
+    C_QuestLog.SetSelectedQuest(id)
+    C_QuestLog.SetAbandonQuest()
+    C_QuestLog.SetSelectedQuest(was)
+end
+
+function duty.abandon(id)
+    markAbandon(id)
+    local title = C_QuestLog.GetTitleForQuestID(id) or ""
+    local names = {}
+    for _, item in ipairs(C_QuestLog.GetAbandonQuestItems() or names) do
+        names[#names + 1] = C_Item.GetItemNameByID(item)
+    end
+    local text = string.format(duty.ABANDON, title)
+    if #names > 0 then
+        text = string.format(duty.ABANDON_ITEMS, title, table.concat(names, ", "))
+    end
+    xiv.Dialogue.question(text, function()
+        markAbandon(id)
+        C_QuestLog.AbandonQuest()
+    end)
+end
+
 function duty.menuFor(entry)
     local items = {}
     if entry.kind == "guide" then
@@ -2194,6 +2263,7 @@ function duty.menuFor(entry)
     items[#items + 1] = { label = focused and "Stop focusing" or "Focus", run = function()
         duty.focus(id)
     end }
+    waypointItem(items, id)
     if not fight then
         items[#items + 1] = { label = "Open in the quest log", log = true, run = function()
             if duty.canOpenLog() then
@@ -2212,10 +2282,27 @@ function duty.menuFor(entry)
             queue()
         end }
     end
-    if not fight and IsInGroup() and C_QuestLog.IsPushableQuest(id) then
-        items[#items + 1] = { label = "Share with your party", run = function()
+    local voice = xiv.Narrator.questVoice(id)
+    if voice == "playing" then
+        items[#items + 1] = { label = "Stop listening", icon = xiv.HudMenu.LISTEN, run = function()
+            xiv.Narrator.stopListening(id)
+        end }
+    elseif voice == "ready" then
+        items[#items + 1] = { label = "Listen again", icon = xiv.HudMenu.LISTEN, run = function()
+            xiv.Narrator.listen(id)
+        end }
+    end
+    items[#items + 1] = { label = "Share with your party",
+        disabled = fight or not IsInGroup() or not C_QuestLog.IsPushableQuest(id), run = function()
             C_QuestLog.SetSelectedQuest(id)
             QuestLogPushQuest()
+        end }
+    items[#items + 1] = { label = "Link in chat", run = function()
+        linkInChat(id)
+    end }
+    if not fight and C_QuestLog.CanAbandonQuest(id) then
+        items[#items + 1] = { label = "Abandon", run = function()
+            duty.abandon(id)
         end }
     end
     return items

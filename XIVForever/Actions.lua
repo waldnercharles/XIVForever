@@ -90,7 +90,7 @@ actions.LIST = {
     { key = "stanceMount", tab = "movement", label = "Draw/Sheathe Weapon or Dismount",
         macro = "/dismount [mounted]\n/stopmacro [mounted]\n/run ToggleSheath()",
         help = "Sheathe or draw your weapon. While mounted, get off your mount instead." },
-    { key = "sit", tab = "movement", label = "Sit", binding = "SITORSTAND", closes = "SitStandOrDescendStart",
+    { key = "sit", tab = "movement", label = "Sit", binding = "SITORSTAND", mouse = "/sit", closes = "SitStandOrDescendStart",
         help = "Sit down, or stand back up." },
     { key = "jump", tab = "movement", label = "Jump", command = "JUMP",
         help = "Jump. Swimming or flying, rise while you hold it." },

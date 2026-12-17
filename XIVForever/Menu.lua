@@ -309,7 +309,7 @@ local function itemFor(item, selected)
         list = isList(entry),
         swatch = mark and mark.swatch,
         icon = mark and mark.icon,
-        changed = entry.key ~= nil and value ~= entry.default,
+        changed = entry.key ~= nil and value ~= schema.default(entry),
         off = entry.needs and entry.needs() or nil,
     }
     if entry.key and before ~= nil and before ~= value then
@@ -354,7 +354,7 @@ local function detailFor(entry)
         end
     end
     if entry.key then
-        local note = "Default: " .. valueText(entry, entry.default) .. "."
+        local note = "Default: " .. valueText(entry, schema.default(entry)) .. "."
         local before = menu.state.before[entry.key]
         if before ~= nil and before ~= value then
             note = note .. " Changed from " .. valueText(entry, before) .. "; Apply keeps it."
@@ -416,7 +416,7 @@ local function canReset(entry)
     if entry.kind == "chord" then
         return xiv.Controls.cells(entry.chord)[menu.state.slot] ~= ""
     end
-    return entry.key ~= nil and schema.get(entry) ~= entry.default
+    return entry.key ~= nil and schema.get(entry) ~= schema.default(entry)
 end
 
 local function dirty()
@@ -749,7 +749,7 @@ local function secureKeyed()
     return state.ask ~= nil and state.ask.logout and state.ask.focus == 1
 end
 
-local function coverYes(over)
+local function cover(over)
     local doer = menu.doer
     doer:ClearAllPoints()
     if over then
@@ -771,25 +771,27 @@ local function bindSecure(item, over)
     if InCombatLockdown() then
         return
     end
-    doer:SetAttribute("type", nil)
     doer:SetAttribute("type1", nil)
     doer:SetAttribute("clickbutton", nil)
     doer:SetAttribute("macrotext", nil)
     doer:SetAttribute("item", nil)
-    if target and over then
+    local armed = target ~= nil
+    if target and target.macro then
         doer:SetAttribute("type1", "macro")
         doer:SetAttribute("macrotext", main.macroText(target))
-    elseif target and target.macro then
-        doer:SetAttribute("type", "macro")
-        doer:SetAttribute("macrotext", main.macroText(target))
     elseif target and target.item then
-        doer:SetAttribute("type", "item")
+        doer:SetAttribute("type1", "item")
         doer:SetAttribute("item", "item:" .. target.item)
+    elseif target and target.mouse then
+        doer:SetAttribute("type1", "macro")
+        doer:SetAttribute("macrotext", target.mouse)
     elseif target and not target.binding then
-        doer:SetAttribute("type", "click")
+        doer:SetAttribute("type1", "click")
         doer:SetAttribute("clickbutton", main.clickTarget(target))
+    else
+        armed = false
     end
-    coverYes(over)
+    cover(armed and over or nil)
     local changed = menu.secureItem ~= target
     menu.secureItem = target
     local keyed = secureKeyed()
@@ -812,7 +814,7 @@ local function renderHome(jump)
     local item = homeItem()
     view.renderHome({ groups = groups, group = state.category, items = items, item = state.item, anchor = state.anchor or state.item, help = item and item.help or "" }, jump)
     view.renderFooter(homeHints(item), {})
-    bindSecure(item)
+    bindSecure(item, view.homeItems[state.item])
 end
 
 local function windowHelp(entry)
@@ -989,7 +991,7 @@ local function resetTab()
         local entry = row.entry
         if entry and entry.key then
             entries[#entries + 1] = entry
-            defaults[entry.key] = entry.default
+            defaults[entry.key] = schema.default(entry)
         end
     end
     if restore(entries, defaults) then
@@ -1390,7 +1392,7 @@ local function reset(entry)
         xiv.Sounds.back()
         return
     end
-    if schema.put(entry, entry.default) then
+    if schema.put(entry, schema.default(entry)) then
         xiv.Sounds.accept()
         return
     end
@@ -1476,13 +1478,37 @@ local function play(entry, value)
     pcall(entry.preview, value)
 end
 
+local function runSettled(entry)
+    local was = {}
+    for _, item in ipairs(schema.list) do
+        if item.key then
+            was[item.key] = schema.get(item)
+        end
+    end
+    pcall(entry.run)
+
+    local before = menu.state.before
+    for _, item in ipairs(schema.list) do
+        if item.key and schema.get(item) ~= was[item.key] then
+            before[item.key] = schema.get(item)
+        end
+    end
+    for _, key in ipairs(entry.settles) do
+        before[key] = schema.get(schema.byKey[key])
+    end
+end
+
 local function confirmAction(entry)
     ask({
         text = entry.ask,
         focus = 2,
         yes = function()
-            menu.state.session = false
-            pcall(entry.run)
+            if entry.settles then
+                runSettled(entry)
+            else
+                menu.state.session = false
+                pcall(entry.run)
+            end
             menu.render()
         end,
     })
@@ -1883,7 +1909,7 @@ local function placePress(action)
         return
     elseif action == "reset" then
         local prefix = place.prefix
-        placeAt(xiv.DEFAULTS[prefix .. "At"], xiv.DEFAULTS[prefix .. "X"], xiv.DEFAULTS[prefix .. "Y"])
+        placeAt(xiv.DEFAULTS[prefix .. "At"], schema.default(placeEntry("X")), schema.default(placeEntry("Y")))
         xiv.Sounds.accept()
     elseif action == "close" then
         menu.leave()
@@ -2335,7 +2361,13 @@ function menu.build()
             self:SetAttribute("macrotext", main.macroText(item))
         end
     end)
-    doer:SetScript("PostClick", function(_, _, down)
+    doer:SetScript("PostClick", function(_, mouse, down)
+        if mouse == "RightButton" then
+            if not down then
+                onView("back")
+            end
+            return
+        end
         if down then
             menu.close()
         end

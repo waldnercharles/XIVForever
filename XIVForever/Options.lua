@@ -250,10 +250,10 @@ local function crossbarCommand(rest)
     if word == "scale" then
         local percent = tonumber(value)
         if not percent or percent < 60 or percent > 200 then
-            crossbarSay("use /xiv crossbar scale 60 to 200 (percent, in steps of 20).")
+            crossbarSay("use /xiv crossbar scale 60 to 200 (percent, in steps of 5).")
             return
         end
-        options.set("xhbScale", math.floor(percent))
+        options.set("xhbScale", xiv.Schema.clamp(xiv.Schema.byKey.xhbScale, percent))
         crossbarSay("size " .. tostring(xiv.setting("xhbScale")) .. "%.")
         return
     end

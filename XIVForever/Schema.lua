@@ -36,6 +36,8 @@ schema.TABS = {
         help = "Choose which banners, zone titles, countdowns and pop-ups appear." },
     { key = "duty", page = "UI Settings", label = "Duty List",
         help = "Change the Duty List and the quest progress line." },
+    { key = "dialogue", page = "UI Settings", label = "Dialogue",
+        help = "Change the text boxes NPCs speak in, the choices they offer and the balloons over heads." },
     { key = "nameplates", page = "Nameplate Settings", label = "General",
         help = "Change the names over units." },
     { key = "players", page = "Nameplate Settings", label = "Players",
@@ -71,7 +73,7 @@ schema.TABS = {
     { key = "bind_hotbar", page = "Keybind", label = "Hotbar",
         help = "Choose the buttons that bring up the cross hotbar, change sets and reach the duty action and edit mode." },
     { key = "other", page = "Other Settings", label = "Other",
-        help = "Choose how XIV Forever works alongside other addons, keep an event log, or reset every setting." },
+        help = "Sell grey items and repair at merchants, choose how XIV Forever works alongside other addons, keep an event log, or reset every setting." },
     { key = "hudHotbars", page = "HUD Layout", label = "Hotbars",
         help = "Move, resize and fade the cross hotbar and each half of the W cross hotbar, and fine-tune their spacing." },
     { key = "hudCharacter", page = "HUD Layout", label = "Character",
@@ -210,6 +212,9 @@ schema.SAMPLES = {
     ["W Cross Hotbar"] = wideSample,
     ["Hotbar Display Settings"] = recastSample,
     ["Hotbar Text"] = crossbarSample,
+    ["Hotbar Highlights"] = function(stage)
+        return xiv.CrossbarView.sample(stage, "procs")
+    end,
     ["Nameplates"] = platesSample,
     ["HP gauge"] = platesSample,
     ["Target arrow"] = markersSample,
@@ -262,6 +267,7 @@ schema.ELEMENTS = {
     ["Fine-Tuning"] = XHB,
     ["Hotbar Display Settings"] = XHB,
     ["Hotbar Text"] = XHB,
+    ["Hotbar Highlights"] = XHB,
     ["Banners"] = { "XIVForeverBanner" },
     ["Zone title"] = { "XIVForeverZoneTitle" },
     ["Countdown"] = { "XIVForeverCountdown" },
@@ -738,6 +744,49 @@ add({ key = "xhbLock", tab = "display", section = "Hotbar Display Settings", kin
     apply = crossbarChanged,
     text = "Stops abilities from being dragged off or moved. A padlock shows while it's on." })
 
+add({ key = "xhbProcStyle", tab = "display", section = "Hotbar Highlights", kind = "choice",
+    label = "Proc highlight", apply = viewChanged,
+    text = "How a slot shows an action that just got better: one that works only after a dodge, a parry or a kill, or on a target below 20% health, or one a proc made instant or free.",
+    values = {
+        { value = "ants", label = "XIV Forever", text = "Orange marching ants around the slot." },
+        { value = "glow", label = "WoW glow", text = "XIV+: the game's gold proc glow." },
+        { value = "off", label = "Off", text = "No highlight." },
+    } })
+
+add({ key = "xhbSuggest", tab = "display", section = "Hotbar Highlights", kind = "choice",
+    label = "Suggestions from", apply = function()
+        xiv.Suggestions.apply()
+        xiv.Suggestions.hideHekili()
+        viewChanged()
+    end,
+    text = "XIV+: in fights, lights the action a rotation helper suggests next with blue marching ants. It wins over a proc on the same slot.",
+    values = {
+        { value = "off", label = "Off", text = "No suggestions." },
+        { value = "hekili", label = "Hekili", text = "Hekili Forever's Primary display. Needs Hekili Forever installed." },
+    } })
+add({ key = "hekiliHide", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = "Hide Hekili.",
+    apply = function()
+        xiv.Suggestions.hideHekili()
+    end,
+    needs = function()
+        if rawget(_G, "Hekili") == nil then
+            return "Needs Hekili Forever."
+        end
+        if xiv.setting("xhbSuggest") ~= "hekili" then
+            return "Only while suggestions come from Hekili."
+        end
+        return nil
+    end,
+    text = "While suggestions come from Hekili, its own icons, minimap button and pop-up messages hide, so its picks show only on your hotbar. Off gives Hekili its own settings back." })
+add({ key = "xhbDispel", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = "Smart dispels.",
+    combat = true, apply = crossbarChanged,
+    text = "XIV+: a dispel lights blue while you, your party or your target has something it removes, and greys out while nobody does. A press goes to your target first, then your soft target, then you, then your party. Purge and Dispel Magic also light for a buff on an enemy you target." })
+add({ key = "xhbFlashBlue", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = "Flash blue highlights.",
+    apply = viewChanged,
+    text = "Flashes a slot once when it lights blue, the way a proc does." })
+add({ key = "xhbRefusedFlash", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = "Red flash on refused presses.",
+    text = "XIV+: a press the game refuses, such as not enough energy, out of range or not ready yet, flashes red instead of white." })
+
 local function crossbarText()
     xiv.CrossbarView.styleText()
 end
@@ -769,7 +818,7 @@ add({ key = "xhbLabelSize", tab = "display", section = XHB_TEXT, kind = "range",
 placeRows(add, { tab = "hudHotbars", section = "Cross Hotbar", previewBar = true, apply = viewChanged, tip = LAYOUT_TIP },
     "xhb", "the cross hotbar", 5, 5)
 add({ key = "xhbScale", tab = "hudHotbars", section = "Cross Hotbar", kind = "range", label = "Element Size", min = 60,
-    max = 200, step = 20, format = percent, previewBar = true, apply = viewChanged,
+    max = 200, step = 5, format = percent, previewBar = true, apply = viewChanged,
     text = "The cross hotbar's size." .. LAYOUT_TIP })
 add({ key = "xhbAlpha", tab = "hudHotbars", section = "Cross Hotbar", kind = "range", label = "Transparency", min = 0,
     max = 100, step = 1, format = plain, previewBar = true, apply = viewChanged,
@@ -780,7 +829,7 @@ for _, half in ipairs({ { "L", "Left W Cross Hotbar", "left" }, { "R", "Right W 
     placeRows(add, { tab = "hudHotbars", section = section, previewBar = true, apply = viewChanged, tip = note .. LAYOUT_TIP },
         key, "the " .. name .. " half", 5, 5)
     add({ key = key .. "Scale", tab = "hudHotbars", section = section, kind = "range", label = "Element Size", min = 60,
-        max = 200, step = 20, format = percent, previewBar = true, apply = viewChanged,
+        max = 200, step = 5, format = percent, previewBar = true, apply = viewChanged,
         text = "The " .. name .. " half's size." .. note .. LAYOUT_TIP })
     add({ key = key .. "Alpha", tab = "hudHotbars", section = section, kind = "range", label = "Transparency", min = 0,
         max = 100, step = 1, format = plain, previewBar = true, apply = viewChanged,
@@ -988,7 +1037,7 @@ add({ key = "xhbAutoAttack", needs = needsCrossbar, tab = "targeting", section =
     text = "Harmful actions from the cross hotbar start your auto-attack too. Crowd control and actions used from stealth don't." })
 add({ key = "xhbAttackHold", needs = needsCrossbar, tab = "targeting", section = "Actions", kind = "toggle",
     label = "Attack never turns off.", combat = true, apply = crossbarChanged,
-    text = "Pressing Attack or Shoot again from the cross hotbar never stops your auto-attack." })
+    text = "Pressing Attack or Shoot again from the cross hotbar, or Interact on the enemy you have targeted, never stops your auto-attack." })
 add({ key = "gameKeepAttack", tab = "targeting", section = "Actions", kind = "toggle",
     label = "Keep auto-attacking when you change targets.", apply = gameMember("gameKeepAttack"),
     text = "Auto-attack follows your new target." .. GAME_TIP })
@@ -1165,6 +1214,10 @@ local function needsMenuGuard()
     return nil
 end
 
+add({ key = "sellGreys", tab = "other", section = "Merchants", kind = "toggle", label = "Sell grey items to merchants.",
+    text = "XIV+: talking to a merchant sells the grey items in your bags, and chat says what they brought. A bag set to ignore Sell Junk keeps its items, and so does anything Polestar says a quest still needs." })
+add({ key = "autoRepair", tab = "other", section = "Merchants", kind = "toggle", label = "Repair gear at merchants.",
+    text = "XIV+: talking to a merchant who repairs fixes all your gear with your own money, after the grey items are sold. Chat shows the cost." })
 add({ key = "eventLog", tab = "other", section = "Troubleshooting", kind = "toggle", label = "Keep an event log.",
     text = "Records button presses and other events so problems can be tracked down. Type /xiv mark the moment something goes wrong." })
 
@@ -1203,6 +1256,80 @@ add({ key = "colorSoftness", tab = "appearance", section = "Appearance", kind = 
 add({ key = "colorBrightness", tab = "appearance", section = "Appearance", kind = "range", label = "Color brightness",
     min = 40, max = 100, step = 5, format = percent, apply = appearanceChanged,
     text = "How bright XIV+ colors are. 100% is full brightness." })
+add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice", label = "Money",
+    text = "How amounts of money read in quest windows, conversations, loot pop-ups and merchant lines in chat.",
+    values = {
+        { value = "coins", label = "Gold, silver, copper", text = "The game's own: 1g 23s 45c." },
+        { value = "gil", label = "Gil", text = "XIV's gil, one for each copper: 12,345 gil." },
+    } })
+
+schema.SIZES = { "xhbScale", "xhbWXLScale", "xhbWXRScale", "paramScale", "expScale", "restedSize", "castBarScale",
+    "jobGaugeScale", "statusScale", "statusDebuffsScale", "statusOtherScale", "targetScale", "focusScale", "partyScale",
+    "dutyScale", "progressScale", "talkScale", "guideScale", "bannerSize", "bannerZoneSize", "countdownSize",
+    "obtainedSize" }
+schema.SIZED = {}
+schema.PLACES = {}
+schema.PLACED = {}
+for _, key in ipairs(schema.SIZES) do
+    schema.SIZED[key] = true
+    local prefix = string.match(key, "^(.-)Scale$") or string.match(key, "^(.-)Size$")
+    schema.PLACES[key] = {}
+    for _, place in ipairs({ prefix .. "X", prefix .. "Y" }) do
+        if xiv.DEFAULTS[place] ~= nil then
+            table.insert(schema.PLACES[key], place)
+            schema.PLACED[place] = key
+        end
+    end
+end
+
+function schema.default(entry)
+    local sized = schema.PLACED[entry.key]
+    if sized then
+        return entry.default * schema.default(schema.byKey[sized]) / 100
+    end
+    if not schema.SIZED[entry.key] or entry.key == "restedSize" and xiv.setting("expBar") == "ffxiv" then
+        return entry.default
+    end
+    return xiv.setting("uiSize")
+end
+
+function schema.resize(key, value)
+    local entry = schema.byKey[key]
+    local was = xiv.setting(key)
+    for _, place in ipairs(schema.PLACES[key]) do
+        local spot = schema.byKey[place]
+        local at = xiv.setting(place)
+        local moved = schema.clamp(spot, at * value / was)
+        if at == spot.default or at == spot.default * was / 100 then
+            moved = spot.default * value / 100
+        end
+        if entry.readOnShow then
+            xiv.store(place, moved)
+        else
+            schema.put(spot, moved)
+        end
+    end
+    if entry.readOnShow then
+        xiv.store(key, value)
+    else
+        schema.put(entry, value)
+    end
+end
+
+add({ key = "uiSize", tab = "appearance", section = "Default UI Size", kind = "range", label = "Default Size",
+    min = 60, max = 140, step = 5, format = percent,
+    text = "The size Default puts each element on HUD Layout and the dialogue window back to. Sizes you've changed stay until you choose Apply All. Nameplates, damage numbers and text size keep their own." })
+add({ id = "uiSizeAll", tab = "appearance", section = "Default UI Size", kind = "action",
+    label = "Apply Change to All UI Components", button = "Apply All",
+    ask = "Set every element to the Default Size? Sizes you've changed are replaced, and each element moves to keep its gaps.",
+    settles = { "uiSize" },
+    run = function()
+        for _, key in ipairs(schema.SIZES) do
+            local entry = schema.byKey[key]
+            schema.resize(key, schema.clamp(entry, schema.default(entry)))
+        end
+    end,
+    text = "Sets every element on HUD Layout and the dialogue window to the Default Size, including the ones you've resized, and moves each one away from or toward its anchor by the same share, so elements keep their gaps instead of growing into each other. The rested moon on the EXP bar keeps the bar's size." })
 
 local function classIconsChanged()
     xiv.PartyList.changed()
@@ -1403,6 +1530,9 @@ add({ key = "focusArrow", tab = "markers", section = "Focus", kind = "toggle", l
     apply = arrowChanged })
 add({ key = "softRing", tab = "markers", section = "Soft target", kind = "toggle", label = "Soft target ring",
     text = "A thin turning ring around your soft target. It grows as the target gets closer, so it stays around the body.",
+    apply = arrowChanged })
+add({ key = "ringNav", tab = "markers", section = "Soft target", kind = "toggle", label = "Ring on D-pad party picks",
+    text = "The ring also goes around the party member you pick with the D-pad, while their nameplate shows. In dungeons and raids the game keeps party nameplates from addons, so it can't show there.",
     apply = arrowChanged })
 add({ key = "ringDrop", tab = "markers", section = "Soft target", kind = "range", label = "Ring offset",
     min = -40, max = 200, step = 2, format = pixels, apply = arrowChanged,
@@ -1633,7 +1763,7 @@ duty({ key = "dutyTips", kind = "toggle", label = "Quest tooltips",
 duty({ key = "dutyClicks", kind = "toggle", label = "Clicks",
     text = "Click a quest to focus it (click again to stop), Shift-click to stop tracking it, Ctrl-click to open it in the quest log, and right-click for a menu. Click Polestar's next step to choose a guide. The game's quest focus is what Polestar Quest Focus follows." })
 duty({ key = "dutyNav", kind = "toggle", label = "Controller cursor",
-    text = "The HUD Select button, set under Keybind, puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B or HUD Select again leaves. Key items work in fights." })
+    text = "The HUD Select button, set under Keybind, puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B leaves, and HUD Select again moves on to the game's open windows or leaves. Before the list, HUD Select stops on the text box while a voiced line shows there outside a conversation: X pauses, Y replays, B stops the line. Key items work in fights." })
 look({ key = "dutyNameSize", kind = "range", label = "Name size", min = 50, max = 200, step = 5, format = percent,
     text = "The size of each quest's name and icon." })
 look({ key = "dutyStepSize", kind = "range", label = "Step size", min = 50, max = 200, step = 5, format = percent,
@@ -1710,7 +1840,7 @@ end
 
 progressRow({ key = "progressColor", kind = "choice", label = "Color", swatches = true, picker = true,
     values = progressColors,
-    text = "The line's color, with a darker glow in the same color. XIV keeps the original blue." .. SOFTENED })
+    text = "The line's color, on a darker band of the same color. XIV keeps the original blue." .. SOFTENED })
 progressRow({ key = "progressSound", kind = "toggle", label = "Sound",
     text = "The game's sound for each line." })
 progressRow({ key = "progressKinds", kind = "choice", label = "Lines",
@@ -1720,16 +1850,206 @@ progressRow({ key = "progressKinds", kind = "choice", label = "Lines",
         { value = "objectives", label = "Objectives", text = "Only objectives moving and finishing." },
     } })
 progressRow({ key = "progressStack", kind = "choice", label = "New lines",
-    text = "What a new line does to the one showing.",
+    text = "What a new line does when one is already showing.",
     values = {
-        { value = "replace", label = "Replace", text = "Takes its place, as the original." },
-        { value = "stack", label = "Stack", text = "XIV+: pushes it up; up to three lines show at once." },
+        { value = "stack", label = "Stack", text = "Goes under it, as the original; up to three lines show at once, and the rest move up as the oldest fades." },
+        { value = "replace", label = "Replace", text = "XIV+: takes its place." },
     } })
 placeRows(add, { tab = "hudDuty", section = "Quest progress", needs = needsProgress, apply = progressShow,
     tip = PROGRESS_TIP }, "progress", "the quest progress line", 2, 2)
 add({ key = "progressScale", tab = "hudDuty", section = "Quest progress", needs = needsProgress, kind = "range",
     label = "Element Size", min = 50, max = 200, step = 5, format = percent, apply = progressShow,
     text = "Size of the quest progress line." .. PROGRESS_TIP })
+
+local function dialogueChanged()
+    xiv.Dialogue.changed()
+    xiv.Narrator.lendSpoken()
+end
+
+local function balloonsChanged()
+    xiv.Balloons.changed()
+end
+
+local function cameraChanged()
+    if not xiv.setting("dialogueCamera") then
+        xiv.DialogueCamera.stop()
+    end
+end
+
+local function needsDialogue()
+    if not xiv.setting("dialogue") then
+        return "Off while Text boxes is off."
+    end
+    return nil
+end
+
+local function needsQuestie()
+    if not xiv.setting("dialogue") then
+        return "Off while Text boxes is off."
+    end
+    if not xiv.QuestMarks.db then
+        return "Needs the QuestieDB addon."
+    end
+    return nil
+end
+
+local function talk(entry)
+    entry.tab = "dialogue"
+    entry.section = entry.section or "Text boxes"
+    entry.needs = entry.needs or needsDialogue
+    return add(entry)
+end
+
+add({ key = "dialogue", tab = "dialogue", section = "Text boxes", kind = "toggle", label = "Text boxes",
+    apply = dialogueChanged,
+    text = "NPCs speak in XIV Forever's text box at the bottom of the screen, in place of the game's gossip, quest and book windows. A, Space or a click reads on; B or Escape leaves; the D-pad, the mouse wheel or 1 to 9 pick a choice. Steps aside while DialogueUI is loaded. With Spoken, pick XIV Forever as Spoken's narrator style and the pages turn with the voice." })
+talk({ key = "dialogueStyles", kind = "toggle", label = "Box styles",
+    text = "Books and letters on parchment, objects and places in the dark box, yells in the spiked box, and whispers and quests you hear again from the Duty List in the aetheric one; mechanical, ghostly and demonic speakers get boxes of their own. Off, every line uses the plain box." })
+talk({ key = "dialogueCamera", kind = "toggle", label = "Camera", apply = cameraChanged,
+    text = "While an NPC talks to you, the camera comes in over your shoulder and turns to them, and the cross hotbar steps away. When the talk ends the camera goes back. The first time, the game may ask whether to allow its experimental camera settings; accept to keep the camera move." })
+talk({ key = "dialogueLines", kind = "toggle", label = "Yells and whispers",
+    text = "NPC yells and whispers show in the text box for a few seconds." })
+talk({ key = "questBanners", kind = "toggle", label = "Quest banners",
+    text = "A picture at the top of a quest's offer, drawn from your own game: the quest giver beside the foe you're sent after, over the zone's map where that foe lives. Dungeon and raid quests show the dungeon's loading screen, and an elite or boss foe stands alone. Needs QuestieDB for the foe and the place; without it, the quest giver over the map where you stand." })
+talk({ key = "talkScale", kind = "range", label = "Element Size", min = 50, max = 200, step = 5, format = percent,
+    text = "Size of the text box and the choices." })
+talk({ key = "dialogueChoices", section = "NPC menus", kind = "choice", label = "Choices",
+    text = "Where an NPC's choices show.",
+    values = {
+        { value = "field", label = "Window", text = "A window in the middle of the screen, the hand on the choice, as out in the field." },
+        { value = "band", label = "Cutscene", text = "XIV+: the band from cutscenes, across the lower screen." },
+        { value = "auto", label = "Auto", text = "XIV+: the cutscene band when the choices only lead on in the conversation, as with guards. The window when the NPC has quests for you or a choice opens something else: goods, training, flights, the inn, the bank." },
+    } })
+talk({ key = "dialogueIcons", section = "NPC menus", kind = "choice", label = "Icons",
+    text = "The icon beside a choice in an NPC's menu that opens something: goods, training, flights, the inn, the bank.",
+    values = {
+        { value = "wow", label = "WoW", text = "The game's own icons, a speech bubble on choices that only talk." },
+        { value = "xiv", label = "XIV", text = "XIV+: XIV's map symbols: a bag for goods, a bed for the inn, a chocobo for flights, a bell for the bank. Choices that only talk have none." },
+        { value = "off", label = "None", text = "No icons; quests keep theirs." },
+    } })
+talk({ key = "dialogueLowQuests", section = "NPC menus", kind = "toggle", label = "Low-level quests",
+    text = "Quests too far below your level to give much experience show after the others you can take. Off, they're left out." })
+talk({ key = "dialogueLockedLevels", section = "NPC menus", needs = needsQuestie, kind = "range",
+    label = "Quests above your level", min = 0, max = 10, step = 1,
+    format = function(value)
+        return value == 0 and "Off" or "+" .. value
+    end,
+    text = "XIV+: an NPC's quests that need up to this many levels more show greyed after the quests you're on, with the level they need. Off at 0." })
+talk({ key = "dialogueLockedChains", section = "NPC menus", needs = needsQuestie, kind = "toggle",
+    label = "Next in a chain",
+    text = "XIV+: an NPC's quests that open once you finish a quest you're on show greyed after the quests you're on, naming that quest." })
+talk({ key = "dialogueLockedPrereqs", section = "NPC menus", needs = needsQuestie, kind = "toggle",
+    label = "Needing other quests",
+    text = "XIV+: an NPC's quests that need a quest you haven't done or started show greyed after the quests you're on, naming that quest." })
+talk({ key = "talkSpeed", section = "Reading", kind = "choice", label = "Text speed",
+    text = "How fast an NPC's words type out. A, Space or a click shows the rest of the page at once. When Spoken voices a line, the voice sets the pace instead, as Voiced typing says.",
+    values = {
+        { value = "xiv", label = "XIV", text = "XIV's own pace: a full box in about half a second." },
+        { value = "fast", label = "Fast", text = "XIV+: about 90 letters a second." },
+        { value = "normal", label = "Normal", text = "XIV+: about 45 letters a second, a visual novel's usual pace." },
+        { value = "slow", label = "Slow", text = "XIV+: about 25 letters a second." },
+        { value = "instant", label = "Instant", text = "XIV+: the whole page at once." },
+    } })
+talk({ key = "talkFade", section = "Reading", kind = "choice", label = "Fade-in",
+    text = "How each letter appears as the words type out.",
+    values = {
+        { value = "xiv", label = "XIV", text = "A quick fade along the typing edge." },
+        { value = "soft", label = "Soft", text = "XIV+: each letter fades in over 0.3 seconds. With Instant text speed, the whole page fades in." },
+        { value = "none", label = "Off", text = "XIV+: each letter appears whole." },
+    } })
+talk({ key = "talkAuto", section = "Reading", kind = "choice", label = "Auto-advance",
+    text = "Pages turn by themselves once you've had time to read them, like a visual novel's auto mode. Choices and quest windows still wait for you. A voiced page turns a second after the voice ends.",
+    values = {
+        { value = "off", label = "Off", text = "Pages wait for A, Space or a click, as in XIV." },
+        { value = "fast", label = "Fast", text = "XIV+: a second, plus 0.03 seconds for each letter on the page." },
+        { value = "normal", label = "Normal", text = "XIV+: a second, plus 0.05 seconds for each letter on the page." },
+        { value = "slow", label = "Slow", text = "XIV+: a second, plus 0.08 seconds for each letter on the page." },
+    } })
+
+do
+    local function needsSpoken()
+        if not xiv.setting("dialogue") then
+            return "Off while Text boxes is off."
+        end
+        if rawget(_G, "Spoken") == nil then
+            return "Needs Spoken."
+        end
+        return nil
+    end
+
+    local function spokenChanged()
+        xiv.Narrator.lendSpoken()
+    end
+
+    local LENT = " While Text boxes is on this stands in for Spoken's own setting, which comes back when you turn Text boxes off."
+
+    talk({ key = "talkVoiceType", section = "Voice", kind = "choice", label = "Voiced typing", needs = needsSpoken,
+        text = "How the words of a line Spoken reads appear.",
+        values = {
+            { value = "letter", label = "Letters", text = "Each word types out letter by letter over the time the voice takes to say it." },
+            { value = "word", label = "Words", text = "Each word appears whole as the voice reaches it, fading in as Fade-in says." },
+            { value = "off", label = "Off", text = "The words type at your Text speed, whatever the voice does." },
+        } })
+    talk({ key = "talkHighlight", section = "Voice", kind = "toggle", label = "Highlight words", needs = needsSpoken,
+        text = "The word the voice is saying lights up: red in the light box, gold in the dark ones." })
+    talk({ key = "spokenGreetingFirst", section = "Voice", kind = "toggle", label = "NPC voice before reading",
+        needs = needsSpoken, apply = spokenChanged,
+        text = "On, an NPC says its own recorded hello first, and Spoken's reading and the words wait for it to end. Off, Spoken cuts the hello whenever it has something to read. An NPC with nothing to read always says its hello." .. LENT })
+    talk({ key = "spokenGreetings", section = "Voice", kind = "choice", label = "Greetings", needs = needsSpoken,
+        apply = spokenChanged,
+        text = "How often Spoken reads the greeting in an NPC's window." .. LENT,
+        values = {
+            { value = "always", label = "Every time", text = "Every time you talk to them." },
+            { value = "once", label = "Once", text = "Each greeting once. An NPC who says something new is read again." },
+            { value = "session", label = "Once a session", text = "Each greeting once until you log out or reload." },
+            { value = "never", label = "Never", text = "Greetings stay unread, so NPCs say their own hello. Quests are still read." },
+        } })
+    talk({ key = "spokenStop", section = "Voice", kind = "choice", label = "Voice stops", needs = needsSpoken,
+        text = "When Spoken stops reading as you leave a conversation.",
+        values = {
+            { value = "accept", label = "Close or accept", text = "Leaving, going on to the next part of the conversation, accepting a quest or taking its reward stops the voice." },
+            { value = "close", label = "Close", text = "Leaving or going on to the next part of the conversation stops the voice. After you accept a quest or take its reward, it reads to the end." },
+            { value = "never", label = "Never", text = "Every line reads to the end, and the next one waits for it." },
+        } })
+    talk({ key = "listenFight", section = "Voice", kind = "choice", label = "Listen again in a fight",
+        needs = needsSpoken,
+        text = "What a quest you hear again from the Duty List's menu does when a fight starts.",
+        values = {
+            { value = "hide", label = "Hide the box", text = "The box fades away and the voice reads on. If it's still reading when the fight ends, the box comes back." },
+            { value = "stop", label = "Stop", text = "The box fades away, then the voice fades out." },
+            { value = "keep", label = "Keep showing", text = "The box stays and the voice reads on." },
+        } })
+end
+
+local function needsUpgradeAddon()
+    if not xiv.setting("dialogue") then
+        return "Off while Text boxes is off."
+    end
+    if PawnIsItemAnUpgrade == nil and CheapUpgrades == nil then
+        return "Needs Pawn or Cheap Upgrades."
+    end
+    return nil
+end
+
+talk({ key = "rewardUpgrades", section = "Quest rewards", needs = needsUpgradeAddon, kind = "toggle",
+    label = "Upgrade marks",
+    text = "XIV+: a blue arrow marks the quest reward that adds the most to your gear by Pawn's or Cheap Upgrades' score. It counts the score gained, not the percentage, so a reward for an empty slot wins only if it adds the most. How big an upgrade stays in each item's tooltip. Rewards your class can't use always show XIV's red cross." })
+talk({ key = "rewardGil", section = "Quest rewards", kind = "choice", label = "Best sale",
+    text = "Which reward choice a vendor pays the most for, a whole stack counted.",
+    values = {
+        { value = "off", label = "Off", text = "No hint." },
+        { value = "coin", label = "Coin", text = "XIV+: a gil coin on that choice." },
+        { value = "option", label = "Gil option", text = "XIV+: one more choice at the end, gil, showing the price. Picking it takes the item that sells for the most, and its tooltip names it." },
+    } })
+talk({ key = "rewardPick", section = "Quest rewards", kind = "choice", label = "Picked reward",
+    text = "How the reward choice you picked is marked.",
+    values = {
+        { value = "glow", label = "WoW glow", text = "XIV+: WoW's own quest-pick glow, a thin gold line just inside the slot's edge." },
+        { value = "ring", label = "XIV ring", text = "XIV's gold ring around the slot." },
+    } })
+add({ key = "balloons", tab = "dialogue", section = "Balloons", kind = "toggle", label = "Balloons",
+    apply = balloonsChanged,
+    text = "Chat bubbles over heads become XIV's speech balloons, for players and NPCs alike. Inside dungeons and raids the game keeps its own bubbles." })
 local function statusShow()
     xiv.StatusInfo.changed()
     xiv.StatusInfo.preview()
@@ -1974,9 +2294,9 @@ add({ key = "plateOwnName", needs = needsPlates, tab = "players", section = "You
         { value = "xiv", label = "XIV Forever", text = "Your name drawn like the other plates and set up in the rows below, where the game would draw it. It follows your zoom, field of view, race, cat form and mount. Addons can't read the camera's tilt, so it sits a little high when you look down steeply and a little low when you look level. It doesn't follow jumps, or a wall or floor that pushes the camera in. The game's own name stays off." },
         { value = "game", label = "Game's name", text = "The name the game draws, right over your head but in the game's color, size and shadow. It takes the nameplates' lettering (Text font) from your next login; /reload isn't enough." },
     } })
-add({ key = "plateSelfHeight", needs = needsOwnPlate, tab = "players", section = "You", kind = "range",
-    label = "Height", min = 0, max = 200, step = 5, format = percent, apply = function() xiv.OwnPlate.refresh() end,
-    text = "XIV+: how far over your head your name floats. 100% is where the game draws your name. Less brings it down toward your head. It holds at every zoom." })
+add({ key = "plateSelfLift", needs = needsOwnPlate, tab = "players", section = "You", kind = "range",
+    label = "Height", min = -100, max = 200, step = 5, format = percent, apply = function() xiv.OwnPlate.refresh() end,
+    text = "XIV+: how far over your head your name floats. 0% is where the game draws your name. Each 100% adds the same gap for every race, so a gnome and a tauren see their names equally clear of their heads. It holds at every zoom." })
 
 local PLATE_GROUPS = {
     self = { tab = "players", section = "You", text = "You, when Your name is XIV Forever.", needs = needsOwnPlate },
@@ -2194,8 +2514,8 @@ damage({ key = "damageIcon", kind = "choice", label = "Icon",
     } })
 damage({ key = "damageIncoming", kind = "toggle", label = "Text about you",
     text = withNote("Damage", "Damage you take, healing you receive and attacks you avoid. The game's own combat text over you is off while this shows.") })
-damage({ key = "damageSize", kind = "range", label = "Size", min = 50, max = 200, step = 10, format = percent,
-    text = "The size of the numbers." })
+damage({ key = "damageSize", kind = "range", label = "Size", min = 50, max = 200, step = 5, format = xiv.FlyText.sizeText,
+    text = "The size of the numbers. Standard, Large and Maximum are the original's three sizes." })
 damage({ key = "damageCritSize", kind = "range", label = "Critical hit size", min = 100, max = 200, step = 5,
     format = percent, text = "How big a critical hit is against other hits. 130% is the original." })
 damage({ key = "damageCritMark", kind = "toggle", label = "Critical hit mark",
@@ -2228,7 +2548,7 @@ local needsParam = offWhileDefault("paramBar", "HP and MP bar")
 local function param(entry)
     entry.tab = entry.tab or "params"
     entry.section = "HP and MP"
-    entry.needs = needsParam
+    entry.needs = entry.needs or needsParam
     entry.apply = entry.apply or paramChanged
     return add(entry)
 end
@@ -2260,6 +2580,8 @@ param({ key = "paramPowerColors", kind = "choice", label = "MP and TP colors",
     } })
 param({ key = "paramShields", kind = "toggle", label = "Shields",
     text = "XIV+: absorb shields such as Power Word: Shield show as a gold stretch past the HP gauge's fill, and a gold line along its top for any part past your max HP." })
+param({ key = "paramShieldGold", kind = "toggle", label = "Gold HP with a shield",
+    text = "XIV+: your HP number turns gold while a shield is up. The game hides both your HP and the shield from addons, so it can't show them added together." })
 param({ key = "paramHeals", kind = "toggle", label = "Incoming heals",
     text = "XIV+: heals on their way show as a pale green stretch past the HP gauge's fill." })
 param({ key = "paramCost", kind = "toggle", label = "Spell cost",
@@ -2268,6 +2590,23 @@ param({ key = "paramRegen", kind = "toggle", label = "Mana regen",
     text = "XIV+: after a spell that costs mana, a light crosses the MP gauge over the 5 seconds until your Spirit regen comes back. Another spell starts it over." })
 param({ key = "paramLength", kind = "range", label = "Gauge length", min = 100, max = 200, step = 5, format = percent,
     text = "How long each gauge is. The numbers stay centered under them." })
+param({ key = "paramGap", kind = "range", label = "Gauge gap", min = 0, max = 80, step = 1, format = pixels,
+    text = "XIV+: space between the gauges, at 1080 lines. 0 sets them side by side, as in the original." })
+param({ key = "paramFade", kind = "choice", label = "Fade out of fights",
+    text = "XIV+: the bar fades while you're out of a fight, and comes back at once when one starts.",
+    values = {
+        { value = "never", label = "Off", text = "The bar never fades, as in the original." },
+        { value = "idle", label = "Out of fights", text = "Fades whenever you're out of a fight." },
+        { value = "full", label = "At full HP and MP", text = "Out of a fight, the bar fades once your HP and MP are both full, and comes back as soon as either drops. Without mana, full HP is enough." },
+    } })
+param({ key = "paramFaded", kind = "range", label = "Faded transparency", min = 5, max = 100, step = 5, format = plain,
+    needs = needsAll(needsParam, function()
+        if xiv.setting("paramFade") == "never" then
+            return "Off while Fade out of fights is Off."
+        end
+        return nil
+    end),
+    text = "How see-through the bar gets when it fades. 100 is invisible. It stacks on the bar's Transparency under HUD Layout." })
 placeRows(param, { tab = "hudCharacter", apply = paramChanged }, "param", "the HP and MP bar", 10, 2)
 param({ key = "paramScale", tab = "hudCharacter", kind = "range", label = "Element Size", min = 50, max = 200, step = 5,
     format = percent, text = "The bar's size." })
@@ -2297,6 +2636,12 @@ add({ key = "expBar", tab = "params", section = "EXP bar", kind = "choice", labe
 exp({ key = "expText", kind = "toggle", label = "Class, level and EXP", text = "The line of text under the bar." })
 exp({ key = "expRested", kind = "toggle", label = "Rested bonus",
     text = "A teal stretch past your EXP, as far as your rested bonus reaches." })
+exp({ key = "expGains", kind = "toggle", label = "EXP gains",
+    text = "XIV+: each EXP gain lights up for a moment before the fill grows into it, with the same timing as a heal on the HP bar." })
+exp({ key = "expQuests", kind = "toggle", label = "Finished quests",
+    text = "XIV+: the EXP from quests you've finished but not handed in, as a gold stretch past your EXP. The rested bonus starts after it." })
+exp({ key = "expRepFlash", kind = "toggle", label = "Reputation gains",
+    text = "XIV+: when you gain reputation, the bar shows that faction for 4 seconds: its name, your standing and how far into it you are, in the standing's color." })
 exp({ key = "expAtMax", kind = "choice", label = "At max level", text = "What the bar does once you can't earn more EXP.",
     values = {
         { value = "show", label = "Show", text = "An empty bar reading EXP -/-, as in the original." },
@@ -2323,8 +2668,8 @@ local RESTED_TIP = " Shows it for a few seconds as you change it."
 add({ key = "restedMoon", tab = "params", section = "Rested marker", kind = "toggle", label = "Rested moon",
     apply = restedChanged,
     text = "A crescent moon while you're resting in an inn or city." })
-add({ key = "restedSize", tab = "hudCharacter", section = "Rested marker", kind = "range", label = "Size", min = 50,
-    max = 200, step = 10, format = percent, apply = restedShow,
+add({ key = "restedSize", tab = "hudCharacter", section = "Rested marker", kind = "range", label = "Element Size", min = 50,
+    max = 200, step = 5, format = percent, apply = restedShow,
     text = "The moon's size. While the EXP bar is on, it also grows with the bar's Element Size." .. RESTED_TIP })
 local function restedOnBar()
     if xiv.setting("expBar") == "ffxiv" then
@@ -2629,8 +2974,8 @@ add({ key = "bannerDutyFailed", tab = "banners", section = "Moments", kind = "ch
 add({ key = "bannerY", tab = "hudText", section = "Banners", kind = "range", label = "Height", min = 5, max = 90,
     step = 1, format = fromTop, apply = bannerShow("questAccept"),
     text = "How far down the screen the banners sit." .. SCREEN_TIP })
-add({ key = "bannerSize", tab = "hudText", section = "Banners", kind = "range", label = "Size", min = 40, max = 200,
-    step = 5, format = percent, apply = bannerShow("questAccept"),
+add({ key = "bannerSize", tab = "hudText", section = "Banners", kind = "range", label = "Element Size", min = 40, max = 200,
+    step = 5, format = percent, apply = bannerShow("questAccept"), readOnShow = true,
     text = "The banners' size." .. SCREEN_TIP })
 add({ key = "bannerHold", tab = "banners", section = "Banners", kind = "range", label = "Time shown", min = 1,
     max = 10, step = 0.5, format = holdSeconds, apply = bannerShow("questAccept"),
@@ -2640,8 +2985,8 @@ add({ key = "bannerDetail", tab = "banners", section = "Banners", kind = "toggle
 add({ key = "bannerZoneY", tab = "hudText", section = "Zone title", kind = "range", label = "Height", min = 5,
     max = 90, step = 1, format = fromTop, apply = bannerShow("zone"),
     text = "How far down the screen the zone title sits." .. ZONE_TIP })
-add({ key = "bannerZoneSize", tab = "hudText", section = "Zone title", kind = "range", label = "Size", min = 40,
-    max = 200, step = 5, format = percent, apply = bannerShow("zone"),
+add({ key = "bannerZoneSize", tab = "hudText", section = "Zone title", kind = "range", label = "Element Size", min = 40,
+    max = 200, step = 5, format = percent, apply = bannerShow("zone"), readOnShow = true,
     text = "The zone title's size." .. ZONE_TIP })
 add({ key = "bannerZoneHold", tab = "banners", section = "Zone title", kind = "range", label = "Time shown",
     min = 1, max = 10, step = 0.5, format = holdSeconds, apply = bannerShow("zone"),
@@ -2678,8 +3023,8 @@ add({ key = "countdown", tab = "banners", section = "Countdown", kind = "choice"
 add({ key = "countdownY", tab = "hudText", section = "Countdown", kind = "range", label = "Height", min = 5, max = 90,
     step = 1, format = fromTop, apply = countdownShow,
     text = "How far down the screen the countdown sits." .. COUNTDOWN_TIP })
-add({ key = "countdownSize", tab = "hudText", section = "Countdown", kind = "range", label = "Size", min = 40,
-    max = 200, step = 5, format = percent, apply = countdownShow,
+add({ key = "countdownSize", tab = "hudText", section = "Countdown", kind = "range", label = "Element Size", min = 40,
+    max = 200, step = 5, format = percent, apply = countdownShow, readOnShow = true,
     text = "The countdown's size." .. COUNTDOWN_TIP })
 add({ key = "countdownMessages", tab = "banners", section = "Countdown", kind = "toggle", label = "Battle commencing notices",
     text = "Shows Battle commencing notices at 20, 15, 10 and 5 seconds." })
@@ -2720,7 +3065,7 @@ add({ key = "obtainedQuality", tab = "banners", section = "Obtained pop-ups", ki
         { value = 3, label = "Rare", text = "Blue items and up." },
         { value = 4, label = "Epic", text = "Purple items and up." },
     } })
-add({ key = "obtainedSize", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = "Size", min = 50,
+add({ key = "obtainedSize", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = "Element Size", min = 50,
     max = 200, step = 5, format = percent, apply = obtainedShow,
     text = "The text's size." .. OBTAINED_TIP })
 add({ key = "obtainedX", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = "Across",

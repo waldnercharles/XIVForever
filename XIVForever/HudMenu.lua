@@ -15,6 +15,8 @@ hudMenu.FRAME = {
     },
 }
 hudMenu.ARROW = { rect = { 96.5, 127.5, 0.5, 31.5 }, size = 16 }
+hudMenu.LISTEN = { 0, 40, 84, 124 }
+hudMenu.ICON = 20
 hudMenu.TEXT_X = 17
 hudMenu.TEXT_SIZE = 14
 hudMenu.RIGHT = 39
@@ -54,6 +56,8 @@ local function newRow(frame, index)
     row.dot:SetSize(hudMenu.MARK, hudMenu.MARK)
     row.arrow = draw.image(row, "OVERLAY", hudMenu.ART, hudMenu.ARROW.rect)
     row.arrow:SetSize(hudMenu.ARROW.size, hudMenu.ARROW.size)
+    row.icon = draw.image(row, "OVERLAY", hudMenu.ART, hudMenu.LISTEN)
+    row.icon:SetSize(hudMenu.ICON, hudMenu.ICON)
     row:SetScript("OnEnter", function(self)
         local menu = top()
         if menu then
@@ -199,6 +203,11 @@ local function fill(frame, menu, count)
             row.label:SetTextColor(color[1], color[2], color[3])
             row.dot:SetShown(item.current == true)
             row.arrow:SetShown(item.submenu ~= nil)
+            row.icon:SetShown(item.icon ~= nil)
+            if item.icon then
+                local A, r = hudMenu.ART, item.icon
+                row.icon:SetTexCoord(r[1] / A.w, r[2] / A.w, r[3] / A.h, r[4] / A.h)
+            end
             widest = math.max(widest, row.label:GetStringWidth())
         end
         row:SetShown(index <= count)
@@ -223,6 +232,7 @@ function hudMenu.render()
         local item = menu.items[menu.first + index - 1]
         row:SetSize(width, hudMenu.ROW_H)
         draw.placeCenter(row.arrow, row, width - hudMenu.SLOT, hudMenu.ROW_H / 2)
+        draw.placeCenter(row.icon, row, width - hudMenu.SLOT, hudMenu.ROW_H / 2)
         draw.placeCenter(row.dot, row, width - hudMenu.SLOT - (item.submenu and hudMenu.ARROW.size or 0), hudMenu.ROW_H / 2)
     end
     frame.widths = textWidths(frame)

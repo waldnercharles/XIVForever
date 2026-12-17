@@ -81,7 +81,7 @@ securecallfunction = function(fn, ...) return fn(...) end
 NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
 C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
 UnitIsGameObject = function() return false end
-SecureHandlerSetFrameRef = function() end
+SecureHandlerSetFrameRef = function(frame, label, ref) frame.refs[label] = ref end
 hooksecurefunc = function(t, name, fn)
     if type(t) == "string" then
         return
@@ -295,12 +295,15 @@ ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = {
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
+local pickRings = 0
+ns.Arrow = { updatePick = function() pickRings = pickRings + 1 end }
 CLASS_ICON_TCOORDS = {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Party.lua", "Crossbar.lua", "GameSettings.lua", "PartyNav.lua", "Music.lua", "Schema.lua" }) do
+GetLocale = function() return "enUS" end
+for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Party.lua", "Crossbar.lua", "DispelSpells.lua", "Dispels.lua", "GameSettings.lua", "PartyNav.lua", "Music.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -403,7 +406,9 @@ local up, down, left, right = _G.XIVForeverNavUp, _G.XIVForeverNavDown, _G.XIVFo
 local confirm, cancel = _G.XIVForeverNavConfirm, _G.XIVForeverNavCancel
 
 aimAt(ENEMY)
+local ringsBefore = pickRings
 check("the first press lands on you, as FFXIV starts on your name", tap(down) == nil and pickUnit() == "player")
+check("a new circle moves the soft target ring", pickRings > ringsBefore)
 check("with an enemy targeted it's a target circle: the enemy stays", target == ENEMY)
 check("the target circle binds Confirm and Cancel", header().bindings.PAD1 == "XIVForeverNavConfirm" and header().bindings.PAD2 == "XIVForeverNavCancel")
 header().bindings = {}
@@ -461,6 +466,12 @@ tap(down) tap(down)
 use(300)
 fired = use(300)
 check("Keep the target circle: every heal goes to the member", fired.unit == "party1" and pickUnit() == "party1")
+aimAt("party4")
+fired = use(300)
+check("with a friend targeted, a heal goes to your target and the circle waits", fired.unit == nil and pickUnit() == "party1")
+aimAt(ENEMY)
+fired = use(300)
+check("and with an enemy targeted again, it goes to the circle", fired.unit == "party1")
 set("navKeep", false)
 
 aimAt(ENEMY)

@@ -83,6 +83,7 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 local poking = 1
 ns.MenuView = {

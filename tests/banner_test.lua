@@ -132,6 +132,7 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Media.lua")
 load("Appearance.lua")
@@ -378,6 +379,21 @@ diamonds = 0
 for _, d in ipairs(zone.place.text.diamonds) do if d.shown then diamonds = diamonds + 1 end end
 check("other fonts get plain text and no diamonds", zone.place.text.bands[1].text.text == "Elwynn Forest" and diamonds == 0)
 XIVForeverDB.bannerFont = nil
+run(5)
+
+check("word fonts stay XIV's on a western client", ns.wordFont("AxisRegular.ttf") == ns.MEDIA .. "Fonts\\AxisRegular.ttf")
+ns.LOCALE_FONT = ns.MEDIA .. "Fonts\\NotoSansKR-Medium.ttf"
+zoneText = "\237\149\156\234\184\128"
+fire("ZONE_CHANGED_NEW_AREA")
+check("on a Korean client the gilt title draws in Noto Sans KR", zone.place.text.shown
+    and zone.place.text.bands[1].text.font == ns.LOCALE_FONT and ns.wordFont("AxisRegular.ttf") == ns.LOCALE_FONT)
+XIVForeverDB.bannerFont = "XIV Cinzel"
+fire("ZONE_CHANGED_NEW_AREA")
+check("a font you chose still wins", zone.place.text.bands[1].text.font == banner.CINZEL_FILE)
+XIVForeverDB.bannerFont = nil
+ns.LOCALE_FONT = nil
+zoneText = "Elwynn Forest"
+fire("ZONE_CHANGED_NEW_AREA")
 run(5)
 
 local overrides, offs, listeners = {}, 0, {}

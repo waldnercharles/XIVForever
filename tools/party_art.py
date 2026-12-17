@@ -9,6 +9,9 @@ from PIL import Image
 SOURCE = "https://v2.xivapi.com/api/asset?path={}&format=png"
 FONT4 = "common/font/font4.tex"
 FONT7 = "common/font/font7.tex"
+GAUGE_HP = "ui/uld/PartyList_GaugeHP_hr1.tex"
+DOWN_BOX = (66, 35, 92, 59)
+DOWN_AT = (0, 288)
 
 ATLAS = (512, 512)
 BAND = 96
@@ -105,11 +108,14 @@ def bake(media):
         atlas.alpha_composite(layer(ring(padded, scale, *EDGE)), (x, y + BAND))
         atlas.alpha_composite(layer(ring(padded, scale, *HALO)), (x, y + 2 * BAND))
         cells[name] = (x, y, w, h)
+    atlas.paste(fetch(GAUGE_HP).crop(DOWN_BOX), DOWN_AT)
     atlas.save(os.path.join(media, "Textures", "PartyList.tga"), compression="tga_rle")
     print("partyList.CELLS = {")
     for name, (x, y, w, h) in cells.items():
         print("    %s = { %d, %d, %d, %d }," % (name, x, y, w, h))
     print("}")
+    w, h = DOWN_BOX[2] - DOWN_BOX[0], DOWN_BOX[3] - DOWN_BOX[1]
+    print("partyList.DOWN_CELL = { %d, %d, %d, %d }" % (DOWN_AT[0], DOWN_AT[1], w, h))
     print("partyList.GLYPH_SCALE = { box = %.4f, lv = %.4f, digit = %.4f }" % (SCALES["box"], SCALES["lv"], SCALES["digit"]))
 
 

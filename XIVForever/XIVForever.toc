@@ -1,6 +1,6 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: XIV Forever
-## Notes: XIV Forever's HUD: banners, cast bar, HP, MP and EXP bars, target and focus bars, status effects, nameplates, Duty List, flying text, obtained pop-ups, target markers, party list, main menu, D-pad targeting, cross hotbar, fonts and sounds.
+## Notes: XIV Forever's HUD: banners, cast bar, HP, MP and EXP bars, target and focus bars, status effects, nameplates, Duty List, text boxes and balloons, flying text, obtained pop-ups, target markers, party list, main menu, D-pad targeting, cross hotbar, fonts and sounds.
 ## Author: waldnercharles
 ## Version: @project-version@
 ## X-License: MIT
@@ -9,13 +9,14 @@
 ## SavedVariables: XIVForeverDB, XIVForeverLog
 ## SavedVariablesPerCharacter: XIVForeverCharDB
 ## Dependencies: XIVForever_Media
-## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie, Polestar, XIVForever_Music
+## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie, Polestar, XIVForever_Music, Spoken, Hekili
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
 Libs\LibSharedMedia-3.0\lib.xml
 
 Core.lua
+Money.lua
 Log.lua
 Media.lua
 Appearance.lua
@@ -35,6 +36,7 @@ Obtained.lua
 CastBar.lua
 DotSpells.lua
 Dots.lua
+Trails.lua
 TargetBar.lua
 BuffCategories.lua
 StatusInfo.lua
@@ -53,6 +55,15 @@ JobGauge.lua
 DutyList.lua
 HudMenu.lua
 QuestProgress.lua
+Talk.lua
+Choices.lua
+QuestScenes.lua
+QuestScene.lua
+Journal.lua
+Narrator.lua
+DialogueCamera.lua
+Dialogue.lua
+Balloons.lua
 Rested.lua
 Actions.lua
 Controls.lua
@@ -62,6 +73,11 @@ AutoRun.lua
 Keybinds.lua
 Crossbar.lua
 Placement.lua
+ProcSpells.lua
+Procs.lua
+Suggestions.lua
+DispelSpells.lua
+Dispels.lua
 CrossbarView.lua
 GameSettings.lua
 PartyNav.lua
@@ -79,4 +95,5 @@ Addons.lua
 WindowCursor.lua
 ContextMenu.lua
 Popups.lua
+Merchant.lua
 ControlGuide.lua

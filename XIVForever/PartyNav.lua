@@ -228,7 +228,7 @@ local PRESS = [[
     end
     local kind, id = GetActionInfo(action)
     local helpful = (kind == "spell" and IsSpellHelpful(id)) or (kind == "item" and IsHelpfulItem(id))
-    if not helpful then
+    if not helpful or SecureCmdOptionParse("[@target,help] 1; 0") == "1" then
         return
     end
     self:SetAttribute("unit", unit)
@@ -286,6 +286,7 @@ local function onAttribute(header, name, value)
     if name == "xiv-pick" then
         xiv.Log.add("nav-pick", value and (header:GetAttribute("xiv-u-" .. value) or "sample") or "dropped")
         xiv.Party.update()
+        xiv.Arrow.updatePick()
     elseif name == "xiv-test" then
         xiv.Party.update()
     elseif name == "xiv-filter" then

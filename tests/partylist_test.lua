@@ -91,7 +91,7 @@ local function newObject(kind, name, parent)
     function o:UnregisterAllEvents() self.events = {} end
     function o:SetTimerDuration(d, interpolation, direction) self.timer = { d = d, direction = direction } end
     function o:SetMinMaxValues(a, b) self.min, self.max = a, b end
-    function o:SetValue(v) self.value = v end
+    function o:SetValue(v, ease) self.value, self.ease = v, ease end
     function o:CreateAnimationGroup()
         local g = newObject("AnimationGroup", nil, self)
         function g:CreateAnimation(kind) return newObject(kind, nil, self) end
@@ -162,14 +162,18 @@ Enum = {
     CustomAuraButtonDispelTypeTextureStyle = { CustomAsset = 4 },
 }
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+C_DurationUtil = { CreateDuration = function()
+    return { SetTimeFromStart = function(self, start, length) self.start, self.length = start, length end }
+end }
 AnchorUtil = { FlowDirection = { Right = 1, Down = 2 } }
-C_CurveUtil = { CreateColorCurve = function()
+local function newCurve()
     local c = { points = {} }
     function c:SetType(t) self.type = t end
     function c:AddPoint(x, color) self.points[#self.points + 1] = { x = x, color = color } end
     function c:ClearPoints() self.points = {} end
     return c
-end }
+end
+C_CurveUtil = { CreateColorCurve = newCurve, CreateCurve = newCurve }
 C_StringUtil = { CreateNumericRuleFormatter = function()
     return { AddBreakpoint = function() end }
 end }
@@ -247,6 +251,7 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Media.lua")
 CLASS_ICON_TCOORDS = {}
@@ -261,6 +266,7 @@ load("GlowText.lua")
 ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 } }
 load("DotSpells.lua")
 load("Dots.lua")
+load("Trails.lua")
 load("TargetBar.lua")
 local refreshes, updates = 0, 0
 ns.Party = { update = function() updates = updates + 1 end }
@@ -332,6 +338,13 @@ check("hidden health goes straight to the number and the bar", mine.health.fs.te
 check("hidden shields go to both shield bars", issecretvalue(mine.hp.shield.value) and issecretvalue(mine.hp.over.value))
 check("no incoming heals reads as zero", mine.hp.heal.value == 0)
 check("hidden power fills the MP bar", issecretvalue(mine.mp.fill.value) and mine.power.fs.text == "secret")
+check("FFXIV's own white \226\150\188 sits at the HP bar's bottom left, over the bar, 1:1 from its hr1 art",
+    mine.down.texture == list.ATLAS and mine.down.parent == mine.words and mine.down.coords[1] == 0
+    and mine.down.coords[2] == 26 / 512 and mine.down.coords[3] == 288 / 512 and mine.down.coords[4] == 312 / 512
+    and mine.down.width == 13 and mine.down.height == 12 and mine.down.points.TOPLEFT[1] == mine
+    and mine.down.points.TOPLEFT[3] == list.ORIGIN.x + 5 and mine.down.points.TOPLEFT[4] == -(list.ORIGIN.y + 5))
+check("hidden health shows it through the missing-HP curve, current HP only", issecretvalue(mine.down.alpha)
+    and mine.down.alpha.v.curve == ns.TargetBar.missing and mine.down.alpha.v.predicted == false)
 check("your row never fades for range", mine.body.alpha == 1 and mine.body.alphaFrom == nil)
 check("your statuses come from the game", mine.statuses.enabled and mine.statuses.unit == "player")
 check("your row listens for your health and casts", mine.body.events.UNIT_HEALTH == "player" and mine.body.events.UNIT_SPELLCAST_START == "player")
@@ -353,6 +366,7 @@ local r2, r3, r4, r5 = rows[2], rows[3], rows[4], rows[5]
 check("phase 0, row 2: plain, full health", r2.health.fs.text == "4870" and r2.hp.fill.value == 4870 and not r2.dim)
 check("phase 0, row 3: dead, greyed, 0 HP", r3.dim and r3.health.fs.text == "0" and same(r3.name.fs.color, list.DIM_TEXT.core) and r3.job.desaturated)
 check("dead members lose their statuses", not r3.buffSlots[1].shown)
+check("full health has no \226\150\188, a dead member keeps it", r2.down.alpha == 0 and r3.down.alpha == 1)
 check("phase 0, row 4: casting replaces the name line", r4.cast.frame.shown and r4.castText.fs.shown and not r4.name.fs.shown
     and not r4.box.core.shown and shownDigits(r4) == 0 and r4.castText.fs.text == "Frostbolt")
 check("phase 0, row 5: ready check over the job icon", r5.center.shown and r5.center.atlas == "UI-LFG-ReadyMark-Raid")
@@ -382,6 +396,7 @@ tick(2.75)
 check("phase 1, row 2: shields in and above the bar", r2.hp.fill.value == 3896 and math.abs(r2.hp.shield.value - 0.35 * 4870) < 1e-6
     and r2.hp.over.value == r2.hp.shield.value)
 check("phase 1, row 3: offline is greyed", r3.dim)
+check("an offline sample at full health has no \226\150\188", r3.down.alpha == 0)
 check("phase 1, row 4: a dispellable debuff with FFXIV's cleanse bar first", r4.debuffSlot.shown and r4.debuffSlot.icon.texture == list.SAMPLES[3].debuff
     and r4.debuffSlot.cleanse.shown and r4.debuffSlot.cleanse.texture == ns.TargetBar.CLEANSE
     and r4.debuffSlot.points.TOPLEFT[1] == r4.shelf and r4.debuffSlot.points.TOPLEFT[3] == 0
@@ -391,6 +406,7 @@ check("phase 1, row 5: summon pending", r5.center.atlas == "RaidFrame-Icon-Summo
 
 tick(4)
 check("phase 2, row 2: low health with an incoming heal", r2.hp.fill.value == 877 and math.abs(r2.hp.heal.value - 974) < 1e-6)
+check("low health shows the \226\150\188", r2.down.alpha == 1)
 check("phase 2, row 3: out of range fades to 0.45", r3.body.alpha == 0.45 and not r3.dim)
 check("phase 2, row 4: leader mark", r4.leader.shown)
 check("phase 2, row 5: dead with a rez coming", r5.dim and r5.center.atlas == "RaidFrame-Icon-Rez")
@@ -421,6 +437,19 @@ check("your own cast shows in your row", mine.casting and mine.castText.fs.text 
 me.cast = nil
 mine.body.scripts.OnEvent(mine.body, "UNIT_SPELLCAST_STOP", "player")
 check("and goes when it ends", not mine.casting and mine.name.fs.shown)
+
+local trail = mine.hp.trail
+check("your HP gauge carries XIV's white trail and drops on the frame", trail.look == ns.Trails.LOOKS.party
+    and not mine.mp.trail and mine.hp.fill.ease == 0)
+local before = me.hp
+me.hp = 2000
+mine.body.scripts.OnEvent(mine.body, "UNIT_HEALTH", "player")
+check("a hit holds the lost part from the last HP", trail.top.value == before and trail.loss.value == 1
+    and trail.prev == 2000 and trail.from.value == before)
+mine.body.scripts.OnEvent(mine.body, "UNIT_MAXHEALTH", "player")
+check("a new max HP drops it", trail.loss.value == 0 and trail.gain.value == 0)
+me.hp = before
+mine.body.scripts.OnEvent(mine.body, "UNIT_MAXHEALTH", "player")
 
 me.ready = "waiting"
 fire("READY_CHECK")

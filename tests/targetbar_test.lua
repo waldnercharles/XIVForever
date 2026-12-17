@@ -85,7 +85,7 @@ local function newObject(kind, name, parent)
     function o:RegisterUnitEvent(event, a, b) self.events[event] = { a, b } end
     function o:SetTimerDuration(d, interpolation, direction) self.timer = { d = d, direction = direction } end
     function o:SetMinMaxValues(a, b) self.min, self.max, self.timer = a, b, nil end
-    function o:SetValue(v) self.value, self.timer = v, nil end
+    function o:SetValue(v, ease) self.value, self.ease, self.timer = v, ease, nil end
     function o:CreateAnimationGroup()
         local g = newObject("AnimationGroup", nil, self)
         g.playing = false
@@ -193,15 +193,19 @@ AuraUtil = {
     end,
 }
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+C_DurationUtil = { CreateDuration = function()
+    return { SetTimeFromStart = function(self, start, length) self.start, self.length = start, length end }
+end }
 CurveConstants = { ScaleTo100 = "ScaleTo100" }
 AnchorUtil = { FlowDirection = { Right = 1, Down = 2, Left = 3 } }
-C_CurveUtil = { CreateColorCurve = function()
+local function newCurve()
     local c = { points = {} }
     function c:SetType(t) self.type = t end
     function c:AddPoint(x, color) self.points[#self.points + 1] = { x = x, color = color } end
     function c:ClearPoints() self.points = {} end
     return c
-end }
+end
+C_CurveUtil = { CreateColorCurve = newCurve, CreateCurve = newCurve }
 C_StringUtil = { CreateNumericRuleFormatter = function()
     return { breakpoints = {}, AddBreakpoint = function(self, b) self.breakpoints[#self.breakpoints + 1] = b end }
 end }
@@ -274,6 +278,7 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Media.lua")
 load("Appearance.lua")
@@ -281,6 +286,7 @@ load("Layout.lua")
 ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 } }
 load("DotSpells.lua")
 load("Dots.lua")
+load("Trails.lua")
 load("TargetBar.lua")
 load("BuffCategories.lua")
 load("StatusInfo.lua")
@@ -1139,6 +1145,25 @@ C_Timer.NewTicker = function() return { Cancel = function() end } end
 units.player = { name = "Xivtest", level = 60 }
 units.target = { name = "Kobold", level = 5, hp = 250, max = 300, hostile = true, guid = "Creature-kobold" }
 fire("PLAYER_TARGET_CHANGED")
+local trail = target.trail
+check("the target and focus bars carry XIV's white trail", trail.look == ns.Trails.LOOKS.target
+    and focus.trail.look == ns.Trails.LOOKS.target and not trail.gain)
+check("a new target starts clean and drops on the frame", trail.prev == 250 and trail.loss.value == 0
+    and target.gauge.fill.ease == 0)
+units.target.hp = 200
+unitEvent("UNIT_HEALTH", "target")
+check("a hit holds the lost part from the last HP", trail.top.value == 250 and trail.loss.value == 1 and trail.prev == 200)
+unitEvent("UNIT_MAXHEALTH", "target")
+check("a new max HP drops it", trail.loss.value == 0)
+units.target.hp = 250
+unitEvent("UNIT_MAXHEALTH", "target")
+local focusHp = units.focus.hp
+units.focus.hp = focusHp - 2
+unitEvent("UNIT_HEALTH", "focus")
+check("a hit on the focus holds its lost part too", focus.trail.top.value == focusHp and focus.trail.loss.value == 1
+    and focus.gauge.fill.ease == 0)
+units.focus.hp = focusHp
+unitEvent("UNIT_MAXHEALTH", "focus")
 check("DoT damage left is on by default, and off here", ns.DEFAULTS.targetDots == true and target.shade.value == 0)
 XIVForeverDB.targetDots = true
 bar.refresh()

@@ -18,6 +18,13 @@ xiv.FONTS = {
     { name = "XIV Jupiter Figures", file = "Jupiter Pro Figures.otf" },
 }
 
+xiv.CJK_FONTS = {
+    { name = "XIV Noto Sans SC", file = "NotoSansSC-Medium.ttf", locale = "zhCN" },
+    { name = "XIV Noto Sans TC", file = "NotoSansTC-Medium.ttf", locale = "zhTW" },
+    { name = "XIV Noto Sans KR", file = "NotoSansKR-Medium.ttf", locale = "koKR" },
+    { name = "XIV Noto Sans JP", file = "NotoSansJP-Medium.ttf", locale = "western" },
+}
+
 xiv.TIMER_FONTS = {
     fixed = xiv.MEDIA .. "Fonts\\AxisTimer.ttf",
     proportional = xiv.MEDIA .. "Fonts\\AxisTimerProportional.ttf",
@@ -123,6 +130,10 @@ function xiv.registerMedia()
     for _, font in ipairs(xiv.FONTS) do
         pcall(lsm.Register, lsm, "font", font.name, xiv.fontPath(font))
     end
+    for _, font in ipairs(xiv.CJK_FONTS) do
+        local mask = bit.bor(lsm["LOCALE_BIT_" .. font.locale], lsm.LOCALE_BIT_western)
+        pcall(lsm.Register, lsm, "font", font.name, xiv.fontPath(font), mask)
+    end
     for _, sound in ipairs(xiv.SOUNDS) do
         pcall(lsm.Register, lsm, "sound", "XIV " .. sound.label, xiv.soundPath(sound))
     end
@@ -204,4 +215,7 @@ for _, font in ipairs(xiv.FONTS) do
 end
 for _, path in pairs(xiv.TIMER_FONTS) do
     xiv.loadFont(path)
+end
+if xiv.LOCALE_FONT then
+    xiv.loadFont(xiv.LOCALE_FONT)
 end

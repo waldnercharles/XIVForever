@@ -88,6 +88,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Layout.lua")
 ns.SOUND_BY_KEY = { gaugeChime = { key = "gaugeChime" }, lbCharged = { key = "lbCharged" } }

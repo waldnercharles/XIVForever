@@ -44,13 +44,22 @@ view.FADE_TIME = 0.12
 view.GROW_TIME = 0.1
 view.PLATE_TIME = 0.1
 view.FLASH_TIME = 0.25
+view.PRESS_PEAK = 1
+view.PRESS_TIME = 0.4
+view.PUSH_INSET = 0.06
+view.PUSH_SHADE = 0.7
+view.REFUSED_WAIT = 0.4
+view.WHITE = { 1, 1, 1 }
+view.REFUSED_COLOR = { 1, 0.2, 0.15 }
 view.READY_TIME = 0.35
 view.ANTS_RATE = 12
+view.ANTS_FRAMES = 8
+view.GLOW_SPILL = 1.4
 view.RANGE_SECONDS = 0.25
 view.TEXTURES = xiv.MEDIA .. "Textures\\Crossbar\\"
 view.FONT_CAPS = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 view.FONT_NUMBER = xiv.MEDIA .. "Fonts\\EurostileBold.ttf"
-view.FONT_HELP = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
+view.FONT_HELP = xiv.wordFont("AxisMedium.ttf")
 view.LABEL_COLOR = { 0.86, 0.86, 0.84 }
 view.TINT_UNUSABLE = { 0.4, 0.4, 0.4 }
 view.TINT_MANA = { 0.45, 0.55, 1 }
@@ -85,14 +94,18 @@ view.FRAME = {
     empty = { 384, 480, 0, 96 },
     flash = { 192, 288, 0, 96 },
     glow = { 0, 144, 96, 240 },
-    ants = { left = 144, top = 96, cell = 96, columns = 3, frames = 9 },
     fit = { scale = 1.2, x = -0.1, y = 0.075 },
+}
+view.ANTS = {
+    orange = { file = view.TEXTURES .. "Frame", w = 512, h = 512, left = 144, top = 96, cell = 96, columns = 3 },
+    blue = { file = view.TEXTURES .. "AntsBlue", w = 512, h = 256, left = 0, top = 0, cell = 96, columns = 4 },
 }
 view.PICK_SPOTS = { { -1.55, -0.78 }, { -2.33, 0 }, { -0.77, 0 }, { -1.55, 0.78 }, { 1.55, -0.78 }, { 0.77, 0 }, { 2.33, 0 }, { 1.55, 0.78 } }
 view.PICK_PIECES = { { -1.55, -0.3 }, { -1.85, 0 }, { -1.25, 0 }, { -1.55, 0.3 }, { 1.55, -0.3 }, { 1.25, 0 }, { 1.85, 0 }, { 1.55, 0.3 } }
 view.PANEL = { pad = 16, zoom = 3, gap = 24 }
 view.SAMPLE_SPELLS = { 133, 2136, 122, 116, 1953, 118, 2139, 12051, 1459, 5143, 120, 11426, 2948, 2120, 168, 1463 }
 view.SAMPLE_OFFSET = { mainL = 0, mainR = 8, topL = 8, topR = 0 }
+view.SAMPLE_LIT = { [3] = true, [6] = true }
 view.SAMPLE_RECASTS = {
     [2] = { time = 8, spent = 2 },
     [3] = { time = 25, spent = 12.5 },
@@ -103,6 +116,13 @@ view.slots = {}
 view.groups = {}
 view.anims = {}
 view.fades = {}
+view.lit = {}
+view.pushed = {}
+view.pressSlot = nil
+view.pressAt = 0
+view.onBar = {}
+view.suggested = nil
+view.away = false
 view.ticker = nil
 view.queued = false
 view.antsFrame = 0
@@ -341,14 +361,6 @@ local function actionSpell(action)
     return nil
 end
 
-local function overlayed(spell)
-    local api = rawget(_G, "C_SpellActivationOverlay")
-    if not spell or not api then
-        return false
-    end
-    return xiv.ask(api.IsSpellOverlayed, spell) and true or false
-end
-
 local function setCooldown(cooldown, action)
     local api = actionApi()
     if api and api.GetActionCooldownDuration and cooldown.SetCooldownFromDurationObject then
@@ -444,20 +456,38 @@ local function placeCountdown(slot, center)
 end
 
 local function setAnts(slot, frame)
-    local ants = view.FRAME.ants
-    local column = frame % ants.columns
-    local row = math.floor(frame / ants.columns)
-    local left = ants.left + column * ants.cell
-    local top = ants.top + row * ants.cell
-    coords(slot.ants, view.FRAME, { left, left + ants.cell, top, top + ants.cell })
+    local sheet = view.ANTS[slot.light]
+    local column = frame % sheet.columns
+    local row = math.floor(frame / sheet.columns)
+    local left = sheet.left + column * sheet.cell
+    local top = sheet.top + row * sheet.cell
+    slot.ants:SetTexCoord(left / sheet.w, (left + sheet.cell) / sheet.w, top / sheet.h, (top + sheet.cell) / sheet.h)
 end
 
-local function setProc(slot, on)
-    if on and not slot.ants:IsShown() then
-        setAnts(slot, view.antsFrame)
-        view.driver:Show()
+local function alertOf(slot)
+    if not slot.alert then
+        slot.alert = CreateFrame("Frame", nil, slot.top, "ActionButtonSpellAlertTemplate")
+        slot.alert:SetSize(view.SIZE * view.GLOW_SPILL, view.SIZE * view.GLOW_SPILL)
+        slot.alert:SetPoint("CENTER", slot, "CENTER", 0, 0)
     end
-    slot.ants:SetShown(on)
+    return slot.alert
+end
+
+local function hideAlert(slot)
+    if slot.alert then
+        slot.alert.ProcStartAnim:Stop()
+        slot.alert:Hide()
+    end
+end
+
+local function colorOf(slot)
+    if (view.suggested and slot.spellName == view.suggested) or xiv.Dispels.lit(slot.spell) then
+        return "blue"
+    end
+    if slot.proc then
+        return "orange"
+    end
+    return nil
 end
 
 local function setTint(slot)
@@ -466,16 +496,17 @@ local function setTint(slot)
         local ok, lacking = usable(slot.action)
         if lacking then
             color = view.TINT_MANA
-        elseif not ok then
+        elseif not ok or xiv.Dispels.idle(slot.spell) then
             color = view.TINT_UNUSABLE
         elseif inRange(slot.action) == false then
             color = view.TINT_RANGE
         end
     end
+    local shade = slot.pushed and view.PUSH_SHADE or 1
     if color then
-        slot.icon:SetVertexColor(color[1], color[2], color[3])
+        slot.icon:SetVertexColor(color[1] * shade, color[2] * shade, color[3] * shade)
     else
-        slot.icon:SetVertexColor(1, 1, 1)
+        slot.icon:SetVertexColor(shade, shade, shade)
     end
 end
 
@@ -572,6 +603,57 @@ local function fade(texture, peak, duration)
     texture:Show()
     view.fades[texture] = true
     view.driver:Show()
+end
+
+local function flashSlot(slot, color, peak, duration)
+    slot.flash:SetVertexColor(color[1], color[2], color[3])
+    fade(slot.flash, peak, duration)
+end
+
+local function gains(slot, spell, color)
+    if slot.lightSpell ~= spell or color == slot.light then
+        return false
+    end
+    if color == "orange" then
+        return not slot.light
+    end
+    return color == "blue" and xiv.setting("xhbFlashBlue")
+end
+
+local function setLight(slot, spell, color, glow)
+    local gained = gains(slot, spell, color)
+    slot.lightSpell = spell
+    if slot.light == color and slot.lightGlow == glow then
+        return
+    end
+    local wasGlow = slot.light and slot.lightGlow
+    slot.light = color
+    slot.lightGlow = glow
+    if not color then
+        view.lit[slot] = nil
+        slot.ants:Hide()
+        hideAlert(slot)
+        return
+    end
+    if glow then
+        view.lit[slot] = nil
+        slot.ants:Hide()
+        if not wasGlow then
+            local alert = alertOf(slot)
+            alert:Show()
+            alert.ProcStartAnim:Play()
+        end
+        return
+    end
+    hideAlert(slot)
+    view.lit[slot] = true
+    slot.ants:SetTexture(view.ANTS[color].file)
+    setAnts(slot, view.antsFrame)
+    slot.ants:Show()
+    view.driver:Show()
+    if gained and slot:IsVisible() then
+        flashSlot(slot, view.WHITE, 0.85, view.FLASH_TIME)
+    end
 end
 
 local function onRecastDone(cooldown)
@@ -884,9 +966,7 @@ function view.build()
         local press = rawget(_G, "XIVForeverPress" .. index)
         if press then
             press:HookScript("OnClick", function(_, _, down)
-                if down then
-                    view.flash(index)
-                end
+                view.press(index, down)
             end)
         end
     end
@@ -972,14 +1052,47 @@ local function lit(mode)
     return nil
 end
 
-function view.flash(index)
+local function push(slot, on)
+    slot.pushed = on
+    if not view.masqued then
+        local inset = on and S(view.PUSH_INSET) or 0
+        slot.icon:ClearAllPoints()
+        slot.icon:SetPoint("TOPLEFT", slot, "TOPLEFT", inset, -inset)
+        slot.icon:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -inset, inset)
+    end
+    setTint(slot)
+end
+
+function view.press(index, down)
+    local held = view.pushed[index]
+    if held then
+        view.pushed[index] = nil
+        push(held, false)
+    end
+    if not down then
+        return
+    end
+
     local key = lit(crossbar.state().mode)
     local group = key and view.groups[key]
     local slot = group and group.slots[index]
     if not slot or not slot:IsVisible() then
         return
     end
-    fade(slot.flash, 0.85, view.FLASH_TIME)
+
+    view.pushed[index] = slot
+    push(slot, true)
+    flashSlot(slot, view.WHITE, view.PRESS_PEAK, view.PRESS_TIME)
+    view.pressSlot, view.pressAt = slot, GetTime()
+end
+
+function view.refused()
+    local slot = view.pressSlot
+    if not slot or GetTime() - view.pressAt > view.REFUSED_WAIT or not xiv.setting("xhbRefusedFlash") then
+        return
+    end
+    view.pressSlot = nil
+    flashSlot(slot, view.REFUSED_COLOR, view.PRESS_PEAK, view.PRESS_TIME)
 end
 
 function view.update()
@@ -1016,21 +1129,13 @@ function view.update()
             busy = true
         end
     end
-    local ants = false
-    for _, slot in ipairs(view.slots) do
-        if slot.ants:IsShown() then
-            ants = true
-        end
-    end
-    if ants then
+    if next(view.lit) then
         busy = true
         if now - view.antsClock >= 1 / view.ANTS_RATE then
             view.antsClock = now
-            view.antsFrame = (view.antsFrame + 1) % view.FRAME.ants.frames
-            for _, slot in ipairs(view.slots) do
-                if slot.ants:IsShown() then
-                    setAnts(slot, view.antsFrame)
-                end
+            view.antsFrame = (view.antsFrame + 1) % view.ANTS_FRAMES
+            for slot in pairs(view.lit) do
+                setAnts(slot, view.antsFrame)
             end
         end
     end
@@ -1123,6 +1228,27 @@ function view.updateTints()
     end
 end
 
+local function suggest()
+    local onBar = view.onBar
+    wipe(onBar)
+    for _, slot in ipairs(view.slots) do
+        if slot.filled and slot.spellName then
+            onBar[slot.spellName] = true
+        end
+    end
+    view.suggested = xiv.Suggestions.first(onBar)
+end
+
+local function applyLights()
+    suggest()
+    local glow = xiv.setting("xhbProcStyle") == "glow"
+    for _, slot in ipairs(view.slots) do
+        local color = slot.filled and colorOf(slot) or nil
+        setLight(slot, slot.spell, color, glow and color == "orange")
+        setTint(slot)
+    end
+end
+
 function view.refreshSlots()
     if not view.root or not view.root:IsShown() then
         return
@@ -1130,6 +1256,7 @@ function view.refreshSlots()
     local numbers = xiv.setting("xhbCooldownText") and true or false
     local center = xiv.setting("xhbRecastPos") == "center"
     local sweep = xiv.setting("xhbRecastStyle") == "ffxiv" and not view.masqued
+    local style = xiv.setting("xhbProcStyle")
     for _, slot in ipairs(view.slots) do
         local action = actionOf(slot)
         local filled = crossbar.hasAction(action)
@@ -1162,9 +1289,19 @@ function view.refreshSlots()
             slot.count:SetText("")
         end
         slot.current:SetShown(filled and isCurrent(action))
-        setProc(slot, filled and overlayed(actionSpell(action)))
-        setTint(slot)
+        local spell = filled and actionSpell(action) or nil
+        slot.spell = spell
+        slot.spellName = spell and C_Spell.GetSpellName(spell) or (filled and slot.name or nil)
+        slot.proc = spell ~= nil and style ~= "off" and xiv.Procs.lit(spell)
     end
+    applyLights()
+end
+
+function view.refreshLights()
+    if not view.root or not view.root:IsShown() then
+        return
+    end
+    applyLights()
 end
 
 function view.queue()
@@ -1329,6 +1466,13 @@ local function transparency(key)
     return 1 - clamped(key, 0, 100) / 100
 end
 
+function view.stepAway(on)
+    view.away = on
+    if view.root then
+        view.root:SetAlpha(on and 0 or transparency("xhbAlpha"))
+    end
+end
+
 function view.refresh()
     if not crossbar.enabled then
         if view.root then
@@ -1344,7 +1488,7 @@ function view.refresh()
     view.layout()
     local g = view.geo
     xiv.Layout.place(view.root, "xhb")
-    view.root:SetAlpha(transparency("xhbAlpha"))
+    view.root:SetAlpha(view.away and 0 or transparency("xhbAlpha"))
     view.root:Show()
     placeTops(g, xiv.setting("xhbWXSeparate") and true or false)
     local state = crossbar.state()
@@ -1576,6 +1720,14 @@ local function drawBar(panel, g, rest, tops)
     return right - left, y + bottom - top
 end
 
+local function lightSamples(panel, on)
+    local style = xiv.setting("xhbProcStyle")
+    local color = on and style ~= "off" and "orange" or nil
+    for index, slot in ipairs(panel.held.groups.mainL.slots) do
+        setLight(slot, nil, view.SAMPLE_LIT[index] and color or nil, style == "glow")
+    end
+end
+
 function view.sample(stage, state)
     if not xiv.setting("crossbar") then
         return nil
@@ -1598,6 +1750,7 @@ function view.sample(stage, state)
     else
         width, height = drawBar(panel, g, rest, state == "wide" or xiv.setting("xhbShowTop") and true or false)
     end
+    lightSamples(panel, state == "procs")
 
     local P = view.PANEL
     local unit = UIParent:GetEffectiveScale() * xiv.Layout.scale("xhb") / stage:GetEffectiveScale()
@@ -1657,9 +1810,18 @@ for _, event in ipairs({
     xiv.on(event, view.queue)
 end
 
-xiv.on("UNIT_POWER_UPDATE", function(_, unit)
+local function onPlayer(_, unit)
     if unit == "player" then
         view.queue()
+    end
+end
+
+xiv.on("UNIT_POWER_UPDATE", onPlayer)
+xiv.on("UNIT_AURA", onPlayer)
+xiv.on("UI_ERROR_MESSAGE", view.refused)
+xiv.on("UNIT_SPELLCAST_FAILED", function(_, unit)
+    if unit == "player" then
+        view.refused()
     end
 end)
 

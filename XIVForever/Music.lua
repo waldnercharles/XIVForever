@@ -595,6 +595,7 @@ music.pendingAt = 0
 music.previewing = nil
 music.previewTrack = nil
 music.previewPicker = false
+music.spoken = nil
 
 local function addTrack(track)
     if track then
@@ -824,6 +825,15 @@ local function switch()
     end
 end
 
+local function settle()
+    if music.wanted ~= music.playing then
+        switch()
+    end
+    if music.level < 1 then
+        setLevel(1)
+    end
+end
+
 local function previewDone()
     if music.previewPicker then
         return not xiv.Menu.isOpen() or not xiv.Menu.state.picker
@@ -852,6 +862,9 @@ fader:SetScript("OnUpdate", function(_, elapsed)
         music.changed()
     elseif music.pending and GetTime() >= music.pendingAt then
         startPreview()
+    end
+    if music.spoken and music.spoken.fadeTimer then
+        settle()
     end
     if music.wanted ~= music.playing then
         if music.level <= 0 or music.fadeOut <= 0 then
@@ -935,6 +948,28 @@ local function bossEnds()
     music.refresh()
 end
 
+local function settleBefore(volumes, name)
+    local original = volumes[name]
+    volumes[name] = function(...)
+        settle()
+        return original(...)
+    end
+end
+
+local function shareWithSpoken()
+    local env = rawget(_G, "SpokenEnv")
+    local volumes = type(env) == "table" and rawget(env, "OtherSounds")
+    if type(volumes) ~= "table" or type(volumes.Lower) ~= "function" or type(volumes.FadeTo) ~= "function"
+        or type(volumes.Restore) ~= "function" then
+        return
+    end
+    music.spoken = volumes
+    settleBefore(volumes, "Lower")
+    settleBefore(volumes, "FadeTo")
+    settleBefore(volumes, "Restore")
+end
+
+xiv.on("PLAYER_LOGIN", shareWithSpoken)
 xiv.on("PLAYER_ENTERING_WORLD", arrive)
 xiv.on("ZONE_CHANGED_NEW_AREA", music.refresh)
 xiv.on("ZONE_CHANGED", music.refresh)

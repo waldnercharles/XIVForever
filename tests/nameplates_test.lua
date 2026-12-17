@@ -108,6 +108,9 @@ Enum = {
     CustomAuraButtonDispelTypeTextureStyle = { CustomAsset = 4 },
 }
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+C_DurationUtil = { CreateDuration = function()
+    return { SetTimeFromStart = function(self, start, length) self.start, self.length = start, length end }
+end }
 AnchorUtil = { FlowDirection = { Right = 1, Down = 2 } }
 local function newCurve()
     local c = { points = {} }
@@ -286,6 +289,7 @@ local function load(name)
 end
 
 local arrowUpdates = 0
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Media.lua")
 CLASS_ICON_TCOORDS = {}
@@ -299,6 +303,7 @@ load("Layout.lua")
 ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 } }
 load("DotSpells.lua")
 load("Dots.lua")
+load("Trails.lua")
 load("TargetBar.lua")
 ns.Arrow = {
     engaged = function(u) return unitOf(u).fighting == true end,
@@ -392,15 +397,15 @@ check("clicks land on the icon and the text", rat.hit == view.bounds and rat.sta
 game:UpdateHitTestArea(NamePlateSetupOptions)
 check("the hidden game plate updating its click area doesn't take the clicks back", rat.hit == view.bounds)
 check("FFXIV's HP gauge waits below the text, showing only once HP drops below 100%",
-    view.bar.frame.shown and issecretvalue(view.bar.frame.alpha) and percentCurve == plates.missing
+    view.bar.frame.shown and issecretvalue(view.bar.frame.alpha) and percentCurve == ns.TargetBar.missing
     and issecretvalue(view.bar.fill.value) and issecretvalue(view.bar.fill.max)
     and view.bar.frame.width == plates.BAR.w and view.bar.frame.height == plates.BAR.h
     and view.bar.frame.points.TOP[4] == -plates.BAR.drop and view.bar.glow.texture == plates.ART)
 check("the gauge's frame takes the category's frame colour and its fill the name colour", colored(view.bar.glow, COLORS.unengaged.frame)
     and colored(view.bar.fill, COLORS.unengaged.core))
-check("the missing-HP curve is 1 below full and 0 at full", plates.missing.type == Enum.LuaCurveType.Step
-    and plates.missing.points[1].x == 0 and plates.missing.points[1].value == 1
-    and plates.missing.points[2].x == 1 and plates.missing.points[2].value == 0)
+check("the missing-HP curve is 1 below full and 0 at full", ns.TargetBar.missing.type == Enum.LuaCurveType.Step
+    and ns.TargetBar.missing.points[1].x == 0 and ns.TargetBar.missing.points[1].value == 1
+    and ns.TargetBar.missing.points[2].x == 1 and ns.TargetBar.missing.points[2].value == 0)
 check("no job icon, guild or letter before the fight", not view.job.shown and not view.tag.fs.shown
     and not view.letterGlyph.core.shown)
 
@@ -1450,6 +1455,32 @@ ally.step(nil, 1)
 units.softfriend = nil
 check("and says when there is nothing to read", arrow.probe() == "no target or soft target")
 units.target = hardTarget
+
+local picked = nil
+ns.PartyNav = { pick = function() return picked end }
+UnitIsUnit = function(a, b) return units[a] ~= nil and units[a] == units[b] end
+units.party1 = units.nameplate12
+fire("NAME_PLATE_UNIT_ADDED", "nameplate12")
+local pick = arrow.navPick
+picked = "party1"
+arrow.updatePick()
+check("a D-pad party pick gets no ring by default", pick.state == "hidden")
+XIVForeverDB.ringNav = true
+arrow.updatePick()
+check("with the option on the ring finds the party member's plate through its nameplate token",
+    pick.unit == "party1" and pick.plate == pal and pick.state == "enter")
+units.softfriend = units.nameplate12
+arrow.retarget(ally)
+check("and the soft friend ring stays off the same player", ally.state == "hidden")
+picked = nil
+arrow.updatePick()
+check("dropping the pick lets the ring go", pick.state == "leave")
+check("and hands the player back to the soft friend ring", ally.state == "enter" and ally.plate == pal)
+XIVForeverDB.ringNav = nil
+units.softfriend = nil
+units.party1 = nil
+UnitIsUnit = nil
+ns.PartyNav = nil
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

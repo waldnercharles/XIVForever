@@ -23,7 +23,16 @@ local function newObject(kind, name)
     function o:GetAttribute(k) return self.attrs[k] end
     function o:SetScript(k, fn) self.scripts[k] = fn end
     function o:GetScript(k) return self.scripts[k] end
-    function o:HookScript(k, fn) if k == "OnAttributeChanged" then self.hook = fn end end
+    function o:HookScript(k, fn)
+        if k == "OnAttributeChanged" then
+            self.hook = fn
+            return
+        end
+        local hooked = rawget(self, "hooked") or {}
+        rawset(self, "hooked", hooked)
+        hooked[k] = hooked[k] or {}
+        table.insert(hooked[k], fn)
+    end
     function o:CreateTexture() regions = regions + 1 return newObject("Texture") end
     function o:CreateMaskTexture() regions = regions + 1 return newObject("MaskTexture") end
     function o:AddMaskTexture(m) self.mask = m end
@@ -58,6 +67,7 @@ local function newObject(kind, name)
     function o:SetHideCountdownNumbers(v) self.hideNumbers = v end
     function o:SetCountdownFont(font) self.countdownFont = font end
     function o:SetSwipeTexture(t) self.swipe = t end
+    function o:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
     return o
 end
 CreateFrame = function(kind, name, parent, template)
@@ -68,6 +78,15 @@ CreateFrame = function(kind, name, parent, template)
     end
     o.template = template
     o.parent = parent
+    if kind == "AuraContainer" then
+        function o:SetUnit(unit) self.unit = unit end
+        function o:AddAuraSlot(key, filter, options) self.slot = { key = key, filter = filter, options = options } end
+        function o:SetEnabled(on) self.enabled = on end
+        function o:UpdateAllAuras() self.updates = (self.updates or 0) + 1 end
+    end
+    if template == "ActionButtonSpellAlertTemplate" then
+        o.ProcStartAnim = { plays = 0, Play = function(self) self.plays = self.plays + 1 end, Stop = function() end }
+    end
     if name then _G[name] = o end
     frames[#frames + 1] = o
     return o
@@ -138,7 +157,10 @@ C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
 C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
 UnitIsGameObject = function() return false end
-SecureHandlerSetFrameRef = function() end
+SecureHandlerSetFrameRef = function(frame, label, ref) local refs = rawget(frame, "refs") or {} rawset(frame, "refs", refs) refs[label] = ref end
+UnitClass = function() return "Priest", "PRIEST" end
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+UnregisterStateDriver = function(frame, state) local d = rawget(frame, "drivers") if d then d[state] = nil end end
 local function flushTimers() local t = timers timers = {} for _, fn in ipairs(t) do fn() end end
 SetOverrideBindingClick = function(owner, prio, key, target, button) overrides[owner.name] = overrides[owner.name] or {} overrides[owner.name][key] = target end
 SetOverrideBinding = function(owner, prio, key, command) overrides[owner.name] = overrides[owner.name] or {} overrides[owner.name][key] = command end
@@ -180,11 +202,16 @@ function stack:RemoveSet(set) for i, s in ipairs(self.bindingSetStack) do if s =
 function stack:ClearBindings() end
 GamepadSharedUtility = { InputBindingManager = stack }
 C_AddOns = { IsAddOnLoaded = function(name) return name == "ControllerForever" end }
+local overlays, unusable, castTimes, spellCosts, cooldowns = {}, {}, {}, {}, {}
+local spellNames = { [116] = "Frostbolt", [5308] = "Execute", [686] = "Shadow Bolt", [5143] = "Arcane Missiles" }
+C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return overlays[id] == true end }
 C_Spell = {
-    GetSpellName = function(id) return "Fireball" end,
+    GetSpellName = function(id) return spellNames[id] or "Fireball" end,
     GetSpellTexture = function(id) return 135812 end,
-    GetSpellCooldown = function(id) return { startTime = 0, duration = 0, modRate = 1 } end,
-    IsSpellUsable = function(id) return true, false end,
+    GetSpellCooldown = function(id) return cooldowns[id] or { startTime = 0, duration = 0, modRate = 1, isActive = false, isOnGCD = false } end,
+    IsSpellUsable = function(id) return not unusable[id], false end,
+    GetSpellInfo = function(id) return { castTime = castTimes[id] or 2500 } end,
+    GetSpellPowerCost = function(id) return { { type = 0, cost = spellCosts[id] or 30 } } end,
     PickupSpell = function(id) cursor = { "spell", 1, "spell", id } end,
 }
 C_Item = { GetItemIconByID = function() return 1 end, GetItemCooldown = function() return 0, 0 end, PickupItem = function(id) cursor = { "item", id } end }
@@ -217,7 +244,8 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
-for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+GetLocale = function() return "enUS" end
+for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -371,7 +399,7 @@ for _ = 1, 4 do
 end
 check("and a bar that stays up with its trigger let go", (lastLog("stuck") or ""):find("^R buttons  %-%-%- LT>.* RT>") ~= nil)
 check("out of a fight it puts that bar away", (rawget(header, "executed") or 0) == executedBefore + 1)
-header:SetAttribute("xiv-mode", "none")
+header.attrs["xiv-mode"] = "none"
 ns.Crossbar.watcher.scripts.OnUpdate(ns.Crossbar.watcher, 0.25)
 check("the watch stops when the bar goes", not ns.Crossbar.watcher.shown)
 local firedBefore = soundFired or 0
@@ -574,8 +602,8 @@ header.attrs["xiv-mode"] = "none"
 ns.Crossbar.notify()
 check("the Edit prompt hides when no side is held", not editor.prompt.shown)
 local geo = ns.CrossbarView.geo
-check("the default layout matches FFXIV's spacing", geo.size == 40 and geo.diamondW == 124 and geo.sideW == 263
-    and geo.mainW == 547 and math.abs(geo.diamondH - 87.5) < 0.01)
+check("the default layout spaces buttons 8 apart", geo.size == 40 and geo.diamondW == 136 and geo.sideW == 287
+    and geo.mainW == 595 and math.abs(geo.diamondH - 93.5) < 0.01)
 local view = ns.CrossbarView
 XIVForeverDB.xhbShowTop = true
 XIVForeverDB.xhbFadeInactive = 40
@@ -599,7 +627,7 @@ XIVForeverDB.xhbButton = 60
 XIVForeverDB.xhbDiamondGap = 40
 ns.CrossbarView.refresh()
 geo = ns.CrossbarView.geo
-check("button size and spacing come from the settings", geo.size == 60 and geo.diamondW == 184 and geo.sideW == 408)
+check("button size and spacing come from the settings", geo.size == 60 and geo.diamondW == 196 and geo.sideW == 432)
 XIVForeverDB.xhbButton = nil
 XIVForeverDB.xhbDiamondGap = nil
 ns.CrossbarView.refresh()
@@ -658,12 +686,18 @@ local popup = { IsVisible = function() return true end }
 controls.shownFrames = { popup }
 controls:FrameShown(popup, true)
 flushTimers()
-check("a game pop-up takes Back for the game's Focus UI", overrides["XIVForeverBindOwner"].PADBACK == nil
+check("a game window without the game's cursor on it leaves Back to HUD Select, which reaches it after the Duty List",
+    overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestHud")
+controls.isUIFocused = true
+controls:FrameShown(popup, true)
+flushTimers()
+check("a game pop-up with the game's cursor takes Back for the game's Focus UI", overrides["XIVForeverBindOwner"].PADBACK == nil
     and ns.Binds.stepped.PADBACK == "TOGGLEUIFOCUS")
 ns.Binds.claim("test-edit", { PADBACK = "XIVForeverTestEdit" }, false)
 check("a claim that doesn't yield keeps Back", overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestEdit")
 ns.Binds.release("test-edit")
 controls.shownFrames = {}
+controls.isUIFocused = false
 controls:FrameHidden(popup)
 flushTimers()
 check("when it closes, HUD Select has Back again", overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestHud")
@@ -904,6 +938,278 @@ pad.sticks[2].y = -1
 zoom.scripts.OnUpdate(zoom, 0.1)
 header:SetAttribute("xiv-layer-on", nil)
 check("letting go of L1 or R1 looks ahead and frees the stick", flips == 4 and not zoom.shown and taking == false)
+
+local view = ns.CrossbarView
+local lightSlot = findSlot("mainL", 7)
+local function showSpell(spell)
+    actions[lightSlot.action] = { "spell", 1, "spell", spell }
+    view.refreshSlots()
+end
+local function flashed()
+    return rawget(lightSlot.flash, "shown") and view.fades[lightSlot.flash] ~= nil
+end
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+showSpell(116)
+check("a plain spell has no light", lightSlot.light == nil and not lightSlot.ants.shown)
+overlays[116] = true
+view.refreshSlots()
+check("the game's proc alert lights it orange, with XIV's ants", lightSlot.light == "orange" and lightSlot.ants.shown
+    and lightSlot.ants.texture == view.ANTS.orange.file)
+check("and flashes it once as the light comes on", flashed())
+overlays[116] = nil
+view.refreshSlots()
+check("the light goes out with the alert", lightSlot.light == nil and not lightSlot.ants.shown)
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+unusable[5308] = true
+showSpell(5308)
+check("Execute stays dark while the game says it can't be used", lightSlot.light == nil)
+unusable[5308] = nil
+view.refreshSlots()
+check("and lights once it can", lightSlot.light == "orange")
+cooldowns[5308] = { isActive = true, isOnGCD = true }
+view.refreshSlots()
+check("the global cooldown doesn't put it out", lightSlot.light == "orange")
+cooldowns[5308] = { isActive = true, isOnGCD = false }
+view.refreshSlots()
+check("its own recast does", lightSlot.light == nil)
+cooldowns[5308] = nil
+showSpell(686)
+check("Shadow Bolt stays dark at its usual cast time", lightSlot.light == nil)
+castTimes[686] = 0
+view.refreshSlots()
+check("and lights when a proc makes it instant", lightSlot.light == "orange")
+showSpell(5143)
+check("Arcane Missiles stays dark while it costs mana", lightSlot.light == nil)
+spellCosts[5143] = 0
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+showSpell(686)
+check("a slot that changes to an already-lit action doesn't flash", lightSlot.light == "orange" and not flashed())
+showSpell(5143)
+check("and lights when a proc makes it free", lightSlot.light == "orange")
+castTimes[116] = 0
+spellCosts[116] = 0
+showSpell(116)
+check("instant or free counts only for spells a proc boosts", lightSlot.light == nil)
+XIVForeverDB.xhbProcStyle = "glow"
+showSpell(5143)
+check("WoW glow swaps the ants for the game's proc alert", not lightSlot.ants.shown and lightSlot.alert
+    and lightSlot.alert.template == "ActionButtonSpellAlertTemplate" and lightSlot.alert.shown
+    and lightSlot.alert.ProcStartAnim.plays == 1)
+view.refreshSlots()
+check("and plays its burst only once", lightSlot.alert.ProcStartAnim.plays == 1)
+XIVForeverDB.xhbProcStyle = "off"
+view.refreshSlots()
+check("Off shows nothing", lightSlot.light == nil and not lightSlot.alert.shown and not lightSlot.ants.shown)
+XIVForeverDB.xhbProcStyle = nil
+view.refreshSlots()
+check("XIV Forever's ants are the default", lightSlot.light == "orange" and lightSlot.ants.shown and not lightSlot.alert.shown)
+spellCosts[5143] = nil
+local listener, listened = nil, nil
+Hekili = {
+    RegisterRecommendationListener = function(_, fn, display) listener, listened = fn, display return true end,
+    UnregisterRecommendationListener = function(_, fn) if listener == fn then listener = nil end end,
+}
+local function suggest(id, name)
+    listener("Primary", { { actionID = id, name = name } })
+end
+showSpell(116)
+ns.Suggestions.apply()
+check("Suggestions stay off by default", listener == nil)
+XIVForeverDB.xhbSuggest = "hekili"
+ns.Suggestions.apply()
+check("Hekili's Primary display is followed once chosen", listener ~= nil and listened == "Primary")
+local function hekiliShown()
+    local profile = Hekili.DB.profile
+    local shown = {}
+    for _, name in ipairs({ "Primary", "AOE", "Cooldowns", "Defensives", "Interrupts" }) do
+        shown[#shown + 1] = tostring(profile.displays[name].enabled)
+    end
+    return tostring(profile.minimapIcon) .. " " .. tostring(profile.iconStore.hide) .. " "
+        .. tostring(profile.notifications.enabled) .. " " .. table.concat(shown, ",")
+end
+local visibility, iconShown, shutdown = 0, true, nil
+Hekili.DB = { profile = { minimapIcon = false, iconStore = { hide = false }, notifications = { enabled = true },
+    displays = { Primary = { enabled = true }, AOE = { enabled = true }, Cooldowns = { enabled = false },
+        Defensives = { enabled = true }, Interrupts = { enabled = true } } },
+    RegisterCallback = function(_, event, fn)
+        assert(event == "OnDatabaseShutdown")
+        shutdown = fn
+    end }
+Hekili.UpdateDisplayVisibility = function() visibility = visibility + 1 end
+LibStub = function(name, silent)
+    assert(name == "LibDBIcon-1.0" and silent)
+    return { Hide = function(_, which) assert(which == "Hekili") iconShown = false end,
+        Show = function(_, which) assert(which == "Hekili") iconShown = true end }
+end
+local hekiliBefore = hekiliShown()
+ns.Suggestions.hideHekili()
+check("following Hekili hides its displays, minimap button and pop-up messages",
+    hekiliShown() == "true true false false,false,false,false,false" and visibility == 1 and not iconShown)
+XIVForeverDB.hekiliHide = false
+ns.Suggestions.hideHekili()
+check("Hide Hekili off gives Hekili its own settings back", hekiliShown() == hekiliBefore and visibility == 2 and iconShown)
+XIVForeverDB.hekiliHide = nil
+ns.Suggestions.hideHekili()
+check("hidden again when turned back on", hekiliShown() == "true true false false,false,false,false,false")
+shutdown()
+check("Hekili gets its settings back before its saved settings drop their defaults at logout", hekiliShown() == hekiliBefore)
+suggest(116, "Frostbolt")
+check("its suggestion stays dark out of a fight", lightSlot.light == nil)
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+fire("PLAYER_REGEN_DISABLED")
+check("in a fight it lights blue", lightSlot.light == "blue" and lightSlot.ants.shown and lightSlot.ants.texture == view.ANTS.blue.file)
+check("and flashes like a proc", flashed())
+overlays[116] = true
+view.refreshSlots()
+check("blue wins over a proc on the same slot", lightSlot.light == "blue")
+XIVForeverDB.xhbProcStyle = "glow"
+view.refreshSlots()
+check("and stays ants under WoW glow, which is for procs", lightSlot.light == "blue" and lightSlot.ants.shown and not lightSlot.alert.shown)
+XIVForeverDB.xhbProcStyle = nil
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+suggest(133, "Fireball")
+check("the proc shows again once the suggestion moves on", lightSlot.light == "orange")
+check("without flashing, since the slot was lit", not flashed())
+suggest(116, "Frostbolt")
+showSpell(7)
+spellNames[7] = "Frostbolt"
+view.refreshSlots()
+check("a different rank of the suggested spell lights too", lightSlot.light == "blue")
+spellNames[7] = nil
+listener("Primary", { { actionID = -5, name = "Healthstone" }, { actionID = 116, name = "Frostbolt" }, {}, {} })
+check("a suggestion that isn't on the cross hotbar is passed over for the next one that is", lightSlot.light == "blue")
+listener("Primary", { {}, {} })
+check("an empty list puts the light out", lightSlot.light == nil)
+suggest(116, "Frostbolt")
+overlays[116] = nil
+showSpell(116)
+fire("PLAYER_REGEN_ENABLED")
+check("the suggestion goes out when the fight ends", lightSlot.light == nil)
+fire("PLAYER_REGEN_DISABLED")
+XIVForeverDB.xhbSuggest = nil
+ns.Suggestions.apply()
+check("turning Suggestions off lets go of Hekili and puts the light out", listener == nil and lightSlot.light == nil)
+ns.Suggestions.hideHekili()
+check("and shows Hekili again", hekiliShown() == hekiliBefore and iconShown)
+LibStub = nil
+fire("PLAYER_REGEN_ENABLED")
+local dispelFrame = _G.XIVForeverDispels
+local containers = {}
+for _, f in ipairs(frames) do if f.kind == "AuraContainer" then containers[#containers + 1] = f end end
+check("the press can reach the dispel lights", header.refs["xiv-dispels"] == dispelFrame)
+check("through secure holders, since the game forbids secure handlers on aura containers",
+    dispelFrame.refs["xiv-light-1"].template == "SecureFrameTemplate" and containers[1].parent == dispelFrame.refs["xiv-light-1"])
+check("a Priest gets one light per unit and dispel type", #containers == 15 and dispelFrame.attrs["xiv-group-1"] == 8
+    and dispelFrame.attrs["xiv-group-2"] == 7)
+check("Magic on your target lights for a debuff on a friend and a buff on an enemy",
+    containers[1].unit == "target" and containers[1].slot.filter == "HARMFUL|RAID"
+    and containers[1].slot.options.candidateFilters.includeDispelTypes.Magic
+    and containers[2].unit == "target" and containers[2].slot.filter == "HELPFUL"
+    and dispelFrame.attrs["xiv-light-1-if"] == "[@target,help,nodead] 1; 0"
+    and dispelFrame.attrs["xiv-light-2-if"] == "[@target,harm,nodead] 1; 0")
+check("then your soft target, you and your party, in that order", containers[3].unit == "softfriend"
+    and containers[4].unit == "player" and containers[5].unit == "party1" and containers[8].unit == "party4"
+    and dispelFrame.attrs["xiv-group-1-3"] == 3 and dispelFrame.attrs["xiv-light-4-unit"] == "player")
+check("Cure Disease has lights of its own", containers[9].unit == "target"
+    and containers[9].slot.options.candidateFilters.includeDispelTypes.Disease and dispelFrame.attrs["xiv-group-2-1"] == 9)
+check("every rank of Dispel Magic and Cure Disease is a smart dispel", dispelFrame.attrs["xiv-spell-527"] == 1
+    and dispelFrame.attrs["xiv-spell-988"] == 1 and dispelFrame.attrs["xiv-spell-528"] == 2
+    and dispelFrame.attrs["xiv-groups"] == 2 and dispelFrame.drivers.xivlook == "idle" and containers[1].enabled)
+local button = CreateFrame("Button")
+containers[1].slot.options.initializeFrame(button)
+local sheet = frames[#frames]
+check("a shown aura covers the whole screen with a protected frame the press can see under the cursor",
+    sheet.parent == button and sheet.template == "SecureFrameTemplate" and sheet.points.TOPLEFT[3] == -20000
+    and sheet.points.BOTTOMRIGHT[4] == -20000)
+fire("PLAYER_TARGET_CHANGED")
+check("a new target refreshes only the target's lights", containers[1].updates == 1 and containers[2].updates == 1
+    and containers[9].updates == 1 and containers[4].updates == nil)
+fire("GROUP_ROSTER_UPDATE")
+check("a new party refreshes the party's lights", containers[5].updates == 1 and containers[15].updates == 1
+    and containers[1].updates == 1)
+showSpell(527)
+check("a dispel greys out while nobody has anything to remove", lightSlot.light == nil
+    and lightSlot.icon.vertex[1] == view.TINT_UNUSABLE[1])
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+dispelFrame:SetAttribute("xiv-found", ",1,")
+check("and lights blue once someone does", lightSlot.light == "blue" and lightSlot.icon.vertex[1] == 1)
+check("with a flash", flashed())
+dispelFrame:SetAttribute("xiv-found", ",2,")
+check("another dispel's find leaves it dark", lightSlot.light == nil and lightSlot.icon.vertex[1] == view.TINT_UNUSABLE[1])
+XIVForeverDB.xhbFlashBlue = false
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+dispelFrame:SetAttribute("xiv-found", ",1,2,")
+check("Flash blue highlights off lights it without the flash", lightSlot.light == "blue" and not flashed())
+XIVForeverDB.xhbFlashBlue = nil
+XIVForeverDB.xhbDispel = false
+ns.Crossbar.refresh()
+check("turning Smart dispels off makes dispels plain spells again", dispelFrame.attrs["xiv-spell-527"] == nil
+    and dispelFrame.attrs["xiv-groups"] == 0 and dispelFrame.drivers.xivlook == nil and containers[1].enabled == false
+    and lightSlot.light == nil and lightSlot.icon.vertex[1] == 1)
+XIVForeverDB.xhbDispel = nil
+ns.Crossbar.refresh()
+check("and back on", dispelFrame.attrs["xiv-spell-527"] == 1 and dispelFrame.drivers.xivlook == "idle" and containers[1].enabled)
+local stage = CreateFrame("Frame")
+stage:SetSize(400, 300)
+view.sample(stage, "procs")
+local samples = view.panel.held.groups.mainL.slots
+check("the Proc highlight preview lights two sample slots", samples[3].light == "orange" and samples[6].light == "orange"
+    and samples[1].light == nil and view.lit[samples[3]] and samples[3].ants.shown)
+XIVForeverDB.xhbProcStyle = "glow"
+view.sample(stage, "procs")
+check("in the chosen style", samples[3].alert and samples[3].alert.shown and not samples[3].ants.shown and not view.lit[samples[3]])
+XIVForeverDB.xhbProcStyle = nil
+view.sample(stage)
+check("other previews leave them dark", samples[3].light == nil and not view.lit[samples[3]] and not samples[3].alert.shown)
+
+showSpell(116)
+local pressButton = _G.XIVForeverPress7
+local viewHook = pressButton.hooked.OnClick[#pressButton.hooked.OnClick]
+local function pressSlot(down)
+    viewHook(pressButton, "LeftButton", down)
+end
+local pressClock = 200
+GetTime = function() return pressClock end
+header.attrs["xiv-mode"] = "L"
+lightSlot.flash:Hide()
+view.fades[lightSlot.flash] = nil
+pressSlot(true)
+check("a press sinks its slot's icon and darkens it", lightSlot.pushed and lightSlot.icon.points.TOPLEFT[3] > 0
+    and lightSlot.icon.vertex[1] == view.PUSH_SHADE)
+check("and flashes the slot white", flashed() and lightSlot.flash.vertex[2] == 1)
+fire("UI_ERROR_MESSAGE", 1, "Not enough energy")
+check("a refused press keeps the white flash while Red flash on refused presses is off", lightSlot.flash.vertex[2] == 1)
+header.attrs["xiv-mode"] = "none"
+pressSlot(false)
+check("letting go raises the icon again, even after the trigger went first", not lightSlot.pushed
+    and lightSlot.icon.points.TOPLEFT[3] == 0 and lightSlot.icon.vertex[1] == 1)
+XIVForeverDB.xhbRefusedFlash = true
+header.attrs["xiv-mode"] = "L"
+pressSlot(true)
+pressClock = pressClock + 0.1
+fire("UNIT_SPELLCAST_FAILED", "target")
+check("another unit's failed cast leaves the flash white", lightSlot.flash.vertex[2] == 1)
+fire("UI_ERROR_MESSAGE", 1, "Not enough energy")
+check("with it on, the game's error just after a press turns the flash red", lightSlot.flash.vertex[2] < 0.5 and flashed())
+pressSlot(false)
+pressSlot(true)
+pressClock = pressClock + 1
+fire("UNIT_SPELLCAST_FAILED", "player")
+check("an error long after the press leaves it white", lightSlot.flash.vertex[2] == 1)
+pressSlot(false)
+header.attrs["xiv-mode"] = "none"
+pressSlot(true)
+check("a press with the bar put away lights nothing", not lightSlot.pushed)
+pressSlot(false)
+XIVForeverDB.xhbRefusedFlash = nil
+GetTime = realTime
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

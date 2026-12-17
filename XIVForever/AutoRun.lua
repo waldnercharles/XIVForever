@@ -17,6 +17,8 @@ run.header = nil
 run.push = nil
 run.seen = nil
 run.stopper = CreateFrame("Frame", "XIVForeverAutoRunStop")
+run.undo = CreateFrame("Frame", "XIVForeverAutoRunUndo")
+run.armed = false
 
 local MOVING = [[
     if not self:GetAttribute("xiv-on") then
@@ -308,8 +310,56 @@ function run.apply()
     run.steer()
 end
 
+local function disarm()
+    run.armed = false
+    run.undo:Hide()
+    ClearOverrideBindings(run.undo)
+end
+
+local function arm()
+    for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad.SET_KEY)) do
+        SetOverrideBinding(run.undo, true, key, run.COMMAND)
+    end
+    run.armed = true
+    run.undo:Show()
+end
+
+local function watch()
+    local state = C_GamePad.GetDeviceMappedState()
+    if state and state.buttons[xiv.Pad.index(run.KEY)] then
+        return
+    end
+    disarm()
+end
+
+function run.toggled()
+    local state = C_GamePad.GetDeviceMappedState()
+    if run.armed then
+        disarm()
+        if state and state.buttons[xiv.Pad.index(xiv.Pad.SET_KEY)] then
+            xiv.Crossbar.openLayer()
+            xiv.Log.add("autorun", "R1 undid L1's toggle")
+        end
+        return
+    end
+    if not run.on or not state or InCombatLockdown() or not xiv.Crossbar.opensLayer() then
+        return
+    end
+
+    local buttons = state.buttons
+    if buttons[xiv.Pad.index(run.KEY)] and not buttons[xiv.Pad.index(xiv.Pad.SET_KEY)]
+        and not buttons[xiv.Pad.index(xiv.Pad.LEFT_TRIGGER)] and not buttons[xiv.Pad.index(xiv.Pad.RIGHT_TRIGGER)] then
+        arm()
+    end
+end
+
+run.undo:Hide()
+run.undo:SetScript("OnUpdate", watch)
+hooksecurefunc("ToggleAutoRun", run.toggled)
+
 xiv.on("PLAYER_REGEN_DISABLED", function()
     ClearOverrideBindings(run.stopper)
+    disarm()
 end)
 
 xiv.on("PLAYER_REGEN_ENABLED", function()

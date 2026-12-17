@@ -44,7 +44,7 @@ obtained.GLOW = {
     },
 }
 obtained.DEFAULT_QUALITY = 1
-obtained.FONT = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
+obtained.FONT = xiv.wordFont("AxisMedium.ttf")
 obtained.LABEL_FONT = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 obtained.FRAME = xiv.MEDIA .. "Textures\\Crossbar\\Frame"
 obtained.FRAME_COORDS = { 0, 0.1875, 0, 0.1875 }
@@ -96,6 +96,7 @@ obtained.PANEL = { pad = 16, zoom = 2 }
 
 obtained.xpSeen = nil
 obtained.xpMax = nil
+obtained.gilCoords = nil
 obtained.xpFont = obtained.XP_FALLBACK
 obtained.ring = 1
 obtained.blocks = {}
@@ -279,7 +280,6 @@ local function newRow(block)
 
     local icon = frame:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("LEFT", frame, "LEFT")
-    icon:SetTexCoord(obtained.CROP, 1 - obtained.CROP, obtained.CROP, 1 - obtained.CROP)
 
     local iconFrame = frame:CreateTexture(nil, "ARTWORK", nil, 1)
     iconFrame:SetTexture(obtained.FRAME)
@@ -467,12 +467,17 @@ local function fitRow(row, u)
     end
 end
 
-local function fillRow(row, icon, count, name, shape, u)
+local function fillRow(row, icon, count, name, shape, u, coords)
     if row.u ~= u then
         fitRow(row, u)
     end
 
     row.icon:SetTexture(icon)
+    if coords then
+        row.icon:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    else
+        row.icon:SetTexCoord(obtained.CROP, 1 - obtained.CROP, obtained.CROP, 1 - obtained.CROP)
+    end
 
     row.name:SetText(name)
     for _, glow in ipairs(row.nameGlows) do
@@ -487,6 +492,15 @@ local function fillRow(row, icon, count, name, shape, u)
     end
     setShown(row.count, row.countGlows, false)
     row.name:SetPoint("LEFT", row.icon, "RIGHT", obtained.ICON_GAP * u, 0)
+end
+
+local function gilCoords()
+    if not obtained.gilCoords then
+        local J = xiv.Journal
+        local rect = J.PARTS.gil
+        obtained.gilCoords = { rect[1] / J.ATLAS_W, rect[2] / J.ATLAS_W, rect[3] / J.ATLAS_H, rect[4] / J.ATLAS_H }
+    end
+    return obtained.gilCoords
 end
 
 local function fill(b, p, xp)
@@ -512,9 +526,13 @@ local function fill(b, p, xp)
     if p.money > 0 then
         local row = b.rows[rows]
         row.frame:SetPoint("TOPLEFT", b.frame, "TOPLEFT", 0, -(top + obtained.LINE * (rows - 0.5)) * u)
-        local money = GetMoneyString(p.money, true)
+        local money = xiv.Money.text(p.money)
         local shape = string.gsub(money, obtained.INLINE_TEXTURE, obtained.SPACER)
-        fillRow(row, xiv.ask(C_CurrencyInfo.GetCoinIcon, p.money) or obtained.COIN_ICON, 1, money, shape, u)
+        if xiv.setting("money") == "gil" then
+            fillRow(row, xiv.Journal.ART, 1, money, shape, u, gilCoords())
+        else
+            fillRow(row, xiv.ask(C_CurrencyInfo.GetCoinIcon, p.money) or obtained.COIN_ICON, 1, money, shape, u)
+        end
         row.frame:Show()
     end
 

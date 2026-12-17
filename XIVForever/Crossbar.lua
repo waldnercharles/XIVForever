@@ -484,6 +484,25 @@ local TRIGGER = [[
     owner:RunAttribute("xiv-trigger", self:GetAttribute("xiv-side"), down)
 ]]
 
+local PICK_ON = [[
+    local l1 = ...
+    local layer = self:GetAttribute("xiv-layer") == 1 and l1 and 1 or nil
+    self:SetAttribute("xiv-picked", layer)
+    self:SetAttribute("xiv-layer-on", layer)
+    self:SetAttribute("xiv-r1-ticks", 0)
+    self:SetAttribute("xiv-r1-lost", nil)
+    self:SetAttribute("xiv-l1-ours", nil)
+    self:SetAttribute("xiv-mode", "PICK")
+    self:RunAttribute("xiv-apply")
+    self:SetAttribute("state-xivtick", "tick")
+]]
+
+local OPEN_LAYER = [[
+    if self:GetAttribute("xiv-mode") ~= "PICK" then
+        self:RunAttribute("xiv-pick-on", true)
+    end
+]]
+
 local SETKEY = [[
     local h = owner
     if h:GetAttribute("xiv-setchange") ~= 1 then
@@ -506,15 +525,7 @@ local SETKEY = [[
     if down then
         if cur ~= "PICK" then
             local l1 = held and held[h:GetAttribute("xiv-l1-index") or 0]
-            local layer = h:GetAttribute("xiv-layer") == 1 and l1 and 1 or nil
-            h:SetAttribute("xiv-picked", layer)
-            h:SetAttribute("xiv-layer-on", layer)
-            h:SetAttribute("xiv-r1-ticks", 0)
-            h:SetAttribute("xiv-r1-lost", nil)
-            h:SetAttribute("xiv-l1-ours", nil)
-            h:SetAttribute("xiv-mode", "PICK")
-            h:RunAttribute("xiv-apply")
-            h:SetAttribute("state-xivtick", "tick")
+            h:RunAttribute("xiv-pick-on", l1)
             if l1 and h:GetAttribute("xiv-consume") then
                 self:SetAttribute("useOnKeyDown", true)
                 self:SetAttribute("macrotext", h:GetAttribute("xiv-consume"))
@@ -619,26 +630,43 @@ local PRESS = [[
         owner:SetAttribute("xiv-used-R", 1)
         owner:RunAttribute("xiv-sync")
         local remap = nil
+        local unit = nil
         local action = self:GetAttribute("action")
         if action then
             local kind, id = GetActionInfo(action)
+            local dispels = owner:GetFrameRef("xiv-dispels")
+            local group = kind == "spell" and not self:GetAttribute("unit") and dispels:GetAttribute("xiv-spell-" .. id)
+            if group then
+                unit = dispels:RunAttribute("xiv-pick", group)
+            end
             if kind == "spell" and owner:GetAttribute("xiv-attackhold") == 1 and owner:GetAttribute("xiv-hold-" .. id) then
                 remap = owner:GetAttribute("xiv-hold-" .. id)
-            elseif kind == "spell" and owner:GetAttribute("xiv-autoattack") == 1 and not owner:GetAttribute("xiv-calm-" .. id)
-                and IsSpellHarmful(id) and SecureCmdOptionParse("[@target,harm,nodead,nostealth] 1; 0") == "1" then
+            elseif kind == "spell" and (unit == nil or unit == "target") and owner:GetAttribute("xiv-autoattack") == 1
+                and not owner:GetAttribute("xiv-calm-" .. id) and IsSpellHarmful(id)
+                and SecureCmdOptionParse("[@target,harm,nodead,nostealth] 1; 0") == "1" then
                 remap = "xivharm"
                 owner:GetFrameRef("xiv-cast"):SetAttribute("action", action)
             end
         end
         local mode = owner:GetAttribute("xiv-mode")
+        local message = nil
         if owner:GetAttribute("xiv-wxonce") == 1 and (mode == "WXL" or mode == "WXR") then
-            return remap, mode
+            message = mode
         end
-        return remap
+        if unit then
+            self:SetAttribute("unit", unit)
+            self:SetAttribute("xiv-aimed", 1)
+            return remap, message or "aimed"
+        end
+        return remap, message
     end
 ]]
 
 local PRESS_AFTER = [[
+    if self:GetAttribute("xiv-aimed") then
+        self:SetAttribute("xiv-aimed", nil)
+        self:SetAttribute("unit", nil)
+    end
     local h = owner
     if h:GetAttribute("xiv-mode") ~= message then
         return
@@ -1089,6 +1117,7 @@ function crossbar.build()
     header:SetAttribute("xiv-trigger", TRIGGER_CORE)
     header:SetAttribute("xiv-sync", SYNC)
     header:SetAttribute("xiv-unpick", UNPICK)
+    header:SetAttribute("xiv-pick-on", PICK_ON)
     header:SetAttribute("xiv-step", STEP)
     header:SetAttribute("_onstate-xivtick", TICK)
     header:SetAttribute("_onstate-xivform", FORM)
@@ -1158,8 +1187,19 @@ function crossbar.build()
         crossbar.barOwners[index] = owner
     end
     header:HookScript("OnAttributeChanged", onAttribute)
+    SecureHandlerSetFrameRef(xiv.Keybinds.select, "xiv-crossbar", header)
+    xiv.Dispels.build(header)
     crossbar.built = true
     return true
+end
+
+function crossbar.opensLayer()
+    local header = crossbar.header
+    return crossbar.enabled and header:GetAttribute("xiv-setchange") == 1 and header:GetAttribute("xiv-layer") == 1
+end
+
+function crossbar.openLayer()
+    crossbar.header:Execute(OPEN_LAYER)
 end
 
 function crossbar.setHasAction(set)
@@ -1315,6 +1355,7 @@ function crossbar.configure()
     header:SetAttribute("xiv-drawn-custom", xiv.setting("xhbDrawnCustom") and 1 or 0)
     header:SetAttribute("xiv-sheathed-custom", xiv.setting("xhbSheathedCustom") and 1 or 0)
     crossbar.configureCycle()
+    xiv.Dispels.apply()
     xiv.Pad.forget()
     header:SetAttribute("xiv-lt-index", xiv.Pad.index(xiv.Pad.LEFT_TRIGGER) or 0)
     header:SetAttribute("xiv-rt-index", xiv.Pad.index(xiv.Pad.RIGHT_TRIGGER) or 0)

@@ -16,7 +16,7 @@ binds.settling = 0
 binds.owner = CreateFrame("Frame", "XIVForeverBindOwner", UIParent)
 binds.FOCUS_KEY = "PADBACK"
 binds.FOCUS = "TOGGLEUIFOCUS"
-binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden" }
+binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden", "SetUIFocusState" }
 
 local function manager()
     local shared = rawget(_G, "GamepadSharedUtility")
@@ -53,6 +53,11 @@ function binds.windowsUp()
         end
     end
     return false
+end
+
+function binds.uiFocused()
+    local controls = frameControls()
+    return controls ~= nil and controls.isUIFocused == true and binds.windowsUp()
 end
 
 function binds.stale(set)
@@ -114,8 +119,8 @@ function binds.release(name)
     return binds.commit()
 end
 
-function binds.onCommit(fn)
-    binds.listeners[#binds.listeners + 1] = fn
+function binds.onCommit(fn, first)
+    table.insert(binds.listeners, first and 1 or #binds.listeners + 1, fn)
 end
 
 local function sortedNames()
@@ -142,7 +147,7 @@ function binds.commit()
     binds.pending = false
     ClearOverrideBindings(binds.owner)
     local game = binds.gameKeys()
-    local focus = binds.windowsUp()
+    local focus = binds.uiFocused()
     binds.stepped = {}
     for _, name in ipairs(sortedNames()) do
         local claim = binds.claims[name]

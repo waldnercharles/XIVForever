@@ -51,6 +51,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
+GetLocale = function() return "enUS" end
 load("Core.lua")
 ns.loadFont = function() return true end
 ns.watchFonts = function() end

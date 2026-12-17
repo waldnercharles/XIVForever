@@ -26,7 +26,7 @@ targetBar.WHITE = "Interface\\Buttons\\WHITE8X8"
 targetBar.RAID_ICONS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 targetBar.TEXEL = 0.5
 
-targetBar.NAME_FONT = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
+targetBar.NAME_FONT = xiv.wordFont("AxisRegular.ttf")
 targetBar.LEVEL_FONT = xiv.MEDIA .. "Fonts\\MavenPro-Bold.ttf"
 targetBar.DIGIT_FONT = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 targetBar.TIMER_FONTS = xiv.TIMER_FONTS
@@ -148,6 +148,19 @@ targetBar.CLICK_LIFT = 20
 
 local T = targetBar.TEXEL
 local CAP = targetBar.CAP
+local trails = xiv.Trails
+local IMMEDIATE = Enum.StatusBarInterpolation.Immediate
+local EASE = Enum.StatusBarInterpolation.ExponentialEaseOut
+
+local function missingCurve()
+    local curve = C_CurveUtil.CreateCurve()
+    curve:SetType(Enum.LuaCurveType.Step)
+    curve:AddPoint(0, 1)
+    curve:AddPoint(1, 0)
+    return curve
+end
+
+targetBar.missing = missingCurve()
 
 local function color(c, a)
     return CreateColor(c[1], c[2], c[3], a or 1)
@@ -711,6 +724,7 @@ local function newView(parent, name, unit, layout)
         percentMode = false, sampleUntil = 0, w = w, h = h, drop = 0 }
     view.gauge = newGauge(holder, w, h)
     view.gauge.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+    view.trail = trails.new(view.gauge.frame, view.gauge.fill, view.gauge.fill:GetFrameLevel(), trails.LOOKS.target)
     local clip = CreateFrame("Frame", nil, view.gauge.fill)
     clip:SetAllPoints(view.gauge.fill)
     clip:SetClipsChildren(true)
@@ -968,9 +982,19 @@ local function showLead(view, percentMode)
     showText(view.digits, not percentMode)
 end
 
-local function health(gauge, unit)
-    gauge.fill:SetMinMaxValues(0, UnitHealthMax(unit))
-    gauge.fill:SetValue(UnitHealth(unit), Enum.StatusBarInterpolation.ExponentialEaseOut)
+local function health(gauge, unit, ease)
+    local max, value = UnitHealthMax(unit), UnitHealth(unit)
+    gauge.fill:SetMinMaxValues(0, max)
+    gauge.fill:SetValue(value, ease)
+    return max, value
+end
+
+local function follow(view, event, max, value)
+    if event == "UNIT_HEALTH" then
+        trails.move(view.trail, max, value)
+        return
+    end
+    trails.reset(view.trail, value)
 end
 
 local function shade(view)
@@ -1066,7 +1090,7 @@ end
 
 local function totHealth(tot)
     paintTot(tot, targetBar.kindOf("targettarget"), classOf("targettarget"))
-    health(tot.gauge, "targettarget")
+    health(tot.gauge, "targettarget", EASE)
 end
 
 local function readTot(view)
@@ -1116,7 +1140,8 @@ local function read(view)
     end
     paintView(view, targetBar.kindOf(unit), classOf(unit))
     setText(view.name, UnitName(unit))
-    health(view.gauge, unit)
+    local _, value = health(view.gauge, unit, IMMEDIATE)
+    trails.reset(view.trail, value)
     shade(view)
     if view.mark then
         mark(view)
@@ -1465,7 +1490,7 @@ local function onUnitEvent(event, unit)
             readCast(view)
         end
     elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
-        health(view.gauge, unit)
+        follow(view, event, health(view.gauge, unit, IMMEDIATE))
         shade(view)
         if view.percentMode then
             percent(view)

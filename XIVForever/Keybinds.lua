@@ -21,6 +21,9 @@ keybinds.CYCLES = {
 }
 keybinds.ACT = "[@target,exists] 1; [@softinteract,exists] 1; [@mouseover,exists] 0; [@softenemy,harm,nodead] 0; "
     .. "[@softfriend,help] 0; 1"
+keybinds.ATTACK = "[@softinteract,exists,noharm] 0; [@softinteract,exists,dead] 0; [@target,harm,nodead] 1; 0"
+keybinds.ATTACK_BUTTON = "XIVForeverInteractAttack"
+keybinds.OPEN_CLAIM = "bare"
 keybinds.SELECT = "selectTarget"
 keybinds.NATIVE = "native"
 keybinds.THIRD_PERSON = 15
@@ -35,17 +38,35 @@ keybinds.thirdZoom = keybinds.THIRD_PERSON
 
 local SELECT_APPLY = [[
     self:ClearBindings()
-    if not self:GetAttribute("xiv-act") and not self:GetAttribute("xiv-object") then
-        return
+    local attacks = self:GetAttribute("xiv-nattack")
+    if self:GetAttribute("xiv-attack") and attacks > 0 then
+        local button = self:GetAttribute("xiv-attack-button")
+        for n = 1, attacks do
+            self:SetBindingClick(true, self:GetAttribute("xiv-attack-" .. n), button)
+        end
+    elseif self:GetAttribute("xiv-act") or self:GetAttribute("xiv-object") then
+        for n = 1, self:GetAttribute("xiv-nselect") do
+            self:SetBinding(true, self:GetAttribute("xiv-select-" .. n), "INTERACTTARGET")
+        end
     end
-    for n = 1, self:GetAttribute("xiv-nselect") do
-        self:SetBinding(true, self:GetAttribute("xiv-select-" .. n), "INTERACTTARGET")
+]]
+
+local SELECT_YIELD = [[
+    self:RunAttribute("xiv-apply")
+    local crossbar = self:GetFrameRef("xiv-crossbar")
+    if crossbar and crossbar:GetAttribute("xiv-mode") ~= "none" then
+        crossbar:RunAttribute("xiv-apply")
     end
 ]]
 
 local SELECT_STATE = [[
     self:SetAttribute("xiv-act", (newstate == 1 or newstate == "1") and 1 or nil)
-    self:RunAttribute("xiv-apply")
+    self:RunAttribute("xiv-apply-yield")
+]]
+
+local ATTACK_STATE = [[
+    self:SetAttribute("xiv-attack", (newstate == 1 or newstate == "1") and 1 or nil)
+    self:RunAttribute("xiv-apply-yield")
 ]]
 
 function keybinds.cycle(text)
@@ -188,10 +209,21 @@ end
 local function buildSelect()
     local header = CreateFrame("Frame", "XIVForeverSelect", UIParent, "SecureHandlerStateTemplate")
     header:SetAttribute("xiv-apply", SELECT_APPLY)
+    header:SetAttribute("xiv-apply-yield", SELECT_YIELD)
     header:SetAttribute("xiv-nselect", 0)
+    header:SetAttribute("xiv-nattack", 0)
+    header:SetAttribute("xiv-attack-button", keybinds.ATTACK_BUTTON)
     header:SetAttribute("_onstate-act", SELECT_STATE)
+    header:SetAttribute("_onstate-attack", ATTACK_STATE)
     RegisterStateDriver(header, "act", keybinds.ACT)
+    RegisterStateDriver(header, "attack", keybinds.ATTACK)
     keybinds.select = header
+
+    local attack = CreateFrame("Button", keybinds.ATTACK_BUTTON, UIParent, "SecureActionButtonTemplate")
+    attack:RegisterForClicks("AnyDown")
+    attack:SetAttribute("useOnKeyDown", true)
+    attack:SetAttribute("type", "macro")
+    attack:SetAttribute("macrotext", xiv.Crossbar.START_ATTACK)
 end
 
 local function hintGlyph(soft)
@@ -269,7 +301,16 @@ local function softChanged()
         return
     end
     header:SetAttribute("xiv-object", object)
-    header:Execute([[ self:RunAttribute("xiv-apply") ]])
+    header:Execute([[ self:RunAttribute("xiv-apply-yield") ]])
+end
+
+local function claimedElsewhere(key)
+    for name, claim in pairs(xiv.Binds.claims) do
+        if name ~= keybinds.OPEN_CLAIM and claim.keys[key] then
+            return true
+        end
+    end
+    return false
 end
 
 function keybinds.selectKeys()
@@ -286,6 +327,22 @@ function keybinds.selectKeys()
         end
     end
     header:SetAttribute("xiv-nselect", count)
+
+    local attacks = 0
+    if xiv.Crossbar.enabled and xiv.setting("xhbAttackHold") then
+        for n = 1, count do
+            attacks = attacks + 1
+            header:SetAttribute("xiv-attack-" .. attacks, header:GetAttribute("xiv-select-" .. n))
+        end
+        for _, key in ipairs(xiv.Crossbar.interactKeys()) do
+            if not xiv.Binds.stepped[key] and not claimedElsewhere(key) then
+                attacks = attacks + 1
+                header:SetAttribute("xiv-attack-" .. attacks, key)
+            end
+        end
+    end
+    header:SetAttribute("xiv-nattack", attacks)
+
     header:SetAttribute("xiv-object", objectAhead())
     header:Execute([[ self:RunAttribute("xiv-apply") ]])
 
@@ -403,7 +460,7 @@ xiv.on("PLAYER_LOGIN", function()
     hooksecurefunc(NamePlateDriverFrame, "UpdateSoftTargetIconInternal", function(_, plate)
         hintPlate(plate)
     end)
-    xiv.Binds.onCommit(keybinds.selectKeys)
+    xiv.Binds.onCommit(keybinds.selectKeys, true)
     xiv.Crossbar.onChange(keybinds.layerChanged)
     keybinds.claim()
 end)

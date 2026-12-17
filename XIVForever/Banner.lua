@@ -20,7 +20,7 @@ banner.SCREEN = 1080
 banner.FONTS = { "XIV Jupiter", "XIV Cinzel" }
 banner.JUPITER_FILE = xiv.MEDIA .. "Fonts\\Jupiter Pro Regular.otf"
 banner.CINZEL_FILE = xiv.MEDIA .. "Fonts\\Cinzel-Regular.ttf"
-banner.TEXT_FONT = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
+banner.TEXT_FONT = xiv.wordFont("AxisMedium.ttf")
 banner.UTF8 = "[%z\1-\127\194-\244][\128-\191]*"
 banner.GLYPH_FILES = { large = xiv.MEDIA .. "Textures\\TitleLarge", small = xiv.MEDIA .. "Textures\\TitleSmall" }
 banner.GLOW_FILES = { large = xiv.MEDIA .. "Textures\\TitleLargeGlow", small = xiv.MEDIA .. "Textures\\TitleSmallGlow" }
@@ -289,6 +289,9 @@ local function titleFont()
         if path then
             return path
         end
+    end
+    if xiv.LOCALE_FONT then
+        return xiv.LOCALE_FONT
     end
     for _, choice in ipairs(banner.FONTS) do
         local path = lsm:Fetch("font", choice, true)

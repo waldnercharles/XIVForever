@@ -42,7 +42,7 @@ local vehicle = false
 local fighting = false
 local plates = true
 local targeted = false
-local settings = { plateOwnName = "xiv", plateY = 0, plateScale = 100, plateSelfHeight = 100 }
+local settings = { plateOwnName = "xiv", plateY = 0, plateScale = 100, plateSelfLift = 100 }
 local cvars = { cameraFov = "90" }
 local sex = 3
 local race = "NightElf"
@@ -108,8 +108,8 @@ end
 
 local SCREEN = 1080 / 0.75
 
-local function expected(at, size, height)
-    return own.spot(at, own.tilt or own.TILT, size, height or 1) * SCREEN + 9
+local function expected(at, size, lift)
+    return own.spot(own.depth(at), own.tilt or own.TILT, size, lift or 1) * SCREEN + 9
 end
 
 for _, fn in ipairs(loaders) do fn() end
@@ -144,12 +144,19 @@ check("the nameplates' Y offset moves it too", near(lift(), close + 10))
 settings.plateY = 0
 settings.plateScale = 100
 
-settings.plateSelfHeight = 60
+settings.plateSelfLift = 60
 hooks.changed()
 tick()
 local lower = expected(4, elf, 0.6)
 check("Height lowers it", lift() < close and near(lift(), lower))
-settings.plateSelfHeight = 100
+settings.plateSelfLift = 0
+hooks.changed()
+tick()
+local spotOnly = own.spot(own.depth(4), own.TILT, elf, 0)
+local game = own.GAP + elf * own.RISE * (math.cos(own.TILT) + own.AHEAD * math.sin(own.TILT))
+    / ((4 + own.NEAR) * own.VIEW * math.tan(math.rad(90) / 2))
+check("0% puts it on the game's own name spot", near(lift(), expected(4, elf, 0)) and near(spotOnly, game))
+settings.plateSelfLift = 100
 hooks.changed()
 tick()
 
@@ -174,6 +181,13 @@ race = "Dwarf"
 hooks.changed()
 tick()
 check("a dwarf's name sits lower", lift() < close and near(lift(), expected(4, own.RACE.Dwarf[2])))
+local function gap(size)
+    return expected(4, size, 1) - expected(4, size, 0)
+end
+check("but the gap over the head is the same for every race", near(gap(own.RACE.Dwarf[2]), gap(elf))
+    and near(gap(own.RACE.Tauren[1]), gap(own.RACE.Gnome[1])))
+check("100% for a gnome is twice the gnome's own name height",
+    near(own.spot(own.depth(4), own.TILT, own.RACE.Gnome[1], 1), own.spot(own.depth(4), own.TILT, own.RACE.Gnome[1] * 2, 0)))
 sex = 2
 hooks.changed()
 tick()
@@ -191,6 +205,39 @@ tick()
 check("cat form lowers it", near(lift(), expected(4, elf * own.FORM[1])))
 form = nil
 handlers.UPDATE_SHAPESHIFT_FORM()
+
+local function across()
+    return root.point[4]
+end
+
+zoom = 4
+cvars.CameraKeepCharacterCentered = "1"
+cvars.test_cameraOverShoulder = "1.5"
+own.moved()
+tick()
+check("a camera kept centred leaves it over the middle", across() == 0)
+cvars.CameraKeepCharacterCentered = "0"
+handlers.CVAR_UPDATE("CVAR_UPDATE", "CameraKeepCharacterCentered")
+tick()
+local side = -1.5 * own.SHOULDER / own.SHOULDER_RACE.NightElf[2] / own.depth(4) * SCREEN
+check("over the right shoulder it moves left with you, by the game's own scale for your race",
+    across() < 0 and near(across(), side) and near(lift(), close))
+cvars.test_cameraOverShoulder = "0.75"
+own.moved()
+tick()
+check("and follows the camera as it eases", near(across(), side / 2))
+mounted = true
+handlers.PLAYER_MOUNT_DISPLAY_CHANGED()
+tick()
+check("mounted, the game moves the camera far less", near(across(), -0.75 * own.SHOULDER / own.SHOULDER_MOUNTED
+    / own.depth(4) * SCREEN))
+mounted = false
+handlers.PLAYER_MOUNT_DISPLAY_CHANGED()
+cvars.test_cameraOverShoulder = nil
+cvars.CameraKeepCharacterCentered = nil
+own.moved()
+tick()
+check("with no shoulder it's back over the middle", across() == 0)
 
 zoom = 0.5
 tick()

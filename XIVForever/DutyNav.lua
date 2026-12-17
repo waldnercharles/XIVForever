@@ -7,6 +7,8 @@ dutyNav.CLAIM = "duty-nav"
 dutyNav.CONFIRM = "PAD1"
 dutyNav.CANCEL = "PAD2"
 dutyNav.SUB = "PAD3"
+dutyNav.PAUSE = "PAD3"
+dutyNav.REPLAY = "PAD4"
 dutyNav.UP = "PADDUP"
 dutyNav.DOWN = "PADDDOWN"
 dutyNav.LEFT = "PADDLEFT"
@@ -20,7 +22,7 @@ dutyNav.ACROSS = {
     { name = "XIVForeverDutyRight", part = "title" },
 }
 dutyNav.KEY_ATTRIBUTES = { "xiv-key-up", "xiv-key-down", "xiv-key-left", "xiv-key-right", "xiv-key-confirm",
-    "xiv-key-cancel", "xiv-key-sub" }
+    "xiv-key-cancel", "xiv-key-sub", "xiv-key-pause", "xiv-key-replay" }
 dutyNav.LOG_MACRO = "/click QuestLogMicroButton\n/click XIVForeverDutyLogQuest LeftButton 1"
     .. "\n/click XIVForeverDutyLogQuest LeftButton 0"
 dutyNav.MENU_STEPS = {
@@ -31,6 +33,9 @@ dutyNav.MENU_STEPS = {
 dutyNav.built = false
 dutyNav.pending = false
 dutyNav.claimed = nil
+dutyNav.boxWanted = false
+dutyNav.fighting = false
+dutyNav.inBox = false
 dutyNav.rows = {}
 dutyNav.header = nil
 
@@ -42,7 +47,10 @@ local BIND = [[
     end
     local up, down = self:GetAttribute("xiv-key-up"), self:GetAttribute("xiv-key-down")
     local confirm = self:GetAttribute("xiv-key-confirm")
-    if mode == "menu" then
+    if mode == "box" then
+        self:SetBindingClick(true, self:GetAttribute("xiv-key-pause"), "XIVForeverTalkPause")
+        self:SetBindingClick(true, self:GetAttribute("xiv-key-replay"), "XIVForeverTalkReplay")
+    elseif mode == "menu" then
         self:SetBindingClick(true, up, "XIVForeverDutyMenuUp")
         self:SetBindingClick(true, down, "XIVForeverDutyMenuDown")
         if self:GetAttribute("xiv-menu-log") == 1 then
@@ -67,34 +75,47 @@ local BIND = [[
     end
     self:SetBindingClick(true, self:GetAttribute("xiv-key-cancel"), "XIVForeverDutyCancel")
     local hud = self:GetAttribute("xiv-key-hud")
-    if hud then
+    if not hud then
+        return
+    end
+    local list = self:GetAttribute("xiv-list") == 1 and (self:GetAttribute("xiv-count") or 0) > 0
+    if (mode ~= "box" or not list) and self:GetAttribute("xiv-windows") == 1 then
+        self:SetBinding(true, hud, "TOGGLEUIFOCUS")
+    else
         self:SetBindingClick(true, hud, "XIVForeverDutyOpen")
     end
 ]]
 
 local OPEN = [[
     local h = owner
-    if h:GetAttribute("xiv-mode") then
-        h:SetAttribute("xiv-mode", nil)
-        h:Run(h:GetAttribute("xiv-bind"))
-        h:CallMethod("Switched")
-        return false
-    end
-    local menu = h:GetFrameRef("menu")
-    if menu and menu:IsShown() then
-        return false
-    end
+    local mode = h:GetAttribute("xiv-mode")
     local count = h:GetAttribute("xiv-count") or 0
-    if count == 0 then
-        return false
+    local list = h:GetAttribute("xiv-list") == 1 and count > 0
+    local nextMode
+    if not mode then
+        local menu = h:GetFrameRef("menu")
+        if menu and menu:IsShown() then
+            return false
+        end
+        if h:GetAttribute("xiv-box") == 1 then
+            nextMode = "box"
+        elseif list then
+            nextMode = "list"
+        else
+            return false
+        end
+    elseif mode == "box" and list then
+        nextMode = "list"
     end
-    local sel = h:GetAttribute("xiv-sel") or 1
-    if sel > count then
-        sel = 1
+    if nextMode == "list" then
+        local sel = h:GetAttribute("xiv-sel") or 1
+        if sel > count then
+            sel = 1
+        end
+        h:SetAttribute("xiv-part", "title")
+        h:SetAttribute("xiv-sel", sel)
     end
-    h:SetAttribute("xiv-part", "title")
-    h:SetAttribute("xiv-sel", sel)
-    h:SetAttribute("xiv-mode", "list")
+    h:SetAttribute("xiv-mode", nextMode)
     h:Run(h:GetAttribute("xiv-bind"))
     h:CallMethod("Switched")
     return false
@@ -160,7 +181,8 @@ local SUB = [[
 
 local CANCEL = [[
     local h = owner
-    if h:GetAttribute("xiv-mode") == "menu" then
+    local mode = h:GetAttribute("xiv-mode")
+    if mode == "menu" then
         local depth = (h:GetAttribute("xiv-depth") or 1) - 1
         h:SetAttribute("xiv-depth", depth)
         if depth <= 0 then
@@ -172,6 +194,10 @@ local CANCEL = [[
     end
     h:SetAttribute("xiv-mode", nil)
     h:Run(h:GetAttribute("xiv-bind"))
+    if mode == "box" then
+        h:CallMethod("BoxStop")
+        return false
+    end
     h:CallMethod("Left")
     return false
 ]]
@@ -210,6 +236,12 @@ local function makeButton(header, name, snippet)
         SecureHandlerWrapScript(button, "OnClick", header, snippet)
     end
     return button
+end
+
+local function boxButton(name, fn)
+    local button = CreateFrame("Button", name, UIParent)
+    button:RegisterForClicks("AnyDown")
+    button:SetScript("OnClick", fn)
 end
 
 local function entry(index)
@@ -311,7 +343,16 @@ local function left()
     xiv.Sounds.leaveHud()
 end
 
-local function onAttribute(_, name)
+local function boxStop()
+    xiv.Sounds.leaveHud()
+    xiv.Narrator.stopVoice()
+end
+
+local function onAttribute(_, name, value)
+    if name == "xiv-mode" and (value == "box") ~= dutyNav.inBox then
+        dutyNav.inBox = value == "box"
+        xiv.Talk.focus(dutyNav.inBox)
+    end
     if name == "xiv-mode" or name == "xiv-sel" or name == "xiv-part" then
         dutyNav.show()
     end
@@ -350,6 +391,8 @@ function dutyNav.build()
     dutyNav.logQuest = makeButton(header, "XIVForeverDutyLogQuest", LOG_QUEST)
     dutyNav.logQuest:RegisterForClicks("AnyDown", "AnyUp")
     dutyNav.logQuest:SetAttribute("type", "click")
+    boxButton("XIVForeverTalkPause", xiv.Narrator.pauseVoice)
+    boxButton("XIVForeverTalkReplay", xiv.Narrator.replayVoice)
     header.PickQuest = pickQuest
     header.MenuLog = menuLog
     header.OpenMenu = openMenu
@@ -360,6 +403,7 @@ function dutyNav.build()
     header.Blocked = blocked
     header.Switched = switched
     header.Left = left
+    header.BoxStop = boxStop
     header:HookScript("OnAttributeChanged", onAttribute)
     xiv.HudMenu.watch(selected)
     dutyNav.built = true
@@ -375,6 +419,9 @@ function dutyNav.selection()
         return nil, nil
     end
     local header = dutyNav.header
+    if header:GetAttribute("xiv-mode") == "box" then
+        return nil, nil
+    end
     return entry(header:GetAttribute("xiv-sel")), header:GetAttribute("xiv-part")
 end
 
@@ -407,7 +454,32 @@ local function configure(header)
     header:SetAttribute("xiv-key-confirm", dutyNav.CONFIRM)
     header:SetAttribute("xiv-key-cancel", dutyNav.CANCEL)
     header:SetAttribute("xiv-key-sub", dutyNav.SUB)
+    header:SetAttribute("xiv-key-pause", dutyNav.PAUSE)
+    header:SetAttribute("xiv-key-replay", dutyNav.REPLAY)
     header:SetAttribute("xiv-key-hud", xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil)
+end
+
+local function offer(header)
+    configure(header)
+    local nav = xiv.setting("dutyNav")
+    local list = nav and xiv.DutyList.shows()
+    local box = nav and dutyNav.boxWanted and not dutyNav.fighting
+    header:SetAttribute("xiv-list", list and 1 or nil)
+    header:SetAttribute("xiv-box", box and 1 or nil)
+    if header:GetAttribute("xiv-mode") == "box" and not box then
+        header:SetAttribute("xiv-mode", nil)
+    end
+    SecureHandlerExecute(header, BIND)
+    local key = (list or box) and xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil
+    if key == dutyNav.claimed then
+        return
+    end
+    dutyNav.claimed = key
+    if key then
+        xiv.Binds.claim(dutyNav.CLAIM, { [key] = "XIVForeverDutyOpen" }, true)
+    else
+        xiv.Binds.release(dutyNav.CLAIM)
+    end
 end
 
 function dutyNav.write(rows, count)
@@ -434,12 +506,10 @@ function dutyNav.write(rows, count)
         header:SetAttribute("xiv-guide-" .. i, nil)
     end
     header:SetAttribute("xiv-count", count)
-    configure(header)
-    local on = xiv.setting("dutyNav") and count > 0
-    if not on and header:GetAttribute("xiv-mode") then
+    local mode = header:GetAttribute("xiv-mode")
+    if (mode == "list" or mode == "menu") and not (xiv.setting("dutyNav") and count > 0) then
         header:SetAttribute("xiv-mode", nil)
-        SecureHandlerExecute(header, BIND)
-    elseif header:GetAttribute("xiv-mode") then
+    elseif mode == "list" or mode == "menu" then
         local sel = header:GetAttribute("xiv-sel")
         if sel > count then
             header:SetAttribute("xiv-sel", count)
@@ -447,26 +517,36 @@ function dutyNav.write(rows, count)
         if header:GetAttribute("xiv-part") == "item" and not list[header:GetAttribute("xiv-sel")].button then
             header:SetAttribute("xiv-part", "title")
         end
-        SecureHandlerExecute(header, BIND)
     end
-    local key = xiv.setting("dutyNav") and xiv.DutyList.shows() and xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil
-    if key ~= dutyNav.claimed then
-        dutyNav.claimed = key
-        if key then
-            xiv.Binds.claim(dutyNav.CLAIM, { [key] = "XIVForeverDutyOpen" }, true)
-        else
-            xiv.Binds.release(dutyNav.CLAIM)
-        end
-    end
+    offer(header)
     dutyNav.show()
     return true
 end
 
+function dutyNav.box(on)
+    dutyNav.boxWanted = on
+    if InCombatLockdown() or not dutyNav.build() then
+        return
+    end
+    offer(dutyNav.header)
+end
+
 xiv.Binds.yieldFocus(dutyNav.CLAIM)
 
+xiv.on("PLAYER_REGEN_DISABLED", function()
+    dutyNav.fighting = true
+    if dutyNav.built and not InCombatLockdown() then
+        offer(dutyNav.header)
+    end
+end)
+
 xiv.on("PLAYER_REGEN_ENABLED", function()
+    dutyNav.fighting = false
     if dutyNav.pending then
         xiv.DutyList.refresh()
+    end
+    if dutyNav.built then
+        offer(dutyNav.header)
     end
 end)
 
@@ -481,10 +561,14 @@ local function heldByWindow(game, header)
 end
 
 xiv.Binds.onCommit(function(game)
+    if not dutyNav.built then
+        return
+    end
+    dutyNav.header:SetAttribute("xiv-windows", xiv.Binds.windowsUp() and 1 or nil)
     if not dutyNav.active() then
         return
     end
-    if xiv.Binds.stepped[dutyNav.header:GetAttribute("xiv-key-hud")] ~= nil then
+    if xiv.Binds.uiFocused() or xiv.Binds.stepped[dutyNav.header:GetAttribute("xiv-key-hud")] ~= nil then
         dutyNav.leave()
         return
     end

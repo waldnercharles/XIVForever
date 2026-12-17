@@ -30,6 +30,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Layout.lua")
 ns.Options = { set = function(key, value) XIVForeverDB[key] = math.floor(value + 0.5) end }

@@ -120,6 +120,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
+GetLocale = function() return "enUS" end
 for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Music.lua", "Schema.lua", "Options.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
@@ -240,6 +241,20 @@ SlashCmdList.XIVFOREVER("reset")
 check("/xiv reset asks to be typed again", reloads == 1 and said[#said]:find("type /xiv reset again", 1, true) ~= nil)
 SlashCmdList.XIVFOREVER("reset")
 check("and resets the second time", reloads == 2)
+
+local lent = { GossipFrequency = 2, StopOnAccept = true }
+ns.borrow(lent, "GossipFrequency", 1)
+ns.borrow(lent, "GossipFrequency", 4)
+check("another addon's setting can be borrowed", lent.GossipFrequency == 4)
+ns.giveBack(lent, "GossipFrequency")
+check("and given back as it was before the first loan", lent.GossipFrequency == 2)
+ns.borrow(lent, "StopOnAccept", false)
+lent.StopOnAccept = "theirs"
+ns.giveBack(lent, "StopOnAccept")
+check("a value the player changed in the other addon meanwhile is kept", lent.StopOnAccept == "theirs")
+ns.borrow(lent, "GossipFrequency", 1)
+fire("PLAYER_LOGOUT")
+check("logging out or reloading hands every loan back, so the other addon never saves ours", lent.GossipFrequency == 2)
 
 if failed then
     print("SOME FAILED")

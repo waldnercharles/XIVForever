@@ -424,6 +424,7 @@ local function threeSlice(parent, layer, part, rect, cap)
     return slice
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 ns.watchFonts = function(fn) ns.fontWatcher = fn end
 ns.MenuView = {

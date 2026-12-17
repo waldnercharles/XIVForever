@@ -23,7 +23,7 @@ castBar.FILL_COLOR = { 0.71, 0.2, 0.45 }
 castBar.WHITE = "Interface\\Buttons\\WHITE8X8"
 castBar.CLASS = "class"
 
-castBar.NAME_FONT = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
+castBar.NAME_FONT = xiv.wordFont("AxisRegular.ttf")
 castBar.TIMER_FONT = xiv.MEDIA .. "Fonts\\EurostileExtended.ttf"
 castBar.CAP = 0.36
 castBar.NAME = { size = 12, x = 6, y = -5.75, width = 168 }

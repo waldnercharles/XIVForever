@@ -30,6 +30,8 @@ paramBar.VALUE = { size = 21.2, x = 88.75, y = 19.3 }
 paramBar.TEXT = { core = rgb(246, 242, 235), halo = rgb(192, 169, 124), edge = rgb(192, 169, 124) }
 paramBar.RINGS = { { key = "halo", r = 1.4, a = 0.2 }, { key = "edge", r = 0.4, a = 0.41 } }
 paramBar.SHIELD = rgb(255, 196, 20)
+paramBar.SHIELD_TEXT = { core = rgb(255, 226, 140), halo = rgb(196, 140, 30), edge = rgb(176, 120, 20) }
+paramBar.SHIELD_CLIP = { side = 12, top = 8, bottom = 48 }
 paramBar.HEAL = { 120 / 255, 230 / 255, 150 / 255, 0.59 }
 paramBar.HP_SWATCH = { 0.45, 0.66, 0.18 }
 paramBar.COST = { 0, 0, 0, 0.45 }
@@ -49,6 +51,11 @@ paramBar.MANA_CLASSES = { DRUID = true, HUNTER = true, MAGE = true, PALADIN = tr
 paramBar.PERCENT = "percent"
 paramBar.CLASS = "class"
 paramBar.GAME = "game"
+paramBar.NEVER = "never"
+paramBar.FULL = "full"
+paramBar.FADE_TIME = 0.3
+paramBar.IDLE = "idle"
+paramBar.WAKES = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true }
 paramBar.COSTLY = { "mp", "tp" }
 paramBar.SAMPLE = { health = 4870, healthMax = 6000, shield = 720, heal = 600, mana = 3410, manaMax = 4580, tp = 60,
     tpMax = 100, token = "ENERGY", cost = 640, light = 0.55 }
@@ -68,6 +75,7 @@ paramBar.token = nil
 paramBar.powerType = nil
 paramBar.percent = false
 paramBar.shields = false
+paramBar.goldHP = false
 paramBar.heals = false
 paramBar.previewCost = false
 paramBar.regenSweep = false
@@ -78,9 +86,16 @@ paramBar.parked = false
 paramBar.parkWanted = false
 paramBar.parkPending = false
 paramBar.panel = nil
+paramBar.fade = paramBar.NEVER
+paramBar.fighting = false
+paramBar.alpha = 1
+paramBar.alphaFrom = 1
+paramBar.alphaTo = nil
+paramBar.alphaTime = 0
 
 local A = xiv.Appearance
 local G = xiv.GlowText
+local trails = xiv.Trails
 local T = paramBar.TEXEL
 local F = paramBar.FILL
 local FILL_W = F.w * T
@@ -164,11 +179,43 @@ local function stretchGauge(gauge, stretch)
     gauge.timer:SetWidth(w)
     gauge.over:ClearAllPoints()
     gauge.over:SetPoint("TOPLEFT", gauge.meter:GetStatusBarTexture(), "TOPRIGHT", -w, 0)
+    if gauge.gold then
+        gauge.shielded:SetWidth(paramBar.WIDTH + stretch + 2 * paramBar.SHIELD_CLIP.side)
+        A.place(gauge.gold.fs, "CENTER", frame, "TOPLEFT", paramBar.VALUE.x + stretch / 2, VALUE_BASE, paramBar.CAP)
+    end
     if gauge.valueRight then
         A.place(gauge.value.fs, "RIGHT", frame, "TOPLEFT", TRACK_END + stretch, VALUE_BASE, paramBar.CAP)
         return
     end
     A.place(gauge.value.fs, "CENTER", frame, "TOPLEFT", paramBar.VALUE.x + stretch / 2, VALUE_BASE, paramBar.CAP)
+end
+
+local function clipInside(clip)
+    clip:SetClipsChildren(true)
+    local inside = CreateFrame("Frame", nil, clip)
+    inside:SetAllPoints(clip)
+    return inside
+end
+
+local function shieldClips(gauge, frame, rim)
+    local C = paramBar.SHIELD_CLIP
+    local shielded = newMeter(frame)
+    shielded:SetPoint("TOPLEFT", frame, "TOPLEFT", -C.side, 0)
+    shielded:SetSize(paramBar.WIDTH + 2 * C.side, FILL_H)
+    local lit = shielded:GetStatusBarTexture()
+    gauge.shielded = shielded
+
+    local plain = CreateFrame("Frame", nil, rim)
+    plain:SetPoint("TOPLEFT", lit, "TOPRIGHT", 0, C.top)
+    plain:SetPoint("BOTTOMRIGHT", shielded, "TOPRIGHT", 0, -C.bottom)
+    local gold = CreateFrame("Frame", nil, rim)
+    gold:SetPoint("TOPLEFT", shielded, "TOPLEFT", 0, C.top)
+    gold:SetPoint("BOTTOMRIGHT", lit, "TOPRIGHT", 0, -C.bottom)
+
+    gauge.gold = G.new(clipInside(gold), paramBar.VALUE_FONT, paramBar.VALUE.size, paramBar.RINGS, A.NUMBER)
+    G.paint(gauge.gold, paramBar.SHIELD_TEXT)
+    gauge.gold.fs:SetJustifyH("CENTER")
+    return clipInside(plain)
 end
 
 local function newGauge(owner, kind)
@@ -183,6 +230,7 @@ local function newGauge(owner, kind)
     meter:SetFrameLevel(level + 1)
     local reached = meter:GetStatusBarTexture()
     gauge.meter = meter
+    gauge.trail = trails.new(frame, meter, level + 1, trails.LOOKS.parameter)
 
     local clip = CreateFrame("Frame", nil, frame)
     clip:SetAllPoints(meter)
@@ -262,7 +310,11 @@ local function newGauge(owner, kind)
     gauge.label = newText(rim, paramBar.LABEL_FONT, L.size, A.TEXT)
     G.set(gauge.label, paramBar.LABELS[kind])
     A.place(gauge.label.fs, "LEFT", frame, "TOPLEFT", L.x, LABEL_BASE, paramBar.CAP)
-    gauge.value = newText(rim, paramBar.VALUE_FONT, paramBar.VALUE.size, A.NUMBER)
+    local valueOwner = rim
+    if kind == "hp" then
+        valueOwner = shieldClips(gauge, frame, rim)
+    end
+    gauge.value = newText(valueOwner, paramBar.VALUE_FONT, paramBar.VALUE.size, A.NUMBER)
     gauge.value.fs:SetJustifyH("CENTER")
 
     stretchGauge(gauge, 0)
@@ -324,9 +376,9 @@ local function paintFill(gauge, token)
 end
 
 local function arrange(bar, kinds)
-    local stretch = stretchFor()
-    local pitch = paramBar.WIDTH + stretch
-    bar.holder:SetSize(2 * pitch, paramBar.HEIGHT)
+    local gap = xiv.setting("paramGap")
+    local pitch = paramBar.WIDTH + stretchFor() + gap
+    bar.holder:SetSize(2 * pitch - gap, paramBar.HEIGHT)
     for _, kind in ipairs(paramBar.KINDS) do
         bar.gauges[kind].frame:Hide()
     end
@@ -348,6 +400,9 @@ local function shape(bar, kinds, token)
         paintFill(gauge, token)
         G.show(gauge.label, labels)
         G.show(gauge.value, values)
+        if gauge.gold then
+            G.show(gauge.gold, values and paramBar.goldHP)
+        end
         local hp = kind == "hp"
         gauge.shieldFill:SetShown(hp and paramBar.shields)
         gauge.high:SetShown(hp and paramBar.shields)
@@ -365,6 +420,13 @@ end
 local function setMeter(gauge, max, value, ease)
     gauge.meter:SetMinMaxValues(0, max)
     gauge.meter:SetValue(value, ease)
+end
+
+local function formatHealth(gauge, format, value)
+    G.format(gauge.value, format, value)
+    if paramBar.goldHP then
+        G.format(gauge.gold, format, value)
+    end
 end
 
 local function setOverlays(gauge, max, absorb, heal)
@@ -414,10 +476,10 @@ local function readHealth()
     local gauge = live.gauges.hp
     local max = UnitHealthMax("player")
     local health = UnitHealth("player")
-    setMeter(gauge, max, health, Enum.StatusBarInterpolation.ExponentialEaseOut)
+    setMeter(gauge, max, health, Enum.StatusBarInterpolation.Immediate)
 
     local absorb, heal = 0, 0
-    if paramBar.shields then
+    if paramBar.shields or paramBar.goldHP then
         absorb = UnitGetTotalAbsorbs("player")
         if type(absorb) == "nil" then
             absorb = 0
@@ -429,37 +491,68 @@ local function readHealth()
             heal = 0
         end
     end
-    setOverlays(gauge, max, absorb, heal)
+    local stretch, gold = 0, 0
+    if paramBar.shields then
+        stretch = absorb
+    end
+    if paramBar.goldHP then
+        gold = absorb
+    end
+    setOverlays(gauge, max, stretch, heal)
+    gauge.shielded:SetValue(gold)
 
     if paramBar.percent then
-        G.format(gauge.value, "%d%%", UnitHealthPercent("player", true, CurveConstants.ScaleTo100))
-        return
+        formatHealth(gauge, "%d%%", UnitHealthPercent("player", true, CurveConstants.ScaleTo100))
+    else
+        formatHealth(gauge, "%d", health)
     end
-    G.format(gauge.value, "%d", health)
+    return max, health
 end
 
-local function readPower()
-    local ease = Enum.StatusBarInterpolation.ExponentialEaseOut
+local function moveHealth()
+    local max, health = readHealth()
+    trails.move(live.gauges.hp.trail, max, health)
+end
+
+local function resetHealth()
+    local _, health = readHealth()
+    trails.reset(live.gauges.hp.trail, health)
+end
+
+local function follow(gauge, changed, token, max, value)
+    if changed == nil then
+        trails.reset(gauge.trail, value)
+        return
+    end
+    if changed == token then
+        trails.move(gauge.trail, max, value)
+    end
+end
+
+local function readPower(changed)
+    local immediate = Enum.StatusBarInterpolation.Immediate
     local kinds = paramBar.kinds
 
     if kinds ~= paramBar.HP_TP then
         local mp = live.gauges.mp
-        local mana = UnitPower("player", paramBar.MANA)
-        setMeter(mp, UnitPowerMax("player", paramBar.MANA), mana, ease)
+        local max, mana = UnitPowerMax("player", paramBar.MANA), UnitPower("player", paramBar.MANA)
+        setMeter(mp, max, mana, immediate)
         G.format(mp.value, "%d", mana)
+        follow(mp, changed, paramBar.MANA_TOKEN, max, mana)
     end
 
     if kinds ~= paramBar.HP_MP then
         local tp = live.gauges.tp
-        local power = UnitPower("player")
-        setMeter(tp, UnitPowerMax("player"), power, ease)
+        local max, power = UnitPowerMax("player"), UnitPower("player")
+        setMeter(tp, max, power, immediate)
         G.format(tp.value, "%d", power)
+        follow(tp, changed, paramBar.token, max, power)
     end
 end
 
 local function readAll()
     readKinds()
-    readHealth()
+    resetHealth()
     readPower()
 end
 
@@ -602,6 +695,85 @@ end
 
 paramBar.park = park
 
+local function newCurve()
+    local curve = C_CurveUtil.CreateCurve()
+    curve:SetType(Enum.LuaCurveType.Step)
+    return curve
+end
+
+paramBar.full = newCurve()
+
+local function baseAlpha()
+    return 1 - xiv.setting("paramAlpha") / 100
+end
+
+local function manaFull()
+    if paramBar.kinds == paramBar.HP_TP then
+        return true
+    end
+    local mana, most = UnitPower("player", paramBar.MANA), UnitPowerMax("player", paramBar.MANA)
+    return not xiv.isSecret(mana) and not xiv.isSecret(most) and mana >= most
+end
+
+local function alphaFor()
+    local base = baseAlpha()
+    local fade = paramBar.fade
+    if fade == paramBar.NEVER or paramBar.fighting or fade == paramBar.FULL and not manaFull() then
+        return base
+    end
+    return base * (1 - xiv.setting("paramFaded") / 100)
+end
+
+local function show(alpha)
+    paramBar.alpha = alpha
+    if paramBar.fade ~= paramBar.FULL or paramBar.fighting then
+        holder:SetAlpha(alpha)
+        return
+    end
+    local curve = paramBar.full
+    curve:ClearPoints()
+    curve:AddPoint(0, baseAlpha())
+    curve:AddPoint(1, alpha)
+    holder:SetAlpha(UnitHealthPercent("player", false, curve))
+end
+
+local fader = CreateFrame("Frame")
+fader:Hide()
+paramBar.fader = fader
+fader:SetScript("OnUpdate", function(self, elapsed)
+    paramBar.alphaTime = paramBar.alphaTime + elapsed
+    local t = math.min(paramBar.alphaTime / paramBar.FADE_TIME, 1)
+    show(paramBar.alphaFrom + (paramBar.alphaTo - paramBar.alphaFrom) * t)
+    if t == 1 then
+        self:Hide()
+    end
+end)
+
+local function fadeTo(alpha, now)
+    if now then
+        paramBar.alphaTo = alpha
+        fader:Hide()
+        show(alpha)
+        return
+    end
+    if alpha == paramBar.alphaTo then
+        return
+    end
+    paramBar.alphaFrom, paramBar.alphaTo, paramBar.alphaTime = paramBar.alpha, alpha, 0
+    fader:Show()
+end
+
+local function settle()
+    local base, target = baseAlpha(), alphaFor()
+    if paramBar.fade ~= paramBar.FULL or paramBar.fighting or target == base then
+        fadeTo(target)
+        return
+    end
+    show(base)
+    paramBar.alphaFrom, paramBar.alphaTo, paramBar.alphaTime = base, target, 0
+    fader:Show()
+end
+
 local function listen(on)
     holder:UnregisterAllEvents()
     if not on then
@@ -622,8 +794,13 @@ paramBar.HANDLERS = {}
 for _, event in ipairs(paramBar.HEALTH_EVENTS) do
     paramBar.HANDLERS[event] = readHealth
 end
-for _, event in ipairs(paramBar.POWER_EVENTS) do
-    paramBar.HANDLERS[event] = readPower
+paramBar.HANDLERS.UNIT_HEALTH = moveHealth
+paramBar.HANDLERS.UNIT_MAXHEALTH = resetHealth
+paramBar.HANDLERS.UNIT_POWER_FREQUENT = function(_, token)
+    readPower(token)
+end
+paramBar.HANDLERS.UNIT_MAXPOWER = function()
+    readPower()
 end
 paramBar.HANDLERS.UNIT_DISPLAYPOWER = function()
     readKinds()
@@ -637,11 +814,19 @@ paramBar.HANDLERS.UNIT_SPELLCAST_SUCCEEDED = castSucceeded
 
 holder:SetScript("OnEvent", function(_, event, ...)
     paramBar.HANDLERS[event](...)
+    if paramBar.fade ~= paramBar.FULL or paramBar.fighting then
+        return
+    end
+    if paramBar.WAKES[event] then
+        settle()
+        return
+    end
+    fadeTo(alphaFor())
 end)
 
 function paramBar.layout()
     xiv.Layout.place(holder, "param")
-    holder:SetAlpha(1 - xiv.setting("paramAlpha") / 100)
+    fadeTo(alphaFor(), true)
 end
 
 xiv.Layout.add("param", holder)
@@ -665,9 +850,12 @@ function paramBar.refresh()
     park(on)
     paramBar.percent = xiv.setting("paramHpText") == paramBar.PERCENT
     paramBar.shields = xiv.setting("paramShields")
+    paramBar.goldHP = xiv.setting("paramShieldGold")
     paramBar.heals = xiv.setting("paramHeals")
     paramBar.previewCost = xiv.setting("paramCost")
     paramBar.regenSweep = xiv.setting("paramRegen")
+    paramBar.fade = xiv.setting("paramFade")
+    paramBar.fighting = InCombatLockdown()
     if not paramBar.previewCost then
         paramBar.castGUID = nil
     end
@@ -675,11 +863,11 @@ function paramBar.refresh()
         paramBar.sweepGen = paramBar.sweepGen + 1
     end
     listen(on)
-    paramBar.layout()
     holder:SetShown(on)
     if on then
         readAll()
     end
+    paramBar.layout()
 end
 
 function paramBar.changed()
@@ -702,10 +890,11 @@ local function drawPanel(panel)
     local hp = bar.gauges.hp
     setMeter(hp, S.healthMax, S.health)
     setOverlays(hp, S.healthMax, paramBar.shields and S.shield or 0, paramBar.heals and S.heal or 0)
+    hp.shielded:SetValue(paramBar.goldHP and S.shield or 0)
     if paramBar.percent then
-        G.format(hp.value, "%d%%", math.floor(S.health / S.healthMax * 100))
+        formatHealth(hp, "%d%%", math.floor(S.health / S.healthMax * 100))
     else
-        G.format(hp.value, "%d", S.health)
+        formatHealth(hp, "%d", S.health)
     end
 
     local mp, tp = bar.gauges.mp, bar.gauges.tp
@@ -733,7 +922,7 @@ function paramBar.sample(stage)
     end
 
     local P = paramBar.PANEL
-    local width = 3 * (paramBar.WIDTH + stretchFor())
+    local width = 3 * (paramBar.WIDTH + stretchFor()) + 2 * xiv.setting("paramGap")
     local unit = holder:GetEffectiveScale() / stage:GetEffectiveScale()
     local room = math.min((stage:GetWidth() - 2 * P.pad) / (width * unit),
         (stage:GetHeight() - 2 * P.pad) / ((P.top + P.h) * unit))
@@ -777,9 +966,16 @@ xiv.on("UPDATE_SHAPESHIFT_FORM", function()
 end)
 
 xiv.on("PLAYER_REGEN_ENABLED", function()
+    paramBar.fighting = false
+    settle()
     if paramBar.parkPending then
         park(paramBar.parkWanted)
     end
+end)
+
+xiv.on("PLAYER_REGEN_DISABLED", function()
+    paramBar.fighting = true
+    fadeTo(alphaFor(), true)
 end)
 
 xiv.on("UI_SCALE_CHANGED", paramBar.layout)

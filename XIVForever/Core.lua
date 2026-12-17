@@ -3,6 +3,14 @@ XIVForever = xiv
 
 xiv.NAME = addonName
 xiv.MEDIA = "Interface\\AddOns\\XIVForever_Media\\"
+xiv.LOCALE_FONTS = { zhCN = "NotoSansSC-Medium.ttf", zhTW = "NotoSansTC-Medium.ttf", koKR = "NotoSansKR-Medium.ttf" }
+local localeFont = xiv.LOCALE_FONTS[GetLocale()]
+xiv.LOCALE_FONT = localeFont and xiv.MEDIA .. "Fonts\\" .. localeFont
+
+function xiv.wordFont(file)
+    return xiv.LOCALE_FONT or xiv.MEDIA .. "Fonts\\" .. file
+end
+
 xiv.ICON_CROP = 4 / 64
 xiv.DEFAULTS = {
     sounds = true,
@@ -14,6 +22,7 @@ xiv.DEFAULTS = {
     arrowAuto = true,
     focusArrow = true,
     softRing = true,
+    ringNav = false,
     ringDrop = 30,
     ringScale = 60,
     partyTarget = true,
@@ -82,6 +91,12 @@ xiv.DEFAULTS = {
     xhbLabelFont = "xiv",
     xhbLabelSize = 100,
     xhbRecastStyle = "ffxiv",
+    xhbProcStyle = "ants",
+    xhbSuggest = "off",
+    hekiliHide = true,
+    xhbFlashBlue = true,
+    xhbRefusedFlash = false,
+    xhbDispel = true,
     xhbMasque = false,
     xhbAt = "BOTTOM",
     xhbX = 0,
@@ -99,7 +114,7 @@ xiv.DEFAULTS = {
     xhbWXRScale = 100,
     xhbWXRAlpha = 0,
     xhbButton = 40,
-    xhbButtonGap = 2,
+    xhbButtonGap = 8,
     xhbDiamondGap = 15,
     xhbSideGap = 21,
     xhbTopSpread = 100,
@@ -174,14 +189,40 @@ xiv.DEFAULTS = {
     dutyTravel = true,
     dutyNav = true,
     questProgress = true,
+    dialogue = true,
+    dialogueChoices = "auto",
+    dialogueIcons = "wow",
+    dialogueLowQuests = true,
+    dialogueLockedLevels = 0,
+    dialogueLockedChains = false,
+    dialogueLockedPrereqs = false,
+    dialogueStyles = true,
+    dialogueCamera = true,
+    dialogueLines = true,
+    questBanners = true,
+    rewardUpgrades = true,
+    rewardGil = "off",
+    rewardPick = "glow",
+    talkSpeed = "xiv",
+    talkFade = "soft",
+    talkAuto = "off",
+    talkVoiceType = "letter",
+    talkHighlight = false,
+    spokenGreetingFirst = false,
+    spokenGreetings = "always",
+    spokenStop = "accept",
+    listenFight = "hide",
+    journalSpots = false,
+    talkScale = 100,
+    balloons = true,
     progressHold = 3.4,
     progressColor = "xiv",
     progressSound = true,
     progressKinds = "all",
-    progressStack = "replace",
+    progressStack = "stack",
     progressAt = "CENTER",
     progressX = 0,
-    progressY = 83,
+    progressY = 89,
     progressScale = 100,
     restedMoon = true,
     restedSize = 100,
@@ -289,9 +330,11 @@ xiv.DEFAULTS = {
     textFont = "xiv",
     numberFont = "xiv",
     textScale = 100,
+    uiSize = 100,
     textEdge = "xiv",
     colorSoftness = 15,
     colorBrightness = 95,
+    money = "coins",
     statusGloss = 100,
     statusColorWeapon = "4cc7eb",
     statusColorConsumable = "66e673",
@@ -306,7 +349,7 @@ xiv.DEFAULTS = {
     plateDots = true,
     platePartyInstance = "hide",
     plateOwnName = "off",
-    plateSelfHeight = 100,
+    plateSelfLift = 100,
     focusBar = true,
     focusAt = "TOP",
     focusX = 518,
@@ -323,6 +366,8 @@ xiv.DEFAULTS = {
     obtainedY = 40,
 
     eventLog = true,
+    sellGreys = false,
+    autoRepair = false,
 
     gamePreset = "legacy",
     gameMovement = "auto",
@@ -405,9 +450,13 @@ xiv.DEFAULTS = {
     paramValues = true,
     paramFormMana = true,
     paramShields = true,
+    paramShieldGold = false,
     paramHeals = true,
     paramCost = true,
     paramRegen = true,
+    paramGap = 0,
+    paramFade = "never",
+    paramFaded = 70,
     expBar = "ffxiv",
     expAt = "BOTTOM",
     expX = 0,
@@ -418,8 +467,11 @@ xiv.DEFAULTS = {
     expRested = true,
     expText = true,
     expAtMax = "show",
+    expQuests = false,
+    expGains = false,
+    expRepFlash = false,
 }
-xiv.SETTINGS_VERSION = 3
+xiv.SETTINGS_VERSION = 4
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -467,6 +519,11 @@ xiv.FORMER_DEFAULTS = {
     },
     {
         plateEnemyBar = "hurt",
+    },
+    {
+        xhbButtonGap = 2,
+        progressStack = "replace",
+        progressY = 83,
     },
 }
 xiv.QUIET_AFTER_LOGIN = 3
@@ -740,6 +797,49 @@ function xiv.quiet()
     return GetTime() < xiv.quietUntil
 end
 
+xiv.loans = {}
+
+local function loanOf(tbl, key)
+    for index, loan in ipairs(xiv.loans) do
+        if loan.tbl == tbl and loan.key == key then
+            return loan, index
+        end
+    end
+    return nil, nil
+end
+
+function xiv.borrow(tbl, key, value)
+    local loan = loanOf(tbl, key)
+    if not loan then
+        loan = { tbl = tbl, key = key, was = tbl[key] }
+        xiv.loans[#xiv.loans + 1] = loan
+    elseif tbl[key] ~= loan.now then
+        loan.was = tbl[key]
+    end
+    loan.now = value
+    tbl[key] = value
+end
+
+function xiv.giveBack(tbl, key)
+    local loan, index = loanOf(tbl, key)
+    if not loan then
+        return
+    end
+    table.remove(xiv.loans, index)
+    if tbl[key] == loan.now then
+        tbl[key] = loan.was
+    end
+end
+
+function xiv.giveAllBack()
+    for _, loan in ipairs(xiv.loans) do
+        if loan.tbl[loan.key] == loan.now then
+            loan.tbl[loan.key] = loan.was
+        end
+    end
+    xiv.loans = {}
+end
+
 local events = CreateFrame("Frame")
 
 xiv.hiddenParent = CreateFrame("Frame", nil, UIParent)
@@ -789,3 +889,5 @@ end)
 xiv.on("PLAYER_LOGIN", function()
     xiv.watchDaylight()
 end)
+
+xiv.on("PLAYER_LOGOUT", xiv.giveAllBack)

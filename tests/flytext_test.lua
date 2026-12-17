@@ -161,6 +161,7 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Media.lua")
 load("Appearance.lua")
@@ -461,10 +462,16 @@ check("and gives the game's text over you back", cvars.enableFloatingCombatText 
 XIVForeverDB.damageIncoming = nil
 dmg.changed()
 
-XIVForeverDB.damageSize = 200
+check("Size names the original's three sizes", fly.sizeText(100) == "Standard (100%)" and fly.sizeText(115) == "Large (115%)"
+    and fly.sizeText(135) == "Maximum (135%)" and fly.sizeText(90) == "90%")
+XIVForeverDB.damageSize = 135
 dmg.changed()
 unitCombat("nameplate1", "WOUND", "", 5, 1)
-check("Size scales the text", newest().number.size == 50 and newest().name.size == 36)
+check("Maximum scales the text", near(newest().number.size, 25 * 1.35) and near(newest().name.size, 18 * 1.35))
+XIVForeverDB.damageSize = 50
+dmg.changed()
+unitCombat("nameplate1", "WOUND", "", 5, 1)
+check("and smaller than Standard shrinks it", near(newest().number.size, 25 * 0.5) and near(newest().name.size, 18 * 0.5))
 XIVForeverDB.damageSize = nil
 dmg.changed()
 clear()

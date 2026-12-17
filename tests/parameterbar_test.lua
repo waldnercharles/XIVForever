@@ -73,7 +73,21 @@ InCombatLockdown = function() return combat end
 securecallfunction = function(fn, ...) return fn(...) end
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 Enum = { StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
-    StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 } }
+    StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }, LuaCurveType = { Step = 1 } }
+C_CurveUtil = { CreateCurve = function()
+    local curve = { points = {} }
+    function curve:SetType(kind) self.kind = kind end
+    function curve:ClearPoints() self.points = {} end
+    function curve:AddPoint(x, y) self.points[#self.points + 1] = { x, y } end
+    function curve:Evaluate(x)
+        local y = self.points[1][2]
+        for _, point in ipairs(self.points) do
+            if x >= point[1] then y = point[2] end
+        end
+        return y
+    end
+    return curve
+end }
 CurveConstants = { ScaleTo100 = 100 }
 local timers = {}
 C_Timer = { After = function(delay, fn) timers[#timers + 1] = { at = now + delay, fn = fn } end }
@@ -99,7 +113,14 @@ UnitClass = function() return "Class", class end
 UnitPowerType = function() return power, token end
 UnitHealth = function() return health end
 UnitHealthMax = function() return healthMax end
-UnitHealthPercent = function(_, _, curve) assert(curve == 100) return 75 end
+local function plainOf(v)
+    if issecretvalue(v) then return v.v end
+    return v
+end
+UnitHealthPercent = function(_, _, curve)
+    if curve == 100 then return 75 end
+    return curve:Evaluate(plainOf(health) / plainOf(healthMax))
+end
 UnitGetTotalAbsorbs = function() return absorb end
 UnitGetIncomingHeals = function() return incoming end
 local function shown(kind)
@@ -126,6 +147,32 @@ BreakUpLargeNumbers = function(n)
     return (out:gsub("^,", ""))
 end
 
+local questLog = { { isHeader = true }, { questID = 11 }, { questID = 12 } }
+local questDone = { [11] = true }
+local questXP = { [11] = 600, [12] = 900 }
+C_QuestLog = {
+    GetNumQuestLogEntries = function() return #questLog end,
+    GetInfo = function(i) return questLog[i] end,
+    ReadyForTurnIn = function(id) return questDone[id] == true end,
+    IsComplete = function() return false end,
+}
+GetQuestLogRewardXP = function(id) return questXP[id] end
+local factions = {}
+local watched = nil
+C_Reputation = {
+    GetWatchedFactionData = function() return watched and factions[watched] end,
+    GetFactionDataByID = function(id) return factions[id] end,
+}
+local function faction(id, name, reaction, low, high, standing)
+    factions[id] = { factionID = id, name = name, reaction = reaction, currentReactionThreshold = low,
+        nextReactionThreshold = high, currentStanding = standing }
+end
+FACTION_STANDING_LABEL5 = "Friendly"
+FACTION_STANDING_LABEL8 = "Exalted"
+GetText = function(token) return _G[token] end
+UnitSex = function() return 2 end
+FACTION_BAR_COLORS = { [5] = { r = 0, g = 0.6, b = 0.1 }, [8] = { r = 0, g = 0.6, b = 0.1 } }
+
 local player = newObject("Button", "PlayerFrame", UIParent)
 PlayerFrame = player
 local pet = newObject("Button", "PetFrame", player)
@@ -149,15 +196,19 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
 load("Appearance.lua")
 load("Layout.lua")
 load("GlowText.lua")
+load("Trails.lua")
 load("ParameterBar.lua")
 load("ExpBar.lua")
 ns.TargetBar = { align = function() end }
+local questWatch = nil
+ns.QuestMarks = { watch = function(fn) questWatch = fn end }
 
 local events = nil
 for _, f in ipairs(frames) do if f.scripts.OnEvent and not events then events = f end end
@@ -165,7 +216,7 @@ local function fire(e, ...) events.scripts.OnEvent(events, e, ...) end
 local param = ns.ParameterBar
 local live = param.live
 local holder = _G.XIVForeverParameterBar
-local function unitEvent(e) holder.scripts.OnEvent(holder, e, "player") end
+local function unitEvent(e, ...) holder.scripts.OnEvent(holder, e, "player", ...) end
 local function castEvent(e, guid, spell) holder.scripts.OnEvent(holder, e, "player", guid, spell) end
 local function check(label, cond) print((cond and "ok   " or "FAIL ") .. label) if not cond then failed = true end end
 local function near(a, b) return math.abs(a - b) < 0.02 end
@@ -200,7 +251,8 @@ check("off-white text with a creamy tan glow, close and soft", same(hp.value.fs.
     and near(hp.value.rings[1].copies[1].color[4], 0.2) and hp.value.rings[2].copies[1].points.CENTER[3] == 0.4
     and hp.value.rings[1].copies[1].points.CENTER[3] == 1.4)
 check("the gauges fill from your health and mana", hp.meter.max == 4000 and hp.meter.value == 3000
-    and mp.meter.max == 2400 and mp.meter.value == 1800 and hp.meter.ease == 1)
+    and mp.meter.max == 2400 and mp.meter.value == 1800)
+check("HP, MP and TP drop and rise on the frame, as XIV's do", hp.meter.ease == 0 and mp.meter.ease == 0)
 check("the fill follows the meter's end", hp.fill.points.BOTTOMRIGHT[1] == hp.meter.barTexture
     and hp.fill.points.TOPLEFT[1] == hp.meter)
 check("XIV green, pink and orange fills from the atlas", coordsAt(hp.fill, 56) and coordsAt(mp.fill, 72)
@@ -220,6 +272,30 @@ unitEvent("UNIT_HEALTH")
 check("hidden health passes straight through", issecretvalue(hp.meter.value) and hp.value.fs.text == "secret")
 health = 3000
 unitEvent("UNIT_HEALTH")
+
+local trail = hp.trail
+check("every gauge carries XIV's orange and cyan trail", trail.look == ns.Trails.LOOKS.parameter
+    and mp.trail.look == ns.Trails.LOOKS.parameter and tp.trail.look == ns.Trails.LOOKS.parameter)
+health = 2000
+unitEvent("UNIT_HEALTH")
+check("a hit holds the lost part from the last HP", trail.top.value == 3000 and trail.loss.value == 1
+    and trail.prev == 2000 and hp.value.fs.text == "2000")
+unitEvent("UNIT_MAXHEALTH")
+check("a new max HP drops it", trail.loss.value == 0 and trail.gain.value == 0)
+health = 3000
+unitEvent("UNIT_MAXHEALTH")
+
+units[0][1] = 1400
+unitEvent("UNIT_POWER_FREQUENT", "MANA")
+check("spent mana holds in orange from the last MP", mp.trail.top.value == 1800 and mp.trail.loss.value == 1
+    and mp.trail.prev == 1400 and mp.meter.value == 1400 and mp.meter.ease == 0)
+units[0][1] = 1500
+unitEvent("UNIT_POWER_FREQUENT", "COMBO_POINTS")
+check("another power's change leaves the MP trail alone", mp.trail.prev == 1400 and mp.meter.value == 1500)
+unitEvent("UNIT_MAXPOWER", "MANA")
+check("a new max MP drops it", mp.trail.loss.value == 0 and mp.trail.prev == 1500)
+units[0][1] = 1800
+unitEvent("UNIT_MAXPOWER", "MANA")
 
 XIVForeverDB.paramShields = true
 XIVForeverDB.paramHeals = true
@@ -305,6 +381,12 @@ class, power, token = "WARRIOR", 1, "RAGE"
 unitEvent("UNIT_DISPLAYPOWER")
 check("a warrior sees HP then TP in the second slot", hp.frame.shown and tp.frame.shown and not mp.frame.shown
     and tp.frame.points.TOPLEFT[3] == 160 and tp.value.fs.text == "40" and tp.meter.max == 100)
+units[1][1] = 25
+unitEvent("UNIT_POWER_FREQUENT", "RAGE")
+check("spent rage holds on TP the same way", tp.trail.top.value == 40 and tp.trail.loss.value == 1 and tp.trail.prev == 25
+    and tp.meter.ease == 0)
+units[1][1] = 40
+unitEvent("UNIT_MAXPOWER", "RAGE")
 
 class, power, token = "DRUID", 3, "ENERGY"
 fire("UPDATE_SHAPESHIFT_FORM")
@@ -355,6 +437,119 @@ check("a longer gauge stretches every part", hp.frame.width == 240 and hp.meter.
 check("and keeps the number centred", hp.value.fs.points.CENTER[3] == param.VALUE.x + 40)
 check("the second gauge moves along", mp.frame.points.TOPLEFT[3] == 240 and holder.width == 480)
 XIVForeverDB.paramLength = nil
+
+XIVForeverDB.paramGap = 20
+param.changed()
+check("a gap spaces the gauges and keeps the pair centred", mp.frame.points.TOPLEFT[3] == 180 and holder.width == 340)
+class, power, token = "DRUID", 3, "ENERGY"
+param.changed()
+check("a third gauge keeps the same gap", tp.frame.points.TOPLEFT[3] == 360)
+class, power, token = "MAGE", 0, "MANA"
+XIVForeverDB.paramGap = nil
+param.changed()
+check("no gap by default", mp.frame.points.TOPLEFT[3] == 160 and holder.width == 320)
+
+check("the HP number stays cream by default", ns.DEFAULTS.paramShieldGold == false and not hp.gold.fs.shown
+    and hp.shielded.value == 0 and mp.gold == nil)
+XIVForeverDB.paramShieldGold = true
+param.changed()
+check("Gold HP with a shield draws a gold copy of the HP number in the same place", hp.gold.fs.shown
+    and hp.gold.fs.text == "3000" and same(hp.gold.fs.color, param.SHIELD_TEXT.core)
+    and hp.gold.fs.points.CENTER[3] == hp.value.fs.points.CENTER[3]
+    and hp.gold.fs.points.CENTER[4] == hp.value.fs.points.CENTER[4])
+check("a 0-to-1 bar fed the shield opens the gold copy's clip and closes the cream one's", hp.shielded.value == 500
+    and hp.shielded.min == 0 and hp.shielded.max == 1)
+absorb = secret(500)
+unitEvent("UNIT_ABSORB_AMOUNT_CHANGED")
+check("a hidden shield still drives it", issecretvalue(hp.shielded.value))
+absorb = 0
+unitEvent("UNIT_ABSORB_AMOUNT_CHANGED")
+check("no shield, cream number", hp.shielded.value == 0)
+absorb = 500
+XIVForeverDB.paramHpText = "percent"
+param.changed()
+check("a percentage turns gold too", hp.gold.fs.text == "75%")
+XIVForeverDB.paramHpText = nil
+XIVForeverDB.paramShieldGold = nil
+param.changed()
+check("off, the gold copy goes", not hp.gold.fs.shown and hp.shielded.value == 0)
+
+local fader = param.fader
+local function fade(seconds)
+    fader.scripts.OnUpdate(fader, seconds)
+end
+check("the bar doesn't fade by default", ns.DEFAULTS.paramFade == "never" and holder.alpha == 1)
+XIVForeverDB.paramFade = "idle"
+param.changed()
+check("Out of fights fades it to 70% see-through", near(holder.alpha, 0.3) and not fader.shown)
+fire("PLAYER_REGEN_DISABLED")
+check("a fight brings it back at once", holder.alpha == 1 and not fader.shown)
+fire("PLAYER_REGEN_ENABLED")
+fade(param.FADE_TIME / 2)
+check("leaving the fight fades it out over a moment", near(holder.alpha, 0.65) and fader.shown)
+fade(param.FADE_TIME)
+check("and settles at the faded transparency", near(holder.alpha, 0.3) and not fader.shown)
+XIVForeverDB.paramAlpha = 40
+param.changed()
+check("the fade stacks on Transparency", near(holder.alpha, 0.6 * 0.3))
+XIVForeverDB.paramAlpha = nil
+
+XIVForeverDB.paramFade = "full"
+param.changed()
+check("At full HP and MP keeps the bar while either is down", holder.alpha == 1)
+health = healthMax
+unitEvent("UNIT_HEALTH")
+fade(param.FADE_TIME)
+check("full HP alone keeps it", holder.alpha == 1)
+units[0][1] = 2400
+unitEvent("UNIT_POWER_FREQUENT", "MANA")
+fade(param.FADE_TIME / 2)
+check("full HP and mana fade the whole bar together, over a moment", near(holder.alpha, 0.65))
+fade(param.FADE_TIME)
+check("down to the faded transparency", near(holder.alpha, 0.3) and not fader.shown)
+health = 3000
+unitEvent("UNIT_HEALTH")
+check("losing HP brings it back at once, through the game's HP curve", holder.alpha == 1)
+health = healthMax
+unitEvent("UNIT_HEALTH")
+fade(param.FADE_TIME)
+check("HP topping off fades it again", near(holder.alpha, 0.3))
+units[0][1] = 1800
+unitEvent("UNIT_POWER_FREQUENT", "MANA")
+fade(param.FADE_TIME)
+check("spending mana brings it back", holder.alpha == 1)
+units[0][1] = 2400
+unitEvent("UNIT_POWER_FREQUENT", "MANA")
+fade(param.FADE_TIME)
+fire("PLAYER_REGEN_DISABLED")
+check("a fight brings it back at once", holder.alpha == 1)
+fire("PLAYER_REGEN_ENABLED")
+fade(param.FADE_TIME)
+check("and it fades again after the fight", near(holder.alpha, 0.3))
+health = secret(4000)
+unitEvent("UNIT_HEALTH")
+fade(param.FADE_TIME)
+check("hidden HP still fades it", near(holder.alpha, 0.3))
+units[0][1] = secret(2400)
+unitEvent("UNIT_POWER_FREQUENT", "MANA")
+fade(param.FADE_TIME)
+check("hidden mana keeps it shown", holder.alpha == 1)
+units[0][1] = 1800
+class, power, token = "WARRIOR", 1, "RAGE"
+health = healthMax
+param.changed()
+check("without mana, full HP is enough", near(holder.alpha, 0.3))
+class, power, token = "MAGE", 0, "MANA"
+units[0][1] = 2400
+XIVForeverDB.paramFaded = 50
+param.changed()
+check("Faded transparency sets how far", near(holder.alpha, 0.5))
+health = 3000
+units[0][1] = 1800
+XIVForeverDB.paramFaded = nil
+XIVForeverDB.paramFade = nil
+param.changed()
+check("Off leaves it alone", holder.alpha == 1)
 
 XIVForeverDB.paramLabels = false
 XIVForeverDB.paramValues = false
@@ -452,6 +647,117 @@ XIVForeverDB.expRested = false
 exp.changed()
 check("Rested bonus off hides it", not bar.rest.shown)
 XIVForeverDB.expRested = nil
+
+check("finished quests don't show by default", ns.DEFAULTS.expQuests == false and not bar.quests.shown)
+XIVForeverDB.expQuests = true
+exp.changed()
+check("Finished quests adds the EXP of quests ready to hand in", bar.quests.shown
+    and near(bar.quests.points.LEFT[3], 1 + 1234 / 5000 * inner) and near(bar.quests.width, 600 / 5000 * inner))
+check("in XIV's gold stretch", near(bar.quests.coords[1], exp.QUESTS.x / 512) and near(bar.quests.coords[3], 0))
+check("and the rested bonus starts after it", near(bar.rest.points.LEFT[3], 1 + 1834 / 5000 * inner)
+    and near(bar.rest.width, 800 / 5000 * inner))
+questDone[12] = true
+questWatch()
+check("a quest you finish adds to it", near(bar.quests.width, 1500 / 5000 * inner))
+questXP[12] = 9000
+questWatch()
+check("it stops at the bar's end, and the rested bonus with it", near(bar.quests.width, (5000 - 1234) / 5000 * inner)
+    and not bar.rest.shown)
+questDone[12], questXP[12] = nil, 900
+XIVForeverDB.expQuests = nil
+exp.changed()
+questWatch()
+check("off, the stretch goes", not bar.quests.shown and near(bar.rest.points.LEFT[3], 1 + 1234 / 5000 * inner))
+
+local grower = exp.grower
+local function grow(seconds)
+    grower.scripts.OnUpdate(grower, seconds)
+end
+xp = 1500
+fire("PLAYER_XP_UPDATE", "player")
+check("EXP gains fill at once by default", ns.DEFAULTS.expGains == false and near(bar.fill.width, 1500 / 5000 * inner)
+    and not bar.gain.shown)
+xp = 1234
+fire("PLAYER_XP_UPDATE", "player")
+XIVForeverDB.expGains = true
+exp.changed()
+xp = 1500
+fire("PLAYER_XP_UPDATE", "player")
+check("EXP gains lights the gain first and holds the fill", near(bar.fill.width, 1234 / 5000 * inner)
+    and bar.gain.shown and near(bar.gain.points.LEFT[3], 1 + 1234 / 5000 * inner)
+    and near(bar.gain.width, 266 / 5000 * inner) and bar.exp.fs.text == "EXP 1,500/5,000")
+check("in the white of XIV's fill", near(bar.gain.coords[3], exp.GAIN.y / 128))
+check("the rested bonus starts at the new EXP", near(bar.rest.points.LEFT[3], 1 + 1500 / 5000 * inner))
+grow(0.2)
+check("it holds for a quarter second", near(bar.fill.width, 1234 / 5000 * inner))
+grow(0.05 + 0.125)
+check("then the fill grows into it", near(bar.fill.width, (1234 + 133) / 5000 * inner)
+    and near(bar.gain.width, 133 / 5000 * inner))
+xp = 1800
+fire("PLAYER_XP_UPDATE", "player")
+check("another gain while it grows joins the growth", near(bar.fill.width, (1234 + 133) / 5000 * inner)
+    and near(bar.gain.width, (1800 - 1367) / 5000 * inner))
+grow(0.25)
+check("and it ends at the new EXP", near(bar.fill.width, 1800 / 5000 * inner) and not bar.gain.shown
+    and not grower.shown)
+xp = 300
+fire("PLAYER_LEVEL_UP", 13)
+check("a new level snaps", near(bar.fill.width, 300 / 5000 * inner) and not bar.gain.shown)
+level = 13
+xp = 100
+fire("PLAYER_XP_UPDATE", "player")
+check("so does EXP going down", near(bar.fill.width, 100 / 5000 * inner) and not bar.gain.shown)
+level = 12
+xp = 1234
+XIVForeverDB.expGains = nil
+exp.changed()
+
+faction(72, "Stormwind", 5, 3000, 9000, 4000)
+watched = 72
+fire("PLAYER_ENTERING_WORLD")
+factions[72].currentStanding = 4250
+fire("UPDATE_FACTION")
+check("reputation gains don't show by default", ns.DEFAULTS.expRepFlash == false and bar.exp.fs.text == "EXP 1,234/5,000")
+XIVForeverDB.expRepFlash = true
+exp.changed()
+factions[72].currentStanding = 4500
+fire("UPDATE_FACTION")
+check("Reputation gains turns the bar to the faction", bar.job.fs.text == "Stormwind" and bar.level.fs.text == ""
+    and bar.exp.fs.text == "Friendly 1,500/6,000" and near(bar.fill.width, 1500 / 6000 * inner))
+r, g, b = ns.Appearance.soften({ 0, 0.6, 0.1 })
+check("in the standing's color, on a grey fill", near(bar.fill.coords[3], exp.GREY.y / 128)
+    and near(bar.fill.vertex[2], g) and not bar.rest.shown)
+fire("PLAYER_XP_UPDATE", "player")
+check("EXP from the same kill waits", bar.job.fs.text == "Stormwind")
+run(exp.REP_HOLD)
+check("after 4 seconds the EXP comes back", bar.exp.fs.text == "EXP 1,234/5,000" and bar.job.fs.text == "MAG"
+    and near(bar.fill.coords[3], exp.FILL.y / 128) and bar.fill.vertex[1] == 1 and bar.rest.shown)
+fire("UPDATE_FACTION")
+check("no change, no flash", bar.job.fs.text == "MAG")
+factions[72].currentStanding = 4400
+fire("UPDATE_FACTION")
+check("a loss doesn't show", bar.job.fs.text == "MAG")
+faction(54, "Gnomeregan", 8, 42000, 42000, 42999)
+fire("FACTION_STANDING_CHANGED", 54, 42999)
+check("a gain with any faction shows it, Exalted as a full bar", bar.job.fs.text == "Gnomeregan"
+    and bar.exp.fs.text == "Exalted" and near(bar.fill.width, inner))
+run(exp.REP_HOLD / 2)
+faction(54, "Gnomeregan", 8, 42000, 42000, 42990)
+fire("FACTION_STANDING_CHANGED", 54, 42990)
+run(exp.REP_HOLD / 2)
+check("a later loss doesn't restart it", bar.job.fs.text == "MAG")
+atMax = true
+XIVForeverDB.expAtMax = "hide"
+exp.changed()
+faction(54, "Gnomeregan", 8, 42000, 42000, 42995)
+fire("FACTION_STANDING_CHANGED", 54, 42995)
+check("a hidden bar shows for the gain", expHolder.shown and bar.job.fs.text == "Gnomeregan")
+run(exp.REP_HOLD)
+check("and hides again", not expHolder.shown)
+atMax = false
+XIVForeverDB.expAtMax = nil
+XIVForeverDB.expRepFlash = nil
+exp.changed()
 
 xp = 0
 fire("PLAYER_LEVEL_UP", 13)

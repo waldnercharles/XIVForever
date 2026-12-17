@@ -200,12 +200,16 @@ local focus = newMarker(UIParent, "focusGlow", "focusEdge", "focus", "XIVForever
 focus.slides = true
 local softEnemy = newRing(UIParent, "softenemy", "XIVForeverSoftEnemyRing")
 local softFriend = newRing(UIParent, "softfriend", "XIVForeverSoftFriendRing")
+local navPick = newRing(UIParent, "player", "XIVForeverNavPickRing")
+navPick.scan = true
 arrow.target = target
 arrow.focus = focus
 arrow.softEnemy = softEnemy
 arrow.softFriend = softFriend
+arrow.navPick = navPick
 arrow.markers = { target, focus }
-arrow.rings = { softEnemy, softFriend }
+arrow.rings = { softEnemy, softFriend, navPick }
+arrow.plateTokens = {}
 arrow.frame = target.frame
 addSpinner(target)
 
@@ -225,6 +229,15 @@ local function plateFor(unit)
         return nil
     end
     return plate
+end
+
+local function tokenPlate(unit)
+    for token in pairs(arrow.plateTokens) do
+        if xiv.ask(UnitIsUnit, token, unit) == true then
+            return plateFor(token)
+        end
+    end
+    return nil
 end
 
 local function fitScale(frame, plate)
@@ -697,13 +710,20 @@ local function wantRing(ring)
     if not xiv.setting("softRing") then
         return false
     end
+    if ring == navPick then
+        if not (xiv.setting("ringNav") and xiv.PartyNav.pick()) then
+            return false
+        end
+    elseif wantRing(navPick) and xiv.ask(UnitIsUnit, ring.unit, navPick.unit) == true then
+        return false
+    end
     return xiv.ask(UnitIsUnit, ring.unit, "target") ~= true
 end
 
 function arrow.retarget(ring)
     local plate = nil
     if wantRing(ring) and UnitExists(ring.unit) then
-        plate = plateFor(ring.unit)
+        plate = ring.scan and tokenPlate(ring.unit) or plateFor(ring.unit)
     end
     if not plate then
         leaveRing(ring)
@@ -766,6 +786,14 @@ function arrow.updateRings()
     for _, ring in ipairs(arrow.rings) do
         arrow.retarget(ring)
     end
+end
+
+function arrow.updatePick()
+    local unit = xiv.PartyNav.pick()
+    if unit then
+        navPick.unit = unit
+    end
+    arrow.updateRings()
 end
 
 local settle = CreateFrame("Frame")
@@ -1022,7 +1050,8 @@ xiv.on("PLAYER_ENTERING_WORLD", function()
     arrow.update(false)
 end)
 
-xiv.on("NAME_PLATE_UNIT_ADDED", function()
+xiv.on("NAME_PLATE_UNIT_ADDED", function(_, unit)
+    arrow.plateTokens[unit] = true
     for _, m in ipairs(arrow.markers) do
         recheck(m)
     end
@@ -1035,6 +1064,7 @@ xiv.on("NAME_PLATE_UNIT_ADDED", function()
 end)
 
 xiv.on("NAME_PLATE_UNIT_REMOVED", function(_, unit)
+    arrow.plateTokens[unit] = nil
     local gone = plateFor(unit)
     for _, m in ipairs(arrow.markers) do
         if m.plate and (m.plate == gone or xiv.ask(UnitIsUnit, unit, m.unit) == true) then

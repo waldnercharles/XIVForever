@@ -20,7 +20,13 @@ GetInstanceInfo = function() return zoneText, inInstance and "party" or "none", 
 GetRealZoneText = function() return zoneText end
 IsShiftKeyDown = function() return shift end
 local chatOpen, linked = false, nil
-ChatFrameUtil = { TryInsertQuestLinkForQuestID = function(id) if chatOpen then linked = id end return chatOpen end }
+local chatStarted = nil
+ChatFrameUtil = { TryInsertQuestLinkForQuestID = function(id) if chatOpen then linked = id end return chatOpen end,
+    InsertLink = function(link) if chatOpen then linked = link end return chatOpen end,
+    OpenChat = function(text) chatStarted = text end }
+local selectedQuest, abandonMarked, trackingPin, userPin = 7, nil, nil, nil
+local questPois, nextWaypoints, questMaps, keptQuests, abandonItems, itemNames = {}, {}, {}, {}, {}, {}
+local abandoned = {}
 IsControlKeyDown = function() return ctrl end
 local server = 50000
 GetServerTime = function() return server end
@@ -67,7 +73,7 @@ local function newObject(kind)
     function o:GetAlpha() return self.alpha end
     function o:SetTexture(t) self.texture = t end
     function o:SetTexCoord(...) self.coords = { ... } end
-    function o:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
+    function o:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
     function o:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
     function o:RegisterEvent() end
     function o:RegisterForClicks(...) self.clicks = { ... } end
@@ -79,6 +85,7 @@ local function newObject(kind)
     function o:GetAttribute(k) return self.attributes[k] end
     function o:ClearBindings() self.bindings = {} end
     function o:SetBindingClick(_, key, target) assert(key, "binding a nil key") self.bindings[key] = target end
+    function o:SetBinding(_, key, command) assert(key, "binding a nil key") self.bindings[key] = "command:" .. command end
     function o:Run(body) return runBody(body, "self", self) end
     function o:SetFrameRef(label, ref) self.refs = self.refs or {} self.refs[label] = ref end
     function o:GetFrameRef(label) return self.refs and self.refs[label] end
@@ -93,6 +100,7 @@ local function newObject(kind)
         fs.text = ""
         function fs:SetFont(path, size) self.font, self.size = path, size return true end
         function fs:SetShadowOffset() end
+        function fs:SetDrawLayer(layer, sublevel) self.layer, self.sublevel = layer, sublevel end
         function fs:SetWordWrap(v) self.wrap = v end
         function fs:SetSpacing(v) self.spacing = v end
         function fs:SetJustifyH(v) self.justifyH = v end
@@ -249,7 +257,14 @@ C_QuestLog = {
     IsUnitOnQuest = function(unit, id) return party[unit] and party[unit][id] == true end,
     AddQuestWatch = function(id) table.insert(watched, id) return true end,
     IsPushableQuest = function() return true end,
-    SetSelectedQuest = function() end,
+    SetSelectedQuest = function(id) selectedQuest = id end,
+    GetSelectedQuest = function() return selectedQuest end,
+    GetQuestsOnMap = function(map) return questPois[map] end,
+    GetNextWaypoint = function(id) local w = nextWaypoints[id] if w then return w[1], w[2], w[3] end end,
+    CanAbandonQuest = function(id) return not keptQuests[id] end,
+    SetAbandonQuest = function() abandonMarked = selectedQuest end,
+    GetAbandonQuestItems = function() return abandonItems[abandonMarked] end,
+    AbandonQuest = function() abandoned[#abandoned + 1] = abandonMarked end,
     RemoveQuestWatch = function(id)
         for i, w in ipairs(watched) do if w == id then table.remove(watched, i) return true end end
         return false
@@ -258,7 +273,18 @@ C_QuestLog = {
 C_SuperTrack = {
     GetSuperTrackedQuestID = function() return focused end,
     SetSuperTrackedQuestID = function(id) focused = id end,
+    SetSuperTrackedUserWaypoint = function(on) trackingPin = on end,
 }
+C_Map = {
+    HasUserWaypoint = function() return userPin ~= nil end,
+    CanSetUserWaypointOnMap = function(map) return map ~= 947 end,
+    SetUserWaypoint = function(point) userPin = point end,
+    ClearUserWaypoint = function() userPin = nil end,
+}
+UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
+GetQuestUiMapID = function(id, ignoreWaypoints) assert(ignoreWaypoints == true) return questMaps[id] or 0 end
+GetQuestLink = function(id) return "|Hquest:" .. id .. "|h" end
+C_Item = { GetItemNameByID = function(id) return itemNames[id] end }
 GetNumQuestLeaderBoards = function(index) return #(questOf(index).steps or {}) end
 GetQuestLogLeaderBoard = function(j, index, suppress)
     assert(suppress == true)
@@ -393,6 +419,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
+GetLocale = function() return "enUS" end
 load("Core.lua")
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
@@ -408,11 +435,25 @@ ns.Sounds = { byKey = { questReady = { key = "questReady" } }, fire = function(e
 local claims = {}
 local commitListeners = {}
 local yielding = {}
+local windowsUp, uiFocused = false, false
 ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end,
     onCommit = function(fn) commitListeners[#commitListeners + 1] = fn end, stepped = {},
-    yieldFocus = function(name) yielding[name] = true end }
+    yieldFocus = function(name) yielding[name] = true end, windowsUp = function() return windowsUp end,
+    uiFocused = function() return uiFocused end }
 local function commit(game) for _, fn in ipairs(commitListeners) do fn(game or {}) end end
 ns.Pad = { HUD = "PADBACK", baseKey = function(key) return (string.gsub(key, "^.*%-", "")) end }
+local voices, listened = {}, {}
+ns.Narrator = {
+    questVoice = function(id) return voices[id] end,
+    listen = function(id) listened[#listened + 1] = id end,
+    stopListening = function(id) listened[#listened + 1] = -id end,
+}
+local voiceKeys = {}
+ns.Narrator.pauseVoice = function() voiceKeys[#voiceKeys + 1] = "pause" end
+ns.Narrator.replayVoice = function() voiceKeys[#voiceKeys + 1] = "replay" end
+ns.Narrator.stopVoice = function() voiceKeys[#voiceKeys + 1] = "stop" end
+local talkFocus = false
+ns.Talk = { focus = function(on) talkFocus = on end }
 local function place(region, parent, x, y) region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y) end
 ns.MenuView = {
     PARTS = { cursor = { file = "Cursor", w = 128, h = 128, rect = { 20, 108, 30, 104 } }, frame = {}, list = { gold = {} },
@@ -719,7 +760,114 @@ hit.scripts.OnClick(hit, "RightButton")
 settle()
 check("a right-click opens the quest's menu, and the list's next refresh leaves it open", ns.HudMenu.isOpen()
     and ns.HudMenu.stack[1].items[1].label == "Focus")
+local function labels()
+    local list = {}
+    for i, item in ipairs(ns.HudMenu.stack[1].items) do
+        list[i] = item.label
+    end
+    return table.concat(list, ", ")
+end
+local function itemLabeled(label)
+    for _, item in ipairs(ns.HudMenu.stack[1].items) do
+        if item.label == label then
+            return item
+        end
+    end
+    return nil
+end
+check("with no voice for the quest there's nothing to listen to", itemLabeled("Listen again") == nil)
+check("the rest follows the quest log's menu", labels()
+    == "Focus, Open in the quest log, Track, Share with your party, Link in chat, Abandon")
 ns.HudMenu.close()
+local menuQuest = hit.row.id
+voices[menuQuest] = "ready"
+hit.scripts.OnClick(hit, "RightButton")
+check("a quest Spoken can read offers Listen again after tracking, with XIV's headphones",
+    ns.HudMenu.stack[1].items[4].label == "Listen again" and ns.HudMenu.stack[1].items[5].label == "Share with your party"
+    and itemLabeled("Listen again").icon == ns.HudMenu.LISTEN)
+check("its row shows the headphones in the arrow's slot", ns.HudMenu.frame.rows[4].icon:IsShown()
+    and not ns.HudMenu.frame.rows[3].icon:IsShown())
+itemLabeled("Listen again").run()
+check("which plays it", listened[1] == menuQuest)
+ns.HudMenu.close()
+voices[menuQuest] = "playing"
+hit.scripts.OnClick(hit, "RightButton")
+check("while it plays the menu offers to stop it", itemLabeled("Stop listening") ~= nil
+    and itemLabeled("Stop listening").icon == ns.HudMenu.LISTEN)
+itemLabeled("Stop listening").run()
+check("which stops it", listened[2] == -menuQuest)
+ns.HudMenu.close()
+voices[menuQuest] = nil
+
+check("Share is there but greyed out when you can't share", (function()
+    local inGroup = IsInGroup
+    IsInGroup = function() return false end
+    hit.scripts.OnClick(hit, "RightButton")
+    local share = itemLabeled("Share with your party")
+    IsInGroup = inGroup
+    ns.HudMenu.close()
+    return share and share.disabled
+end)())
+hit.scripts.OnClick(hit, "RightButton")
+check("and lit in a group", not itemLabeled("Share with your party").disabled)
+itemLabeled("Link in chat").run()
+check("Link in chat opens the chat box with the quest when it's closed", chatStarted == "|Hquest:" .. menuQuest .. "|h")
+ns.HudMenu.close()
+chatOpen = true
+hit.scripts.OnClick(hit, "RightButton")
+itemLabeled("Link in chat").run()
+chatOpen = false
+check("and adds it to the open chat box", linked == "|Hquest:" .. menuQuest .. "|h")
+ns.HudMenu.close()
+
+questMaps[menuQuest] = 1429
+questPois[1429] = { { questID = 999, x = 0.1, y = 0.1 }, { questID = menuQuest, x = 0.4, y = 0.7 } }
+hit.scripts.OnClick(hit, "RightButton")
+check("a quest with a place on the map offers a waypoint after Focus", ns.HudMenu.stack[1].items[2].label == "Set a waypoint")
+ns.HudMenu.stack[1].items[2].run()
+check("which pins the quest's spot on its map and leads you there", userPin and userPin.map == 1429 and userPin.x == 0.4
+    and userPin.y == 0.7 and trackingPin == true)
+hit.scripts.OnClick(hit, "RightButton")
+check("then offers to remove it", ns.HudMenu.stack[1].items[2].label == "Remove the waypoint")
+ns.HudMenu.stack[1].items[2].run()
+check("which clears the pin", userPin == nil and trackingPin == false)
+questPois[1429] = {}
+nextWaypoints[menuQuest] = { 1436, 0.5, 0.2 }
+hit.scripts.OnClick(hit, "RightButton")
+ns.HudMenu.stack[1].items[2].run()
+check("with no spot on its map it pins the game's next waypoint toward it", userPin and userPin.map == 1436)
+ns.HudMenu.close()
+userPin = nil
+nextWaypoints[menuQuest] = { 947, 0.5, 0.5 }
+hit.scripts.OnClick(hit, "RightButton")
+check("and offers none where the map takes no pins", itemLabeled("Set a waypoint") == nil)
+ns.HudMenu.close()
+nextWaypoints[menuQuest] = nil
+questMaps[menuQuest] = nil
+
+local question = nil
+ns.Dialogue = { question = function(text, yes) question = { text = text, yes = yes } end }
+local menuTitle = quests[menuQuest].title
+selectedQuest = 7
+hit.scripts.OnClick(hit, "RightButton")
+itemLabeled("Abandon").run()
+check("Abandon asks first, in XIV Forever's own Yes/No box", question and question.text == "Abandon \"" .. menuTitle .. "\"?"
+    and #abandoned == 0)
+check("leaving the quest log's selection as it was", selectedQuest == 7)
+question.yes()
+check("Yes abandons that quest", abandoned[1] == menuQuest and selectedQuest == 7)
+abandonItems[menuQuest] = { 1001, 1002 }
+itemNames[1001], itemNames[1002] = "Red Burlap Bandana", "Kobold Candle"
+hit.scripts.OnClick(hit, "RightButton")
+itemLabeled("Abandon").run()
+check("the question names the quest items you'd lose", question.text
+    == "Abandon \"" .. menuTitle .. "\"? You'll lose Red Burlap Bandana, Kobold Candle.")
+abandonItems[menuQuest] = nil
+keptQuests[menuQuest] = true
+hit.scripts.OnClick(hit, "RightButton")
+check("a quest the game won't let go of has no Abandon", itemLabeled("Abandon") == nil)
+ns.HudMenu.close()
+keptQuests[menuQuest] = nil
 watched = { 103, 101, 102 }
 XIVForeverDB.dutyTips = false
 XIVForeverDB.dutyClicks = false
@@ -1146,12 +1294,17 @@ check("quest progress takes the game's yellow quest lines", BLACK_LISTED_MESSAGE
     and BLACK_LISTED_MESSAGE_TYPES[307] == true and progress.written[306] == nil)
 fire("UI_INFO_MESSAGE", 301, "Kobold Vermin slain: 5/10")
 local first = progress.lines[1].text
+local function bandY(i) return progress.lines[progress.order[i]].band[2].points.CENTER.y end
 check("a kill shows mid-screen in blue, with the game's sound", line.shown and first.fs.text == "Kobold Vermin slain: 5/10"
-    and near(first.fs.color[1], 160 / 255) and sounds[#sounds] == 1101)
-check("above the middle of the screen", line.points.CENTER.relPoint == "CENTER" and line.points.CENTER.y == 83)
-now = now + 0.05
+    and near(first.fs.color[1], 165 / 255) and sounds[#sounds] == 1101)
+check("over a deep blue band", progress.lines[1].band[2].shown and near(progress.lines[1].band[2].vertex[3], 128 / 255))
+check("the band's middle 89 px above the middle of the screen, the baseline 82", line.points.CENTER.relPoint == "CENTER"
+    and line.points.CENTER.y == 89 and near(bandY(1), 0) and near(first.fs.points.TOP.y, (0.88 - 0.391) * 18))
 line.scripts.OnUpdate()
-check("fading in", near(first.fs.color[4], 0.5))
+check("the update in the same frame as the kill keeps the line", line.shown and progress.lines[1].shownAt ~= nil)
+now = now + 0.085
+line.scripts.OnUpdate()
+check("fading in", near(first.fs.color[4], 0.5) and near(progress.lines[1].band[2].vertex[4], 0.5))
 now = now + 3
 line.scripts.OnUpdate()
 check("holding", first.fs.color[4] == 1)
@@ -1164,15 +1317,30 @@ now = now + 5
 line.scripts.OnUpdate()
 check("Time shown keeps it longer", line.shown)
 fire("UI_INFO_MESSAGE", 302, "Gold Dust: 1/10")
-check("a new line replaces the old one", shownLines() == 1 and progress.lines[progress.order[1]].text.fs.text == "Gold Dust: 1/10")
-XIVForeverDB.progressStack = "stack"
+check("a new line goes under the one showing", shownLines() == 2
+    and progress.lines[progress.order[2]].text.fs.text == "Gold Dust: 1/10" and near(bandY(2), -1.79 * 18))
+now = now + 1.2
+line.scripts.OnUpdate()
+check("as the older one fades out", progress.lines[progress.order[1]].text.fs.color[4] < 1 and near(bandY(2), -1.79 * 18))
+now = now + 0.05
+line.scripts.OnUpdate()
+check("the newer one moves up into its place", near(bandY(2), -1.79 * 18 / 2))
+now = now + 0.06
+line.scripts.OnUpdate()
+check("and settles there", shownLines() == 1 and near(bandY(1), 0))
 fire("UI_INFO_MESSAGE", 301, "Kobold Vermin slain: 7/10")
 fire("UI_INFO_MESSAGE", 301, "Kobold Vermin slain: 8/10")
 fire("UI_INFO_MESSAGE", 301, "Kobold Vermin slain: 9/10")
-local newest = progress.lines[progress.order[3]].text.fs
-local oldest = progress.lines[progress.order[1]].text.fs
-check("XIV+ Stack keeps three, the newest at the bottom", shownLines() == 3 and newest.text == "Kobold Vermin slain: 9/10"
-    and newest.points.CENTER.y == 0 and oldest.points.CENTER.y > 0)
+now = now + 0.2
+line.scripts.OnUpdate()
+check("three at most, the newest at the bottom and the oldest dropped", shownLines() == 3
+    and progress.lines[progress.order[1]].text.fs.text == "Kobold Vermin slain: 7/10"
+    and progress.lines[progress.order[3]].text.fs.text == "Kobold Vermin slain: 9/10"
+    and near(bandY(1), 0) and near(bandY(3), -2 * 1.79 * 18))
+XIVForeverDB.progressStack = "replace"
+fire("UI_INFO_MESSAGE", 302, "Gold Dust: 2/10")
+check("XIV+ Replace takes the place of every line showing", shownLines() == 1
+    and progress.lines[progress.order[1]].text.fs.text == "Gold Dust: 2/10" and near(bandY(1), 0))
 XIVForeverDB.progressStack = nil
 XIVForeverDB.progressHold = nil
 now = now + 20
@@ -1208,12 +1376,13 @@ check("and nothing shows", not line.shown and progress.sample(stage) == nil)
 XIVForeverDB.questProgress = nil
 progress.changed()
 local proot = progress.sample(stage)
-check("the side panel shows a sample line, centred in the preview", proot == progress.panel.root
+check("the side panel shows the sample lines, centred in the preview", proot == progress.panel.root
     and proot.points.CENTER and proot.points.CENTER.rel == stage
-    and progress.panel.lines[1].text.fs.text == progress.SAMPLES[1] and not progress.panel.lines[2].text.fs.shown)
-XIVForeverDB.progressStack = "stack"
+    and progress.panel.lines[1].text.fs.text == progress.SAMPLES[1] and progress.panel.lines[3].text.fs.shown
+    and progress.panel.lines[3].band[2].shown)
+XIVForeverDB.progressStack = "replace"
 progress.sample(stage)
-check("and three when stacking", progress.panel.lines[3].text.fs.shown)
+check("and one with Replace", not progress.panel.lines[2].text.fs.shown and not progress.panel.lines[2].band[2].shown)
 XIVForeverDB.progressStack = nil
 
 local api = Polestar.Nav.API
@@ -1295,8 +1464,8 @@ local box = menu.frame
 local widest = #"Open in the quest log" * menu.TEXT_SIZE * 0.5
 check("the menu is FFXIV's context menu: 22 rows, Axis 14, 17 before the text and 39 after, at the Duty List's size",
     menu.ROW_H == 22 and box.rows[1].label.size == 14 and near(box.width, 17 + widest + 39)
-    and near(box.height, 4 * 22 + 2 * menu.PAD) and near(box.scale, 1)
-    and near(box.rows[1].width, box.width) and not box.rows[5].shown)
+    and near(box.height, 6 * 22 + 2 * menu.PAD) and near(box.scale, 1)
+    and near(box.rows[1].width, box.width) and not box.rows[7].shown)
 check("its selected row is FFXIV's dark band, and the hand stands at its left edge",
     near(box.band.rest.width, box.width - 2 * menu.BAND.inset - menu.BAND.cap)
     and near(box.band.left.points.TOPLEFT.y, -menu.PAD) and box.cursor.points.RIGHT.x <= menu.HAND_X)
@@ -1506,6 +1675,50 @@ fire("PLAYER_REGEN_ENABLED")
 run(0.2)
 check("and follows the order again after", rows[2].title.fs.text == "The Defias Brotherhood")
 XIVForeverDB.dutySort = nil
+
+ns.DutyNav.box(true)
+press("XIVForeverDutyOpen")
+check("HUD Select stops on a voiced text box first: X pauses, Y replays, B stops, the D-pad stays with the game",
+    header:GetAttribute("xiv-mode") == "box" and talkFocus and header.bindings.PAD3 == "XIVForeverTalkPause"
+    and header.bindings.PAD4 == "XIVForeverTalkReplay" and header.bindings.PAD2 == "XIVForeverDutyCancel"
+    and header.bindings.PADDUP == nil and header.bindings.PAD1 == nil and not C.hand.shown and fired[#fired] == "switch")
+XIVForeverTalkPause.scripts.OnClick(XIVForeverTalkPause)
+XIVForeverTalkReplay.scripts.OnClick(XIVForeverTalkReplay)
+check("its buttons pause and replay the voice", voiceKeys[1] == "pause" and voiceKeys[2] == "replay")
+windowsUp = true
+commit()
+check("the Duty List comes before game windows", header.bindings.PADBACK == "XIVForeverDutyOpen")
+press("XIVForeverDutyOpen")
+check("HUD Select again moves on to the Duty List", header:GetAttribute("xiv-mode") == "list" and not talkFocus
+    and C.hand.shown and header.bindings.PAD3 == "XIVForeverDutySub")
+check("and from there to the game's windows", header.bindings.PADBACK == "command:TOGGLEUIFOCUS")
+uiFocused = true
+commit()
+check("the game's window cursor taking over ends ours", header:GetAttribute("xiv-mode") == nil
+    and next(header.bindings) == nil and not C.hand.shown)
+uiFocused, windowsUp = false, false
+commit()
+press("XIVForeverDutyOpen")
+press("XIVForeverDutyOpen")
+check("with no game window up, HUD Select leaves after the Duty List", header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutyOpen")
+check("and then leaves", header:GetAttribute("xiv-mode") == nil)
+press("XIVForeverDutyOpen")
+press("XIVForeverDutyCancel")
+check("B on the text box stops the line and leaves", header:GetAttribute("xiv-mode") == nil and not talkFocus
+    and voiceKeys[3] == "stop" and fired[#fired] == "leaveHud" and next(header.bindings) == nil)
+press("XIVForeverDutyOpen")
+ns.DutyNav.box(false)
+check("the box closing ends its stop", header:GetAttribute("xiv-mode") == nil and not talkFocus
+    and header:GetAttribute("xiv-box") == nil)
+ns.DutyNav.box(true)
+fire("PLAYER_REGEN_DISABLED")
+press("XIVForeverDutyOpen")
+check("in a fight HUD Select skips the box", header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutyCancel")
+fire("PLAYER_REGEN_ENABLED")
+check("and stops on it again after", header:GetAttribute("xiv-box") == 1)
+ns.DutyNav.box(false)
 
 local hitRow = rows[2]
 hitRow.hit.scripts.OnClick(hitRow.hit, "RightButton")

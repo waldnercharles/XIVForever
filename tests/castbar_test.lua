@@ -137,6 +137,7 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Media.lua")
 load("Appearance.lua")

@@ -36,9 +36,10 @@ partyList.CELLS = {
 partyList.GLYPH_SCALE = { box = 0.4029, lv = 0.3709, digit = 0.3798 }
 partyList.DIGIT_CELLS = { "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9" }
 partyList.BOX_CELLS = { "box1", "box2", "box3", "box4", "box5", "box6", "box7", "box8" }
+partyList.DOWN_CELL = { 0, 288, 26, 24 }
 partyList.WHITE = "Interface\\Buttons\\WHITE8X8"
 
-partyList.NAME_FONT = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
+partyList.NAME_FONT = xiv.wordFont("AxisRegular.ttf")
 partyList.DIGIT_FONT = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 partyList.NAME_SIZE = 13.4
 partyList.NUMBER_SIZE = 12.6
@@ -51,7 +52,8 @@ partyList.TILE = { x = -40, y = -26, w = 236, h = 42 }
 partyList.BAR = { w = 87.5, h = 7.5, foot = 1.2, over = 1 }
 partyList.MP_X = 105
 partyList.NAME_BASE = -2
-partyList.NUMBER_BASE = 14.6
+partyList.NUMBER_BASE = 16.6
+partyList.DOWN = { x = 5, y = 5, scale = 0.5 }
 partyList.ICON = { x = -35.6, y = -20, size = 28.75 }
 partyList.LEADER = { x = -41.7, y = -20.6, size = 11 }
 partyList.CENTER_SIZE = 20
@@ -72,7 +74,7 @@ partyList.PERCENT = "percent"
 partyList.MANA = 0
 partyList.FOOT = 0.8
 partyList.SELF_SOLO = "[group] show; hide"
-partyList.PANEL = { pad = 12, zoom = 3, h = 44, columns = 3, castFill = 0.6, health = 3412, power = 4580, hard = 3,
+partyList.PANEL = { pad = 12, zoom = 3, h = 46, columns = 3, castFill = 0.6, health = 3412, power = 4580, hard = 3,
     soft = 4 }
 partyList.PANEL_STATES = {
     {},
@@ -162,6 +164,9 @@ partyList.started = 0
 partyList.phase = nil
 
 local G = xiv.GlowText
+local trails = xiv.Trails
+local IMMEDIATE = Enum.StatusBarInterpolation.Immediate
+local EASE = Enum.StatusBarInterpolation.ExponentialEaseOut
 
 local function place(region, point, row, x, y)
     local O = partyList.ORIGIN
@@ -278,7 +283,7 @@ local function addShields(gauge)
     clip:SetPoint("TOPLEFT", gauge.frame, "TOPLEFT", 1, -1)
     clip:SetPoint("BOTTOMRIGHT", gauge.frame, "BOTTOMRIGHT", -1, 1)
     clip:SetClipsChildren(true)
-    clip:SetFrameLevel(gauge.foot:GetFrameLevel() + 1)
+    clip:SetFrameLevel(gauge.foot:GetFrameLevel() + 2)
     local shield = newBar(clip)
     shield:SetSize(gauge.w, gauge.h)
     shield:SetPoint("TOPLEFT", fillEnd, "TOPRIGHT", 0, 0)
@@ -315,8 +320,7 @@ local function paintGauge(gauge, palette)
     end
 end
 
-local function setGauge(gauge, max, value)
-    local ease = Enum.StatusBarInterpolation.ExponentialEaseOut
+local function setGauge(gauge, max, value, ease)
     gauge.fill:SetMinMaxValues(0, max)
     gauge.fill:SetValue(value, ease)
     gauge.foot:SetMinMaxValues(0, max)
@@ -439,6 +443,7 @@ local function newRow(holder, index, name, fit)
 
     local B = partyList.BAR
     row.hp = newGauge(body, row, 0, 0, B.w, B.h)
+    row.hp.trail = trails.new(row.hp.frame, row.hp.fill, row.hp.foot:GetFrameLevel() + 1, trails.LOOKS.party)
     addShields(row.hp)
     row.mp = newGauge(body, row, partyList.MP_X, 0, B.w, B.h)
     local C = partyList.CAST
@@ -481,6 +486,14 @@ local function newRow(holder, index, name, fit)
     row.power = G.new(words, partyList.DIGIT_FONT, size, partyList.NAME_RINGS, A.NUMBER)
     row.power.fs:SetJustifyH("RIGHT")
     placeText(row.power.fs, "RIGHT", row, partyList.MP_X + B.w, partyList.NUMBER_BASE)
+
+    local D, cell, S = partyList.DOWN, partyList.DOWN_CELL, partyList.ATLAS_SIZE
+    local down = words:CreateTexture(nil, "ARTWORK")
+    down:SetTexture(partyList.ATLAS)
+    down:SetTexCoord(cell[1] / S, (cell[1] + cell[3]) / S, cell[2] / S, (cell[2] + cell[4]) / S)
+    down:SetSize(cell[3] * D.scale, cell[4] * D.scale)
+    place(down, "TOPLEFT", row, D.x, D.y)
+    row.down = down
 
     row.castText = G.new(words, partyList.NAME_FONT, partyList.NAME_SIZE, partyList.CAST_RINGS, A.TEXT)
     row.castText.fs:SetJustifyH("RIGHT")
@@ -668,19 +681,31 @@ local function readHealth(row)
     if type(heal) == "nil" then
         heal = 0
     end
-    setGauge(row.hp, max, health)
+    setGauge(row.hp, max, health, IMMEDIATE)
     setShields(row.hp, max, absorb, heal)
+    row.down:SetAlpha(UnitHealthPercent(unit, false, xiv.TargetBar.missing))
     if xiv.setting("partyHealth") == partyList.PERCENT then
         setPercent(row.health, UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
     else
         setNumber(row.health, health)
     end
+    return max, health
+end
+
+local function moveHealth(row)
+    local max, health = readHealth(row)
+    trails.move(row.hp.trail, max, health)
+end
+
+local function resetHealth(row)
+    local _, health = readHealth(row)
+    trails.reset(row.hp.trail, health)
 end
 
 local function readPower(row)
     local unit = row.unit
     local power = UnitPower(unit)
-    setGauge(row.mp, UnitPowerMax(unit), power)
+    setGauge(row.mp, UnitPowerMax(unit), power, EASE)
     setNumber(row.power, power)
 end
 
@@ -749,7 +774,7 @@ local function readUnit(row)
     readName(row)
     readState(row)
     readRange(row)
-    readHealth(row)
+    resetHealth(row)
     readPowerType(row)
     readCast(row)
     readCenter(row)
@@ -764,6 +789,8 @@ partyList.HANDLERS = {}
 for _, event in ipairs(partyList.HEALTH_EVENTS) do
     partyList.HANDLERS[event] = readHealth
 end
+partyList.HANDLERS.UNIT_HEALTH = moveHealth
+partyList.HANDLERS.UNIT_MAXHEALTH = resetHealth
 for _, event in ipairs(partyList.POWER_EVENTS) do
     partyList.HANDLERS[event] = readPower
 end
@@ -882,15 +909,17 @@ local function showSample(row, state)
     local share = state.health or 1
     local health = math.floor(share * max + 0.5)
     paint(row, state.dead == true or state.offline == true, plusClass(sample.class))
-    setGauge(row.hp, max, health)
+    setGauge(row.hp, max, health, IMMEDIATE)
+    trails.reset(row.hp.trail, health)
     setShields(row.hp, max, (state.shield or 0) * max, (state.heal or 0) * max)
+    row.down:SetAlpha(health < max and 1 or 0)
     if xiv.setting("partyHealth") == partyList.PERCENT then
         setPercent(row.health, math.floor(share * 100 + 0.5))
     else
         setNumber(row.health, health)
     end
     local power = math.floor(sample.power * partyList.POWER_SHARE + 0.5)
-    setGauge(row.mp, sample.power, power)
+    setGauge(row.mp, sample.power, power, EASE)
     setNumber(row.power, power)
     showPower(row, sample.mana)
     row.body:SetAlpha(state.far and rangeAlpha() or 1)

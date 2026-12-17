@@ -221,16 +221,6 @@ local hider = CreateFrame("Frame")
 hider:Hide()
 plates.hider = hider
 
-local function missingCurve()
-    local curve = C_CurveUtil.CreateCurve()
-    curve:SetType(Enum.LuaCurveType.Step)
-    curve:AddPoint(0, 1)
-    curve:AddPoint(1, 0)
-    return curve
-end
-
-plates.missing = missingCurve()
-
 local function pickedColor(picked)
     local r, g, b = xiv.Appearance.soften(xiv.Appearance.color(picked))
     local P = plates.PICKED
@@ -992,7 +982,7 @@ local function fade(view)
         return
     end
     if mode == "hurt" or mode == "fight" then
-        view.bar.frame:SetAlpha(UnitHealthPercent(view.unit, false, plates.missing))
+        view.bar.frame:SetAlpha(UnitHealthPercent(view.unit, false, targetBar.missing))
         return
     end
     view.bar.frame:SetAlpha(1)

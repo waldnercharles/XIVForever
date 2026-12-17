@@ -1,6 +1,9 @@
 local src = io.open(arg[1] .. "/Crossbar.lua"):read("*a")
 local snippets = {}
 for name, body in src:gmatch("local ([%u_]+) = %[%[(.-)%]%]") do snippets[name] = body end
+local dispelSrc = io.open(arg[1] .. "/Dispels.lua"):read("*a")
+local dispelSnippets = {}
+for name, body in dispelSrc:gmatch("local ([%u_]+) = %[%[(.-)%]%]") do dispelSnippets[name] = body end
 local held = {}
 local LT, RT = 7, 8
 local function handle(name)
@@ -23,6 +26,10 @@ for i = 1, 8 do
 end
 local cast = handle("XIVForeverCast")
 header.refs["xiv-cast"] = cast
+local dispels = handle("XIVForeverDispels")
+dispels.refs = {}
+function dispels:GetFrameRef(name) return self.refs[name] end
+header.refs["xiv-dispels"] = dispels
 local env = {}
 local function run(body, selfHandle, ...)
     local fn = assert(loadstring("local self, button, down, newstate = ...\n" .. body))
@@ -34,6 +41,7 @@ function header:RunAttribute(name, ...)
     setfenv(fn, env)
     return fn(self, ...)
 end
+dispels.RunAttribute = header.RunAttribute
 env.owner = header
 env.GetGamePadState = function() local b = {} for k, v in pairs(held) do b[k] = v end return { buttons = b } end
 env.newtable = function(...) return { ... } end
@@ -42,7 +50,15 @@ env.ipairs, env.pairs, env.tonumber = ipairs, pairs, tonumber
 local spells, harmful, harmTarget = {}, {}, false
 env.GetActionInfo = function(action) if spells[action] then return "spell", spells[action] end return nil end
 env.IsSpellHarmful = function(id) return harmful[id] or false end
-env.SecureCmdOptionParse = function(text) assert(text == "[@target,harm,nodead,nostealth] 1; 0") return harmTarget and "1" or "0" end
+local reaction = {}
+env.SecureCmdOptionParse = function(text)
+    if text == "[@target,harm,nodead,nostealth] 1; 0" then
+        return harmTarget and "1" or "0"
+    end
+    local unit, side = text:match("^%[@(%w+),(%w+),nodead%] 1; 0$")
+    assert(unit)
+    return reaction[unit] == side and "1" or "0"
+end
 local function slotNumber(set, side, i) return set * 100 + (side == "L" and 0 or 50) + i end
 local function bothNumber(i) return 900 + i end
 local function otherNumber(i) return 950 + i end
@@ -57,7 +73,7 @@ local PREFIX = { "", "SHIFT-", "CTRL-", "CTRL-SHIFT-" }
 local function reset(extra)
     held = {}
     header.attrs = { ["xiv-apply"] = snippets.APPLY, ["xiv-sync"] = snippets.SYNC, ["xiv-trigger"] = snippets.TRIGGER_CORE,
-        ["xiv-unpick"] = snippets.UNPICK, ["xiv-step"] = snippets.STEP }
+        ["xiv-unpick"] = snippets.UNPICK, ["xiv-step"] = snippets.STEP, ["xiv-pick-on"] = snippets.PICK_ON }
     header.bindings = {}
     for i = 1, 8 do presses[i].attrs = {} end
     for k, v in pairs(defaults) do header.attrs[k] = v end
@@ -399,6 +415,16 @@ r1(false)
 check("letting go neither targets nor changes sets", setKey.attrs.type == nil and header.attrs["xiv-set"] == 1 and mode() == "none" and next(header.bindings) == nil)
 held[L1] = nil
 reset(layered())
+held[L1], held[R1] = true, true
+run(snippets.OPEN_LAYER, header)
+check("opening the layer from outside, as Auto-run's undo does, brings up the same layer", mode() == "PICK"
+    and bound("PAD4") == "TOGGLECHARACTER0" and bound("PADDUP") == nil and header.attrs["state-xivtick"] == "tick")
+run(snippets.OPEN_LAYER, header)
+held[R1] = nil
+tick()
+check("and letting R1 go closes it at the next check", mode() == "none" and next(header.bindings) == nil)
+held[L1] = nil
+reset(layered())
 held[R1] = true
 r1(true)
 check("R1 alone still picks sets", bound("PAD4") == "XIVForeverPick5" and bound("PAD1") == "XIVForeverPick8")
@@ -590,6 +616,89 @@ local remap, message = run(snippets.PRESS, presses[8], "LeftButton", true)
 check("a WXHB press still sends its one-press message alongside", remap == "xivharm" and message == "WXR")
 release("R")
 
+local found = {}
+local LIGHTS = { { "target", "help" }, { "target", "harm" }, { "player", "help" }, { "party1", "help" } }
+dispels.attrs = { ["xiv-pick"] = dispelSnippets.PICK, ["xiv-groups"] = 2, ["xiv-spell-527"] = 1, ["xiv-spell-528"] = 2,
+    ["xiv-group-1"] = 3, ["xiv-group-1-1"] = 1, ["xiv-group-1-2"] = 2, ["xiv-group-1-3"] = 4,
+    ["xiv-group-2"] = 1, ["xiv-group-2-1"] = 3 }
+for index, light in ipairs(LIGHTS) do
+    local cover = handle("light" .. index)
+    function cover:IsUnderMouse(recursive) assert(recursive) return found[index] == true end
+    dispels.refs["xiv-light-" .. index] = cover
+    dispels.attrs["xiv-light-" .. index .. "-unit"] = light[1]
+    dispels.attrs["xiv-light-" .. index .. "-if"] = "[@" .. light[1] .. "," .. light[2] .. ",nodead] 1; 0"
+end
+reaction = { target = "help", player = "help", party1 = "help" }
+harmTarget = false
+local function aim()
+    local remap, message = run(snippets.PRESS, presses[8], "LeftButton", true)
+    local unit = presses[8].attrs.unit
+    if message ~= nil then
+        after(message)
+    end
+    return remap, unit
+end
+reset({ ["xiv-autoattack"] = 1 })
+press("R")
+local dispelSlot = action(8)
+spells[dispelSlot], harmful[527] = 527, true
+found = { [4] = true }
+local remap, unit = aim()
+check("a smart dispel goes to the party member who has something to remove", remap == nil and unit == "party1")
+check("and the button lets go of them once the press is done", presses[8].attrs.unit == nil)
+found = { [1] = true, [4] = true }
+remap, unit = aim()
+check("your target comes first", remap == nil and unit == "target")
+reaction.target = "harm"
+harmTarget = true
+remap, unit = aim()
+check("a light on your target counts only while it's the kind the light is for", remap == nil and unit == "party1")
+found = { [2] = true }
+remap, unit = aim()
+check("an enemy target with a buff to remove gets an offensive dispel, starting auto-attack as other harmful spells do",
+    remap == "xivharm" and unit == "target")
+found = { [4] = true }
+remap, unit = aim()
+check("a dispel for a party member never turns into an attack on the enemy you target", remap == nil and unit == "party1")
+reaction.party1 = nil
+remap, unit = aim()
+check("dead or missing party members are passed over, back to normal targeting", remap == "xivharm" and unit == nil)
+reaction = { target = "help", player = "help", party1 = "help" }
+harmTarget = false
+found = { [3] = true }
+spells[dispelSlot] = 528
+remap, unit = aim()
+check("each dispel looks only at its own lights", remap == nil and unit == "player")
+presses[8].attrs.unit = "party2"
+remap, unit = aim()
+check("a party member picked with the party list keeps the press", unit == "party2" and presses[8].attrs.unit == "party2")
+presses[8].attrs.unit = nil
+release("R")
+reset({ ["xiv-wxonce"] = 1 })
+press("R") release("R") press("R")
+spells[action(8)] = 528
+local _, message = run(snippets.PRESS, presses[8], "LeftButton", true)
+check("a WXHB press keeps its one-press message while it aims", message == "WXR" and presses[8].attrs.unit == "player")
+after(message)
+check("and still lets go of the unit", presses[8].attrs.unit == nil and header.attrs["xiv-mode"] ~= "WXR")
+release("R")
+local function look()
+    run(dispelSnippets.LOOK, dispels, nil, nil, "idle")
+end
+found = { [3] = true }
+look()
+check("the look reports which dispels have something to remove", dispels.attrs["xiv-found"] == ",2,")
+check("and re-arms itself for the next check", dispels.attrs["state-xivlook"] == "tick")
+found = { [3] = true, [4] = true }
+look()
+check("both, when both do", dispels.attrs["xiv-found"] == ",1,2,")
+found = {}
+look()
+check("and none once nobody does", dispels.attrs["xiv-found"] == ",")
+dispels.attrs["state-xivlook"] = nil
+run(dispelSnippets.LOOK, dispels, nil, nil, "tick")
+check("its own re-arm does nothing", dispels.attrs["state-xivlook"] == nil)
+
 local guard = handle("XIVForeverGuard")
 guard.bindings = {}
 function guard:SetBindingClick(_, key, target) self.bindings[key] = target end
@@ -628,6 +737,59 @@ check("out of a fight the guard holds nothing, so the editor opening only notes 
 run(snippets.EDITOR_HIDE, {})
 check("and closing it binds nothing", guard.attrs["xiv-editor"] == false and next(guard.bindings) == nil)
 env.owner = header
+
+local keybindsSource = io.open(arg[1] .. "/Keybinds.lua"):read("*a")
+local selectApply = keybindsSource:match("local SELECT_APPLY = %[%[(.-)%]%]")
+local selectYield = keybindsSource:match("local SELECT_YIELD = %[%[(.-)%]%]")
+local clock = 0
+local function stamped(h)
+    h.at = {}
+    function h:ClearBindings() self.bindings, self.at = {}, {} end
+    function h:SetBindingClick(_, key, target) clock = clock + 1 self.bindings[key], self.at[key] = target, clock end
+    h.SetBinding = h.SetBindingClick
+end
+local function winner(key, ...)
+    local best, at = nil, 0
+    for _, h in ipairs({ ... }) do
+        if h.bindings[key] and h.at[key] > at then
+            best, at = h.bindings[key], h.at[key]
+        end
+    end
+    return best
+end
+local plainClear, plainClick, plainBind = header.ClearBindings, header.SetBindingClick, header.SetBinding
+reset()
+stamped(header)
+local select = handle("XIVForeverSelect")
+select.bindings, select.refs = {}, { ["xiv-crossbar"] = header }
+stamped(select)
+select.GetFrameRef, select.RunAttribute = header.GetFrameRef, header.RunAttribute
+select.attrs = { ["xiv-apply"] = selectApply, ["xiv-apply-yield"] = selectYield, ["xiv-nattack"] = 1,
+    ["xiv-attack-1"] = "PAD3", ["xiv-attack-button"] = "XIVForeverInteractAttack", ["xiv-nselect"] = 1,
+    ["xiv-select-1"] = "PAD1" }
+press("R")
+select.attrs["xiv-attack"] = 1
+select:RunAttribute("xiv-apply")
+check("a binding commit with R2 held: Select binding X alone leaves the cross hotbar to take it back",
+    winner("PAD3", header, select) == "XIVForeverInteractAttack")
+header:RunAttribute("xiv-apply")
+check("and the cross hotbar's own commit listener, run after Select's, keeps X", winner("PAD3", header, select) == "XIVForeverPress6")
+select.attrs["xiv-attack"] = nil
+select:RunAttribute("xiv-apply-yield")
+select.attrs["xiv-attack"] = 1
+select:RunAttribute("xiv-apply-yield")
+check("a hostile target with R2 held: X stays on the cross hotbar after Select binds it to start attacking",
+    winner("PAD3", header, select) == "XIVForeverPress6")
+select.attrs["xiv-attack"] = nil
+select.attrs["xiv-act"] = 1
+select:RunAttribute("xiv-apply-yield")
+check("the target dying with R2 held: A stays on the cross hotbar after Select binds it to interact",
+    winner("PAD1", header, select) == "XIVForeverPress8")
+release("R")
+check("letting go of R2 hands A back to Select", winner("PAD1", header, select) == "INTERACTTARGET")
+select:RunAttribute("xiv-apply")
+check("and Select binding again leaves the put-away cross hotbar alone", next(header.bindings) == nil)
+header.ClearBindings, header.SetBindingClick, header.SetBinding = plainClear, plainClick, plainBind
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

@@ -88,6 +88,7 @@ local function load(name)
     chunk("XIVForever", ns)
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 ns.TargetBar = { WHITE = "white" }
 load("DotSpells.lua")

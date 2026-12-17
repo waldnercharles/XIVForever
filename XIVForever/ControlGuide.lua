@@ -10,7 +10,7 @@ local function rgb(r, g, b)
     return { r / 255, g / 255, b / 255 }
 end
 
-guide.FONT = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
+guide.FONT = xiv.wordFont("AxisMedium.ttf")
 guide.TEXT = 15
 guide.GLYPH = 24
 guide.PITCH = 26
@@ -63,6 +63,7 @@ guide.GAME_SHORTCUTS = {
 guide.FACE = { up = "PAD4", down = "PAD1", left = "PAD3", right = "PAD2" }
 guide.FACE_ORDER = { "PAD4", "PAD2", "PAD3", "PAD1" }
 guide.DPAD = { up = "PADDUP", down = "PADDDOWN", left = "PADDLEFT", right = "PADDRIGHT" }
+guide.TALK_MODES = { playing = "talkVoiced", paused = "talkPaused" }
 guide.SET_KEYS = {}
 guide.SET_LABELS = {}
 for slot, set in ipairs(xiv.Crossbar.PICK) do
@@ -349,6 +350,27 @@ local function dutyRows()
     one("Leave", header:GetAttribute("xiv-key-cancel"))
 end
 
+local function voiceRows(pause, replay)
+    local voicing = xiv.Talk.voicing()
+    if voicing then
+        one(voicing == "paused" and "Resume" or "Pause", pause)
+        one("Replay", replay)
+    end
+end
+
+local function boxRows()
+    local header = xiv.DutyNav.header
+    voiceRows(header:GetAttribute("xiv-key-pause"), header:GetAttribute("xiv-key-replay"))
+    one("Stop", header:GetAttribute("xiv-key-cancel"))
+    one("Switch", header:GetAttribute("xiv-key-hud"))
+end
+
+local function talkRows()
+    one("Next", "PAD1")
+    voiceRows("PAD3", "PAD4")
+    one("Leave", "PAD2")
+end
+
 local function dutyMenuRows()
     local header = xiv.DutyNav.header
     upDown("Move Cursor", header:GetAttribute("xiv-key-up"), header:GetAttribute("xiv-key-down"))
@@ -366,6 +388,11 @@ guide.ROWS = {
     pick = pickRows,
     window = windowRows,
     duty = dutyRows,
+    box = boxRows,
+    boxPaused = boxRows,
+    talk = talkRows,
+    talkVoiced = talkRows,
+    talkPaused = talkRows,
     dutyMenu = dutyMenuRows,
 }
 
@@ -401,11 +428,19 @@ local function state()
             return "hidden"
         end
     end
+    local voicing = xiv.Talk.voicing()
     if xiv.DutyNav.active() then
-        if xiv.DutyNav.header:GetAttribute("xiv-mode") == "menu" then
+        local mode = xiv.DutyNav.header:GetAttribute("xiv-mode")
+        if mode == "menu" then
             return "dutyMenu"
         end
+        if mode == "box" then
+            return voicing == "paused" and "boxPaused" or "box"
+        end
         return "duty"
+    end
+    if xiv.Dialogue.isOpen() and xiv.Talk.isOpen() then
+        return guide.TALK_MODES[voicing] or "talk"
     end
     if xiv.Keybinds.l1Held then
         return "l1"
@@ -420,7 +455,7 @@ local function state()
     if held == GamepadTargetingState.HOSTILE then
         return "hostile"
     end
-    if not InCombatLockdown() and xiv.Binds.windowsUp() then
+    if not InCombatLockdown() and xiv.Binds.uiFocused() then
         return "window"
     end
     return "play"

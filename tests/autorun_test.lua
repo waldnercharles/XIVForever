@@ -8,6 +8,8 @@ local inFight = false
 local overrides = {}
 local wraps = {}
 local hooks = {}
+local secureHooks = {}
+local opened = 0
 local handlers = {}
 local cvars = { GamePadFaceMovementMaxAngle = "115", GamePadFaceMovementMaxAngleCombat = "115", GamePadStickAxisButtons = "0" }
 local temp = {}
@@ -30,6 +32,9 @@ local function newFrame(name)
     function frame:GetAttribute(key) return self.attrs[key] end
     function frame:RegisterForClicks() end
     function frame:HookScript(script, fn) hooks[name .. script] = fn end
+    function frame:SetScript(script, fn) self.refs[script] = fn end
+    function frame:Show() self.shown = true end
+    function frame:Hide() self.shown = false end
     function frame:Execute(body) runAs(self, body) end
     if name then
         _G[name] = frame
@@ -42,6 +47,7 @@ UIParent = newFrame("UIParent")
 InCombatLockdown = function() return combat end
 SecureHandlerWrapScript = function(frame, script, header, body) wraps[frame.name] = { header = header, body = body } end
 SecureHandlerSetFrameRef = function(frame, label, ref) frame.refs[label] = ref end
+hooksecurefunc = function(name, fn) secureHooks[name] = fn end
 RegisterStateDriver = function(frame, state, rule) frame.drivers = frame.drivers or {} frame.drivers[state] = rule end
 SetOverrideBindingClick = function(owner, priority, key, button, click)
     overrides[owner.name] = overrides[owner.name] or {}
@@ -65,7 +71,9 @@ C_GamePad = {
     ApplyConfigs = function() configs = configs + 1 end,
     GetDeviceMappedState = function() return pad end,
     StickIndexToConfigName = function(index) return index == 0 and "Movement" or "Camera" end,
-    ButtonBindingToIndex = function(key) return key == "PADLSHOULDER" and 8 or 0 end,
+    ButtonBindingToIndex = function(key)
+        return ({ PADLSHOULDER = 8, PADRSHOULDER = 9, PADLTRIGGER = 10, PADRTRIGGER = 11 })[key] or 0
+    end,
 }
 
 local ns = { DEFAULTS = { gameMoveAngle = 0, gameMoveAngleCombat = 0 }, loaders = {} }
@@ -105,6 +113,11 @@ ns.Keybinds = {
         end
     end,
     prepare = function(action) return ns.Controls.route(action) end,
+}
+ns.Crossbar = {
+    ready = true,
+    opensLayer = function() return ns.Crossbar.ready end,
+    openLayer = function() opened = opened + 1 end,
 }
 C_CVar = { GetCVar = function(name) return ns.readCVar(name) end }
 
@@ -283,6 +296,48 @@ check("after the fight it comes back if you're still running", bound("XIVForever
 ns.GameSettings.autoRunning = false
 run.steer()
 check("stopping gives L1 back", bound("XIVForeverAutoRunStop", "PADLSHOULDER") == nil)
+
+local function undo(key)
+    return bound("XIVForeverAutoRunUndo", key)
+end
+
+ns.Pad.SET_KEY, ns.Pad.LEFT_TRIGGER, ns.Pad.RIGHT_TRIGGER = "PADRSHOULDER", "PADLTRIGGER", "PADRTRIGGER"
+pad.buttons[9] = true
+secureHooks.ToggleAutoRun()
+check("when L1 toggles Auto-run, R1 in the same press toggles it back, over the crossbar's R1",
+    undo("PADRSHOULDER") == "TOGGLEAUTORUN" and undo("SHIFT-PADRSHOULDER") == "TOGGLEAUTORUN"
+    and overrides.XIVForeverAutoRunUndo.PADRSHOULDER.priority == true and run.undo.shown)
+pad.buttons[10] = true
+secureHooks.ToggleAutoRun()
+check("R1's toggle gives R1 back and opens the L1 + R1 layer instead", undo("PADRSHOULDER") == nil and not run.undo.shown
+    and not run.armed and opened == 1)
+pad.buttons[10] = nil
+
+secureHooks.ToggleAutoRun()
+pad.buttons[9] = nil
+run.undo.refs.OnUpdate(run.undo)
+check("letting go of L1 first gives R1 back untouched", undo("PADRSHOULDER") == nil and not run.undo.shown and opened == 1)
+
+pad.buttons[9], pad.buttons[10] = true, true
+secureHooks.ToggleAutoRun()
+check("a toggle with R1 already down leaves R1 alone", undo("PADRSHOULDER") == nil)
+pad.buttons[10], pad.buttons[12] = nil, true
+secureHooks.ToggleAutoRun()
+check("and so does one with a trigger held, where R1 cycles targets", undo("PADRSHOULDER") == nil)
+pad.buttons[12] = nil
+ns.Crossbar.ready = false
+secureHooks.ToggleAutoRun()
+check("and one where L1 + R1 opens no layer", undo("PADRSHOULDER") == nil)
+ns.Crossbar.ready = true
+combat = true
+secureHooks.ToggleAutoRun()
+check("and one in a fight, where bindings can't change", undo("PADRSHOULDER") == nil)
+combat = false
+
+secureHooks.ToggleAutoRun()
+fire("PLAYER_REGEN_DISABLED")
+check("a fight starting mid-press gives R1 back", undo("PADRSHOULDER") == nil and not run.armed and not run.undo.shown)
+pad.buttons[9] = nil
 
 combat = true
 controls.assign("autoRun", 2, "")

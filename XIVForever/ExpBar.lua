@@ -6,29 +6,37 @@ xiv.ExpBar = expBar
 expBar.TRACK = { x = 320, y = 0, w = 28, h = 22, cap = 10, shadow = 8 }
 expBar.FILL = { x = 324, y = 24, w = 24, h = 6 }
 expBar.REST = { x = 324, y = 40, w = 24, h = 6 }
+expBar.QUESTS = { x = 356, y = 0, w = 24, h = 6 }
+expBar.GREY = { x = 356, y = 16, w = 24, h = 6 }
+expBar.GAIN = { x = 324, y = 26, w = 24, h = 2 }
+expBar.GAIN_TINT = { 1, 0.94, 0.8 }
 expBar.TEXEL = 0.5
 expBar.WIDTH = 472
 expBar.BAR_H = 3
 expBar.FILL_MIN = 0.001
 expBar.CAP = 0.36
 
-expBar.NAME_FONT = xiv.MEDIA .. "Fonts\\AxisRegular.ttf"
+expBar.NAME_FONT = xiv.wordFont("AxisRegular.ttf")
 expBar.LEVEL_FONT = xiv.MEDIA .. "Fonts\\MavenPro-Bold.ttf"
 expBar.TEXT = { size = 12.5, x = -6.7, y = 10.55, jobGap = 3.15, levelGap = 10.65 }
 expBar.LEVEL_SIZE = 13.6
 expBar.FORMAT = "EXP %s/%s"
 expBar.CAPPED = "EXP -/-"
+expBar.REP_FORMAT = "%s %s/%s"
+expBar.REP_HOLD = 4
+expBar.STANDING = "FACTION_STANDING_LABEL"
 expBar.LEVEL = "Lv"
 expBar.JOBS = {
     WARRIOR = "WAR", PALADIN = "PLD", HUNTER = "HUN", ROGUE = "ROG", PRIEST = "PRI", SHAMAN = "SHA", MAGE = "MAG",
     WARLOCK = "WLK", DRUID = "DRU", DEATHKNIGHT = "DRK", MONK = "MNK", DEMONHUNTER = "DHN", EVOKER = "EVK",
 }
 expBar.HIDE = "hide"
-expBar.SAMPLE = { level = 24, xp = 12345, max = 30000, rested = 8000 }
+expBar.SAMPLE = { level = 24, xp = 12345, max = 30000, rested = 8000, quests = 4200 }
 expBar.PANEL = { pad = 16, zoom = 2, left = 8, top = 12, h = 26 }
 
 expBar.EVENTS = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "ENABLE_XP_GAIN",
     "DISABLE_XP_GAIN" }
+expBar.REP_EVENTS = { "UPDATE_FACTION", "FACTION_STANDING_CHANGED" }
 expBar.GAME_FRAME = "StatusTrackingBarManager"
 expBar.STAND_IN = "xpbar"
 
@@ -37,6 +45,15 @@ expBar.parked = false
 expBar.parkWanted = false
 expBar.parkPending = false
 expBar.panel = nil
+expBar.quests = 0
+expBar.standing = {}
+expBar.flashing = false
+expBar.flashGen = 0
+expBar.fill = nil
+expBar.fillLevel = nil
+expBar.growFrom = 0
+expBar.growTime = 0
+expBar.drawn = { cur = 0, max = 1, rested = 0, quests = 0 }
 
 local A = xiv.Appearance
 local P = xiv.ParameterBar
@@ -74,6 +91,16 @@ local function newBar(parent, name)
     crop(rest, expBar.REST)
     bar.rest = rest
 
+    local quests = holder:CreateTexture(nil, "BORDER")
+    crop(quests, expBar.QUESTS)
+    bar.quests = quests
+
+    local gain = holder:CreateTexture(nil, "BORDER", nil, 1)
+    crop(gain, expBar.GAIN)
+    local tint = expBar.GAIN_TINT
+    gain:SetVertexColor(tint[1], tint[2], tint[3])
+    bar.gain = gain
+
     local fill = holder:CreateTexture(nil, "ARTWORK")
     crop(fill, expBar.FILL)
     fill:SetPoint("LEFT", holder, "LEFT", TRACK_INSET, 0)
@@ -103,29 +130,58 @@ local function shape(bar)
     G.show(bar.exp, text)
 end
 
-local function setFill(bar, cur, max, rested)
-    local width = widthFor() - 2 * TRACK_INSET
-    local done = cur / max
-    bar.fill:SetSize(math.max(done * width, expBar.FILL_MIN), expBar.BAR_H)
-    bar.fill:SetShown(cur > 0)
-
-    local extra = math.min(rested, max - cur) / max * width
-    bar.rest:ClearAllPoints()
-    bar.rest:SetPoint("LEFT", bar.holder, "LEFT", TRACK_INSET + done * width, 0)
-    bar.rest:SetSize(math.max(extra, expBar.FILL_MIN), expBar.BAR_H)
-    bar.rest:SetShown(extra > 0)
+local function stretch(texture, bar, from, amount, width)
+    texture:ClearAllPoints()
+    texture:SetPoint("LEFT", bar.holder, "LEFT", TRACK_INSET + from * width, 0)
+    texture:SetSize(math.max(amount * width, expBar.FILL_MIN), expBar.BAR_H)
+    texture:SetShown(amount > 0)
 end
 
-local function draw(bar, class, level, cur, max, rested)
+local function setFill(bar, fill, cur, max, rested, quests)
+    local width = widthFor() - 2 * TRACK_INSET
+    bar.fill:SetSize(math.max(fill / max * width, expBar.FILL_MIN), expBar.BAR_H)
+    bar.fill:SetShown(fill > 0)
+    stretch(bar.gain, bar, fill / max, (cur - fill) / max, width)
+
+    local banked = math.min(quests, max - cur)
+    stretch(bar.quests, bar, cur / max, banked / max, width)
+    local start = cur + banked
+    stretch(bar.rest, bar, start / max, math.min(rested, max - start) / max, width)
+end
+
+local function paintFill(bar, piece, r, g, b)
+    crop(bar.fill, piece)
+    bar.fill:SetVertexColor(r, g, b)
+end
+
+local function draw(bar, class, level, cur, max, rested, quests, fill)
+    paintFill(bar, expBar.FILL, 1, 1, 1)
     G.set(bar.job, expBar.JOBS[class] or "")
     G.set(bar.level, expBar.LEVEL .. level)
     if not cur then
         G.set(bar.exp, expBar.CAPPED)
-        setFill(bar, 0, 1, 0)
+        setFill(bar, 0, 0, 1, 0, 0)
         return
     end
     G.set(bar.exp, string.format(expBar.FORMAT, BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max)))
-    setFill(bar, cur, max, rested)
+    setFill(bar, fill, cur, max, rested, quests)
+end
+
+local function drawRep(bar, data)
+    local low = data.currentReactionThreshold
+    local cur, max = data.currentStanding - low, data.nextReactionThreshold - low
+    local standing = GetText(expBar.STANDING .. data.reaction, UnitSex("player"))
+    local color = FACTION_BAR_COLORS[data.reaction]
+    paintFill(bar, expBar.GREY, A.soften({ color.r, color.g, color.b }))
+    G.set(bar.job, data.name)
+    G.set(bar.level, "")
+    if max <= 0 then
+        G.set(bar.exp, standing)
+        setFill(bar, 1, 1, 1, 0, 0)
+        return
+    end
+    G.set(bar.exp, string.format(expBar.REP_FORMAT, standing, BreakUpLargeNumbers(cur), BreakUpLargeNumbers(max)))
+    setFill(bar, cur, cur, max, 0, 0)
 end
 
 local live = newBar(UIParent, "XIVForeverExpBar")
@@ -138,12 +194,55 @@ local function capped()
     return GameRulesUtil.IsPlayerAtEffectiveMaxLevel() or IsXPUserDisabled()
 end
 
+local grower = CreateFrame("Frame")
+grower:Hide()
+expBar.grower = grower
+
+grower:SetScript("OnUpdate", function(self, elapsed)
+    expBar.growTime = expBar.growTime + elapsed
+    local hold = xiv.Trails.HOLD
+    if expBar.growTime < hold then
+        return
+    end
+    local D = expBar.drawn
+    local t = math.min((expBar.growTime - hold) / xiv.Trails.GROW, 1)
+    expBar.fill = expBar.growFrom + (D.cur - expBar.growFrom) * t
+    if not expBar.flashing then
+        setFill(live, expBar.fill, D.cur, D.max, D.rested, D.quests)
+    end
+    if t == 1 then
+        self:Hide()
+    end
+end)
+
+local function fillFor(cur, level)
+    local fill = expBar.fill
+    if not xiv.setting("expGains") or fill == nil or expBar.fillLevel ~= level or cur <= fill then
+        expBar.fill, expBar.fillLevel = cur, level
+        grower:Hide()
+        return cur
+    end
+    if cur == expBar.drawn.cur then
+        return fill
+    end
+    if not grower:IsShown() then
+        expBar.growFrom, expBar.growTime = fill, 0
+        grower:Show()
+    elseif expBar.growTime >= xiv.Trails.HOLD then
+        expBar.growFrom, expBar.growTime = fill, xiv.Trails.HOLD
+    end
+    return fill
+end
+
 local function readXP(newLevel)
     local _, class = UnitClass("player")
     local level = newLevel or UnitLevel("player")
     local max = UnitXPMax("player")
     local atMax = capped() or max <= 0
-    holder:SetShown(expBar.on and not (atMax and xiv.setting("expAtMax") == expBar.HIDE))
+    holder:SetShown(expBar.on and (expBar.flashing or not (atMax and xiv.setting("expAtMax") == expBar.HIDE)))
+    if expBar.flashing then
+        return
+    end
     if atMax then
         draw(live, class, level, nil)
         return
@@ -153,7 +252,98 @@ local function readXP(newLevel)
     if xiv.setting("expRested") then
         rested = GetXPExhaustion() or 0
     end
-    draw(live, class, level, UnitXP("player"), max, rested)
+    local quests = 0
+    if xiv.setting("expQuests") then
+        quests = expBar.quests
+    end
+    local cur = UnitXP("player")
+    local fill = fillFor(cur, level)
+    local D = expBar.drawn
+    D.cur, D.max, D.rested, D.quests = cur, max, rested, quests
+    draw(live, class, level, cur, max, rested, quests, fill)
+end
+
+local function countQuests()
+    local total = 0
+    local entries = C_QuestLog.GetNumQuestLogEntries()
+    if xiv.isSecret(entries) then
+        return total
+    end
+    for i = 1, entries do
+        local info = C_QuestLog.GetInfo(i)
+        local id = info and not info.isHeader and info.questID
+        if id and not xiv.isSecret(id) and (C_QuestLog.ReadyForTurnIn(id) or C_QuestLog.IsComplete(id)) then
+            local xp = GetQuestLogRewardXP(id)
+            if not xiv.isSecret(xp) then
+                total = total + xp
+            end
+        end
+    end
+    return total
+end
+
+local function questsChanged()
+    if not expBar.on or not xiv.setting("expQuests") then
+        return
+    end
+    local quests = countQuests()
+    if quests == expBar.quests then
+        return
+    end
+    expBar.quests = quests
+    readXP()
+end
+
+local function endFlash(gen)
+    if gen ~= expBar.flashGen then
+        return
+    end
+    expBar.flashing = false
+    readXP()
+end
+
+local function flash(data)
+    expBar.flashGen = expBar.flashGen + 1
+    local gen = expBar.flashGen
+    expBar.flashing = true
+    holder:SetShown(true)
+    drawRep(live, data)
+    C_Timer.After(expBar.REP_HOLD, function()
+        endFlash(gen)
+    end)
+end
+
+local function remember(data)
+    if data and data.factionID ~= 0 and not xiv.isSecret(data.currentStanding) then
+        expBar.standing[data.factionID] = data.currentStanding
+    end
+end
+
+local function repChanged(factionID, heard)
+    local data = C_Reputation.GetFactionDataByID(factionID)
+    if not data or xiv.isSecret(data.currentStanding) then
+        return
+    end
+    local was = expBar.standing[factionID]
+    expBar.standing[factionID] = data.currentStanding
+    if was == nil and not heard or was ~= nil and data.currentStanding <= was then
+        return
+    end
+    flash(data)
+end
+
+local function onRep(event, factionID)
+    if not expBar.on or not xiv.setting("expRepFlash") then
+        return
+    end
+    if event == "FACTION_STANDING_CHANGED" then
+        repChanged(factionID, true)
+        return
+    end
+    local watched = C_Reputation.GetWatchedFactionData()
+    if watched and watched.factionID ~= 0 then
+        repChanged(watched.factionID, false)
+    end
 end
 
 local function park(on)
@@ -195,6 +385,11 @@ function expBar.refresh()
     park(on)
     expBar.layout()
     shape(live)
+    if not xiv.setting("expRepFlash") then
+        expBar.flashGen = expBar.flashGen + 1
+        expBar.flashing = false
+    end
+    expBar.quests = on and xiv.setting("expQuests") and countQuests() or 0
     readXP()
 end
 
@@ -239,16 +434,22 @@ function expBar.sample(stage)
 
     local S = expBar.SAMPLE
     local _, class = UnitClass("player")
-    local rested = 0
+    local rested, quests = 0, 0
     if xiv.setting("expRested") then
         rested = S.rested
     end
+    if xiv.setting("expQuests") then
+        quests = S.quests
+    end
     shape(panel.bar)
-    draw(panel.bar, class, S.level, S.xp, S.max, rested)
+    draw(panel.bar, class, S.level, S.xp, S.max, rested, quests, S.xp)
     return root, zoom
 end
 
 xiv.onLoad(expBar.refresh)
+xiv.onLoad(function()
+    xiv.QuestMarks.watch(questsChanged)
+end)
 
 local function onXP(event, level)
     if not expBar.on then
@@ -265,8 +466,13 @@ for _, event in ipairs(expBar.EVENTS) do
     xiv.on(event, onXP)
 end
 
+for _, event in ipairs(expBar.REP_EVENTS) do
+    xiv.on(event, onRep)
+end
+
 xiv.on("PLAYER_ENTERING_WORLD", function(event)
     expBar.layout()
+    remember(C_Reputation.GetWatchedFactionData())
     onXP(event)
 end)
 

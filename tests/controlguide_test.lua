@@ -103,6 +103,7 @@ local function cells()
     return assert(loadstring("return " .. block))()
 end
 
+GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Layout.lua")
 load("Actions.lua")
@@ -115,7 +116,10 @@ load("Keybinds.lua")
 local windows, menuOpen, dutyActive = false, false, false
 ns.MenuView = { CELLS = cells(), GLYPH_FILES = { Letters = "ButtonsXbox", Shapes = "ButtonsPS" }, GLYPH = 40,
     GLYPH_TEXTURE_W = 512, GLYPH_TEXTURE_H = 256, TEXTURES = "Menu\\" }
-ns.Binds.windowsUp = function() return windows end
+ns.Binds.uiFocused = function() return windows end
+local voicing, talking = nil, false
+ns.Talk = { voicing = function() return voicing end, isOpen = function() return talking end }
+ns.Dialogue = { isOpen = function() return talking end }
 ns.Menu = { isOpen = function() return menuOpen end }
 ns.HudMenu = { isOpen = function() return false end }
 ns.CrossbarEdit = { active = false }
@@ -457,7 +461,28 @@ check("the Duty List cursor lists its buttons", same({
 duty["xiv-mode"] = "menu"
 tick()
 check("and its menu's", same({ "Move Cursor|DIRPADVERTICAL|", "Confirm|PAD1|", "Back|PAD2|" }))
+duty["xiv-mode"], duty["xiv-key-pause"], duty["xiv-key-replay"], duty["xiv-key-hud"] = "box", "PAD3", "PAD4", "PADBACK"
+voicing = "playing"
+tick()
+check("HUD Select on the text box lists its voice buttons", same({
+    "Pause|PAD3|", "Replay|PAD4|", "Stop|PAD2|", "Switch|PADBACK|",
+}))
+voicing = "paused"
+tick()
+check("and X reads Resume while the voice is paused", same({
+    "Resume|PAD3|", "Replay|PAD4|", "Stop|PAD2|", "Switch|PADBACK|",
+}))
 dutyActive = false
+voicing = nil
+talking = true
+tick()
+check("a conversation lists its own buttons", same({ "Next|PAD1|", "Leave|PAD2|" }))
+voicing = "playing"
+tick()
+check("with Pause and Replay while a voice reads it", same({
+    "Next|PAD1|", "Pause|PAD3|", "Replay|PAD4|", "Leave|PAD2|",
+}))
+voicing, talking = nil, false
 tick()
 
 menuOpen = true

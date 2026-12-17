@@ -51,6 +51,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
+GetLocale = function() return "enUS" end
 load("Core.lua")
 local renders = 0
 ns.Sounds = { ducked = false }
@@ -358,6 +359,54 @@ instance, instanceID = "none", 0
 fire("ZONE_CHANGED_NEW_AREA")
 fire("PLAYER_REGEN_ENABLED")
 ns.db().musicBattle = nil
+
+local spoken = { original = {}, applied = {} }
+local function spokenRead() return tonumber(temp or saved) end
+function spoken:FadeTo(target)
+    if self.applied.Music and math.abs(spokenRead() - self.applied.Music) > 0.005 then
+        self.original.Music, self.applied.Music = nil, nil
+    end
+    if self.original.Music and target then
+        saved = tostring(target)
+        self.applied.Music = spokenRead()
+    end
+end
+function spoken:Lower()
+    self.original.Music = spokenRead()
+    self:FadeTo(self.original.Music * 0.6)
+end
+function spoken:Restore()
+    self:FadeTo(self.original.Music)
+    self.original, self.applied = {}, {}
+end
+SpokenEnv = { OtherSounds = spoken }
+fire("PLAYER_LOGIN")
+
+map = 1438
+fire("ZONE_CHANGED_NEW_AREA")
+run(5)
+fire("PLAYER_REGEN_DISABLED")
+run(1)
+fire("PLAYER_REGEN_ENABLED")
+run(1)
+spoken:Lower()
+check("a Spoken line during a fade reads the real volume", spoken.original.Music == 0.8 and temp == nil
+    and last() == "BGM_Field_Gri_03")
+run(4)
+spoken:Restore()
+check("so Spoken gives it back whole", saved == "0.8" and temp == nil)
+
+spoken:Lower()
+spoken.fadeTimer = true
+fire("PLAYER_REGEN_DISABLED")
+run(0.1)
+check("no fade while Spoken moves the volumes", last() == "BGM_Battle_Gri_01" and temp == nil)
+spoken.fadeTimer = nil
+fire("PLAYER_REGEN_ENABLED")
+run(1)
+spoken:Restore()
+run(4)
+check("Spoken's lowering survives our fades", saved == "0.8" and temp == nil and last() == "BGM_Field_Gri_03")
 
 stopsBefore = stops
 ns.db().music = false

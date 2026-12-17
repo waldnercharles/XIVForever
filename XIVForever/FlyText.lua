@@ -7,10 +7,11 @@ flytext.MAX = 48
 flytext.SCREEN = 1080
 flytext.FONTS = { "XIV Jupiter Figures", "XIV Jupiter", "XIV Cinzel" }
 flytext.FALLBACK = xiv.MEDIA .. "Fonts\\Cinzel-Regular.ttf"
-flytext.NAME_FONT = xiv.MEDIA .. "Fonts\\AxisMedium.ttf"
+flytext.NAME_FONT = xiv.wordFont("AxisMedium.ttf")
 flytext.BANG = xiv.MEDIA .. "Textures\\FlyTextBang"
 flytext.NUMBER = 25
 flytext.CRIT = 1.3
+flytext.SIZES = { [100] = "Standard", [115] = "Large", [135] = "Maximum" }
 flytext.WORD = 0.85
 flytext.NAME = 18
 flytext.ICON = 17
@@ -223,6 +224,14 @@ local function readTints()
             flytext.tints[kind] = { A.soften(A.color(chosen)) }
         end
     end
+end
+
+function flytext.sizeText(value)
+    local name = flytext.SIZES[value]
+    if name then
+        return name .. " (" .. value .. "%)"
+    end
+    return value .. "%"
 end
 
 local function refit()

@@ -21,6 +21,8 @@ STRIP = 32
 EXP_TRACK = {"box": (18, 4, 46, 26), "at": (320, 0)}
 EXP_FILL = {"box": (60, 6, 68, 12), "at": (320, 24)}
 EXP_REST = {"box": (60, 30, 68, 36), "at": (320, 40)}
+EXP_QUESTS = {"box": (60, 62, 68, 68), "at": (352, 0)}
+EXP_GREY_AT = (352, 16)
 BEVEL_AT = (320, 56)
 BEVEL_COLUMN = 250
 
@@ -54,6 +56,13 @@ def strip(pixels):
     return np.repeat(column, STRIP, axis=1)
 
 
+def luma(pixels):
+    value = pixels[:, :, 0] * 0.299 + pixels[:, :, 1] * 0.587 + pixels[:, :, 2] * 0.114
+    out = pixels.copy()
+    out[:, :, :3] = (value / value.max() * 255)[:, :, None]
+    return out
+
+
 def bevel(grey):
     column = grey[:, BEVEL_COLUMN:BEVEL_COLUMN + 1].copy()
     top = column[:, :, :3].max()
@@ -80,8 +89,9 @@ def bake(out_path):
     place(atlas, tint(grey.copy(), TP_MUL, TP_ADD), TP_AT)
     place(atlas, grey, GREY_AT)
     place(atlas, crop(exp, EXP_TRACK["box"]), EXP_TRACK["at"])
-    for piece in (EXP_FILL, EXP_REST):
+    for piece in (EXP_FILL, EXP_REST, EXP_QUESTS):
         place(atlas, strip(crop(exp, piece["box"])), piece["at"])
+    place(atlas, luma(strip(crop(exp, EXP_FILL["box"]))), EXP_GREY_AT)
     place(atlas, bevel(grey), BEVEL_AT)
 
     pixels = np.clip(np.round(atlas), 0, 255).astype(np.uint8)
