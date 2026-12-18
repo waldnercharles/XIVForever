@@ -449,6 +449,7 @@ xiv.DEFAULTS = {
     paramLabels = true,
     paramValues = true,
     paramFormMana = true,
+    paramFormTP = "keep",
     paramShields = true,
     paramShieldGold = false,
     paramHeals = true,

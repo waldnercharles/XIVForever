@@ -2569,6 +2569,14 @@ param({ key = "paramLabels", kind = "toggle", label = "Labels", text = "HP, MP a
 param({ key = "paramValues", kind = "toggle", label = "Numbers", text = "Your HP, MP and TP under each gauge." })
 param({ key = "paramFormMana", kind = "toggle", label = "Mana in forms",
     text = "In cat and bear form, druids see a third gauge: their mana beside their energy or rage. Off, they see only the form's." })
+param({ key = "paramFormTP", kind = "choice", label = "TP out of forms",
+    needs = needsAll(needsParam, offUnless("paramFormMana", "Mana in forms")),
+    text = "What a druid's TP gauge does outside cat and bear form. The gauges fade and slide rather than jump.",
+    values = {
+        { value = "keep", label = "Keep", text = "TP stays, with the energy or rage of your last form. HP, MP and TP never move, like the original's three gauges." },
+        { value = "fade", label = "Fade", text = "TP fades out and leaves its space empty, so HP and MP stay where they are." },
+        { value = "center", label = "Fade and center", text = "TP fades out and HP and MP slide over to stay centered." },
+    } })
 param({ key = "paramHpColor", kind = "choice", label = "HP color", swatches = true, picker = true,
     values = classColors("ParameterBar", "HP_SWATCH", "The original green."),
     text = "The color the HP gauge fills with." .. SOFTENED })

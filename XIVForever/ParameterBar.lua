@@ -49,6 +49,12 @@ paramBar.MANA = 0
 paramBar.MANA_TOKEN = "MANA"
 paramBar.MANA_CLASSES = { DRUID = true, HUNTER = true, MAGE = true, PALADIN = true, PRIEST = true, SHAMAN = true,
     WARLOCK = true }
+paramBar.SHIFTERS = { DRUID = true }
+paramBar.ENERGY = 3
+paramBar.ENERGY_TOKEN = "ENERGY"
+paramBar.TP_KEEP = "keep"
+paramBar.TP_FADE = "fade"
+paramBar.GLIDE_TIME = 0.3
 paramBar.PERCENT = "percent"
 paramBar.CLASS = "class"
 paramBar.GAME = "game"
@@ -74,6 +80,8 @@ paramBar.STAND_IN = "player"
 paramBar.kinds = paramBar.HP_MP
 paramBar.token = nil
 paramBar.powerType = nil
+paramBar.formPower = paramBar.ENERGY
+paramBar.formToken = paramBar.ENERGY_TOKEN
 paramBar.percent = false
 paramBar.shields = false
 paramBar.goldHP = false
@@ -223,8 +231,11 @@ end
 local function newGauge(owner, kind)
     local frame = CreateFrame("Frame", nil, owner)
     frame:SetSize(paramBar.WIDTH, paramBar.HEIGHT)
+    frame:SetAlpha(0)
+    frame:Hide()
     local level = frame:GetFrameLevel()
-    local gauge = { frame = frame, kind = kind, valueRight = false }
+    local gauge = { frame = frame, kind = kind, valueRight = false, x = 0, alpha = 0, fromX = 0, toX = 0, fromAlpha = 0,
+        toAlpha = 0 }
 
     local meter = newMeter(frame)
     meter:SetPoint("TOPLEFT", frame, "TOPLEFT", F.cellX * T, -F.cellY * T)
@@ -323,14 +334,41 @@ local function newGauge(owner, kind)
     return gauge
 end
 
+local function glide(bar, t)
+    local k = t * t * (3 - 2 * t)
+    bar.holder:SetWidth(bar.fromWidth + (bar.toWidth - bar.fromWidth) * k)
+    for _, kind in ipairs(paramBar.KINDS) do
+        local gauge = bar.gauges[kind]
+        gauge.x = gauge.fromX + (gauge.toX - gauge.fromX) * k
+        gauge.alpha = gauge.fromAlpha + (gauge.toAlpha - gauge.fromAlpha) * k
+        gauge.frame:SetPoint("TOPLEFT", bar.holder, "TOPLEFT", gauge.x, 0)
+        gauge.frame:SetAlpha(gauge.alpha)
+        if t == 1 and gauge.toAlpha == 0 then
+            gauge.frame:Hide()
+        end
+    end
+end
+
 local function newBar(parent, name)
     local holder = CreateFrame("Frame", name, parent)
     holder:SetSize(2 * paramBar.WIDTH, paramBar.HEIGHT)
     holder:EnableMouse(false)
-    local bar = { holder = holder, gauges = {} }
+    local bar = { holder = holder, gauges = {}, fromWidth = 0, toWidth = 0, time = 0 }
     for _, kind in ipairs(paramBar.KINDS) do
         bar.gauges[kind] = newGauge(holder, kind)
     end
+
+    local glider = CreateFrame("Frame")
+    glider:Hide()
+    glider:SetScript("OnUpdate", function(self, elapsed)
+        bar.time = bar.time + elapsed
+        local t = math.min(bar.time / paramBar.GLIDE_TIME, 1)
+        glide(bar, t)
+        if t == 1 then
+            self:Hide()
+        end
+    end)
+    bar.glider = glider
     return bar
 end
 
@@ -377,22 +415,34 @@ local function paintFill(gauge, token)
     gauge.fill:SetVertexColor(1, 1, 1)
 end
 
-local function arrange(bar, kinds)
+local function arrange(bar, kinds, slots, ease)
     local gap = xiv.setting("paramGap")
     local pitch = paramBar.WIDTH + stretchFor() + gap
-    bar.holder:SetSize(2 * pitch - gap, paramBar.HEIGHT)
     for _, kind in ipairs(paramBar.KINDS) do
-        bar.gauges[kind].frame:Hide()
+        local gauge = bar.gauges[kind]
+        gauge.fromX, gauge.toX = gauge.x, gauge.x
+        gauge.fromAlpha, gauge.toAlpha = gauge.alpha, 0
     end
     for slot, kind in ipairs(kinds) do
-        local frame = bar.gauges[kind].frame
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", bar.holder, "TOPLEFT", (slot - 1) * pitch, 0)
-        frame:Show()
+        local gauge = bar.gauges[kind]
+        gauge.toX, gauge.toAlpha = (slot - 1) * pitch, 1
+        if gauge.alpha == 0 then
+            gauge.fromX = gauge.toX
+        end
+        gauge.frame:Show()
     end
+    bar.fromWidth, bar.toWidth = bar.holder:GetWidth(), slots * pitch - gap
+    bar.time = 0
+
+    if ease then
+        bar.glider:Show()
+        return
+    end
+    bar.glider:Hide()
+    glide(bar, 1)
 end
 
-local function shape(bar, kinds, token)
+local function shape(bar, kinds, slots, token, ease)
     local stretch = stretchFor()
     local labels = xiv.setting("paramLabels")
     local values = xiv.setting("paramValues")
@@ -416,7 +466,7 @@ local function shape(bar, kinds, token)
             gauge.lit:Hide()
         end
     end
-    arrange(bar, kinds)
+    arrange(bar, kinds, slots, ease)
 end
 
 local function setMeter(gauge, max, value, ease)
@@ -448,18 +498,29 @@ local holder = live.holder
 
 local function kindsFor(class, power)
     local mana = paramBar.MANA_CLASSES[class]
+    local formMana = mana and xiv.setting("paramFormMana")
     if power == paramBar.MANA or power == nil and mana then
-        return paramBar.HP_MP
+        if not formMana or not paramBar.SHIFTERS[class] then
+            return paramBar.HP_MP, 2
+        end
+        local tp = xiv.setting("paramFormTP")
+        if tp == paramBar.TP_KEEP then
+            return paramBar.HP_MP_TP, 3
+        end
+        if tp == paramBar.TP_FADE then
+            return paramBar.HP_MP, 3
+        end
+        return paramBar.HP_MP, 2
     end
-    if mana and xiv.setting("paramFormMana") then
-        return paramBar.HP_MP_TP
+    if formMana then
+        return paramBar.HP_MP_TP, 3
     end
-    return paramBar.HP_TP
+    return paramBar.HP_TP, 2
 end
 
 paramBar.kindsFor = kindsFor
 
-local function readKinds()
+local function readKinds(ease)
     local _, class = UnitClass("player")
     local power, token = UnitPowerType("player")
     if xiv.isSecret(power) then
@@ -468,10 +529,18 @@ local function readKinds()
     if xiv.isSecret(token) then
         token = nil
     end
-    paramBar.kinds = kindsFor(class, power)
+    local kinds, slots = kindsFor(class, power)
+    if paramBar.SHIFTERS[class] then
+        if power ~= nil and power ~= paramBar.MANA then
+            paramBar.formPower, paramBar.formToken = power, token
+        end
+        power, token = paramBar.formPower, paramBar.formToken
+    end
+
+    paramBar.kinds = kinds
     paramBar.token = token
     paramBar.powerType = power
-    shape(live, paramBar.kinds, token)
+    shape(live, kinds, slots, token, ease)
 end
 
 local function readHealth()
@@ -545,7 +614,7 @@ local function readPower(changed)
 
     if kinds ~= paramBar.HP_MP then
         local tp = live.gauges.tp
-        local max, power = UnitPowerMax("player"), UnitPower("player")
+        local max, power = UnitPowerMax("player", paramBar.powerType), UnitPower("player", paramBar.powerType)
         setMeter(tp, max, power, immediate)
         G.format(tp.value, "%d", power)
         follow(tp, changed, paramBar.token, max, power)
@@ -831,7 +900,7 @@ paramBar.HANDLERS.UNIT_MAXPOWER = function(_, token)
     readPower()
 end
 paramBar.HANDLERS.UNIT_DISPLAYPOWER = function()
-    readKinds()
+    readKinds(true)
     readPower()
 end
 paramBar.HANDLERS.UNIT_SPELLCAST_START = castStarted
@@ -918,7 +987,7 @@ end
 local function drawPanel(panel)
     local bar, S = panel.bar, paramBar.SAMPLE
     local token = paramBar.token or S.token
-    shape(bar, paramBar.HP_MP_TP, token)
+    shape(bar, paramBar.HP_MP_TP, 3, token)
 
     local hp = bar.gauges.hp
     setMeter(hp, S.healthMax, S.health)
@@ -993,7 +1062,7 @@ end)
 
 xiv.on("UPDATE_SHAPESHIFT_FORM", function()
     if holder:IsShown() then
-        readKinds()
+        readKinds(true)
         readPower()
     end
 end)

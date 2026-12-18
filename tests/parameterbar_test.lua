@@ -23,6 +23,7 @@ local function newObject(kind, name, parent)
     function o:SetShown(v) self.shown = v and true or false end
     function o:IsShown() return self.shown end
     function o:SetAlpha(a) self.alpha = a end
+    function o:GetAlpha() return self.alpha end
     function o:SetScale(s) self.scale = s end
     function o:GetEffectiveScale() return self.scale end
     function o:SetPoint(point, rel, relPoint, x, y) self.points[point] = { rel, relPoint, x, y } end
@@ -377,8 +378,12 @@ XIVForeverDB.paramRegen = false
 param.changed()
 check("off again, the cast events go", holder.events.UNIT_SPELLCAST_START == nil and holder.events.UNIT_HEALTH == "player")
 
+local glider = live.glider
+local function glideFor(seconds) glider.scripts.OnUpdate(glider, seconds) end
+
 class, power, token = "WARRIOR", 1, "RAGE"
 unitEvent("UNIT_DISPLAYPOWER")
+glideFor(0.3)
 check("a warrior sees HP then TP in the second slot", hp.frame.shown and tp.frame.shown and not mp.frame.shown
     and tp.frame.points.TOPLEFT[3] == 160 and tp.value.fs.text == "40" and tp.meter.max == 100)
 units[1][1] = 25
@@ -390,17 +395,94 @@ unitEvent("UNIT_MAXPOWER", "RAGE")
 
 class, power, token = "DRUID", 3, "ENERGY"
 fire("UPDATE_SHAPESHIFT_FORM")
-check("a druid in cat form sees HP, MP and TP", hp.frame.shown and mp.frame.shown and tp.frame.shown
-    and mp.frame.points.TOPLEFT[3] == 160 and tp.frame.points.TOPLEFT[3] == 320 and tp.value.fs.text == "70"
+check("a druid in cat form sees HP, MP and TP, MP fading in", hp.frame.shown and mp.frame.shown and tp.frame.shown
+    and mp.alpha == 0 and glider.shown and mp.frame.points.TOPLEFT[3] == 160 and tp.value.fs.text == "70"
     and mp.value.fs.text == "1800")
+glideFor(0.15)
+check("TP slides from the second slot to the third while the bar widens", near(mp.alpha, 0.5)
+    and near(tp.frame.points.TOPLEFT[3], 240) and near(holder.width, 400))
+glideFor(0.15)
+check("and settles side by side", mp.alpha == 1 and tp.frame.points.TOPLEFT[3] == 320 and holder.width == 480
+    and not glider.shown)
+
+check("TP stays out of forms by default", ns.DEFAULTS.paramFormTP == "keep")
+power, token = 0, "MANA"
+fire("UPDATE_SHAPESHIFT_FORM")
+glideFor(0.3)
+check("so a druid in caster form keeps HP, MP and TP in place", tp.frame.shown and tp.alpha == 1
+    and tp.frame.points.TOPLEFT[3] == 320 and holder.width == 480)
+check("with the last form's energy on TP", tp.value.fs.text == "70" and param.powerType == 3 and param.token == "ENERGY")
+power, token = 1, "RAGE"
+fire("UPDATE_SHAPESHIFT_FORM")
+power, token = 0, "MANA"
+fire("UPDATE_SHAPESHIFT_FORM")
+glideFor(0.3)
+check("bear form leaves its rage there instead", tp.value.fs.text == "40" and param.token == "RAGE")
+units[1][1] = 30
+unitEvent("UNIT_POWER_FREQUENT", "RAGE")
+check("and it keeps following that rage", tp.value.fs.text == "30" and tp.trail.prev == 30)
+units[1][1] = 40
+unitEvent("UNIT_MAXPOWER", "RAGE")
+
+XIVForeverDB.paramFormTP = "fade"
+param.changed()
+check("Fade hides TP out of forms and keeps its space", not tp.frame.shown and mp.frame.points.TOPLEFT[3] == 160
+    and holder.width == 480)
+power, token = 3, "ENERGY"
+fire("UPDATE_SHAPESHIFT_FORM")
+check("shifting brings TP back in its own slot, from nothing", tp.frame.shown and tp.alpha == 0
+    and tp.frame.points.TOPLEFT[3] == 320)
+glideFor(0.15)
+check("fading in where it stands", near(tp.alpha, 0.5) and tp.frame.points.TOPLEFT[3] == 320 and holder.width == 480)
+glideFor(0.15)
+power, token = 0, "MANA"
+fire("UPDATE_SHAPESHIFT_FORM")
+glideFor(0.15)
+check("leaving the form fades it out again while nothing moves", tp.frame.shown and near(tp.alpha, 0.5)
+    and mp.frame.points.TOPLEFT[3] == 160 and holder.width == 480)
+glideFor(0.15)
+check("until it's gone", not tp.frame.shown and tp.alpha == 0)
+
+XIVForeverDB.paramFormTP = "center"
+param.changed()
+check("Fade and center sizes the bar to HP and MP", holder.width == 320 and not tp.frame.shown)
+power, token = 3, "ENERGY"
+fire("UPDATE_SHAPESHIFT_FORM")
+glideFor(0.15)
+check("a form widens it smoothly while TP fades in", near(holder.width, 400) and near(tp.alpha, 0.5))
+glideFor(0.15)
+power, token = 0, "MANA"
+fire("UPDATE_SHAPESHIFT_FORM")
+glideFor(0.15)
+check("and caster form narrows it back", near(holder.width, 400) and near(tp.alpha, 0.5))
+glideFor(0.15)
+check("so HP and MP end centred", holder.width == 320 and not tp.frame.shown)
+power, token = 3, "ENERGY"
+fire("UPDATE_SHAPESHIFT_FORM")
+glideFor(0.1)
+power, token = 0, "MANA"
+fire("UPDATE_SHAPESHIFT_FORM")
+check("a quick shift back turns around from where it is", tp.frame.shown and tp.alpha > 0 and tp.alpha < 0.5)
+glideFor(0.3)
+check("without a jump", holder.width == 320 and not tp.frame.shown)
+XIVForeverDB.paramFormTP = nil
+
+power, token = 3, "ENERGY"
 XIVForeverDB.paramFormMana = false
 param.changed()
 check("Mana in forms off leaves the form's own power", tp.frame.shown and not mp.frame.shown
     and tp.frame.points.TOPLEFT[3] == 160)
+power, token = 0, "MANA"
+fire("UPDATE_SHAPESHIFT_FORM")
+glideFor(0.15)
+check("and shifting crossfades TP into MP in the second slot", near(tp.alpha, 0.5) and near(mp.alpha, 0.5)
+    and tp.frame.points.TOPLEFT[3] == 160 and mp.frame.points.TOPLEFT[3] == 160 and holder.width == 320)
+glideFor(0.15)
+check("leaving MP alone", mp.frame.shown and not tp.frame.shown)
 XIVForeverDB.paramFormMana = nil
 power, token = secret(0), secret("MANA")
 param.changed()
-check("a hidden power type reads by class", mp.frame.shown and not tp.frame.shown)
+check("a hidden power type reads by class", mp.frame.shown and tp.frame.shown and tp.value.fs.text == "70")
 class, power, token = "MAGE", 0, "MANA"
 param.changed()
 
