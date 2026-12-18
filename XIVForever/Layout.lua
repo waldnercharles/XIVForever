@@ -4,6 +4,7 @@ local layout = {}
 xiv.Layout = layout
 
 layout.SCREEN = 1080
+layout.UI_HEIGHT = 768
 layout.CLEAR_GAP = 12
 layout.VERSION = 3
 layout.POINTS = {
@@ -37,9 +38,15 @@ for _, prefix in ipairs(layout.PREFIXES) do
 end
 
 layout.frames = {}
+layout.shells = {}
 
 function layout.unit()
     return UIParent:GetHeight() / layout.SCREEN
+end
+
+function layout.pixels(frame)
+    local _, height = GetPhysicalScreenSize()
+    return frame:GetEffectiveScale() * height / layout.UI_HEIGHT
 end
 
 function layout.width()
@@ -94,6 +101,32 @@ end
 
 function layout.add(prefix, frame)
     layout.frames[prefix] = frame
+end
+
+function layout.shell(prefix)
+    local shell = CreateFrame("Frame", nil, UIParent)
+    shell:SetAllPoints()
+    layout.shells[prefix] = shell
+    return shell
+end
+
+local function overlaps(frame, region)
+    local scale = UIParent:GetEffectiveScale()
+    local k = frame:GetEffectiveScale() / scale
+    local left, bottom, width, height = frame:GetRect()
+
+    local r = region:GetEffectiveScale() / scale
+    local rLeft, rBottom, rWidth, rHeight = region:GetRect()
+
+    return left * k < (rLeft + rWidth) * r and rLeft * r < (left + width) * k
+        and bottom * k < (rBottom + rHeight) * r and rBottom * r < (bottom + height) * k
+end
+
+function layout.yieldTo(region)
+    for prefix, shell in pairs(layout.shells) do
+        local frame = layout.frames[prefix]
+        shell:SetAlpha((region and frame:IsVisible() and overlaps(frame, region)) and 0 or 1)
+    end
 end
 
 function layout.clearOf(frame, prefix, obstacle)

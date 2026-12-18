@@ -384,7 +384,7 @@ local function setFill(bar, p)
     bar.fill:SetWidth(math.max(p * bar.fillWidth, castBar.FILL_MIN))
 end
 
-local live = newBar(UIParent, "XIVForeverCastBar")
+local live = newBar(xiv.Layout.shell("castBar"), "XIVForeverCastBar")
 live.holder:SetFrameStrata("HIGH")
 live.holder:Hide()
 castBar.live = live

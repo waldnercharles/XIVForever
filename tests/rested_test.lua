@@ -77,7 +77,7 @@ check("no moon out in the world", not moon.shown)
 resting = true
 fire("PLAYER_UPDATE_RESTING")
 check("the moon shows while you're resting", moon.shown)
-check("without the EXP bar, at its own spot by the bottom of the screen", moon.parent == UIParent
+check("without the EXP bar, at its own spot by the bottom of the screen", moon.parent == ns.Layout.shells.rested
     and moon.points.BOTTOM.relPoint == "BOTTOM" and moon.points.BOTTOM.x == 250 and moon.points.BOTTOM.y == 28)
 check("FFXIV's size at 1080 lines", math.abs(moon.height - 24) < 0.01)
 
@@ -89,7 +89,7 @@ check("with the EXP bar, it sits past the bar's right end and a little below", m
     and math.abs(moon.height - 24) < 0.01)
 expHolder.shown = false
 expHolder.scripts.OnHide()
-check("if the bar hides, the moon goes back to its own spot", moon.parent == UIParent and moon.points.BOTTOM.x == 250)
+check("if the bar hides, the moon goes back to its own spot", moon.parent == ns.Layout.shells.rested and moon.points.BOTTOM.x == 250)
 ns.ExpBar.on = false
 expHolder.shown = true
 resting = false

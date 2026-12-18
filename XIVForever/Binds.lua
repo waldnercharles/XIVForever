@@ -13,10 +13,11 @@ binds.watching = false
 binds.steppedText = ""
 binds.queued = false
 binds.settling = 0
+binds.focused = false
 binds.owner = CreateFrame("Frame", "XIVForeverBindOwner", UIParent)
 binds.FOCUS_KEY = "PADBACK"
 binds.FOCUS = "TOGGLEUIFOCUS"
-binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden", "SetUIFocusState" }
+binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden" }
 
 local function manager()
     local shared = rawget(_G, "GamepadSharedUtility")
@@ -209,6 +210,16 @@ local function queueCommit()
     end)
 end
 
+local function watchFocus(controls)
+    binds.owner:SetScript("OnUpdate", function()
+        local focused = controls.isUIFocused == true
+        if focused ~= binds.focused then
+            binds.focused = focused
+            queueCommit()
+        end
+    end)
+end
+
 function binds.noteSet(change, set)
     local keys = {}
     if type(set) == "table" and type(set.bindings) == "table" then
@@ -249,6 +260,7 @@ function binds.watch()
                 hooksecurefunc(controls, name, queueCommit)
             end
         end
+        watchFocus(controls)
     end
 
     binds.watching = true

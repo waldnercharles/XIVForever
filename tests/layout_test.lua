@@ -7,6 +7,8 @@ local function newObject()
     function o:IsVisible() return self.shown end
     function o:Hide() self.shown = false end
     function o:SetScale(v) self.scale = v end
+    function o:SetAllPoints() end
+    function o:SetAlpha(v) self.alpha = v end
     function o:GetEffectiveScale() return self.scale end
     function o:ClearAllPoints() self.points = {} end
     function o:SetPoint(point, rel, relPoint, x, y) self.points[point] = { rel = rel, relPoint = relPoint, x = x, y = y } end
@@ -139,6 +141,30 @@ map.rect = { 1700, 760, 200, 200 }
 L.clearOf(list, "duty", map)
 check("a smaller list moves by the same distance on screen", list.points.TOPRIGHT.y * 0.5 == -300 - 20 - L.CLEAR_GAP)
 XIVForeverDB.dutyScale = nil
+
+local bars = newObject()
+bars.rect = { 760, 60, 400, 30 }
+L.add("param", bars)
+L.shell("param")
+local gauge = newObject()
+gauge.scale = 2
+gauge.rect = { 1500, 40, 100, 40 }
+L.add("jobGauge", gauge)
+L.shell("jobGauge")
+local band = newObject()
+band.rect = { 0, 0, 1920, 240 }
+L.yieldTo(band)
+check("the band hides the bars it covers", L.shells.param.alpha == 0)
+check("measured through its own scale, an element off the band's right end stays", L.shells.jobGauge.alpha == 1)
+gauge.scale = 1
+L.yieldTo(band)
+check("the same element at its normal size goes", L.shells.jobGauge.alpha == 0)
+bars.shown = false
+L.yieldTo(band)
+check("a hidden element is left as it is", L.shells.param.alpha == 1)
+bars.shown = true
+L.yieldTo(nil)
+check("closing the band brings everything back", L.shells.param.alpha == 1 and L.shells.jobGauge.alpha == 1)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

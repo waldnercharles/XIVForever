@@ -469,6 +469,7 @@ function choices.render()
     end
     choices.poke()
     frame:Show()
+    xiv.Layout.yieldTo(choices.style == "band" and frame or nil)
 end
 
 function choices.open(menu, style)
@@ -508,6 +509,7 @@ function choices.close()
     unpick(choices.frame)
     choices.frame:Hide()
     choices.menu = nil
+    xiv.Layout.yieldTo(nil)
 end
 
 function choices.select(index)

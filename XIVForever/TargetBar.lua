@@ -65,7 +65,6 @@ targetBar.GLOW = {
 }
 targetBar.EDGE_ALPHA = 0.6
 targetBar.CAST_ALPHA = 0.33
-targetBar.SCREEN_UNITS = 768
 targetBar.TOT_TICK = 0.2
 targetBar.PULSE = 0.9
 targetBar.PULSE_GROW = 1.12
@@ -418,11 +417,6 @@ end
 
 targetBar.timerOptions = timerOptions
 
-local function pixelsPer(frame)
-    local _, height = GetPhysicalScreenSize()
-    return frame:GetEffectiveScale() * height / targetBar.SCREEN_UNITS
-end
-
 local function snap(fit, units)
     return math.floor(units * fit.p + 0.5) / fit.p
 end
@@ -443,7 +437,7 @@ local function newFit()
 end
 
 local function fitTo(fit, frame)
-    local p = pixelsPer(frame)
+    local p = xiv.Layout.pixels(frame)
     if fit.fitted and p == fit.p then
         return false
     end
@@ -453,7 +447,7 @@ local function fitTo(fit, frame)
 end
 
 local function align(frame, side)
-    local p = pixelsPer(frame)
+    local p = xiv.Layout.pixels(frame)
     local edge = side == "RIGHT" and frame:GetRight() or frame:GetLeft()
     local top = frame:GetTop()
     local point, relative, relativePoint, x, y = frame:GetPoint(1)

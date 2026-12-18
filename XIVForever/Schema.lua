@@ -1921,10 +1921,10 @@ talk({ key = "dialogueChoices", section = "NPC menus", kind = "choice", label = 
         { value = "auto", label = "Auto", text = "XIV+: the cutscene band when the choices only lead on in the conversation, as with guards. The window when the NPC has quests for you or a choice opens something else: goods, training, flights, the inn, the bank." },
     } })
 talk({ key = "dialogueIcons", section = "NPC menus", kind = "choice", label = "Icons",
-    text = "The icon beside a choice in an NPC's menu that opens something: goods, training, flights, the inn, the bank.",
+    text = "The icon beside a choice in an NPC's menu that opens something (goods, training, flights, the inn, the bank) or that a guard gives directions to.",
     values = {
-        { value = "wow", label = "WoW", text = "The game's own icons, a speech bubble on choices that only talk." },
-        { value = "xiv", label = "XIV", text = "XIV+: XIV's map symbols: a bag for goods, a bed for the inn, a chocobo for flights, a bell for the bank. Choices that only talk have none." },
+        { value = "wow", label = "WoW", text = "The game's own icons, and its minimap icons for a guard's directions. A speech bubble on choices that only talk." },
+        { value = "xiv", label = "XIV", text = "XIV+: XIV's map symbols: a bag for goods, a bed for the inn, a chocobo for flights, a bell for the bank, the market board for the auction house, a moogle's letter for the mailbox, and each class's and craft's guild for its trainer. Choices that only talk have none." },
         { value = "off", label = "None", text = "No icons; quests keep theirs." },
     } })
 talk({ key = "dialogueLowQuests", section = "NPC menus", kind = "toggle", label = "Low-level quests",

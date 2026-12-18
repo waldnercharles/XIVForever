@@ -26,7 +26,7 @@ journal.PARTS = {
     vine = { 400, 470, 96, 288 },
     crest = { 480, 644, 96, 152 },
     upgrade = { 656, 704, 96, 147 },
-    cannot = { 896, 992, 0, 96 },
+    cross = { 896, 933, 0, 36 },
     picked = { 720, 792, 96, 168 },
     sack = { 808, 888, 96, 176 },
 }
@@ -77,7 +77,7 @@ journal.PICKED = { x = -3.1, y = -4.1, size = 42.2 }
 journal.PICK_GLOW = { file = "Interface\\QuestFrame\\UI-QuestItemHighlight", w = 256, h = 64, left = 8, right = 45, top = 8,
     bottom = 45, pad = 1, frame = { 2.75, 1.75, 45.25, 43.75 } }
 journal.INLINE = { x = 18.2, gap = 10.6, limit = 290, row = 43.4, grow = 41.2 }
-journal.MARK = { upgrade = { x = -1.5, y = -2 }, gil = { x = 29.5, y = -1.5, size = 20 } }
+journal.MARK = { upgrade = { x = -1.5, y = -2 }, gil = { x = 29.5, y = -1.5, size = 20 }, cross = { x = 0, y = 30 } }
 journal.DARK = { title = { x = 14.4, base = 32.6, size = 23, color = { 0.8, 0.8, 0.8 } }, line = { x = 11.5, y = 33.1 },
     close = { right = 19, y = 20.5 } }
 journal.ITEMS = { w = 252, x = 13.1, y = 48.4, size = 48, pitch = 45, button = 100.7, gap = 13.8, mid = 114.3, bottom = 31.9,
@@ -203,6 +203,15 @@ local function anchor(region, panel, point, x, y)
     region:ClearAllPoints()
     region:SetPoint(point, panel.frame, "TOPLEFT", x, -y)
     region:Show()
+end
+
+local function pixel(panel, units)
+    return math.floor(units * panel.pixels + 0.5) / panel.pixels
+end
+
+local function placeOnPixels(region, panel, x, y, w, h)
+    local left, top = pixel(panel, x), pixel(panel, y)
+    place(region, panel, left, top, pixel(panel, x + w) - left, pixel(panel, y + h) - top)
 end
 
 local function capMiddle(base, size)
@@ -340,6 +349,7 @@ local function newSlot(panel)
         ring = part(panel, "ARTWORK", 1, journal.PARTS.picked),
         glow = pickGlow(panel),
         upgrade = part(panel, "ARTWORK", 5, journal.PARTS.upgrade),
+        cross = part(panel, "ARTWORK", 5, journal.PARTS.cross),
         gil = part(panel, "ARTWORK", 5, journal.PARTS.gil),
         count = edged(panel, journal.NUMBERS, S.count, journal.ENTRY),
     }
@@ -375,6 +385,27 @@ local function saveSpot(panel)
     xiv.store("journalSpots", spots)
 end
 
+local function spot(panel, kind, k)
+    local S = journal.SPOTS[kind]
+    local saved = (xiv.setting("journalSpots") or {})[kind]
+    if panel.moving then
+        return
+    end
+    local w, h = panel.frame:GetSize()
+    local x, top
+    if saved then
+        local unit = xiv.Layout.unit()
+        x, top = saved[1] * unit / k, saved[2] * unit / k
+    else
+        x, top = S[2] * UIParent:GetWidth() / k, S[3] * UIParent:GetHeight() / k
+        if S[1] == "CENTER" then
+            top = top - h / 2
+        end
+    end
+    panel.frame:ClearAllPoints()
+    panel.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", pixel(panel, x - w / 2), -pixel(panel, top))
+end
+
 local function makeMovable(panel)
     local frame = panel.frame
     frame:SetMovable(true)
@@ -392,6 +423,7 @@ local function makeMovable(panel)
         if panel.moving then
             panel.moving = false
             saveSpot(panel)
+            spot(panel, panel.spec.kind, self:GetScale())
         end
     end)
     frame:EnableMouseWheel(true)
@@ -472,15 +504,6 @@ local function fillIcon(texture, item)
     texture:SetTexCoord(xiv.ICON_CROP, 1 - xiv.ICON_CROP, xiv.ICON_CROP, 1 - xiv.ICON_CROP)
 end
 
-local function fillFrame(texture, cannot)
-    if cannot then
-        texture:SetTexture(journal.ART)
-        coords(texture, journal.PARTS.cannot, false, 0, 0)
-        return
-    end
-    windowCoords(texture, xiv.Window.PARTS.tile)
-end
-
 local function placeMarks(slot, panel, x, y, k, item)
     local M, T = journal.MARK, journal.TEXEL
     if item.upgrade then
@@ -491,12 +514,16 @@ local function placeMarks(slot, panel, x, y, k, item)
     if item.best then
         place(slot.gil, panel, x + M.gil.x * k, y + M.gil.y * k, M.gil.size * k, M.gil.size * k)
     end
+    if item.cannot then
+        local rect = journal.PARTS.cross
+        place(slot.cross, panel, x + M.cross.x * k, y + M.cross.y * k, (rect[2] - rect[1]) * T * k,
+            (rect[4] - rect[3]) * T * k)
+    end
 end
 
 local function placeSlot(slot, panel, x, y, size, item, picked)
     local W, S, K = xiv.Window, journal.SLOT, journal.PICKED
     local k = size / W.TILE
-    fillFrame(slot.frame, item.cannot)
     place(slot.frame, panel, x, y, size, size)
     place(slot.icon, panel, x + W.ICON_X * k, y + W.ICON_Y * k, W.ICON * k, W.ICON * k)
     fillIcon(slot.icon, item)
@@ -534,9 +561,9 @@ end
 
 local function placePanel(box, panel, y, h)
     local P = journal.PANEL
-    place(box.top, panel, P.x, y, P.w, P.cap)
-    place(box.middle, panel, P.x, y + P.cap, P.w, h - 2 * P.cap)
-    place(box.bottom, panel, P.x, y + h - P.cap, P.w, P.cap)
+    placeOnPixels(box.top, panel, P.x, y, P.w, P.cap)
+    placeOnPixels(box.middle, panel, P.x, y + P.cap, P.w, h - 2 * P.cap)
+    placeOnPixels(box.bottom, panel, P.x, y + h - P.cap, P.w, P.cap)
 end
 
 local function slotRow(panel, items, kind, x, top, picked, line, used)
@@ -767,20 +794,20 @@ local function layoutGold(panel, h)
     assert(low >= sideTop)
     assert(h >= vineBottom)
     place(gold.page, panel, inset, inset, W - 2 * inset, h - 2 * inset)
-    place(gold.topLeft, panel, -out, -out, cw, ch)
-    place(gold.topRight, panel, W + out - cw, -out, cw, ch)
-    place(gold.bottomLeft, panel, -out, low, bw, bh)
-    place(gold.bottomRight, panel, W + out - bw, low, bw, bh)
-    place(gold.tops[1], panel, topLeft, 0, crestLeft - topLeft, journal.TOP_BAR)
-    place(gold.tops[2], panel, crestLeft + sw, 0, crestLeft - topLeft, journal.TOP_BAR)
-    place(gold.bottom, panel, bw - out, h - journal.BOTTOM_BAR, W - 2 * (bw - out), journal.BOTTOM_BAR)
-    place(gold.left, panel, 0, vineBottom, journal.SIDE, side)
-    place(gold.right, panel, W - journal.SIDE, vineBottom, journal.SIDE, side)
+    placeOnPixels(gold.topLeft, panel, -out, -out, cw, ch)
+    placeOnPixels(gold.topRight, panel, W + out - cw, -out, cw, ch)
+    placeOnPixels(gold.bottomLeft, panel, -out, low, bw, bh)
+    placeOnPixels(gold.bottomRight, panel, W + out - bw, low, bw, bh)
+    placeOnPixels(gold.tops[1], panel, topLeft, 0, crestLeft - topLeft, journal.TOP_BAR)
+    placeOnPixels(gold.tops[2], panel, crestLeft + sw, 0, crestLeft - topLeft, journal.TOP_BAR)
+    placeOnPixels(gold.bottom, panel, bw - out, h - journal.BOTTOM_BAR, W - 2 * (bw - out), journal.BOTTOM_BAR)
+    placeOnPixels(gold.left, panel, 0, vineBottom, journal.SIDE, side)
+    placeOnPixels(gold.right, panel, W - journal.SIDE, vineBottom, journal.SIDE, side)
     gold.left:SetShown(side > 0)
     gold.right:SetShown(side > 0)
-    place(gold.vineLeft, panel, -out, sideTop, vw, vh)
-    place(gold.vineRight, panel, W + out - vw, sideTop, vw, vh)
-    place(gold.crest, panel, crestLeft, journal.CREST_Y, sw, sh)
+    placeOnPixels(gold.vineLeft, panel, -out, sideTop, vw, vh)
+    placeOnPixels(gold.vineRight, panel, W + out - vw, sideTop, vw, vh)
+    placeOnPixels(gold.crest, panel, crestLeft, journal.CREST_Y, sw, sh)
 end
 
 local function placeRule(rule, panel, y)
@@ -871,21 +898,6 @@ local function renderAsk(panel, spec)
     return A.w, h
 end
 
-local function spot(panel, kind, k)
-    local S = journal.SPOTS[kind]
-    local saved = (xiv.setting("journalSpots") or {})[kind]
-    if panel.moving then
-        return
-    end
-    panel.frame:ClearAllPoints()
-    if saved then
-        local unit = xiv.Layout.unit()
-        panel.frame:SetPoint("TOP", UIParent, "TOPLEFT", saved[1] * unit / k, -saved[2] * unit / k)
-        return
-    end
-    panel.frame:SetPoint(S[1], UIParent, "TOPLEFT", S[2] * UIParent:GetWidth() / k, -S[3] * UIParent:GetHeight() / k)
-end
-
 local function hitAt(panel, index)
     local hit = panel.hits[index]
     if hit then
@@ -952,6 +964,7 @@ local function render(panel)
     local spec = panel.spec
     local k = xiv.Layout.scale("talk")
     panel.frame:SetScale(k)
+    panel.pixels = xiv.Layout.pixels(panel.frame)
     hideAll(panel)
     if panel.banner and not spec.scene then
         xiv.QuestScene.hide(panel.banner)
@@ -1104,6 +1117,16 @@ end
 
 function journal.closeAsk()
     shut(journal.asking)
+    untip()
+    local panel = journal.top()
+    if panel then
+        aim(panel)
+    end
+    syncStick()
+end
+
+function journal.closeMain()
+    shut(journal.main)
     untip()
     local panel = journal.top()
     if panel then

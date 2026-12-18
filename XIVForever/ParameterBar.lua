@@ -36,6 +36,7 @@ paramBar.HEAL = { 120 / 255, 230 / 255, 150 / 255, 0.59 }
 paramBar.HP_SWATCH = { 0.45, 0.66, 0.18 }
 paramBar.COST = { 0, 0, 0, 0.45 }
 paramBar.REGEN = 5
+paramBar.MANA_QUIET = 1.5
 paramBar.LIGHT = { 1, 248 / 255, 189 / 255, 0.6 }
 paramBar.TRAIL = 28
 
@@ -92,6 +93,7 @@ paramBar.alpha = 1
 paramBar.alphaFrom = 1
 paramBar.alphaTo = nil
 paramBar.alphaTime = 0
+paramBar.manaAt = GetTime()
 
 local A = xiv.Appearance
 local G = xiv.GlowText
@@ -438,7 +440,7 @@ local function setOverlays(gauge, max, absorb, heal)
     gauge.heal:SetValue(heal)
 end
 
-local live = newBar(UIParent, "XIVForeverParameterBar")
+local live = newBar(xiv.Layout.shell("param"), "XIVForeverParameterBar")
 live.holder:SetFrameStrata("LOW")
 live.holder:Hide()
 paramBar.live = live
@@ -712,7 +714,10 @@ local function manaFull()
         return true
     end
     local mana, most = UnitPower("player", paramBar.MANA), UnitPowerMax("player", paramBar.MANA)
-    return not xiv.isSecret(mana) and not xiv.isSecret(most) and mana >= most
+    if not xiv.isSecret(mana) and not xiv.isSecret(most) then
+        return mana >= most
+    end
+    return GetTime() - paramBar.manaAt >= paramBar.MANA_QUIET
 end
 
 local function alphaFor()
@@ -763,6 +768,23 @@ local function fadeTo(alpha, now)
     fader:Show()
 end
 
+local quiet = CreateFrame("Frame")
+paramBar.quiet = quiet
+quiet:SetScript("OnUpdate", function(self)
+    if GetTime() - paramBar.manaAt < paramBar.MANA_QUIET then
+        return
+    end
+    self:Hide()
+    if paramBar.fade == paramBar.FULL and not paramBar.fighting then
+        fadeTo(alphaFor())
+    end
+end)
+
+local function heardMana(at)
+    paramBar.manaAt = math.max(paramBar.manaAt, at)
+    quiet:Show()
+end
+
 local function settle()
     local base, target = baseAlpha(), alphaFor()
     if paramBar.fade ~= paramBar.FULL or paramBar.fighting or target == base then
@@ -780,7 +802,7 @@ local function listen(on)
         return
     end
     local lists = { paramBar.HEALTH_EVENTS, paramBar.POWER_EVENTS, paramBar.KIND_EVENTS }
-    if paramBar.previewCost or paramBar.regenSweep then
+    if paramBar.previewCost or paramBar.regenSweep or paramBar.fade == paramBar.FULL then
         lists[#lists + 1] = paramBar.CAST_EVENTS
     end
     for _, list in ipairs(lists) do
@@ -797,9 +819,15 @@ end
 paramBar.HANDLERS.UNIT_HEALTH = moveHealth
 paramBar.HANDLERS.UNIT_MAXHEALTH = resetHealth
 paramBar.HANDLERS.UNIT_POWER_FREQUENT = function(_, token)
+    if token == paramBar.MANA_TOKEN then
+        heardMana(GetTime())
+    end
     readPower(token)
 end
-paramBar.HANDLERS.UNIT_MAXPOWER = function()
+paramBar.HANDLERS.UNIT_MAXPOWER = function(_, token)
+    if token == paramBar.MANA_TOKEN then
+        heardMana(GetTime())
+    end
     readPower()
 end
 paramBar.HANDLERS.UNIT_DISPLAYPOWER = function()
@@ -810,7 +838,12 @@ paramBar.HANDLERS.UNIT_SPELLCAST_START = castStarted
 paramBar.HANDLERS.UNIT_SPELLCAST_STOP = castEnded
 paramBar.HANDLERS.UNIT_SPELLCAST_FAILED = castEnded
 paramBar.HANDLERS.UNIT_SPELLCAST_INTERRUPTED = castEnded
-paramBar.HANDLERS.UNIT_SPELLCAST_SUCCEEDED = castSucceeded
+paramBar.HANDLERS.UNIT_SPELLCAST_SUCCEEDED = function(unit, castGUID, spellID)
+    castSucceeded(unit, castGUID, spellID)
+    if spendsMana(spellID) then
+        heardMana(GetTime() + paramBar.REGEN)
+    end
+end
 
 holder:SetScript("OnEvent", function(_, event, ...)
     paramBar.HANDLERS[event](...)

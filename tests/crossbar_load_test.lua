@@ -191,6 +191,8 @@ GamepadMode = { FrameControlsManager = { shown = 0 }, PopupHandler = { visiblePo
 function GamepadMode.FrameControlsManager:GetShownFrameCount() return self.shown end
 function GamepadMode.FrameControlsManager:FrameShown() end
 function GamepadMode.FrameControlsManager:FrameHidden() end
+function GamepadMode.FrameControlsManager:SetUIFocusState() end
+local setUIFocusState = GamepadMode.FrameControlsManager.SetUIFocusState
 GamepadRadial = { shown = false, IsShown = function(self) return self.shown end, HookScript = function() end }
 C_KeyBindings = { active = true }
 C_KeyBindings.IsBindingContextActive = function() return C_KeyBindings.active end
@@ -688,8 +690,10 @@ controls:FrameShown(popup, true)
 flushTimers()
 check("a game window without the game's cursor on it leaves Back to HUD Select, which reaches it after the Duty List",
     overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestHud")
+check("the game's focus is watched each frame, not hooked, since a hook on SetUIFocusState taints the game's cursor",
+    controls.SetUIFocusState == setUIFocusState and ns.Binds.owner.scripts.OnUpdate ~= nil)
 controls.isUIFocused = true
-controls:FrameShown(popup, true)
+ns.Binds.owner.scripts.OnUpdate(ns.Binds.owner, 0)
 flushTimers()
 check("a game pop-up with the game's cursor takes Back for the game's Focus UI", overrides["XIVForeverBindOwner"].PADBACK == nil
     and ns.Binds.stepped.PADBACK == "TOGGLEUIFOCUS")

@@ -833,7 +833,7 @@ local function paintPlain(bar, style)
     end
 end
 
-local holder = CreateFrame("Frame", "XIVForeverJobGauge", UIParent)
+local holder = CreateFrame("Frame", "XIVForeverJobGauge", xiv.Layout.shell("jobGauge"))
 holder:SetFrameStrata("LOW")
 holder:EnableMouse(false)
 holder:Hide()

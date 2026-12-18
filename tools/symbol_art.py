@@ -17,10 +17,33 @@ SYMBOLS = [
     ("battlemaster", 60459),
     ("spiritHealer", 60453),
     ("company", 60460),
+    ("market", 60570),
+    ("mail", 60551),
+    ("airship", 60352),
+    ("ferry", 60456),
+    ("repairs", 60434),
+    ("marauders", 60331),
+    ("gladiators", 60342),
+    ("archers", 60320),
+    ("rogues", 60362),
+    ("conjurers", 60319),
+    ("thaumaturges", 60344),
+    ("arcanists", 60330),
+    ("alchemists", 60351),
+    ("blacksmiths", 60337),
+    ("culinarians", 60335),
+    ("materia", 60910),
+    ("skysteel", 60364),
+    ("fishermen", 60333),
+    ("botanists", 60318),
+    ("leatherworkers", 60326),
+    ("miners", 60346),
+    ("weavers", 60348),
+    ("goldsmiths", 60345),
 ]
 CELL = 64
-COLUMNS = 4
-ATLAS = (256, 128)
+COLUMNS = 8
+ATLAS = (512, 256)
 
 
 def fetch(icon):

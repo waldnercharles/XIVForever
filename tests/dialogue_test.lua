@@ -13,6 +13,7 @@ local noop = function() end
 
 local made = 0
 local shows = 0
+local density = 10
 
 local function newObject(kind, name, parent)
     made = made + 1
@@ -128,7 +129,7 @@ GetTime = function() return now end
 local fighting = false
 InCombatLockdown = function() return fighting end
 securecallfunction = function(fn, ...) return fn(...) end
-Enum = { PlayerInteractionType = { Gossip = 3, QuestGiver = 4 } }
+Enum = { PlayerInteractionType = { Gossip = 3, QuestGiver = 4, Binder = 5 } }
 local talking = false
 C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function() return talking end }
 local timers = {}
@@ -157,7 +158,7 @@ C_Item = {
 GetMoneyString = function(money) return money .. "c" end
 local questID = 7
 GetQuestID = function() return questID end
-C_QuestLog = { GetLogIndexForQuestID = function() return nil end, GetInfo = function() return { level = 30 } end }
+C_QuestLog = { GetLogIndexForQuestID = function() return nil end, GetNumQuestLogEntries = function() return 5, 3 end, GetInfo = function() return { level = 30 } end }
 BreakUpLargeNumbers = function(n)
     return (string.gsub(string.reverse(string.gsub(string.reverse(tostring(n)), "(%d%d%d)", "%1,")), "^,", ""))
 end
@@ -207,7 +208,21 @@ C_GossipInfo = {
     SelectAvailableQuest = record("SelectAvailableQuest"),
     SelectActiveQuest = record("SelectActiveQuest"),
     CloseGossip = record("CloseGossip"),
+    SelectOption = record("SelectOption"),
 }
+GameEvent = { internal = { GOSSIP_CONFIRM = true, QUEST_ACCEPT_CONFIRM = true, CONFIRM_BINDER = true,
+    CONFIRM_TALENT_WIPE = true, GOSSIP_ENTER_CODE = true } }
+function GameEvent.UnregisterInternalEvent(event) GameEvent.internal[event] = nil end
+C_PlayerInteractionManager.ConfirmationInteraction = record("ConfirmationInteraction")
+C_PlayerInteractionManager.ClearInteraction = record("ClearInteraction")
+ConfirmAcceptQuest = record("ConfirmAcceptQuest")
+ConfirmTalentWipe = record("ConfirmTalentWipe")
+GetMoney = function() return 100000 end
+MAX_QUESTS = 20
+QUEST_ACCEPT = "%s is starting the quest \"%s\". Accept?"
+QUEST_ACCEPT_LOG_FULL = "%s is starting the quest \"%s\", but your log is full."
+CONFIRM_BINDER = "Make %s your new home?"
+CONFIRM_TALENT_WIPE_1 = "Unlearn all your talents?"
 
 local quest = { title = "Kobold Camp Cleanup", text = "", objectives = "", progress = "", reward = "", greeting = "",
     completable = false, choices = {}, rewards = {}, required = {}, money = 0, rewardMoney = 0, xp = 0, pvp = false,
@@ -308,7 +323,8 @@ local ns = {
     isSecret = function() return false end,
     loadFont = function() return true end,
     Log = { add = noop },
-    Layout = { unit = function() return 1 end, width = function() return 1920 end, scale = function() return 1 end },
+    Layout = { unit = function() return 1 end, width = function() return 1920 end, scale = function() return 1 end,
+        pixels = function() return density end, yieldTo = noop },
     Pad = { allVariants = function(key) return { key, "SHIFT-" .. key } end, style = function() return "Letters" end },
     Binds = {
         claim = function(name, keys, _, _, _, force) claims[name] = { keys = keys, force = force } end,
@@ -499,7 +515,7 @@ local function choicesShown()
     return shownAt
 end
 talking = true
-check("on Auto, choices that only lead on in the talk, as a guard's, use the cutscene band", choicesShown() == "band")
+check("on Auto, choices that only lead on in the talk use the cutscene band", choicesShown() == "band")
 gossip.options[2].icon = 132060
 check("one that opens the NPC's goods keeps the window", choicesShown() == "window")
 gossip.options[2].icon = nil
@@ -510,6 +526,9 @@ gossip.options[2].icon = 132053
 gossip.available = { { title = "Kobold Camp Cleanup", questID = 7, repeatable = false } }
 check("and an NPC with a quest for you", choicesShown() == "window")
 gossip.available = {}
+gossip.options[2].name = "The bank"
+check("a guard's directions keep the band, which shows their icons too", choicesShown() == "band")
+gossip.options[2].name = "Where is the inn?"
 talking = false
 settings.dialogueChoices = "field"
 
@@ -541,8 +560,8 @@ settings.dialogueIcons = "xiv"
 shown = gossipMenu()
 local cell = shown.items[3].coords
 check("on XIV the goods get the bag from XIV's map symbols, full size, and talk gets none",
-    shown.items[3].icon == "Media\\Textures\\MapSymbols" and cell[1] == 0 and cell[2] == 0.25 and cell[3] == 0
-    and cell[4] == 0.5 and rows[3].icon._.width == 24 and shown.items[4].icon == nil)
+    shown.items[3].icon == "Media\\Textures\\MapSymbols" and cell[1] == 0 and cell[2] == 0.125 and cell[3] == 0
+    and cell[4] == 0.25 and rows[3].icon._.width == 24 and shown.items[4].icon == nil)
 leaveGossip()
 settings.dialogueIcons = "off"
 settings.dialogueLowQuests = false
@@ -554,6 +573,42 @@ leaveGossip()
 settings.dialogueIcons = "wow"
 settings.dialogueLowQuests = true
 gossip.available = {}
+
+gossip.text = "What are you looking for?"
+gossip.options = { { name = "The bank", orderIndex = 0, icon = 132053 },
+    { name = "The auction house", orderIndex = 1, icon = 132053 },
+    { name = "Bank of Stormwind", orderIndex = 2, icon = 132053 },
+    { name = "A class trainer", orderIndex = 3, icon = 132053 },
+    { name = "Alchemy Trainer", orderIndex = 4, icon = 132053 },
+    { name = "The Guild Master.", orderIndex = 5, icon = 132053 },
+    { name = "The stable master", orderIndex = 6, icon = 132053 },
+    { name = "Deeprun Tram", orderIndex = 7, icon = 132053 },
+    { name = "Tell me about the bank.", orderIndex = 8, icon = 132053 },
+    { name = "Bank", orderIndex = 9, icon = 132050 } }
+shown = gossipMenu()
+local tracking = "Interface\\Minimap\\Tracking\\"
+check("a guard's directions get the game's minimap icons: bank, auction house, trainers, guild",
+    shown.items[1].icon == tracking .. "Banker" and shown.items[2].icon == tracking .. "Auctioneer"
+    and shown.items[3].icon == tracking .. "Banker" and shown.items[4].icon == tracking .. "Class"
+    and shown.items[5].icon == tracking .. "Profession" and shown.items[6].icon == 132055
+    and shown.items[7].icon == tracking .. "StableMaster" and shown.items[1].coords == ns.Dialogue.WHOLE)
+check("a place with no minimap icon, ordinary talk, and a real service keep the game's icon",
+    shown.items[8].icon == 132053 and shown.items[9].icon == 132053 and shown.items[10].icon == 132050)
+leaveGossip()
+settings.dialogueIcons = "xiv"
+shown = gossipMenu()
+local function symbolAt(item, name)
+    local c = ns.Dialogue.symbolCoords[ns.Dialogue.SYMBOL_CELLS[name]]
+    return item.icon == "Media\\Textures\\MapSymbols" and item.coords == c
+end
+check("on XIV they get map symbols: the bell, the market board, the Adventurers' Guild, the alchemists' guild",
+    symbolAt(shown.items[1], "bank") and symbolAt(shown.items[2], "market") and symbolAt(shown.items[3], "bank")
+    and symbolAt(shown.items[4], "trainer") and symbolAt(shown.items[5], "alchemists")
+    and symbolAt(shown.items[6], "company") and symbolAt(shown.items[8], "ferry"))
+check("the stable master has no XIV symbol, and talk still gets none", shown.items[7].icon == nil
+    and shown.items[9].icon == nil and symbolAt(shown.items[10], "bank"))
+leaveGossip()
+settings.dialogueIcons = "wow"
 
 gossip.text = "Hello there."
 gossip.options = { { name = "Goodbye.", orderIndex = 0 } }
@@ -662,8 +717,14 @@ check("rules lie under the frame", gold.rules[1]._.sublevel < gold.left._.sublev
     and gold.left._.sublevel < gold.vineLeft._.sublevel and gold.vineLeft._.sublevel < gold.topLeft._.sublevel)
 check("the two picks go on their own Options panel", shown(gold.subs[1]) == "Base Reward" and shown(gold.subs[2]) == "Options"
     and panel.slots[3].icon._.texture == 2 and #panel.rows == 3 and #panel.rows[2] == 2)
-check("the window is 452 wide, sized to what it holds, on the right of the screen", panel.frame._.width == 452
-    and math.abs(panel.frame._.height - 409.3) < 0.01 and panel.frame._.points.CENTER ~= nil)
+local function onPixel(value)
+    return math.abs(value * density - math.floor(value * density + 0.5)) < 1e-9
+end
+local offerX, offerY = panel.frame._.points.TOPLEFT[3], -panel.frame._.points.TOPLEFT[4]
+check("the window is 452 wide, sized to what it holds, centred on the right of the screen on a whole pixel",
+    panel.frame._.width == 452 and math.abs(panel.frame._.height - 409.3) < 0.01
+    and math.abs(offerX + 226 - 0.78 * 1920) <= 0.25 and math.abs(offerY + panel.frame._.height / 2 - 0.42 * 1080) <= 0.25
+    and onPixel(offerX) and onPixel(offerY))
 XIVForeverDialogueRight._.scripts.OnClick()
 check("right moves the hand to Decline", panel.col == 2)
 XIVForeverDialogueLeft._.scripts.OnClick()
@@ -719,8 +780,8 @@ panel.frame._.scripts.OnDragStop(panel.frame)
 check("dragging the window keeps it where it was dropped", settings.journalSpots.accept[1] == 326
     and settings.journalSpots.accept[2] == 180)
 journal.render(panel)
-check("and the next window of its kind opens there", panel.frame._.points.TOP[3] == 326
-    and panel.frame._.points.TOP[4] == -180)
+check("and the next window of its kind opens there", panel.frame._.points.TOPLEFT[3] == 326 - 226
+    and panel.frame._.points.TOPLEFT[4] == -180)
 XIVForeverDialogueBack._.scripts.OnClick()
 check("closing hides the banner and gives the stick back", not banner.holder:IsShown() and claims[journal.CLAIM] == nil)
 fire("QUEST_FINISHED")
@@ -737,8 +798,39 @@ XIVForeverDialogueConfirm._.scripts.OnClick()
 XIVForeverDialogueConfirm._.scripts.OnClick()
 panel = journal.main
 local complete = panel.buttons[1]
-check("a reward choice opens the result window with the hand on the first pick", journal.isOpen()
-    and panel.spec.kind == "result" and focused().choice == 1 and panel.frame._.points.TOP ~= nil and gold.clip:IsShown() == false)
+check("a reward choice opens the result window with the hand on the first pick, centred at the top", journal.isOpen()
+    and panel.spec.kind == "result" and focused().choice == 1 and panel.frame._.points.TOPLEFT[3] == 1920 / 2 - 226
+    and panel.frame._.points.TOPLEFT[4] == -108 and gold.clip:IsShown() == false)
+density = 1.37
+journal.render(panel)
+local function edges(region)
+    local x, y = region._.points.TOPLEFT[3], -region._.points.TOPLEFT[4]
+    return x, y, x + region._.width, y + region._.height
+end
+local pieces = { gold.topLeft, gold.topRight, gold.bottomLeft, gold.bottomRight, gold.tops[1], gold.tops[2], gold.bottom,
+    gold.vineLeft, gold.vineRight, gold.crest, gold.panels[1].top, gold.panels[1].middle, gold.panels[1].bottom }
+local snapped = onPixel(panel.frame._.points.TOPLEFT[3]) and onPixel(panel.frame._.points.TOPLEFT[4])
+for _, piece in ipairs(pieces) do
+    local left, top, right, bottom = edges(piece)
+    snapped = snapped and onPixel(left) and onPixel(top) and onPixel(right) and onPixel(bottom)
+end
+local function meet(a, b)
+    return math.abs(a - b) < 1e-9
+end
+local _, _, cornerRight = edges(gold.bottomLeft)
+local bottomLeftX, _, bottomRightX = edges(gold.bottom)
+local _, _, topRightX = edges(gold.tops[2])
+local _, _, _, cornerBottom = edges(gold.topLeft)
+local _, vineTop, _, vineBottom = edges(gold.vineLeft)
+local _, _, _, panelEnd = edges(gold.panels[1].top)
+local _, middleTop, _, middleEnd = edges(gold.panels[1].middle)
+local _, bottomTop = edges(gold.panels[1].bottom)
+check("at any UI scale the window and its frame pieces land on whole pixels and meet with no gap or overlap",
+    snapped and meet(cornerRight, bottomLeftX) and meet(bottomRightX, edges(gold.bottomRight))
+    and meet(topRightX, edges(gold.topRight)) and meet(vineTop, cornerBottom)
+    and meet(vineBottom, select(2, edges(gold.left))) and meet(panelEnd, middleTop) and meet(middleEnd, bottomTop))
+density = 10
+journal.render(panel)
 check("and Complete greyed until one is picked", tints[complete.art] == journal.BUTTON.off[1])
 local function topLeft(region)
     return region._.points.TOPLEFT[3], -region._.points.TOPLEFT[4]
@@ -834,8 +926,11 @@ XIVForeverDialogueConfirm._.scripts.OnClick()
 XIVForeverDialogueConfirm._.scripts.OnClick()
 panel = journal.main
 local potion, sword, shield, arrows = panel.slots[1], panel.slots[2], panel.slots[3], panel.slots[4]
-check("a reward your class can't use shows XIV's red cross in its frame", sword.frame._.texture == journal.ART
+check("a reward your class can't use shows XIV's red cross in its frame's corner", sword.cross:IsShown()
+    and not shield.cross:IsShown() and sword.frame._.texture == "Media\\Textures\\Window\\Parts"
     and shield.frame._.texture == "Media\\Textures\\Window\\Parts")
+check("the cross draws over the pick glow", sword.cross._.layer == sword.glow._.layer
+    and sword.cross._.sublevel > sword.glow._.sublevel)
 check("Pawn and Cheap Upgrades mark upgrades with the blue arrow, never on a reward you can't use",
     shield.upgrade:IsShown() and potion.upgrade:IsShown() and not sword.upgrade:IsShown() and not arrows.upgrade:IsShown()
     and shield.upgrade._.width == 24 * journal.SLOT.size / 48)
@@ -850,7 +945,7 @@ quest.choices[1].usable = true
 fire("GET_ITEM_INFO_RECEIVED", 1)
 local gil = panel.slots[5]
 check("item data arriving redraws the window, and a slot drops the cross once the item is usable",
-    sword.frame._.texture == "Media\\Textures\\Window\\Parts" and sword.upgrade:IsShown())
+    not sword.cross:IsShown() and sword.upgrade:IsShown())
 check("only the biggest upgrade among the choices keeps the arrow, by its best scale", not shield.upgrade:IsShown()
     and potion.upgrade:IsShown())
 pawnUps["item:Shield"] = { { ScaleName = "B", PercentUpgrade = 100 } }
@@ -1200,6 +1295,75 @@ check("a fight leaves other Spoken boxes alone", not talk.veiled())
 fighting = false
 fire("PLAYER_REGEN_ENABLED")
 registered.info.Update(nil)
+
+check("our Yes/No box takes the game's confirmations; code entry stays with the game",
+    GameEvent.internal.GOSSIP_CONFIRM == nil and GameEvent.internal.QUEST_ACCEPT_CONFIRM == nil
+    and GameEvent.internal.CONFIRM_BINDER == nil and GameEvent.internal.CONFIRM_TALENT_WIPE == nil
+    and GameEvent.internal.GOSSIP_ENTER_CODE == true)
+
+calls = {}
+fire("CONFIRM_BINDER", "Goldshire")
+check("the inn's 'make this your home' asks in our Yes/No box", journal.top() == journal.asking
+    and journal.asking.spec.text == "Make Goldshire your new home?" and claims.dialogue ~= nil)
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("Yes waits a moment before it can be pressed", journal.isOpen() and not called("ConfirmationInteraction"))
+advance(dialogue.LOCK)
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("then binds you there", called("ConfirmationInteraction", 5) and called("ClearInteraction", 5)
+    and not journal.isOpen() and claims.dialogue == nil)
+calls = {}
+fire("CONFIRM_BINDER", "Goldshire")
+XIVForeverDialogueBack._.scripts.OnClick()
+check("B turns it down", called("ClearInteraction", 5) and not called("ConfirmationInteraction")
+    and not journal.isOpen())
+
+calls = {}
+gossip.text = "Welcome to the inn."
+gossip.options = { { name = "Make this inn your home.", orderIndex = 0, icon = 132052 },
+    { name = "Let me browse your goods.", orderIndex = 1, icon = 132060 } }
+talking = true
+gossipMenu()
+XIVForeverDialogueConfirm._.scripts.OnClick()
+fire("CONFIRM_BINDER", "Goldshire")
+talking = false
+fire("GOSSIP_CLOSED")
+advance(2)
+check("picking it at the inn asks, and the talk ending leaves the question up", journal.top() == journal.asking
+    and journal.main.frame._.shown == false and claims.dialogue ~= nil and dialogue.isOpen())
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("Yes still binds you", called("ConfirmationInteraction", 5) and not dialogue.isOpen() and claims.dialogue == nil)
+
+calls = {}
+fire("QUEST_ACCEPT_CONFIRM", "Thalendris", "Escort the Caravan")
+check("a party member's escort quest asks too", journal.asking.spec.text
+    == "Thalendris is starting the quest \"Escort the Caravan\". Accept?")
+advance(dialogue.LOCK)
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("and Yes takes it", called("ConfirmAcceptQuest") and not journal.isOpen())
+
+calls = {}
+fire("GOSSIP_CONFIRM", 42, "Reset your talents?", 0)
+advance(dialogue.LOCK)
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("a confirmed choice goes through once you say Yes", called("SelectOption", 42) and calls[1][4] == true)
+fire("GOSSIP_CONFIRM", 43, "Buy a Gryphon?", 60000)
+check("a paid one shows its price", journal.asking.spec.text == "Buy a Gryphon?\n\n60000c")
+advance(dialogue.LOCK)
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("and one costing over 5% of your money waits longer", journal.isOpen() and not called("SelectOption", 43))
+advance(dialogue.LOCK_LONG - dialogue.LOCK)
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("before Yes works", called("SelectOption", 43) and not journal.isOpen())
+fire("GOSSIP_CONFIRM", 44, "Pay?", 10)
+fire("GOSSIP_CONFIRM_CANCEL")
+check("the game cancelling it closes the box", not journal.isOpen() and claims.dialogue == nil)
+
+calls = {}
+fire("CONFIRM_TALENT_WIPE", 10000, 1)
+check("unlearning talents asks with its price", journal.asking.spec.text == "Unlearn all your talents?\n\n10000c")
+advance(dialogue.LOCK_LONG)
+XIVForeverDialogueConfirm._.scripts.OnClick()
+check("and Yes unlearns them", called("ConfirmTalentWipe") and not journal.isOpen() and claims.dialogue == nil)
 
 local answered = 0
 dialogue.question("Abandon \"Kobold Camp\"?", function() answered = answered + 1 end)

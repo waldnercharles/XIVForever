@@ -35,11 +35,13 @@ PARTS = [
     ("vine", FRAME, (408, 18, 478, 210), (400, 96)),
     ("crest", FRAME, (126, 100, 290, 156), (480, 96)),
     ("upgrade", DETAIL, (892, 3, 940, 54), (656, 96)),
-    ("cannot", ICON_FRAME, (96, 96, 192, 192), (896, 0)),
     ("sack", SACK, (0, 0, 80, 80), (808, 96)),
 ]
 TINTED = [
     ("picked", JOURNAL, (0, 0, 72, 72), (1.24, 1.15, 0.9), (720, 96)),
+]
+MARKS = [
+    ("cross", ICON_FRAME, (0, 0), (96, 96), (0, 60, 37, 96), (896, 0)),
 ]
 
 
@@ -78,6 +80,32 @@ def tint(image, scale):
     return Image.fromarray(np.rint(pixels).astype(np.uint8))
 
 
+def mark(image, plain_at, marked_at, box):
+    def cell(at):
+        return np.asarray(image.crop((at[0] + box[0], at[1] + box[1], at[0] + box[2], at[1] + box[3]))).astype(int)
+
+    plain, marked = cell(plain_at), cell(marked_at)
+    height, width = plain.shape[:2]
+    changed = np.zeros((height + 2, width + 2), bool)
+    changed[1:-1, 1:-1] = np.abs(plain - marked).sum(axis=2) > 4
+    grown = changed.copy()
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            grown[1:-1, 1:-1] |= changed[1 + dy:height + 1 + dy, 1 + dx:width + 1 + dx]
+    outside = np.zeros_like(grown)
+    outside[0, 0] = True
+    queue = deque([(0, 0)])
+    while queue:
+        x, y = queue.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < width + 2 and 0 <= ny < height + 2 and not grown[ny, nx] and not outside[ny, nx]:
+                outside[ny, nx] = True
+                queue.append((nx, ny))
+    out = marked.copy()
+    out[:, :, 3] = np.where(outside[1:-1, 1:-1], 0, marked[:, :, 3])
+    return Image.fromarray(out.astype(np.uint8))
+
+
 def bake(media):
     cache = {}
     atlas = Image.new("RGBA", ATLAS, (0, 0, 0, 0))
@@ -92,6 +120,10 @@ def bake(media):
         print("%s = { %d, %d, %d, %d }" % (key, at[0], at[0] + part.width, at[1], at[1] + part.height))
     for key, path, box, scale, at in TINTED:
         part = tint(fetch(path, cache).crop(box), scale)
+        atlas.alpha_composite(part, at)
+        print("%s = { %d, %d, %d, %d }" % (key, at[0], at[0] + part.width, at[1], at[1] + part.height))
+    for key, path, plain_at, marked_at, box, at in MARKS:
+        part = mark(fetch(path, cache), plain_at, marked_at, box)
         atlas.alpha_composite(part, at)
         print("%s = { %d, %d, %d, %d }" % (key, at[0], at[0] + part.width, at[1], at[1] + part.height))
 

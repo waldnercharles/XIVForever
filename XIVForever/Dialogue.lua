@@ -22,11 +22,67 @@ dialogue.SERVICES = {
     [132060] = "vendor",
 }
 dialogue.SYMBOLS = xiv.MEDIA .. "Textures\\MapSymbols"
-dialogue.SYMBOL_COLUMNS = 4
-dialogue.SYMBOL_ROWS = 2
+dialogue.SYMBOL_COLUMNS = 8
+dialogue.SYMBOL_ROWS = 4
 dialogue.SYMBOL_CELLS = {
     vendor = 0, trainer = 1, unlearn = 1, inn = 2, flight = 3, bank = 4, battlemaster = 5, spiritHealer = 6,
-    charter = 7, tabard = 7,
+    charter = 7, tabard = 7, company = 7, market = 8, mail = 9, airship = 10, ferry = 11, repairs = 12,
+    marauders = 13, gladiators = 14, archers = 15, rogues = 16, conjurers = 17, thaumaturges = 18, arcanists = 19,
+    alchemists = 20, blacksmiths = 21, culinarians = 22, materia = 23, skysteel = 24, fishermen = 25, botanists = 26,
+    leatherworkers = 27, miners = 28, weavers = 29, goldsmiths = 30,
+}
+dialogue.TALK_ICON = 132053
+dialogue.TRACKING = "Interface\\Minimap\\Tracking\\"
+dialogue.ARTICLES = { "the ", "a ", "an " }
+dialogue.TRAINER = " trainer"
+dialogue.WAYS = {
+    { xiv = "bank", wow = "Banker", names = { "bank", "bank of stormwind", "bank of ironforge", "northern bank",
+        "southern bank", "trade district bank", "dwarven district bank", "aldor bank", "scryers bank" } },
+    { xiv = "market", wow = "Auctioneer", names = { "auction house", "trade district auction house",
+        "dwarven district auction house" } },
+    { xiv = "inn", wow = "Innkeeper", names = { "inn", "alliance inn", "horde inn", "trade district inn",
+        "dwarven district inn", "aldor inn", "scryers inn", "silvermoon city inn", "wayfarer's rest tavern",
+        "world's end tavern" } },
+    { xiv = "mail", wow = "Mailbox", names = { "mailbox" } },
+    { wow = "StableMaster", names = { "stable master", "stable", "old town stable master",
+        "dwarven district stable master", "aldor stable", "scryers stable" } },
+    { xiv = "flight", wow = "FlightMaster", names = { "flight master", "gryphon master", "gryphon handler",
+        "wind rider master", "hippogryph master", "bat handler", "dragonhawk master" } },
+    { xiv = "airship", wow = "FlightMaster", names = { "zeppelin master", "zeppelin masters",
+        "eastern zeppelin tower", "western zeppelin tower", "windshapers' transport to mulgore" } },
+    { xiv = "ferry", names = { "deeprun tram", "ferry master", "rut'theran ferry", "stormwind harbor", "ship to stormwind" } },
+    { xiv = "company", wow = 132055, names = { "guild master", "guild master & vendor", "guild services" } },
+    { xiv = "battlemaster", wow = "BattleMaster", names = { "battlemaster", "battlemasters", "alliance battlemasters",
+        "horde battlemasters", "arena battlemasters" } },
+    { xiv = "gladiators", wow = "Class", names = { "weapon master", "weapons master", "weapons trainer" } },
+    { xiv = "trainer", wow = "Class", names = { "class trainer", "class trainers" } },
+    { xiv = "trainer", wow = "Profession", names = { "profession trainer", "profession trainers" } },
+    { wow = "Barbershop", names = { "barber", "barbershop" } },
+    { xiv = "repairs", wow = "Repair", names = { "repairs" } },
+    { xiv = "vendor", wow = 132060, names = { "vendor", "vendors", "general goods", "trade goods", "trade supplies" } },
+    { xiv = "vendor", wow = "Food", names = { "food & drink" } },
+    { xiv = "vendor", wow = "Reagents", names = { "reagents", "poisons & reagents" } },
+    { xiv = "spiritHealer", names = { "portals", "portal trainer" } },
+    { xiv = "marauders", wow = "Class", names = { "warrior" } },
+    { xiv = "gladiators", wow = "Class", names = { "paladin" } },
+    { xiv = "archers", wow = "Class", names = { "hunter" } },
+    { xiv = "rogues", wow = "Class", names = { "rogue" } },
+    { xiv = "conjurers", wow = "Class", names = { "priest", "druid", "shaman" } },
+    { xiv = "thaumaturges", wow = "Class", names = { "mage" } },
+    { xiv = "arcanists", wow = "Class", names = { "warlock" } },
+    { xiv = "alchemists", wow = "Profession", names = { "alchemy" } },
+    { xiv = "blacksmiths", wow = "Profession", names = { "blacksmithing" } },
+    { xiv = "culinarians", wow = "Profession", names = { "cooking" } },
+    { xiv = "materia", wow = "Profession", names = { "enchanting" } },
+    { xiv = "skysteel", wow = "Profession", names = { "engineering" } },
+    { xiv = "conjurers", wow = "Profession", names = { "first aid" } },
+    { xiv = "fishermen", wow = "Profession", names = { "fishing" } },
+    { xiv = "botanists", wow = "Profession", names = { "herbalism" } },
+    { xiv = "leatherworkers", wow = "Profession", names = { "leatherworking", "skinning" } },
+    { xiv = "miners", wow = "Profession", names = { "mining" } },
+    { xiv = "weavers", wow = "Profession", names = { "tailoring" } },
+    { xiv = "goldsmiths", wow = "Profession", names = { "jewelcrafting" } },
+    { xiv = "arcanists", wow = "Profession", names = { "inscription" } },
 }
 dialogue.GAME_ICON = 16 / 24
 dialogue.WHOLE = { 0, 1, 0, 1 }
@@ -58,6 +114,14 @@ dialogue.BOOK_EVENTS = { "ITEM_TEXT_BEGIN", "ITEM_TEXT_TRANSLATION", "ITEM_TEXT_
 dialogue.OURS = { "GOSSIP_SHOW", "GOSSIP_CLOSED", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE",
     "QUEST_FINISHED", "QUEST_ITEM_UPDATE", "GET_ITEM_INFO_RECEIVED", "ITEM_TEXT_READY", "ITEM_TEXT_CLOSED" }
 dialogue.ENTITIES = { amp = "&", lt = "<", gt = ">", quot = "\"", nbsp = " " }
+dialogue.CONFIRMS = { "GOSSIP_CONFIRM", "QUEST_ACCEPT_CONFIRM", "CONFIRM_BINDER", "CONFIRM_TALENT_WIPE" }
+dialogue.CONFIRM_EVENTS = { "GOSSIP_CONFIRM", "GOSSIP_CONFIRM_CANCEL", "GOSSIP_CLOSED", "QUEST_ACCEPT_CONFIRM",
+    "CONFIRM_BINDER", "CONFIRM_TALENT_WIPE" }
+dialogue.COST = "%s\n\n%s"
+dialogue.LOCK = 1
+dialogue.LOCK_LONG = 4
+dialogue.LOCK_COST = 500 * 100 * 100
+dialogue.LOCK_SHARE = 0.05
 
 dialogue.active = false
 dialogue.muted = {}
@@ -68,13 +132,25 @@ dialogue.waiting = false
 dialogue.refresh = nil
 dialogue.types = {}
 dialogue.events = CreateFrame("Frame")
+dialogue.confirms = CreateFrame("Frame")
+dialogue.confirming = nil
 dialogue.buttons = {}
 dialogue.symbolCoords = {}
+dialogue.ways = {}
 
 for cell = 0, dialogue.SYMBOL_COLUMNS * dialogue.SYMBOL_ROWS - 1 do
     local left = cell % dialogue.SYMBOL_COLUMNS / dialogue.SYMBOL_COLUMNS
     local top = math.floor(cell / dialogue.SYMBOL_COLUMNS) / dialogue.SYMBOL_ROWS
     dialogue.symbolCoords[cell] = { left, left + 1 / dialogue.SYMBOL_COLUMNS, top, top + 1 / dialogue.SYMBOL_ROWS }
+end
+
+for _, way in ipairs(dialogue.WAYS) do
+    if type(way.wow) == "string" then
+        way.wow = dialogue.TRACKING .. way.wow
+    end
+    for _, name in ipairs(way.names) do
+        dialogue.ways[name] = way
+    end
 end
 
 local talk = xiv.Talk
@@ -162,15 +238,20 @@ end
 
 function dialogue.finish()
     dialogue.serial = dialogue.serial + 1
-    dialogue.kind = nil
     dialogue.script = nil
     dialogue.waiting = false
     dialogue.refresh = nil
     xiv.Narrator.detach()
     choices.close()
-    journal.close()
     talk.close()
     xiv.DialogueCamera.stop()
+    if dialogue.confirming then
+        journal.closeMain()
+        dialogue.kind = "ask"
+        return
+    end
+    dialogue.kind = nil
+    journal.close()
     release()
 end
 
@@ -307,20 +388,38 @@ local function lockedRows(items, known)
     end
 end
 
-local function symbol(item, file)
-    local cell = dialogue.SYMBOL_CELLS[dialogue.SERVICES[file]]
+local function wayTo(option)
+    if (option.overrideIconID or option.icon) ~= dialogue.TALK_ICON then
+        return nil
+    end
+    local name = string.lower(option.name):gsub("%.$", "")
+    for _, article in ipairs(dialogue.ARTICLES) do
+        if name:sub(1, #article) == article then
+            name = name:sub(#article + 1)
+            break
+        end
+    end
+    local way = dialogue.ways[name]
+    if way == nil and name:sub(-#dialogue.TRAINER) == dialogue.TRAINER then
+        way = dialogue.ways[name:sub(1, -#dialogue.TRAINER - 1)]
+    end
+    return way
+end
+
+local function symbol(item, name)
+    local cell = dialogue.SYMBOL_CELLS[name]
     if cell then
         item.icon, item.coords, item.iconScale = dialogue.SYMBOLS, dialogue.symbolCoords[cell], 1
     end
 end
 
-local function optionIcon(item, option)
+local function optionIcon(item, option, way)
     local style = xiv.setting("dialogueIcons")
     local file = option.overrideIconID or option.icon
     if style == "wow" then
-        item.icon, item.coords, item.iconScale = file, dialogue.WHOLE, dialogue.GAME_ICON
+        item.icon, item.coords, item.iconScale = way and way.wow or file, dialogue.WHOLE, dialogue.GAME_ICON
     elseif style == "xiv" then
-        symbol(item, file)
+        symbol(item, way and way.xiv or dialogue.SERVICES[file])
     end
 end
 
@@ -388,12 +487,13 @@ function dialogue.gossip()
 
     local chat = #items == 0
     for _, option in ipairs(options) do
+        local way = wayTo(option)
         chat = chat and dialogue.SERVICES[option.overrideIconID or option.icon] == nil
         local item = { label = option.name, run = function()
             wait("move")
             C_GossipInfo.SelectOptionByIndex(option.orderIndex)
         end }
-        optionIcon(item, option)
+        optionIcon(item, option, way)
         items[#items + 1] = item
     end
     present("gossip", { npcSpeech(C_GossipInfo.GetText(), "GOSSIP_SHOW") }, menuOf(items, chat), dialogue.close)
@@ -440,22 +540,39 @@ function dialogue.greeting()
     present("quest", { npcSpeech(GetGreetingText(), "QUEST_GREETING") }, menuOf(items, false), dialogue.close)
 end
 
+local function stay()
+end
+
 local function settle()
     journal.closeAsk()
+    dialogue.confirming = nil
     if dialogue.kind == "ask" then
         dialogue.kind = nil
         release()
     end
 end
 
-local function ask(text, yes, start)
-    journal.open({ kind = "ask", text = text, back = settle, start = start, buttons = {
-        { label = dialogue.YES, run = function()
+local function ask(text, yes, start, no, lock)
+    local function refuse()
+        settle()
+        no()
+    end
+    local spec = { kind = "ask", text = text, back = refuse, start = start, buttons = {
+        { label = dialogue.YES, disabled = lock > 0, run = function()
             settle()
             yes()
         end },
-        { label = dialogue.NO, run = settle },
-    } })
+        { label = dialogue.NO, run = refuse },
+    } }
+    local panel = journal.open(spec)
+    if lock > 0 then
+        C_Timer.After(lock, function()
+            if panel.spec == spec then
+                spec.buttons[1].disabled = false
+                journal.render(panel)
+            end
+        end)
+    end
 end
 
 function dialogue.question(text, yes)
@@ -463,7 +580,7 @@ function dialogue.question(text, yes)
         dialogue.kind = "ask"
         claim()
     end
-    ask(text, yes, "last")
+    ask(text, yes, "last", stay, 0)
 end
 
 local function showJournal(spec)
@@ -631,7 +748,7 @@ function dialogue.detail()
     spec.buttons = {
         { label = dialogue.ACCEPT, run = function()
             if QuestFlagsPVP() then
-                ask(dialogue.PVP, accept)
+                ask(dialogue.PVP, accept, nil, stay, 0)
                 return
             end
             accept()
@@ -684,7 +801,7 @@ local function reward(choice)
     end
     local money = GetQuestMoneyToGet()
     if money > 0 then
-        ask(string.format(dialogue.PAY, xiv.Money.text(money)), take)
+        ask(string.format(dialogue.PAY, xiv.Money.text(money)), take, nil, stay, 0)
         return
     end
     take()
@@ -889,6 +1006,104 @@ dialogue.events:SetScript("OnEvent", function(_, event, ...)
     handlers[event](...)
 end)
 
+local function costText(text, cost)
+    if cost > 0 then
+        return string.format(dialogue.COST, text, xiv.Money.text(cost))
+    end
+    return text
+end
+
+local function lockFor(cost)
+    if cost >= dialogue.LOCK_COST or cost > GetMoney() * dialogue.LOCK_SHARE then
+        return dialogue.LOCK_LONG
+    end
+    return dialogue.LOCK
+end
+
+local function confirm(event, text, yes, no, lock)
+    if dialogue.kind == "gossip" or dialogue.kind == "quest" then
+        arrived()
+    end
+    if not dialogue.isOpen() then
+        dialogue.kind = "ask"
+        claim()
+    end
+    dialogue.confirming = event
+    ask(text, yes, nil, no, lock)
+end
+
+local confirmHandlers = {}
+
+function confirmHandlers.GOSSIP_CONFIRM(optionID, text, cost)
+    confirm("GOSSIP_CONFIRM", costText(text, cost), function()
+        if dialogue.kind == "gossip" then
+            wait("move")
+        end
+        C_GossipInfo.SelectOption(optionID, "", true)
+    end, function()
+        if dialogue.kind == "gossip" then
+            dialogue.offer()
+        end
+    end, lockFor(cost))
+end
+
+function confirmHandlers.GOSSIP_CONFIRM_CANCEL()
+    if dialogue.confirming ~= "GOSSIP_CONFIRM" then
+        return
+    end
+    settle()
+    if dialogue.kind == "gossip" then
+        dialogue.offer()
+    end
+end
+
+function confirmHandlers.GOSSIP_CLOSED()
+    if dialogue.confirming == "GOSSIP_CONFIRM" then
+        settle()
+    end
+end
+
+function confirmHandlers.QUEST_ACCEPT_CONFIRM(name, title)
+    local _, quests = C_QuestLog.GetNumQuestLogEntries()
+    local text = quests >= MAX_QUESTS and QUEST_ACCEPT_LOG_FULL or QUEST_ACCEPT
+    confirm("QUEST_ACCEPT_CONFIRM", string.format(text, name, title), ConfirmAcceptQuest, stay, dialogue.LOCK)
+end
+
+function confirmHandlers.CONFIRM_BINDER(area)
+    local binder = Enum.PlayerInteractionType.Binder
+    confirm("CONFIRM_BINDER", string.format(CONFIRM_BINDER, area), function()
+        C_PlayerInteractionManager.ConfirmationInteraction(binder)
+        C_PlayerInteractionManager.ClearInteraction(binder)
+    end, function()
+        C_PlayerInteractionManager.ClearInteraction(binder)
+    end, dialogue.LOCK)
+end
+
+function confirmHandlers.CONFIRM_TALENT_WIPE(cost, kind)
+    confirm("CONFIRM_TALENT_WIPE", costText(_G["CONFIRM_TALENT_WIPE_" .. kind], cost), ConfirmTalentWipe, stay,
+        lockFor(cost))
+    if dialogue.kind == "gossip" then
+        dialogue.close()
+    end
+end
+
+dialogue.confirms:SetScript("OnEvent", function(_, event, ...)
+    confirmHandlers[event](...)
+end)
+
+local function takeConfirms()
+    if dialogue.confirms:IsEventRegistered("GOSSIP_CONFIRM") then
+        return
+    end
+    for _, event in ipairs(dialogue.CONFIRMS) do
+        GameEvent.UnregisterInternalEvent(event)
+    end
+    for _, event in ipairs(dialogue.CONFIRM_EVENTS) do
+        dialogue.confirms:RegisterEvent(event)
+    end
+    xiv.Log.add("dialogue", "took confirmations")
+end
+
 local function mute(frame, events)
     for _, event in ipairs(events) do
         if frame:IsEventRegistered(event) then
@@ -914,6 +1129,7 @@ function dialogue.takeOver()
     for _, event in ipairs(dialogue.OURS) do
         dialogue.events:RegisterEvent(event)
     end
+    takeConfirms()
     xiv.Log.add("dialogue", "took over")
 end
 

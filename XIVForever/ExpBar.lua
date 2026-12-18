@@ -184,7 +184,7 @@ local function drawRep(bar, data)
     setFill(bar, cur, cur, max, 0, 0)
 end
 
-local live = newBar(UIParent, "XIVForeverExpBar")
+local live = newBar(xiv.Layout.shell("exp"), "XIVForeverExpBar")
 live.holder:SetFrameStrata("LOW")
 live.holder:Hide()
 expBar.live = live

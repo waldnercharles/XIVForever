@@ -22,7 +22,8 @@ local function newMoon(frame)
     return moon
 end
 
-local frame = CreateFrame("Frame", "XIVForeverRested", UIParent)
+local shell = xiv.Layout.shell("rested")
+local frame = CreateFrame("Frame", "XIVForeverRested", shell)
 frame:SetFrameStrata("MEDIUM")
 frame:EnableMouse(false)
 frame:Hide()
@@ -49,7 +50,7 @@ function rested.layout()
         return
     end
 
-    frame:SetParent(UIParent)
+    frame:SetParent(shell)
     frame:SetSize(moonSize(xiv.Layout.unit()))
     xiv.Layout.anchor(frame, "rested", 1)
 end

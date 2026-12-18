@@ -533,7 +533,32 @@ check("hidden HP still fades it", near(holder.alpha, 0.3))
 units[0][1] = secret(2400)
 unitEvent("UNIT_POWER_FREQUENT", "MANA")
 fade(param.FADE_TIME)
-check("hidden mana keeps it shown", holder.alpha == 1)
+check("hidden mana changing brings it back", holder.alpha == 1)
+local quiet = param.quiet
+local function hush(seconds)
+    now = now + seconds
+    quiet.scripts.OnUpdate(quiet, seconds)
+end
+hush(param.MANA_QUIET - 0.5)
+check("hidden mana still ticking keeps it shown", holder.alpha == 1 and quiet.shown)
+unitEvent("UNIT_POWER_FREQUENT", "MANA")
+hush(param.MANA_QUIET - 0.5)
+check("each tick restarts the wait", holder.alpha == 1 and quiet.shown)
+hush(0.5)
+fade(param.FADE_TIME)
+check("hidden mana gone quiet counts as full and fades the bar", near(holder.alpha, 0.3) and not quiet.shown)
+unitEvent("UNIT_POWER_FREQUENT", "RAGE")
+fade(param.FADE_TIME)
+check("other power doesn't wake it", near(holder.alpha, 0.3))
+spellCosts[133] = { { type = 0, cost = 50 } }
+castEvent("UNIT_SPELLCAST_SUCCEEDED", "Cast-20", 133)
+fade(param.FADE_TIME)
+check("a spell that spends mana brings it back", holder.alpha == 1)
+hush(param.REGEN)
+check("and the five-second rule keeps it shown with no ticks", holder.alpha == 1 and quiet.shown)
+hush(param.MANA_QUIET)
+fade(param.FADE_TIME)
+check("until the wait after the rule ends", near(holder.alpha, 0.3))
 units[0][1] = 1800
 class, power, token = "WARRIOR", 1, "RAGE"
 health = healthMax
