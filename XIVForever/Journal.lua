@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local journal = {}
 xiv.Journal = journal
 
@@ -29,18 +31,22 @@ journal.PARTS = {
     cross = { 896, 933, 0, 36 },
     picked = { 720, 792, 96, 168 },
     sack = { 808, 888, 96, 176 },
+    objectives = { 940, 977, 0, 37 },
+    chain = { 980, 1017, 0, 37 },
 }
 journal.TEXEL = 0.5
 journal.STRETCH_INSET = 2
 journal.ASCENT = 0.88
 journal.CAP = 0.77
 
-journal.REWARD = "Reward"
-journal.BASE = "Base Reward"
-journal.OPTIONS = "Options"
-journal.DESCRIPTION = "Description"
-journal.LEVEL = "Lv. %d"
-journal.REQUEST = "Item Request"
+journal.REWARD = tr("Reward")
+journal.BASE = tr("Base Reward")
+journal.OPTIONS = tr("Options")
+journal.DESCRIPTION = tr("Description")
+journal.LEVEL = tr("Lv. %d")
+journal.REQUEST = tr("Item Request")
+
+journal.HEADS = { "objectives", "reward", "description", "chain" }
 
 journal.W = 452
 journal.OUT = 1.5
@@ -63,7 +69,7 @@ journal.PANEL = { x = 39.5, w = 373, h = 49.5, below = 5.5, belowSub = 6.5, cap 
 journal.BODY = { first = 21.5, pitch = 20, x = 41, w = 370, size = 14, lines = 10, pad = 2,
     color = { 0.25, 0.23, 0.21 } }
 journal.BANNER = { top = 11.3, h = 114.7, head = 19.7 }
-journal.HINT = { key = "PADRSTICKAXIS", label = "Scroll", h = 18.7, below = 16.7, left = 8.5, glyph = 18, gap = 5,
+journal.HINT = { key = "PADRSTICKAXIS", label = tr("Scroll"), h = 18.7, below = 16.7, left = 8.5, glyph = 18, gap = 5,
     right = 7.7, size = 12, alpha = 0.8, color = { 0.92, 0.92, 0.92 } }
 journal.FOOT = { text = 14, panel = 26.2, tight = 0.3, button = 23.5, bottom = 43.7 }
 journal.BUTTON = { w = 140, h = 28, gap = 38, mid = 12, size = 12, inset = 3, pill = 20, text = { 0.84, 0.83, 0.83 },
@@ -78,7 +84,7 @@ journal.PICK_GLOW = { file = "Interface\\QuestFrame\\UI-QuestItemHighlight", w =
     bottom = 45, pad = 1, frame = { 2.75, 1.75, 45.25, 43.75 } }
 journal.INLINE = { x = 18.2, gap = 10.6, limit = 290, row = 43.4, grow = 41.2 }
 journal.MARK = { upgrade = { x = -1.5, y = -2 }, gil = { x = 29.5, y = -1.5, size = 20 }, cross = { x = 0, y = 30 } }
-journal.DARK = { title = { x = 14.4, base = 32.6, size = 23, color = { 0.8, 0.8, 0.8 } }, line = { x = 11.5, y = 33.1 },
+journal.DARK = { line = { x = 11.5, y = 33.1 },
     close = { right = 19, y = 20.5 } }
 journal.ITEMS = { w = 252, x = 13.1, y = 48.4, size = 48, pitch = 45, button = 100.7, gap = 13.8, mid = 114.3, bottom = 31.9,
     shift = -1.9 }
@@ -242,9 +248,17 @@ local function newEntry(panel, rect)
     }
 end
 
-local function newGold(panel)
+local function newRewards(panel, gold)
+    gold.subs = { text(panel, journal.FONT, journal.SUB.size), text(panel, journal.FONT, journal.SUB.size) }
+    for _, sub in ipairs(gold.subs) do
+        sub:SetTextColor(journal.TITLE.color[1], journal.TITLE.color[2], journal.TITLE.color[3])
+    end
+    gold.panels = { newPanel(panel), newPanel(panel) }
+    gold.entries = { newEntry(panel, journal.PARTS.exp), newEntry(panel, journal.PARTS.gil) }
+end
+
+local function newFrame(panel, gold)
     local P, G = journal.PARTS, journal.PAGE
-    local gold = {}
     gold.page = track(panel, panel.frame:CreateTexture(nil, "BACKGROUND"))
     gold.page:SetColorTexture(1, 1, 1, 1)
     gold.page:SetGradient("VERTICAL", CreateColor(G.bottom[1], G.bottom[2], G.bottom[3], 1),
@@ -262,21 +276,21 @@ local function newGold(panel)
     gold.left = part(panel, "BORDER", -1, P.side, false, 0, journal.STRETCH_INSET)
     gold.right = part(panel, "BORDER", -1, P.side, true, 0, journal.STRETCH_INSET)
     gold.emblem = track(panel, panel.frame:CreateTexture(nil, "OVERLAY", nil, 2))
-    gold.emblem:SetTexture(journal.MARKS)
+    gold.emblem:SetTexture(journal.MARKS, nil, nil, "TRILINEAR")
     gold.disc = part(panel, "ARTWORK", 0, P.disc)
     gold.level = text(panel, journal.NUMBERS, journal.DISC.text)
     gold.level:SetTextColor(journal.DISC.color[1], journal.DISC.color[2], journal.DISC.color[3])
     gold.title = text(panel, journal.FONT, journal.TITLE.size)
     gold.title:SetTextColor(journal.TITLE.color[1], journal.TITLE.color[2], journal.TITLE.color[3])
     gold.rules = { part(panel, "BORDER", -2, P.line), part(panel, "BORDER", -2, P.line) }
-    gold.heads = { newHead(panel, P.reward), newHead(panel, P.description) }
-    gold.subs = { text(panel, journal.FONT, journal.SUB.size), text(panel, journal.FONT, journal.SUB.size) }
-    for _, sub in ipairs(gold.subs) do
-        sub:SetTextColor(journal.TITLE.color[1], journal.TITLE.color[2], journal.TITLE.color[3])
-    end
+end
+
+local function newGold(panel)
+    local gold = {}
+    newFrame(panel, gold)
+    newRewards(panel, gold)
+    gold.heads = { newHead(panel, journal.PARTS.reward), newHead(panel, journal.PARTS.description) }
     gold.tag = edged(panel, journal.FONT, journal.TAG.size, journal.TAG)
-    gold.panels = { newPanel(panel), newPanel(panel) }
-    gold.entries = { newEntry(panel, P.exp), newEntry(panel, P.gil) }
     gold.clip = CreateFrame("Frame", nil, panel.frame)
     gold.clip:SetClipsChildren(true)
     gold.clip:Hide()
@@ -302,8 +316,8 @@ local function newDark(panel)
     track(panel, dark.line.middle)
     track(panel, dark.line.right)
     dark.close = track(panel, W.close(panel.frame, "ARTWORK"))
-    dark.title = text(panel, journal.NUMBERS, journal.DARK.title.size)
-    dark.title:SetTextColor(journal.DARK.title.color[1], journal.DARK.title.color[2], journal.DARK.title.color[3])
+    dark.title = text(panel, W.FONT_TITLE, W.TITLE.size)
+    dark.title:SetTextColor(W.TITLE.color[1], W.TITLE.color[2], W.TITLE.color[3])
     dark.body = text(panel, journal.FONT, journal.ASK.size)
     dark.body:SetWordWrap(true)
     dark.body:SetJustifyH("CENTER")
@@ -366,16 +380,11 @@ local function newButton(panel)
     return { art = art, label = text(panel, journal.FONT, B.size, 2) }
 end
 
-local function handSize()
-    local rect = view().PARTS.cursor.rect
-    return journal.HAND * (rect[2] - rect[1]) / (rect[4] - rect[3]), journal.HAND
-end
-
 local function unitsOf(frame)
-    local k, unit = frame:GetScale(), xiv.Layout.unit()
+    local k = frame:GetScale()
     local x = (frame:GetLeft() + frame:GetWidth() / 2) * k
     local y = UIParent:GetHeight() - frame:GetTop() * k
-    return x / unit, y / unit
+    return x, y
 end
 
 local function saveSpot(panel)
@@ -394,8 +403,7 @@ local function spot(panel, kind, k)
     local w, h = panel.frame:GetSize()
     local x, top
     if saved then
-        local unit = xiv.Layout.unit()
-        x, top = saved[1] * unit / k, saved[2] * unit / k
+        x, top = saved[1] / k, saved[2] / k
     else
         x, top = S[2] * UIParent:GetWidth() / k, S[3] * UIParent:GetHeight() / k
         if S[1] == "CENTER" then
@@ -432,14 +440,18 @@ local function makeMovable(panel)
     end)
 end
 
+local function newPage(frame)
+    return { frame = frame, all = {}, slots = {}, buttons = {}, hits = {}, rows = {}, row = nil, col = nil, scroll = 0,
+        scrollMax = 0, moving = false }
+end
+
 local function build(name, level)
     local frame = CreateFrame("Frame", "XIVForever" .. name, UIParent)
     frame:SetFrameStrata("DIALOG")
     frame:SetFrameLevel(level)
     frame:EnableMouse(true)
     frame:Hide()
-    local panel = { frame = frame, all = {}, slots = {}, buttons = {}, hits = {}, rows = {}, row = nil, col = nil,
-        scroll = 0, scrollMax = 0, moving = false }
+    local panel = newPage(frame)
     panel.gold = newGold(panel)
     panel.dark = newDark(panel)
     panel.hint = newHint(panel)
@@ -447,8 +459,7 @@ local function build(name, level)
     panel.top = CreateFrame("Frame", nil, frame)
     panel.top:SetAllPoints(frame)
     panel.top:SetFrameLevel(level + journal.HAND_LEVEL)
-    panel.cursor = view().draw.image(panel.top, "OVERLAY", view().PARTS.cursor, view().PARTS.cursor.rect, 7)
-    panel.cursor:SetSize(handSize())
+    panel.cursor = xiv.Window.hand(panel.top, journal.HAND, 7)
     frame:SetScript("OnUpdate", function()
         journal.poke(panel)
     end)
@@ -473,13 +484,17 @@ local function buttonAt(panel, index)
     return button
 end
 
-local function hideAll(panel)
+local function hideControls(panel)
     for _, region in ipairs(panel.all) do
         region:Hide()
     end
     for _, hit in ipairs(panel.hits) do
         hit:Hide()
     end
+end
+
+local function hideAll(panel)
+    hideControls(panel)
     panel.dark.closeHit:Hide()
     panel.gold.clip:Hide()
 end
@@ -631,7 +646,7 @@ local function rewardSection(panel, spec, y, line)
     local base = y + journal.HEAD.after
     local split = hasBase(spec) and #spec.choices > 0
     local bottom, used = base, 0
-    placeHead(gold.heads[1], panel, journal.REWARD, base)
+    placeHead(panel.heads and panel.heads.reward or gold.heads[1], panel, journal.REWARD, base)
     if hasBase(spec) then
         local top = base + P.below
         if split then
@@ -735,6 +750,9 @@ local function placeButtons(panel, buttons, width, buttonW, gap, mid, line, shif
     end
 end
 
+journal.newPage = newPage
+journal.placeButtons = placeButtons
+
 local function markCoords(texture, mark)
     local art = xiv.NPC_ART.quest
     local cell = art.cells[mark[1]][mark[2]]
@@ -815,11 +833,8 @@ local function placeRule(rule, panel, y)
     place(rule, panel, R.inset, y - R.h / 2, journal.W - 2 * R.inset, R.h)
 end
 
-local function renderGold(panel, spec)
+local function drawTop(panel, spec)
     local gold, W, D, E = panel.gold, journal.W, journal.DISC, journal.EMBLEM
-    local line = 1
-    local y, after = journal.RULE.y, journal.FOOT.panel
-
     markCoords(gold.emblem, spec.mark)
     place(gold.emblem, panel, W / 2 - E.size / 2, E.y - E.size / 2, E.size, E.size)
     if spec.level then
@@ -829,7 +844,14 @@ local function renderGold(panel, spec)
     end
     fitTitle(gold.title, spec.title)
     anchor(gold.title, panel, "CENTER", W / 2, capMiddle(journal.TITLE.base, journal.TITLE.size))
-    placeRule(gold.rules[1], panel, y)
+    placeRule(gold.rules[1], panel, journal.RULE.y)
+end
+
+local function renderGold(panel, spec)
+    local gold, W = panel.gold, journal.W
+    local line = 1
+    local y, after = journal.RULE.y, journal.FOOT.panel
+    drawTop(panel, spec)
     if spec.scene then
         y = placeBanner(panel, spec.scene, y)
     end
@@ -868,7 +890,7 @@ local function renderItems(panel, spec)
     W.layoutFrame(dark.window, panel.frame, 0, 0, width, h, 1)
     W.showFrame(dark.window, true)
     dark.title:SetText(journal.REQUEST)
-    anchor(dark.title, panel, "LEFT", D.title.x, capMiddle(D.title.base, D.title.size))
+    anchor(dark.title, panel, "LEFT", W.INNER + W.TITLE.x, capMiddle(W.INNER + W.TITLE.base, W.TITLE.size))
     W.layoutLine(dark.line, panel.frame, D.line.x, D.line.y, width - 2 * D.line.x, 1)
     W.showSlices(dark.line, true)
     place(dark.close, panel, width - D.close.right - W.CLOSE / 2, D.close.y - W.CLOSE / 2, W.CLOSE, W.CLOSE)
@@ -1222,4 +1244,57 @@ function journal.pick(number)
             end
         end
     end
+end
+
+function journal.newDisc(frame)
+    local texture = frame:CreateTexture(nil, "ARTWORK")
+    texture:SetTexture(journal.ART)
+    coords(texture, journal.PARTS.disc, false, 0, 0)
+    crisp(texture)
+    return texture
+end
+
+function journal.newSheet(frame)
+    local sheet = newPage(frame)
+    sheet.gold = {}
+    newFrame(sheet, sheet.gold)
+    return sheet
+end
+
+function journal.drawSheet(sheet, spec, h)
+    local B, foot = journal.BUTTON, h - journal.FOOT.button - journal.FOOT.bottom
+    sheet.pixels = xiv.Layout.pixels(sheet.frame)
+    sheet.rows = {}
+    hideControls(sheet)
+    drawTop(sheet, spec)
+    placeRule(sheet.gold.rules[2], sheet, foot)
+    journal.placeButtons(sheet, spec.buttons, journal.W, spec.buttonW or B.w, spec.gap or B.gap, foot + journal.FOOT.button, 1)
+    layoutGold(sheet, h)
+end
+
+function journal.newBody(frame)
+    local body = newPage(frame)
+    body.gold = {}
+    newRewards(body, body.gold)
+    body.heads = {}
+    for _, name in ipairs(journal.HEADS) do
+        body.heads[name] = newHead(body, journal.PARTS[name])
+    end
+    return body
+end
+
+function journal.clear(page)
+    page.pixels = xiv.Layout.pixels(page.frame)
+    page.rows = {}
+    hideControls(page)
+end
+
+function journal.placeSection(body, name, label, y)
+    local base = y + journal.HEAD.after
+    placeHead(body.heads[name], body, label, base)
+    return base
+end
+
+function journal.placeRewards(body, spec, y)
+    return (rewardSection(body, spec, y, 1))
 end

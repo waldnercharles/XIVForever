@@ -32,10 +32,32 @@ function glowText.new(owner, path, size, rings, role)
             copy:SetPoint("CENTER", fs, "CENTER", dir[1] * spec.r, dir[2] * spec.r)
             copies[i] = copy
         end
-        text.rings[k] = { copies = copies, key = spec.key, a = spec.a }
+        text.rings[k] = { copies = copies, key = spec.key, a = spec.a, r = spec.r }
     end
     glowText.all[#glowText.all + 1] = text
     return text
+end
+
+local function wholePixels(v)
+    if v == 0 then
+        return 0
+    end
+    local n = math.max(1, math.floor(math.abs(v) + 0.5))
+    if v < 0 then
+        return -n
+    end
+    return n
+end
+
+function glowText.snap(text, pixel)
+    for _, ring in ipairs(text.rings) do
+        local r = ring.r / pixel
+        for i, dir in ipairs(glowText.DIRS) do
+            local copy = ring.copies[i]
+            copy:ClearAllPoints()
+            copy:SetPoint("CENTER", text.fs, "CENTER", wholePixels(dir[1] * r) * pixel, wholePixels(dir[2] * r) * pixel)
+        end
+    end
 end
 
 function glowText.set(text, value)
@@ -77,6 +99,17 @@ function glowText.wrap(text, width, spacing, justify)
     for _, ring in ipairs(text.rings) do
         for _, copy in ipairs(ring.copies) do
             set(copy)
+        end
+    end
+end
+
+function glowText.justify(text, h, v)
+    text.fs:SetJustifyH(h)
+    text.fs:SetJustifyV(v)
+    for _, ring in ipairs(text.rings) do
+        for _, copy in ipairs(ring.copies) do
+            copy:SetJustifyH(h)
+            copy:SetJustifyV(v)
         end
     end
 end

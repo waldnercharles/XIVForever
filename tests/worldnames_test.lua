@@ -37,6 +37,7 @@ ns.Appearance = {
 ns.Nameplates = { refresh = function() end }
 ns.OwnPlate = { MODE = "xiv" }
 
+assert(loadfile(dir .. "/Words.lua"))("XIVForever", ns)
 local chunk = assert(loadfile(dir .. "/WorldNames.lua"))
 chunk("XIVForever", ns)
 local names = ns.WorldNames

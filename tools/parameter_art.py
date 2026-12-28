@@ -8,6 +8,7 @@ from PIL import Image
 SOURCE = "https://v2.xivapi.com/api/asset?path={}&format=png"
 GAUGE = "ui/uld/Parameter_Gauge_hr1.tex"
 EXP = "ui/uld/Exp_Gauge_hr1.tex"
+ICONS = "common/font/fonticon_xinput.tex"
 
 ATLAS = (512, 128)
 FRAME = {"box": (2, 4, 318, 40), "at": (0, 0)}
@@ -25,6 +26,8 @@ EXP_QUESTS = {"box": (60, 62, 68, 68), "at": (352, 0)}
 EXP_GREY_AT = (352, 16)
 BEVEL_AT = (320, 56)
 BEVEL_COLUMN = 250
+DRAWN = {"box": (400, 420, 440, 460), "at": (392, 0)}
+SHEATHED = {"box": (440, 420, 480, 460), "at": (440, 0)}
 
 HP_MUL = np.array([166.7, 173.8, 70.0])
 HP_ADD = np.array([31.5, 80.5, 11.0])
@@ -79,6 +82,7 @@ def place(atlas, pixels, at):
 def bake(out_path):
     gauge = fetch(GAUGE)
     exp = fetch(EXP)
+    icons = fetch(ICONS)
     grey = crop(gauge, GREY_BOX)
 
     atlas = np.zeros((ATLAS[1], ATLAS[0], 4))
@@ -93,6 +97,8 @@ def bake(out_path):
         place(atlas, strip(crop(exp, piece["box"])), piece["at"])
     place(atlas, luma(strip(crop(exp, EXP_FILL["box"]))), EXP_GREY_AT)
     place(atlas, bevel(grey), BEVEL_AT)
+    for piece in (DRAWN, SHEATHED):
+        place(atlas, crop(icons, piece["box"]), piece["at"])
 
     pixels = np.clip(np.round(atlas), 0, 255).astype(np.uint8)
     Image.fromarray(pixels, "RGBA").save(out_path, compression="tga_rle")

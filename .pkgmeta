@@ -12,3 +12,4 @@ ignore:
 
 required-dependencies:
   - xiv-forever-media
+  - xiv-forever-maps

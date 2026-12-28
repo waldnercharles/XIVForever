@@ -105,6 +105,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Layout.lua")
 load("Actions.lua")
 load("Controls.lua")

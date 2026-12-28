@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local view = {}
 xiv.CrossbarView = view
 
@@ -57,7 +59,8 @@ view.ANTS_FRAMES = 8
 view.GLOW_SPILL = 1.4
 view.RANGE_SECONDS = 0.25
 view.TEXTURES = xiv.MEDIA .. "Textures\\Crossbar\\"
-view.FONT_CAPS = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
+view.FONT_CAPS = xiv.wordFont("MiedingerMedium.ttf")
+view.FONT_DIGITS = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 view.FONT_NUMBER = xiv.MEDIA .. "Fonts\\EurostileBold.ttf"
 view.FONT_HELP = xiv.wordFont("AxisMedium.ttf")
 view.LABEL_COLOR = { 0.86, 0.86, 0.84 }
@@ -898,7 +901,7 @@ local function makeMarks(board)
     board.divider = art(main, "ARTWORK", view.CROSS, view.CROSS.divider)
     board.lock = art(main, "OVERLAY", view.CROSS, view.CROSS.locked)
     board.setText = caps(main, S(view.SET_FONT))
-    board.setText:SetText("SET")
+    board.setText:SetText(tr("SET"))
     board.setNumber = caps(main, S(view.SET_NUMBER_FONT))
     board.box = three(main, "ARTWORK", view.CROSS, view.CROSS.box, view.CROSS.boxCap)
     board.boxText = caps(main, S(view.BOX_FONT))
@@ -919,7 +922,7 @@ local function buildPick(root)
         piece:SetPoint("CENTER", pick, "CENTER", S(view.PICK_PIECES[index][1]), -S(view.PICK_PIECES[index][2]))
         pick.pieces[index] = piece
         local number = pick:CreateFontString(nil, "OVERLAY")
-        number:SetFont(view.FONT_CAPS, S(view.PICK_NUMBER), "")
+        number:SetFont(view.FONT_DIGITS, S(view.PICK_NUMBER), "")
         number:SetShadowColor(0, 0, 0, 0.9)
         number:SetShadowOffset(1, -1)
         number:SetPoint("CENTER", pick, "CENTER", S(view.PICK_SPOTS[index][1]), -S(view.PICK_SPOTS[index][2]))
@@ -928,7 +931,7 @@ local function buildPick(root)
     end
     pick.label = caps(pick, S(view.PICK_LABEL))
     pick.label:SetPoint("CENTER", pick, "CENTER", 0, -S(1.18))
-    pick.label:SetText("CHANGE SET")
+    pick.label:SetText(tr("CHANGE SET"))
     pick:Hide()
     view.pick = pick
 end
@@ -1014,7 +1017,7 @@ local function layoutMarks(board, g)
     board.lock:SetPoint("CENTER", board.main, "TOPLEFT", g.middle, -(g.mainTop + g.size * view.LOCK_Y))
     local font, size = textFont("xhbLabelFont", view.FONT_CAPS), g.size * textScale("xhbLabelSize")
     board.setText:SetFont(font, size * view.SET_FONT, "")
-    board.setNumber:SetFont(font, size * view.SET_NUMBER_FONT, "")
+    board.setNumber:SetFont(textFont("xhbLabelFont", view.FONT_DIGITS), size * view.SET_NUMBER_FONT, "")
     board.boxText:SetFont(font, size * view.BOX_FONT, "")
 end
 
@@ -1424,10 +1427,10 @@ end
 
 local function setLabel()
     local state = crossbar.state()
-    local word, number = "SET", tostring(crossbar.baseSet())
+    local word, number = tr("SET"), tostring(crossbar.baseSet())
     if state.mode == "LR" or state.mode == "RL" then
         local set, side = crossbar.route(crossbar.routeTag(state.mode))
-        word = set == "X" and "EXTRA" or "SET"
+        word = set == "X" and tr("EXTRA") or tr("SET")
         number = tostring(set == "X" and side or set)
     end
     drawLabel(view, view.geo, word, number)
@@ -1687,7 +1690,7 @@ local function drawBar(panel, g, rest, tops)
 
     layoutGroups(held, g)
     layoutMarks(held, g)
-    drawLabel(held, g, "SET", "1")
+    drawLabel(held, g, tr("SET"), "1")
     for side, holder in pairs(held.tops) do
         local center = side == "L" and g.topL or g.topR
         holder:SetSize(g.sideW, g.diamondH)
@@ -1707,7 +1710,7 @@ local function drawBar(panel, g, rest, tops)
     if rest then
         layoutGroups(idle, g)
         layoutMarks(idle, g)
-        drawLabel(idle, g, "SET", "1")
+        drawLabel(idle, g, tr("SET"), "1")
         local alpha = transparency("xhbFadeIdle")
         for _, group in pairs(idle.groups) do
             dressGroup(group, g, four, level + view.LEVEL_IDLE)

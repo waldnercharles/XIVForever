@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local menu = {}
 xiv.Menu = menu
 
@@ -13,7 +15,7 @@ menu.FAST_RATE = 0.035
 menu.FAST_AFTER = 1.2
 menu.HOLD = 0.35
 menu.CAPTURE_TIME = 6
-menu.CAPTURE_HINT = "Hold the buttons, then let go of one"
+menu.CAPTURE_HINT = tr("Hold the buttons, then let go of one")
 menu.PICKER_MIN = 5
 menu.SETS = 8
 menu.RESTORE_PASSES = 4
@@ -41,13 +43,13 @@ for index, tab in ipairs(schema.TABS) do
     assert(menu.TAB_GROUPS[tab.key], tab.page)
 end
 menu.BUTTON_HELP = {
-    [view.BUTTON_DEFAULT] = "Puts every setting on this tab back to its default. Apply keeps the change.",
-    [view.BUTTON_APPLY] = "Keeps the changes you've made.",
-    [view.BUTTON_CLOSE] = "Goes back to the main menu.",
+    [view.BUTTON_DEFAULT] = tr("Puts every setting on this tab back to its default. Apply keeps the change."),
+    [view.BUTTON_APPLY] = tr("Keeps the changes you've made."),
+    [view.BUTTON_CLOSE] = tr("Goes back to the main menu."),
 }
-menu.LEAVE_ASK = "Apply the changes you've made?"
-menu.LOGOUT_ASK = "Log out now?"
-menu.LOGIN_TAG = "Log out to apply"
+menu.LEAVE_ASK = tr("Apply the changes you've made?")
+menu.LOGOUT_ASK = tr("Log out now?")
+menu.LOGIN_TAG = tr("Log out to apply")
 menu.LOGOUT = { macro = function() return xiv.Sleep.logOutText() end }
 menu.keyed = false
 menu.GAME_MENU_LABEL = "XIV Forever"
@@ -92,10 +94,10 @@ menu.state = {
 menu.buttons = {}
 
 BINDING_HEADER_XIVFOREVER = "XIV Forever"
-BINDING_NAME_XIVFOREVER_MENU = "Open main menu"
+BINDING_NAME_XIVFOREVER_MENU = tr("Open main menu")
 
 local function say(text)
-    xiv.say("Menu: " .. text)
+    xiv.say(tr("Menu: %1", text))
 end
 
 local function blocked()
@@ -295,7 +297,7 @@ end
 
 local function itemFor(item, selected)
     if item.section then
-        return { section = item.section }
+        return { section = xiv.sense(item.section, "section") }
     end
     local entry = item.entry
     local value = schema.get(entry)
@@ -326,7 +328,7 @@ local function itemFor(item, selected)
         out.slot = selected and menu.state.slot or nil
         local capture = menu.state.capture
         if capture and capture.entry == entry then
-            out.capture = "Press buttons"
+            out.capture = tr("Press buttons")
             out.slot = capture.slot
         end
     end
@@ -345,7 +347,7 @@ local function detailFor(entry)
     end
     if entry.kind == "chord" then
         local cells = xiv.Controls.cells(entry.chord)
-        for index, label in ipairs({ "Primary", "Secondary" }) do
+        for index, label in ipairs({ tr("Primary"), tr("Secondary") }) do
             detail.values[#detail.values + 1] = {
                 label = label,
                 text = xiv.Controls.describe(cells[index]),
@@ -354,13 +356,13 @@ local function detailFor(entry)
         end
     end
     if entry.key then
-        local note = "Default: " .. valueText(entry, schema.default(entry)) .. "."
+        local note = tr("Default: %1.", valueText(entry, schema.default(entry)))
         local before = menu.state.before[entry.key]
         if before ~= nil and before ~= value then
-            note = note .. " Changed from " .. valueText(entry, before) .. "; Apply keeps it."
+            note = note .. tr(" Changed from %1; Apply keeps it.", valueText(entry, before))
         end
         if entry.combat and InCombatLockdown() then
-            note = note .. " Applies after combat."
+            note = note .. tr(" Applies after combat.")
         end
         local off = entry.needs and entry.needs()
         if off then
@@ -377,19 +379,19 @@ end
 
 local function verb(entry)
     if entry.kind == "toggle" then
-        return schema.get(entry) and "Turn off" or "Turn on"
+        return schema.get(entry) and tr("Turn off") or tr("Turn on")
     end
     if entry.kind == "action" then
         return schema.button(entry)
     end
     if entry.kind == "chord" then
-        return "Set button"
+        return tr("Set button")
     end
     if entry.kind == "sets" then
-        return hasSet(schema.get(entry), menu.state.slot) and "Untick" or "Tick"
+        return hasSet(schema.get(entry), menu.state.slot) and tr("Untick") or tr("Tick")
     end
     if entry.kind == "choice" then
-        return isList(entry) and "Open list" or "Next"
+        return isList(entry) and tr("Open list") or tr("Next")
     end
     return nil
 end
@@ -400,12 +402,12 @@ end
 
 local function slotLabel(entry)
     if entry.kind == "chord" then
-        return "Slot"
+        return tr("Slot")
     end
     if entry.kind == "sets" then
-        return "Hotbar"
+        return tr("Hotbar")
     end
-    return "Change"
+    return tr("Change")
 end
 
 local function hasSlots(entry)
@@ -431,48 +433,48 @@ end
 
 local function playHint(hints, entry)
     if entry.preview then
-        hints[#hints + 1] = { keys = { "PADRSTICK" }, label = "Play" }
+        hints[#hints + 1] = { keys = { "PADRSTICK" }, label = tr("Play") }
     end
     return hints
 end
 
 local function pickerHints()
     local picker = menu.state.picker
-    local hints = { { keys = { "DIRPADVERTICAL" }, label = "Move" } }
+    local hints = { { keys = { "DIRPADVERTICAL" }, label = xiv.sense("Move", "cursor") } }
     if picker.grouped then
-        hints[#hints + 1] = { keys = { "DIRPADHORIZONTAL" }, label = "Jump" }
+        hints[#hints + 1] = { keys = { "DIRPADHORIZONTAL" }, label = tr("Jump") }
     end
-    hints[#hints + 1] = { keys = { "PAD1" }, label = "Choose" }
-    hints[#hints + 1] = { keys = { "PAD2" }, label = "Cancel" }
+    hints[#hints + 1] = { keys = { "PAD1" }, label = tr("Choose") }
+    hints[#hints + 1] = { keys = { "PAD2" }, label = tr("Cancel") }
     return playHint(hints, picker.entry)
 end
 
 local function captureHint()
-    return { label = "Cancels in " .. captureLeft() }
+    return { label = tr("Cancels in %1", captureLeft()) }
 end
 
 local function tabHint(right)
     if #menu.groupOf(tabKey()).tabs > 1 then
-        right[#right + 1] = { keys = { "PADLSHOULDER", "PADRSHOULDER" }, label = "Tab" }
+        right[#right + 1] = { keys = { "PADLSHOULDER", "PADRSHOULDER" }, label = tr("Tab") }
     end
     return right
 end
 
 local function columnHints(changed)
     return {
-        { keys = { "DIRPADVERTICAL" }, label = "Section" },
-        { keys = { "PAD1" }, label = "Open" },
-        { keys = { "PAD2" }, label = "Back" },
-        { keys = { "PAD4" }, label = "Apply", dim = not changed },
+        { keys = { "DIRPADVERTICAL" }, label = tr("Section") },
+        { keys = { "PAD1" }, label = tr("Open") },
+        { keys = { "PAD2" }, label = tr("Back") },
+        { keys = { "PAD4" }, label = tr("Apply"), dim = not changed },
     }, tabHint({})
 end
 
 local function footerHints(changed)
     return {
-        { keys = { "DIRPADHORIZONTAL" }, label = "Button" },
+        { keys = { "DIRPADHORIZONTAL" }, label = tr("Button") },
         { keys = { "PAD1" }, label = view.BUTTONS[menu.state.button] },
-        { keys = { "PAD2" }, label = "Back" },
-        { keys = { "PAD4" }, label = "Apply", dim = not changed },
+        { keys = { "PAD2" }, label = tr("Back") },
+        { keys = { "PAD4" }, label = tr("Apply"), dim = not changed },
     }, tabHint({})
 end
 
@@ -485,13 +487,13 @@ local function pageHints(entry, changed)
     if action then
         left[#left + 1] = { keys = { "PAD1" }, label = action }
     end
-    left[#left + 1] = { keys = { "PAD2" }, label = "Back" }
-    left[#left + 1] = { keys = { "PAD3" }, label = entry.kind == "chord" and "Clear" or "Reset", dim = not canReset(entry) }
-    left[#left + 1] = { keys = { "PAD4" }, label = "Apply", dim = not changed }
+    left[#left + 1] = { keys = { "PAD2" }, label = tr("Back") }
+    left[#left + 1] = { keys = { "PAD3" }, label = entry.kind == "chord" and tr("Clear") or tr("Reset"), dim = not canReset(entry) }
+    left[#left + 1] = { keys = { "PAD4" }, label = tr("Apply"), dim = not changed }
     playHint(left, entry)
 
-    local right = tabHint({ { keys = { "PADBACK" }, label = "Try in game" } })
-    right[#right + 1] = { keys = { "PADLTRIGGER", "PADRTRIGGER" }, label = "Heading" }
+    local right = tabHint({ { keys = { "PADBACK" }, label = tr("Try in game") } })
+    right[#right + 1] = { keys = { "PADLTRIGGER", "PADRTRIGGER" }, label = tr("Heading") }
     return left, right
 end
 
@@ -499,9 +501,9 @@ local function windowHints(entry, changed)
     local state = menu.state
     if state.ask then
         return {
-            { keys = { "DIRPADHORIZONTAL" }, label = "Choose" },
-            { keys = { "PAD1" }, label = "OK" },
-            { keys = { "PAD2" }, label = "Cancel" },
+            { keys = { "DIRPADHORIZONTAL" }, label = tr("Choose") },
+            { keys = { "PAD1" }, label = tr("OK") },
+            { keys = { "PAD2" }, label = tr("Cancel") },
         }, {}
     end
     if state.capture then
@@ -529,22 +531,22 @@ local function stripHints(entry)
     end
     if not state.focus then
         return {
-            { keys = { "PADBACK" }, label = "Menu" },
-            { prefix = "Hold", keys = { "PADBACK" }, label = "Adjust here" },
+            { keys = { "PADBACK" }, label = tr("Menu") },
+            { prefix = tr("Hold"), keys = { "PADBACK" }, label = tr("Adjust here") },
         }
     end
     local hints = {}
     if stepped(entry) or hasSlots(entry) then
         hints[#hints + 1] = { keys = { "DIRPADHORIZONTAL" }, label = slotLabel(entry) }
     end
-    hints[#hints + 1] = { keys = { "DIRPADVERTICAL" }, label = "Setting" }
+    hints[#hints + 1] = { keys = { "DIRPADVERTICAL" }, label = tr("Setting") }
     local action = verb(entry)
     if action then
         hints[#hints + 1] = { keys = { "PAD1" }, label = action }
     end
-    hints[#hints + 1] = { keys = { "PAD2" }, label = "Done" }
+    hints[#hints + 1] = { keys = { "PAD2" }, label = tr("Done") }
     playHint(hints, entry)
-    hints[#hints + 1] = { keys = { "PADBACK" }, label = "Menu" }
+    hints[#hints + 1] = { keys = { "PADBACK" }, label = tr("Menu") }
     return hints
 end
 
@@ -635,12 +637,12 @@ local function renderStrip()
     local before = entry.key and state.before[entry.key]
     local was = ""
     if before ~= nil and before ~= item.value then
-        was = "was " .. valueText(entry, before)
+        was = tr("was %1", valueText(entry, before))
     end
     xiv.CrossbarView.setPreview(entry.previewBar)
     view.renderStrip({
-        section = schema.TABS[state.tab].label .. "  /  " .. (entry.section or ""),
-        short = entry.section,
+        section = schema.TABS[state.tab].label .. "  /  " .. tr(entry.section or ""),
+        short = tr(entry.section or ""),
         label = entry.label,
         item = item,
         was = was,
@@ -658,9 +660,9 @@ end
 
 local function homeHints(item)
     return {
-        { keys = { "DIRPAD" }, label = "Select" },
-        { keys = { "PAD1" }, label = item and item.settings and "Open" or "Use", dim = item and not main.enabled(item) },
-        { keys = { "PAD2" }, label = "Close" },
+        { keys = { "DIRPAD" }, label = tr("Select") },
+        { keys = { "PAD1" }, label = item and item.settings and tr("Open") or tr("Use"), dim = item and not main.enabled(item) },
+        { keys = { "PAD2" }, label = tr("Close") },
     }
 end
 
@@ -1825,16 +1827,16 @@ local function renderPlace()
     local at, x, y = placeEntry("At"), placeEntry("X"), placeEntry("Y")
     dodge()
     view.renderStrip({
-        section = schema.TABS[state.tab].label .. "  /  " .. (x.section or ""),
-        short = x.section,
-        label = "Move " .. state.place.name,
+        section = schema.TABS[state.tab].label .. "  /  " .. xiv.sense(x.section, "section"),
+        short = xiv.sense(x.section, "section"),
+        label = tr("Move %1", state.place.name),
         was = valueText(at, schema.get(at)) .. ", " .. valueText(x, schema.get(x)) .. ", "
             .. valueText(y, schema.get(y)),
         hints = {
-            { keys = { "DIRPADHORIZONTAL", "DIRPADVERTICAL" }, label = "Move" },
-            { keys = { "PAD1" }, label = "Keep" },
-            { keys = { "PAD2" }, label = "Put back" },
-            { keys = { "PAD3" }, label = "Default" },
+            { keys = { "DIRPADHORIZONTAL", "DIRPADVERTICAL" }, label = xiv.sense("Move", "cursor") },
+            { keys = { "PAD1" }, label = tr("Keep") },
+            { keys = { "PAD2" }, label = tr("Put back") },
+            { keys = { "PAD3" }, label = xiv.sense("Default", "button") },
         },
     })
 end
@@ -1944,9 +1946,8 @@ function menu.placeDragged()
     local drag = place.drag
     local scale = UIParent:GetEffectiveScale()
     local cx, cy = GetCursorPosition()
-    local unit = xiv.Layout.unit()
-    schema.set(placeEntry("X"), drag.x + (cx / scale - drag.cx) / unit)
-    schema.set(placeEntry("Y"), drag.y + (cy / scale - drag.cy) / unit)
+    schema.set(placeEntry("X"), drag.x + cx / scale - drag.cx)
+    schema.set(placeEntry("Y"), drag.y + cy / scale - drag.cy)
     renderPlace()
 end
 
@@ -2421,7 +2422,7 @@ end
 function menu.open()
     if InCombatLockdown() then
         xiv.Log.add("menu", "blocked in a fight")
-        say("opens after combat.")
+        say(tr("opens after combat."))
         return false
     end
     if menu.isOpen() then

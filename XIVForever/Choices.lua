@@ -63,19 +63,15 @@ local function textSize()
 end
 
 local function label(parent, size)
-    local text = parent:CreateFontString(nil, "OVERLAY")
+    local text = xiv.Window.label(parent)
     text:SetFont(choices.FONT, size, "")
-    text:SetJustifyH("LEFT")
-    text:SetWordWrap(false)
-    text:SetShadowColor(0, 0, 0, 0.85)
-    text:SetShadowOffset(1, -1)
     return text
 end
 
 local function markCoords(texture, mark)
     local art = xiv.NPC_ART.quest
     local cell = art.cells[mark[1]][mark[2]]
-    texture:SetTexture(choices.MARKS)
+    texture:SetTexture(choices.MARKS, nil, nil, "TRILINEAR")
     texture:SetTexCoord(cell[1] / art.width, (cell[1] + art.cell) / art.width, cell[2] / art.height,
         (cell[2] + art.cell) / art.height)
 end
@@ -112,14 +108,6 @@ local function newRow(frame, index)
         choices.confirm()
     end)
     return row
-end
-
-local function newBand(frame)
-    local draw, B = view().draw, menuArt().BAND
-    return {
-        left = draw.image(frame, "BORDER", view().PARTS.list, B.left),
-        rest = draw.image(frame, "BORDER", view().PARTS.list, B.rest),
-    }
 end
 
 local function gradient(texture, orientation, from, to)
@@ -214,11 +202,6 @@ local function newPick(frame)
     return pick
 end
 
-local function handSize()
-    local rect = view().PARTS.cursor.rect
-    return choices.HAND * (rect[2] - rect[1]) / (rect[4] - rect[3]), choices.HAND
-end
-
 local function build()
     local frame = CreateFrame("Frame", "XIVForeverChoices", UIParent)
     frame:SetFrameStrata("DIALOG")
@@ -235,10 +218,9 @@ local function build()
     frame.window = xiv.Window.frame(frame, "BACKGROUND")
     frame.shade = newShade(frame)
     frame.line = newLine(frame)
-    frame.band = newBand(frame)
+    frame.band = xiv.Window.band(frame, 1)
     frame.glow = newGlow(frame)
-    frame.cursor = view().draw.image(frame, "OVERLAY", view().PARTS.cursor, view().PARTS.cursor.rect)
-    frame.cursor:SetSize(handSize())
+    frame.cursor = xiv.Window.hand(frame, choices.HAND)
     frame.prompt = label(frame, textSize())
     frame.prompt:SetTextColor(choices.WHITE[1], choices.WHITE[2], choices.WHITE[3])
     frame.rows = {}
@@ -308,19 +290,6 @@ local function placeText(text, frame, x, base, size)
     text:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -top(base, size))
 end
 
-local function placeBand(frame, x, y, width, height, alpha)
-    local B = menuArt().BAND
-    local band = frame.band
-    band.left:ClearAllPoints()
-    band.left:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
-    band.left:SetSize(B.cap, height)
-    band.rest:ClearAllPoints()
-    band.rest:SetPoint("TOPLEFT", frame, "TOPLEFT", x + B.cap, -y)
-    band.rest:SetSize(math.max(0.01, width - B.cap), height)
-    band.left:SetAlpha(alpha)
-    band.rest:SetAlpha(alpha)
-end
-
 local function renderField(frame, menu, count)
     local L = hasIcons(menu) and choices.ICONS or choices.STRING
     local size = L.size
@@ -354,7 +323,9 @@ local function renderField(frame, menu, count)
     end
 
     local y = rowTop + (menu.index - menu.first) * L.row
-    placeBand(frame, L.listX + L.bandX, y, listW - L.bandX, L.row, L.bandAlpha)
+    xiv.Window.layoutBand(frame.band, frame, L.listX + L.bandX, y, listW - L.bandX, L.row)
+    frame.band.left:SetAlpha(L.bandAlpha)
+    frame.band.rest:SetAlpha(L.bandAlpha)
     frame.handX = L.listX + L.handX
     frame.handY = y + L.row / 2 + choices.HAND_DROP
 end

@@ -26,6 +26,12 @@ local function newObject(kind, name, parent)
     function o:GetAlpha() return self.alpha end
     function o:SetScale(s) self.scale = s end
     function o:GetEffectiveScale() return self.scale end
+    function o:GetLeft() return self.left or 0 end
+    function o:GetTop() return self.top or 0 end
+    function o:GetPoint()
+        local point, at = next(self.points)
+        return point, at[1], at[2], at[3], at[4]
+    end
     function o:SetPoint(point, rel, relPoint, x, y) self.points[point] = { rel, relPoint, x, y } end
     function o:ClearAllPoints() self.points = {} end
     function o:SetSize(w, h) self.width, self.height = w, h end
@@ -67,6 +73,8 @@ CreateFrame = function(kind, name, parent)
     frames[#frames + 1] = o
     return o
 end
+local high = 768
+GetPhysicalScreenSize = function() return high * 16 / 9, high end
 UIParent = newObject("Frame", "UIParent")
 function UIParent:GetHeight() return 1080 end
 GetTime = function() return now end
@@ -199,15 +207,17 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
 load("Appearance.lua")
 load("Layout.lua")
 load("GlowText.lua")
 load("Trails.lua")
+local listedPet = false
+ns.PartyList = { takesPet = function() return listedPet end }
 load("ParameterBar.lua")
 load("ExpBar.lua")
-ns.TargetBar = { align = function() end }
 local questWatch = nil
 ns.QuestMarks = { watch = function(fn) questWatch = fn end }
 
@@ -266,6 +276,12 @@ check("shields and heals stay off", hp.shield.value == 0 and hp.heal.value == 0 
 local hidden = ns.hiddenParent
 check("the default player frame goes under a hidden parent", player.parent == hidden and not hidden.shown)
 check("and your pet's frame stays out", pet.parent == UIParent)
+listedPet = true
+ns.ParameterBar.placePet()
+check("until the party list lists your pet, which hides its frame", pet.parent == ns.hiddenParent)
+listedPet = false
+ns.ParameterBar.placePet()
+check("and it comes back out when the list lets the pet go", pet.parent == UIParent)
 check("DaylightUI's player frame stands aside", standIns.player == 1)
 
 health = secret(2500)
@@ -515,7 +531,8 @@ param.changed()
 XIVForeverDB.paramLength = 150
 param.changed()
 check("a longer gauge stretches every part", hp.frame.width == 240 and hp.meter.width == 228 and hp.shield.width == 228
-    and hp.track.center.width == (300 - 16) / 2 + 80 and hp.border.center.width == (316 - 48) / 2 + 80)
+    and hp.track.right.points.TOPRIGHT[1] == hp.frame and hp.track.right.points.TOPRIGHT[3] == -5
+    and hp.border.right.points.TOPRIGHT[3] == -1 and hp.border.center.points.BOTTOMRIGHT[1] == hp.border.right)
 check("and keeps the number centred", hp.value.fs.points.CENTER[3] == param.VALUE.x + 40)
 check("the second gauge moves along", mp.frame.points.TOPLEFT[3] == 240 and holder.width == 480)
 XIVForeverDB.paramLength = nil
@@ -682,6 +699,56 @@ local stage = CreateFrame("Frame", "Stage", UIParent)
 stage.width, stage.height = 788, 340
 local before = #frames
 local root, zoom = param.sample(stage)
+local filter, shape = hp.filter, param.FILTER
+local V = { TEXTURES = "Menu\\", GLYPH_FILES = { Letters = "ButtonsXbox", Shapes = "ButtonsPS" }, GLYPH_TEXTURE_W = 512,
+    GLYPH_TEXTURE_H = 256, CELLS = { PAD3 = { 160, 40, 40, 40 } } }
+local padStyle = "Letters"
+ns.MenuView = V
+ns.Pad = { style = function() return padStyle end }
+local function cropIs(texture, x, y, w, h)
+    local c = texture.coords
+    return near(c[1], x / w) and near(c[2], (x + 40) / w) and near(c[3], y / h) and near(c[4], (y + 40) / h)
+end
+check("no target filter shows until the D-pad has one", not filter.icon.shown and not filter.text.fs.shown and not param.showsFilter())
+param.setFilter("All", false, nil)
+check("the filter sits over the HP gauge's left end: a sheathed sword and its name in capitals", filter.icon.shown
+    and filter.text.fs.shown and filter.text.fs.text == "ALL" and filter.icon.texture == param.ATLAS
+    and cropIs(filter.icon, 440, 0, 512, 128) and param.showsFilter())
+check("where the original has it, behind the gauge's rim", filter.icon.points.TOPLEFT[1] == hp.frame
+    and filter.icon.points.TOPLEFT[3] == shape.iconX and filter.icon.points.TOPLEFT[4] == shape.iconY
+    and filter.icon.width == 20 and filter.icon.height == 20)
+check("only the HP gauge has it", mp.filter == nil and tp.filter == nil)
+param.setFilter("Enemies", true, nil)
+check("a drawn sword for the weapon out", filter.text.fs.text == "ENEMIES" and cropIs(filter.icon, 392, 0, 512, 128))
+param.setFilter("Party", true, "PAD3")
+check("the button that picked it, in place of the sword", filter.icon.texture == "Menu\\ButtonsXbox"
+    and cropIs(filter.icon, 160, 40, 512, 256))
+padStyle = "Shapes"
+param.setFilter("Party", false, "PAD3")
+check("on a PlayStation pad, that pad's button", filter.icon.texture == "Menu\\ButtonsPS")
+param.setFilter("Players", false, "F5")
+check("a key with no art keeps the sword", filter.icon.texture == param.ATLAS and cropIs(filter.icon, 440, 0, 512, 128))
+XIVForeverDB.paramFilter = false
+param.changed()
+check("the setting hides it", not filter.icon.shown and not filter.text.fs.shown and not param.showsFilter())
+param.setFilter("All", false, nil)
+check("and it stays hidden as the filter changes", not filter.icon.shown and not filter.text.fs.shown)
+XIVForeverDB.paramFilter = nil
+param.changed()
+check("back on, it shows the filter it missed", filter.icon.shown and filter.text.fs.text == "ALL")
+holder:Hide()
+check("with the bar off, the filter isn't on screen", not param.showsFilter())
+holder:Show()
+root, zoom = param.sample(stage)
+check("the side panel shows it too", param.panel.bar.gauges.hp.filter.text.fs.text == "ALL")
+XIVForeverDB.nav = false
+root, zoom = param.sample(stage)
+check("but not with D-pad targeting off", not param.panel.bar.gauges.hp.filter.icon.shown)
+XIVForeverDB.nav = nil
+param.setFilter(nil)
+root, zoom = param.sample(stage)
+check("and with no filter yet it shows a sample", param.panel.bar.gauges.hp.filter.text.fs.text == "ALL"
+    and not filter.icon.shown)
 check("the side panel draws all three gauges", root and hp ~= param.panel.bar.gauges.hp
     and param.panel.bar.gauges.tp.frame.shown and zoom == 1)
 check("with sample numbers", param.panel.bar.gauges.hp.value.fs.text == "4870"
@@ -716,6 +783,12 @@ check("but the player frame waits for the fight to end", player.parent == hidden
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 check("then comes back with your pet's frame", player.parent == UIParent and pet.parent == player)
+listedPet = true
+ns.ParameterBar.placePet()
+check("a listed pet hides its frame with the player frame up too", pet.parent == ns.hiddenParent)
+listedPet = false
+ns.ParameterBar.placePet()
+check("and gives it back to the player frame", pet.parent == player)
 check("and DaylightUI gets its frame back", released.player == 1)
 check("nothing to preview while it's Default", param.sample(stage) == nil)
 XIVForeverDB.paramBar = nil
@@ -737,8 +810,10 @@ check("the fill covers your share of the level between the end caps", near(bar.f
     and bar.fill.shown and bar.fill.points.LEFT[3] == 1)
 check("the rested bonus runs on from it", bar.rest.shown and near(bar.rest.points.LEFT[3], 1 + 1234 / 5000 * inner)
     and near(bar.rest.width, 800 / 5000 * inner))
-check("the track's gold caps sit on the bar's ends", near(bar.track.width, W - 2)
-    and near(bar.track.height, exp.TRACK.h / 2))
+local function railAt(col, row) return bar.track[(row - 1) * 5 + col].points end
+check("the track's gold caps sit on the bar's ends", railAt(2, 2).TOPLEFT[3] == 0 and railAt(2, 2).BOTTOMRIGHT[3] == 1
+    and railAt(4, 2).TOPLEFT[3] == W - 1 and railAt(4, 2).BOTTOMRIGHT[3] == W and railAt(1, 1).TOPLEFT[3] == -4
+    and railAt(5, 5).BOTTOMRIGHT[3] == W + 4 and railAt(5, 5).BOTTOMRIGHT[4] == -exp.BAR_H - 4)
 check("the default XP bars' manager goes under the hidden parent and keeps its bars",
     statusParent.parent == hidden and MainStatusTrackingBarContainer.parent == statusParent
     and SecondaryStatusTrackingBarContainer.parent == statusParent and standIns.xpbar == 1)
@@ -885,10 +960,59 @@ exp.changed()
 XIVForeverDB.expLength = 50
 XIVForeverDB.expText = false
 exp.changed()
-check("length and text follow the settings", near(expHolder.width, W / 2) and near(bar.track.width, W / 2 - 2)
+check("length and text follow the settings", near(expHolder.width, W / 2) and railAt(4, 1).TOPLEFT[3] == W / 2 - 1
     and near(bar.fill.width, 1234 / 5000 * (W / 2 - 2)) and not bar.job.fs.shown and not bar.exp.rings[1].copies[1].shown)
 XIVForeverDB.expLength = nil
 XIVForeverDB.expText = nil
+exp.changed()
+
+local function whole(units, p) return math.abs(units * p - math.floor(units * p + 0.5)) < 1e-6 end
+local function evenStrip(strip, on, p)
+    local left, right = strip.left, strip.right
+    local x, y = left.points.TOPLEFT[3], left.points.TOPLEFT[4]
+    local wide = (left.coords[2] - left.coords[1]) * param.ATLAS_WIDTH * param.TEXEL
+    local tall = (left.coords[4] - left.coords[3]) * param.ATLAS_HEIGHT * param.TEXEL
+    return left.points.TOPLEFT[1] == on and whole(x, p) and whole(y, p) and right.points.TOPRIGHT[3] == -x
+        and right.points.TOPRIGHT[4] == y and left.width == right.width and whole(left.width, p) and whole(left.height, p)
+        and near(wide, left.width) and near(tall, left.height)
+end
+XIVForeverDB.paramGap = 7
+for _, tall in ipairs({ 800, 900, 921.6, 1080, 1152, 1440 }) do
+    high = tall
+    holder.left, holder.top = 100.3, 200.7
+    param.layout()
+    exp.layout()
+    exp.changed()
+    local p, even = tall / 768, true
+    for _, gauge in ipairs({ hp, mp }) do
+        local margin = gauge.meter.points.TOPLEFT[3]
+        even = even and whole(gauge.frame.width, p) and evenStrip(gauge.track, gauge.frame, p)
+            and evenStrip(gauge.border, gauge.frame, p) and near(gauge.meter.width, gauge.frame.width - 2 * margin)
+            and whole(margin, p) and whole(gauge.meter.height, p) and whole(gauge.high.height, p)
+            and gauge.shield.width == gauge.meter.width and gauge.cost.height == gauge.meter.height
+            and whole(gauge.frame.points.TOPLEFT[3], p)
+    end
+    check(("at %.2f pixels to a unit the HP and MP bars keep even margins on whole pixels"):format(p), even)
+    local x = holder.points[next(holder.points)][3] - ns.setting("paramX")
+    check("and sit on one", whole(100.3 + x, p) and math.abs(x * p) <= 0.5)
+
+    local line, wide, deep = bar.line, expHolder.width, expHolder.height
+    local rails = whole(line, p) and line * p > 0.99 and whole(wide, p) and whole(deep, p)
+    for i, piece in ipairs(bar.track) do
+        local mirror = bar.track[#bar.track + 1 - i].points
+        rails = rails and near(piece.points.TOPLEFT[3], wide - mirror.BOTTOMRIGHT[3])
+            and near(-piece.points.TOPLEFT[4], deep + mirror.BOTTOMRIGHT[4])
+    end
+    check("the EXP bar's rails and caps are as thick on both sides", rails
+        and near(railAt(3, 2).TOPLEFT[4] - railAt(3, 2).BOTTOMRIGHT[4], line)
+        and near(railAt(3, 4).TOPLEFT[4] - railAt(3, 4).BOTTOMRIGHT[4], line)
+        and near(railAt(2, 3).BOTTOMRIGHT[3] - railAt(2, 3).TOPLEFT[3], line)
+        and bar.fill.height == deep and bar.fill.points.LEFT[3] == line)
+end
+high = 768
+XIVForeverDB.paramGap = nil
+holder.left, holder.top = nil, nil
+param.changed()
 exp.changed()
 
 root, zoom = exp.sample(stage)

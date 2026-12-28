@@ -53,6 +53,7 @@ local function load(name)
 end
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 local renders = 0
 ns.Sounds = { ducked = false }
 ns.Menu = { open = false, state = {}, render = function() renders = renders + 1 end }
@@ -89,9 +90,11 @@ local function last()
     return played[#played] and played[#played]:match("([%w_]+)%.ogg$")
 end
 
+music.row = {}
 fire("PLAYER_ENTERING_WORLD")
 run(2)
 check("no pack plays nothing", #played == 0 and stops == 0 and temp == nil)
+check("but the This zone row still has its zone", music.row.key == "musicZone1438" and music.row.label == "Teldrassil")
 
 local function place(key) return music.placeByKey[key] end
 local function default(id) return place(music.zoneById[id].music) end

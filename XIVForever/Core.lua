@@ -3,12 +3,27 @@ XIVForever = xiv
 
 xiv.NAME = addonName
 xiv.MEDIA = "Interface\\AddOns\\XIVForever_Media\\"
-xiv.LOCALE_FONTS = { zhCN = "NotoSansSC-Medium.ttf", zhTW = "NotoSansTC-Medium.ttf", koKR = "NotoSansKR-Medium.ttf" }
+xiv.LOCALE_FONTS = { zhCN = "NotoSansSC-Medium.ttf", zhTW = "NotoSansTC-Medium.ttf", koKR = "NotoSansKR-Medium.ttf",
+    ruRU = "NotoSans-Medium.ttf" }
 local localeFont = xiv.LOCALE_FONTS[GetLocale()]
 xiv.LOCALE_FONT = localeFont and xiv.MEDIA .. "Fonts\\" .. localeFont
 
+xiv.CYRILLIC_FONT = "TrumpGothicMedium.ttf"
+local cyrillic = GetLocale() == "ruRU"
+xiv.CAPS_GROW = cyrillic and 1.15 or localeFont and 1.4 or 1
+
 function xiv.wordFont(file)
-    return xiv.LOCALE_FONT or xiv.MEDIA .. "Fonts\\" .. file
+    if xiv.LOCALE_FONT and not (cyrillic and file == xiv.CYRILLIC_FONT) then
+        return xiv.LOCALE_FONT
+    end
+    return xiv.MEDIA .. "Fonts\\" .. file
+end
+
+function xiv.labelFont(file, label)
+    if string.find(label, "[\208-\239]") then
+        return xiv.wordFont(file)
+    end
+    return xiv.MEDIA .. "Fonts\\" .. file
 end
 
 xiv.ICON_CROP = 4 / 64
@@ -213,6 +228,9 @@ xiv.DEFAULTS = {
     spokenStop = "accept",
     listenFight = "hide",
     journalSpots = false,
+    talkAt = "BOTTOM",
+    talkX = 0,
+    talkY = 27,
     talkScale = 100,
     balloons = true,
     progressHold = 3.4,
@@ -225,6 +243,48 @@ xiv.DEFAULTS = {
     progressY = 89,
     progressScale = 100,
     restedMoon = true,
+    mapReplace = true,
+    minimapPaper = true,
+    minimapZoom = 100,
+    minimapScale = 100,
+    minimapGame = true,
+    minimapQuests = true,
+    minimapAreas = "off",
+    minimapOffers = true,
+    minimapIcons = false,
+    mapPlaceSize = 100,
+    mapExitSize = 100,
+    mapAllNames = false,
+    mapTitle = "eorzean",
+    mapLog = true,
+    mapLogSide = "right",
+    mapDetails = "page",
+    mapOpen = "you",
+    mapHints = "short",
+    mapBeyond = "fade",
+    mapLand = "full",
+    mapRooms = true,
+    mapOffers = true,
+    mapServices = true,
+    mapRoute = true,
+    mapRouteButtons = false,
+    mapFly = true,
+    mapMoveFade = 50,
+    mapFightHide = false,
+    mapScale = 100,
+    mapX = 0,
+    mapY = 0,
+    mapIcons = true,
+    mapAreas = "picked",
+    mapShapes = "spawns",
+    mapNames = true,
+    mapLock = false,
+    mapFlySpeed = 100,
+    serverBar = true,
+    serverScale = 100,
+    serverClock = "local",
+    serverClock24 = false,
+    serverPing = false,
     restedSize = 100,
     restedAt = "BOTTOM",
     restedX = 250,
@@ -296,22 +356,25 @@ xiv.DEFAULTS = {
     targetLength = 100,
     targetThickness = 7,
     focusHead = true,
+    focusCast = true,
+    focusTot = true,
+    focusTotSpot = "below",
     focusLength = 100,
     statusInfo = "ffxiv",
     statusAt = "TOPRIGHT",
-    statusX = -270,
-    statusY = -12,
+    statusX = -350,
+    statusY = -70,
     statusScale = 100,
     statusAlpha = 0,
     statusSplit = "single",
     statusDebuffsAt = "TOPRIGHT",
-    statusDebuffsX = -270,
-    statusDebuffsY = -62,
+    statusDebuffsX = -350,
+    statusDebuffsY = -120,
     statusDebuffsScale = 100,
     statusDebuffsAlpha = 0,
     statusOtherAt = "TOPRIGHT",
-    statusOtherX = -270,
-    statusOtherY = -112,
+    statusOtherX = -350,
+    statusOtherY = -170,
     statusOtherScale = 100,
     statusOtherAlpha = 0,
     statusEdges = "plus",
@@ -400,6 +463,7 @@ xiv.DEFAULTS = {
     gameGroundCursor = 2,
 
     targetSmart = true,
+    interactNew = "attack",
 
     buttonHints = "auto",
     guide = "ffxiv",
@@ -416,6 +480,11 @@ xiv.DEFAULTS = {
     navKeep = true,
     navPets = true,
     navRaid = true,
+    filterSheathed = "all",
+    filterDrawn = "enemies",
+    weaponSheathe = true,
+    weaponSheatheDelay = 5,
+    weaponDraw = true,
 
     partyList = "ffxiv",
     partyAt = "TOPLEFT",
@@ -426,6 +495,11 @@ xiv.DEFAULTS = {
     partySpacing = 40,
     partyGrow = "down",
     partyHideSolo = true,
+    partyPets = "none",
+    partyPetIcon = "portrait",
+    partyPetPower = true,
+    partyPetCasts = true,
+    partyPetSkip = false,
     partyColors = "xiv",
     partyHealth = "value",
     partyPower = "all",
@@ -447,6 +521,7 @@ xiv.DEFAULTS = {
     paramPowerColors = "xiv",
     paramHpText = "value",
     paramLabels = true,
+    paramFilter = true,
     paramValues = true,
     paramFormMana = true,
     paramFormTP = "keep",
@@ -472,7 +547,7 @@ xiv.DEFAULTS = {
     expGains = false,
     expRepFlash = false,
 }
-xiv.SETTINGS_VERSION = 4
+xiv.SETTINGS_VERSION = 5
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -525,6 +600,14 @@ xiv.FORMER_DEFAULTS = {
         xhbButtonGap = 2,
         progressStack = "replace",
         progressY = 83,
+    },
+    {
+        statusX = -270,
+        statusY = -12,
+        statusDebuffsX = -270,
+        statusDebuffsY = -62,
+        statusOtherX = -270,
+        statusOtherY = -112,
     },
 }
 xiv.QUIET_AFTER_LOGIN = 3

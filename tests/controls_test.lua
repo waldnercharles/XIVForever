@@ -27,7 +27,7 @@ function ns.onLoad(fn) ns.loaders[#ns.loaders + 1] = fn end
 local SLOTS = { PAD1 = true, PAD2 = true, PAD3 = true, PAD4 = true, PADDUP = true, PADDDOWN = true, PADDLEFT = true, PADDRIGHT = true }
 ns.Pad = { LEFT_TRIGGER = "PADLTRIGGER", RIGHT_TRIGGER = "PADRTRIGGER", isSlotKey = function(key) return SLOTS[key] == true end,
     keyName = function(key) return key end }
-for _, file in ipairs({ "Actions.lua", "Controls.lua" }) do
+for _, file in ipairs({ "Words.lua", "Actions.lua", "Controls.lua" }) do
     assert(loadfile(dir .. "/" .. file))("XIVForever", ns)
 end
 local controls = ns.Controls

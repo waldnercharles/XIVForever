@@ -28,9 +28,7 @@ jobGauge.PARTS = {
     circleFrame = { x = 784, y = 256, w = 64, h = 64 },
     circleGlow = { x = 848, y = 256, w = 64, h = 64 },
     circleFlash = { x = 912, y = 256, w = 64, h = 64 },
-    lbLeft = { x = 432, y = 336, w = 56, h = 40 },
-    lbMiddle = { x = 488, y = 336, w = 216, h = 40 },
-    lbRight = { x = 704, y = 336, w = 56, h = 40 },
+    lbFrame = { x = 432, y = 336, w = 328, h = 40, cellX = 0, cellY = 0, cap = 56 },
     lbTrack = { x = 432, y = 384, w = 256, h = 16 },
     lbFull = { x = 432, y = 408, w = 256, h = 16 },
     monkStreak = { x = 768, y = 340, w = 127, h = 7 },
@@ -104,8 +102,7 @@ jobGauge.BLOOM_SCALE = 2
 jobGauge.BLOOM_LAYERS = 3
 jobGauge.SWEEP = { start = -70, step = 10, speed = 600, width = 95, color = rgb(133, 94, 139),
     profile = { 0, 0.5, 10, 0.7, 40, 1, 50, 1, 60, 0.8, 85, 0.75, 95, 0.5 } }
-jobGauge.BAR = { h = 40, cap = 56, inset = 36, top = 10, window = 16, gap = 6, seen = { 3, 34 } }
-jobGauge.BAR_SLICES = { "lbLeft", "lbMiddle", "lbRight" }
+jobGauge.BAR = { inset = 36, top = 10, window = 16, gap = 6, seen = { 3, 34 } }
 jobGauge.SEAM = rgb(33, 20, 8)
 jobGauge.PULSE = { period = 1, keys = { 0, 0.08, 0.05, 0.23, 0.1, 0.41, 0.15, 0.63, 0.2, 0.83, 0.25, 0.97, 0.3, 1,
     0.35, 1, 0.4, 0.96, 0.45, 0.84, 0.5, 0.71, 0.55, 0.59, 0.6, 0.47, 0.65, 0.33, 0.7, 0.2, 0.75, 0.08, 0.8, 0.02,
@@ -125,7 +122,6 @@ jobGauge.SAME = "pips"
 jobGauge.LIMIT = "limit"
 jobGauge.PLAIN = "plain"
 jobGauge.PLATE = "plate"
-jobGauge.PLAIN_SEAM = 1
 jobGauge.PLATE_GLOW_CAP = 16
 jobGauge.PLAIN_COLORS = {
     monk = { target = xiv.TargetBar.KINDS.passive, plate = xiv.Nameplates.COLORS.unengaged },
@@ -151,12 +147,19 @@ jobGauge.previewUntil = 0
 jobGauge.effects = {}
 jobGauge.panel = nil
 jobGauge.heard = 0
+jobGauge.hung = nil
 
 local T = jobGauge.TEXEL
 
 local function crop(texture, part)
     texture:SetTexCoord(part.x / jobGauge.ATLAS_WIDTH, (part.x + part.w) / jobGauge.ATLAS_WIDTH,
         part.y / jobGauge.ATLAS_HEIGHT, (part.y + part.h) / jobGauge.ATLAS_HEIGHT)
+end
+
+local function cut(texture, x, y, w, h)
+    texture:SetTexture(jobGauge.ATLAS)
+    texture:SetTexCoord(x / jobGauge.ATLAS_WIDTH, (x + w) / jobGauge.ATLAS_WIDTH, y / jobGauge.ATLAS_HEIGHT,
+        (y + h) / jobGauge.ATLAS_HEIGHT)
 end
 
 local function newTexture(frame, layer, sublevel)
@@ -596,29 +599,28 @@ local function span(texture, frame, x, y, w, h)
 end
 
 local function fitBar(bar, width)
-    local B = jobGauge.BAR
-    local frame = bar.frame
-    local cap, h = B.cap * T, B.h * T
-    frame:SetHeight(h)
-    span(bar.rim[1], frame, 0, 0, cap, h)
-    span(bar.rim[2], frame, cap, 0, width - 2 * cap, h)
-    span(bar.rim[3], frame, width - cap, 0, cap, h)
-    for i, rim in ipairs(bar.rim) do
-        bar.shine[i]:SetAllPoints(rim)
-    end
+    local B, L, p, frame = jobGauge.BAR, xiv.Layout, bar.p, bar.frame
+    frame:SetHeight(L.snap(jobGauge.PARTS.lbFrame.h * T, p))
+    L.fitStrip(bar.rim, frame, p)
+    L.fitStrip(bar.shine, frame, p)
 
-    local left, top, tall, gap = B.inset * T, B.top * T, B.window * T, B.gap * T
+    local left, top = L.snap(B.inset * T, p), L.snap(B.top * T, p)
+    local tall, gap = L.snap(B.window * T, p), L.line(B.gap * T, p)
     local inner = width - 2 * left
-    local cell = (inner - (jobGauge.MAX - 1) * gap) / jobGauge.MAX
     span(bar.window, frame, left, top, inner, tall)
+
+    local step = (inner + gap) / jobGauge.MAX
+    local x = left
     for i, c in ipairs(bar.cells) do
-        local x = left + (i - 1) * (cell + gap)
-        span(c.track, frame, x, top, cell, tall)
-        span(c.full, frame, x, top, cell, tall)
-        span(c.glow, frame, x, top, cell, tall)
-    end
-    for i, seam in ipairs(bar.seams) do
-        span(seam, frame, left + i * cell + (i - 1) * gap, top, gap, tall)
+        local after = L.snap(left + i * step, p)
+        local wide = after - gap - x
+        span(c.track, frame, x, top, wide, tall)
+        span(c.full, frame, x, top, wide, tall)
+        span(c.glow, frame, x, top, wide, tall)
+        if bar.seams[i] then
+            span(bar.seams[i], frame, x + wide, top, gap, tall)
+        end
+        x = after
     end
 end
 
@@ -659,21 +661,18 @@ local function newBar()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:EnableMouse(false)
     frame:Hide()
-    local bar = { frame = frame, count = -1, rim = {}, shine = {}, cells = {}, seams = {} }
+    local bar = { frame = frame, p = 1, count = -1, cells = {}, seams = {} }
     local P, A, seam = jobGauge.PARTS, jobGauge.PULSE_ADD, jobGauge.SEAM
-    for i, name in ipairs(jobGauge.BAR_SLICES) do
-        bar.rim[i] = newTexture(frame, "OVERLAY", 0)
-        crop(bar.rim[i], P[name])
-        bar.shine[i] = newTexture(frame, "OVERLAY", 1)
-        crop(bar.shine[i], P[name])
-        bar.shine[i]:SetBlendMode("ADD")
-        bar.shine[i]:Hide()
-    end
+    bar.rim = xiv.Layout.newStrip(frame, "OVERLAY", P.lbFrame, cut, 0)
+    local shine = xiv.Layout.newStrip(frame, "OVERLAY", P.lbFrame, cut, 1)
+    bar.shine = shine
     bar.window = frame:CreateTexture(nil, "ARTWORK", nil, 2)
     bar.window:SetColorTexture(1, 1, 1)
-    bar.window:SetBlendMode("ADD")
-    bar.window:Hide()
-    bar.spend = { bar.shine[1], bar.shine[2], bar.shine[3], bar.window }
+    bar.spend = { shine.left, shine.center, shine.right, bar.window }
+    for _, texture in ipairs(bar.spend) do
+        texture:SetBlendMode("ADD")
+        texture:Hide()
+    end
     for i = 1, jobGauge.MAX do
         local cell = { track = newTexture(frame, "BACKGROUND", 0), full = newTexture(frame, "BORDER", 0),
             glow = frame:CreateTexture(nil, "ARTWORK", nil, 0) }
@@ -717,42 +716,50 @@ end
 
 local function fitGlow(bar, width, height)
     local NP = xiv.Nameplates
-    local F, HR = NP.FRAME, NP.HR
-    local grow = height / NP.BAR.h
-    local side, rise = F.inset * HR, F.inset * HR * grow
-    local cap, tall = jobGauge.PLATE_GLOW_CAP * HR, F.h * HR * grow
+    local L, p, inset = xiv.Layout, bar.p, NP.FRAME.inset * NP.HR
+    local side, rise = L.snap(inset, p), L.snap(inset * height / NP.BAR.h, p)
+    local cap, tall = L.snap(jobGauge.PLATE_GLOW_CAP * NP.HR, p), height + 2 * rise
     span(bar.rims[1], bar.frame, -side, -rise, cap, tall)
     span(bar.rims[2], bar.frame, cap - side, -rise, width + 2 * side - 2 * cap, tall)
     span(bar.rims[3], bar.frame, width + side - cap, -rise, cap, tall)
 end
 
 local function fitPlain(bar, width, height)
-    local frame, inset, seam = bar.frame, bar.inset, jobGauge.PLAIN_SEAM
-    local inner, tall = width - 2 * inset, height - 2 * inset
-    local cell = (inner - (jobGauge.MAX - 1) * seam) / jobGauge.MAX
-    for i, c in ipairs(bar.cells) do
-        local x = inset + (i - 1) * (cell + seam)
-        span(c.full, frame, x, inset, cell, tall)
-        span(c.glow, frame, x, inset, cell, tall)
+    local TB, frame = xiv.TargetBar, bar.frame
+    local line, inset = xiv.Layout.line(1, bar.p), 0
+    if bar.edges then
+        inset = line
+        TB.fitEdges(bar.edges, frame, line)
+        for i, step in ipairs(TB.SHADE) do
+            TB.inset(bar.shades[i], frame, -TB.snap(bar, step[1]))
+        end
     end
-    for i, texture in ipairs(bar.seams) do
-        span(texture, frame, inset + i * cell + (i - 1) * seam, inset, seam, tall)
+    TB.inset(bar.track, frame, inset)
+    TB.inset(bar.flash, frame, inset)
+
+    local tall = height - 2 * inset
+    local step = (width - 2 * inset + line) / jobGauge.MAX
+    local x = inset
+    for i, c in ipairs(bar.cells) do
+        local after = TB.snap(bar, inset + i * step)
+        local wide = after - line - x
+        span(c.full, frame, x, inset, wide, tall)
+        span(c.glow, frame, x, inset, wide, tall)
+        if bar.seams[i] then
+            span(bar.seams[i], frame, x + wide, inset, line, tall)
+        end
+        x = after
     end
     if bar.skin == jobGauge.PLATE then
         fitGlow(bar, width, height)
     end
 end
 
-local function inside(texture, frame, inset)
-    texture:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
-    texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
-end
-
 local function newPlain(skin)
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:EnableMouse(false)
     frame:Hide()
-    local bar = { frame = frame, skin = skin, inset = 1, count = -1, rims = {}, shades = {}, cells = {}, seams = {} }
+    local bar = { frame = frame, skin = skin, p = 1, count = -1, rims = {}, shades = {}, cells = {}, seams = {} }
     if skin == jobGauge.PLATE then
         local NP = xiv.Nameplates
         local F, A, cap = NP.FRAME, NP.ART_SIZE, jobGauge.PLATE_GLOW_CAP
@@ -763,18 +770,14 @@ local function newPlain(skin)
             rim:SetTexCoord(slice[1] / A.w, (slice[1] + slice[2]) / A.w, F.y / A.h, (F.y + F.h) / A.h)
             bar.rims[i] = rim
         end
-        bar.inset = 0
     else
-        for i, step in ipairs(xiv.TargetBar.SHADE) do
-            local shade = frame:CreateTexture(nil, "BACKGROUND", nil, -i)
-            inside(shade, frame, -step[1])
-            bar.shades[i] = shade
+        for i in ipairs(xiv.TargetBar.SHADE) do
+            bar.shades[i] = frame:CreateTexture(nil, "BACKGROUND", nil, -i)
         end
-        bar.edges = xiv.TargetBar.edges(frame, "ARTWORK")
+        bar.edges = xiv.TargetBar.newEdges(frame, "ARTWORK")
     end
 
     bar.track = frame:CreateTexture(nil, "BORDER", nil, 0)
-    inside(bar.track, frame, bar.inset)
     local A = jobGauge.PULSE_ADD
     for i = 1, jobGauge.MAX do
         local cell = { full = frame:CreateTexture(nil, "BORDER", nil, 1), glow = frame:CreateTexture(nil, "BORDER", nil, 2) }
@@ -791,7 +794,6 @@ local function newPlain(skin)
     bar.flash:SetColorTexture(1, 1, 1)
     bar.flash:SetBlendMode("ADD")
     bar.flash:Hide()
-    inside(bar.flash, frame, bar.inset)
     bar.spend = { bar.flash }
 
     bar.pulsing = { bar = bar, run = pulse }
@@ -983,8 +985,9 @@ local function barHeight()
 end
 
 local function underGauge(bar, gauge, s, gap)
-    local y = -gap / s + jobGauge.BAR.seen[1] * T
     bar.frame:SetScale(s)
+    bar.p = xiv.Layout.pixels(bar.frame)
+    local y = -xiv.Layout.snap(gap / s - jobGauge.BAR.seen[1] * T, bar.p)
     bar.frame:ClearAllPoints()
     bar.frame:SetPoint("TOPLEFT", gauge, "BOTTOMLEFT", 0, y)
     bar.frame:SetPoint("TOPRIGHT", gauge, "BOTTOMRIGHT", 0, y)
@@ -992,12 +995,14 @@ local function underGauge(bar, gauge, s, gap)
 end
 
 local function underPlain(bar, gauge, key, align)
-    local width = gauge:GetWidth() * xiv.setting(jobGauge.ROW_WIDTH[key]) / 100
-    local height = gauge:GetHeight() * rowScale(key)
+    bar.p = xiv.Layout.pixels(bar.frame)
+    local snap = xiv.TargetBar.snap
+    local width = snap(bar, gauge:GetWidth() * xiv.setting(jobGauge.ROW_WIDTH[key]) / 100)
+    local height = snap(bar, gauge:GetHeight() * rowScale(key))
     local side = jobGauge.SIDE[align]
     bar.frame:SetSize(width, height)
     bar.frame:ClearAllPoints()
-    bar.frame:SetPoint("TOP" .. side, gauge, "BOTTOM" .. side, 0, -rowGap(key))
+    bar.frame:SetPoint("TOP" .. side, gauge, "BOTTOM" .. side, 0, -snap(bar, rowGap(key)))
     fitPlain(bar, width, height)
 end
 
@@ -1057,6 +1062,17 @@ local function placeTarget(on)
     placeTargetRow(row)
 end
 
+local function hangCast(view, tall)
+    local last = jobGauge.hung
+    if last and last ~= view then
+        xiv.Nameplates.hang(last, 0)
+    end
+    jobGauge.hung = view
+    if view then
+        xiv.Nameplates.hang(view, rowGap("plate") + tall)
+    end
+end
+
 local function showPlateRow()
     local row, bar, plain = jobGauge.rows.plate, jobGauge.bars.plate, jobGauge.plains.plate
     local view = xiv.setting("comboPlate") and xiv.Nameplates.on and jobGauge.has() and targetPlate()
@@ -1064,15 +1080,19 @@ local function showPlateRow()
         row.frame:Hide()
         bar.frame:Hide()
         plain.frame:Hide()
+        hangCast(nil, 0)
         return
     end
-    local look = lookOf("plate")
+    local look, s = lookOf("plate"), rowScale("plate")
     if look == jobGauge.LIMIT then
         placePlateBar(bar, view)
+        hangCast(view, barHeight() * s)
     elseif look == jobGauge.PLAIN then
         placePlatePlain(plain, view)
+        hangCast(view, view.bar.frame:GetHeight() * s)
     else
         placePlateRow(row, view)
+        hangCast(view, seenHeight(row) * s)
     end
     row.frame:SetShown(pipped(look))
     bar.frame:SetShown(look == jobGauge.LIMIT)

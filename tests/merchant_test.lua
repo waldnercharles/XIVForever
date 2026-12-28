@@ -125,6 +125,7 @@ ns.on = function(event, fn) handlers[event] = fn end
 ns.say = function(text) said[#said + 1] = text end
 ns.Money = { text = function(copper) return copper .. "c" end }
 
+assert(loadfile(dir .. "/Words.lua"))("XIVForever", ns)
 local chunk = assert(loadfile(dir .. "/Merchant.lua"))
 chunk("XIVForever", ns)
 local merchant = ns.Merchant

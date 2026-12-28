@@ -49,6 +49,7 @@ local function newObject(kind, name, parent)
     function o:ClearAllPoints() self.points = {} end
     function o:SetSize(w, h) self.width, self.height = w, h end
     function o:SetWidth(w) self.width = w end
+    function o:SetHeight(h) self.height = h end
     function o:GetWidth() return self.width end
     function o:GetSize() return self.width, self.height end
     function o:GetHeight() return self.height end
@@ -280,6 +281,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 load("Appearance.lua")
 load("Layout.lua")
@@ -346,6 +348,19 @@ focus.holder.centerY = 100 / focus.holder:GetEffectiveScale()
 _G.XIVForeverFocusBarClick.scripts.PostClick(_G.XIVForeverFocusBarClick, "RightButton")
 check("a right-click's menu opens beside its own bar too, growing up from a bar in the bottom half",
     openMenu.points.BOTTOMLEFT and openMenu.points.BOTTOMLEFT[1] == focus.holder and openMenu.points.BOTTOMLEFT[2] == "BOTTOMRIGHT")
+focus.tot.frame:Show()
+_G.XIVForeverFocusBarClick.scripts.PostClick(_G.XIVForeverFocusBarClick, "RightButton")
+check("and still beside the bar with the focus's target under it", openMenu.points.BOTTOMLEFT[1] == focus.holder)
+XIVForeverDB.focusTotSpot = "right"
+bar.changed()
+focus.tot.frame:Show()
+focus.tot.gauge.frame.centerY = focus.holder.centerY
+openMenu:ClearAllPoints()
+_G.XIVForeverFocusTargetClick.scripts.PostClick(_G.XIVForeverFocusTargetClick, "RightButton")
+check("but past the focus's target when that sits on the right", openMenu.points.BOTTOMLEFT[1] == focus.tot.gauge.frame)
+XIVForeverDB.focusTotSpot = nil
+bar.changed()
+focus.tot.frame:Hide()
 target.holder:Hide()
 check("the game's target and focus frames are veiled, not hidden, and shrunk to a speck so no part catches the mouse",
     TargetFrame.parent == bar.veil and FocusFrame.parent == bar.veil and bar.veil.alpha == 0 and bar.veil.shown
@@ -444,13 +459,39 @@ check("a cast shows its bar with the spell name", cast.frame.shown and cast.text
 check("the cast name has our cast bar's cream text and gold glow", same(cast.text.fs.color, ns.CastBar.TEXT_COLOR) and same(cast.text.glows[1].color, ns.CastBar.EDGE_COLOR) and cast.text.glows[1].color[4] == bar.CAST_ALPHA)
 check("it fills from the game's timer", cast.fill.timer.d.cast == "target" and cast.fill.timer.direction == 0)
 check("the outline and ring follow whether you can interrupt, even when that's hidden", cast.edges.top.colorFrom and issecretvalue(cast.edges.top.colorFrom[1]) and cast.ring.alphaFrom[2] == 0 and cast.ring.alphaFrom[3] == 1)
-check("gold when it can't be interrupted, red when it can", near(cast.edges.top.colorFrom[2].r, 194 / 255) and near(cast.edges.top.colorFrom[3].r, 236 / 255))
-check("the ring pulses", cast.pulse.playing and cast.pulse.plays == 1)
+check("gold when it can't be interrupted, red when it can", near(cast.edges.top.colorFrom[2].g, 154 / 255)
+    and near(cast.edges.top.colorFrom[2].b, 0) and near(cast.edges.top.colorFrom[3].g, 97 / 255))
+check("with a glow of the same color fading out around it", #cast.shades == #bar.CAST_SHADE
+    and issecretvalue(cast.shades[1].colorFrom[1]) and near(cast.shades[1].colorFrom[2].g, 77 / 255)
+    and near(cast.shades[1].colorFrom[3].g, 0) and cast.shades[5].colorFrom[3].a < cast.shades[1].colorFrom[3].a)
+local pulse, young, old = bar.RING, cast.ring.young, cast.ring.old
+local function centered(wave, gauge)
+    local from, to = wave.frame.points.TOPLEFT, wave.frame.points.BOTTOMRIGHT
+    return from[1] == gauge.frame and from[2] == "TOPLEFT" and to[1] == gauge.frame and to[2] == "BOTTOMRIGHT"
+        and to[3] == -from[3] and to[4] == -from[4] and to[3] > 0 and from[4] > 0
+end
+check("rings start tight on the outline, an older one still fading outside", cast.ring.age == 0 and young.frame.alpha == 1
+    and old.frame.shown and old.frame.alpha > 0 and old.frame.alpha < 0.5
+    and near(young.frame.points.TOPLEFT[4], bar.snap(cast, pulse.reach))
+    and near(young.frame.points.TOPLEFT[3], -bar.snap(cast, pulse.reach + pulse.wide))
+    and old.frame.points.TOPLEFT[4] > young.frame.points.TOPLEFT[4]
+    and old.frame.points.TOPLEFT[3] < young.frame.points.TOPLEFT[3])
+check("each centered on the bar", centered(young, cast) and centered(old, cast))
+check("over the outline but under the fill and the words", cast.ring.level > cast.frame.level
+    and cast.fill.level > cast.ring.level and cast.words.level > cast.fill.level)
+cast.ring.scripts.OnUpdate(cast.ring, 0.4)
+check("each grows and fades", near(young.frame.alpha, 1 - 0.4 / pulse.life)
+    and near(young.frame.points.BOTTOMRIGHT[4], -bar.snap(cast, pulse.reach + pulse.rise * 0.4))
+    and near(young.frame.points.BOTTOMRIGHT[3], bar.snap(cast, pulse.reach + pulse.wide + pulse.run * 0.4)))
+check("and is gone before the next starts to fade", not old.frame.shown)
+cast.ring.scripts.OnUpdate(cast.ring, 0.5)
+check("a new one every 0.8 seconds", near(cast.ring.age, 0.1) and old.frame.shown
+    and near(old.frame.alpha, 1 - 0.9 / pulse.life))
 unitEvent("UNIT_SPELLCAST_DELAYED", "target")
-check("a pushed-back cast doesn't restart the pulse", cast.pulse.plays == 1)
+check("a pushed-back cast doesn't restart the pulse", near(cast.ring.age, 0.1))
 units.target.cast = nil
 unitEvent("UNIT_SPELLCAST_STOP", "target")
-check("the bar leaves when the cast ends", not cast.frame.shown and not cast.pulse.playing)
+check("the bar leaves when the cast ends, and the next starts a new pulse", not cast.frame.shown and cast.ring.age == 0)
 units.target.cast = { name = "Drain Life", locked = true, channel = true }
 unitEvent("UNIT_SPELLCAST_CHANNEL_START", "target")
 check("a channel drains", cast.frame.shown and cast.fill.timer.d.channel == "target" and cast.fill.timer.direction == 1)
@@ -461,7 +502,7 @@ units.friend = nil
 units.target = { name = "Marshal Dughan", level = 25, hp = 100, max = 100, cast = { name = "Heal", locked = false } }
 fire("PLAYER_TARGET_CHANGED")
 check("a friendly NPC is green", target.kind == "npc" and same(target.gauge.fill.color, bar.KINDS.npc.fill))
-check("and its casts stay gold with no ring", cast.frame.shown and cast.edges.top.colorFrom == nil and near(cast.edges.top.color[1], 194 / 255) and cast.ring.alpha == 0)
+check("and its casts stay gold with no ring", cast.frame.shown and cast.edges.top.colorFrom == nil and near(cast.edges.top.color[2], 154 / 255) and not cast.ring.shown)
 check("a friendly target shows its level even in a fight", target.digits.fs.shown)
 units.target.cast = nil
 unitEvent("UNIT_SPELLCAST_STOP", "target")
@@ -561,6 +602,78 @@ fire("PLAYER_FOCUS_CHANGED")
 check("a focus shows FFXIV's focus bar", focus.holder.shown and focus.name.fs.text == "Little Ladybug" and focus.digits.fs.text == "2")
 check("under FOCUS TARGET in Miedinger with the cast bar's glow", focus.head.fs.text == "FOCUS TARGET" and focus.head.fs.font:find("Miedinger") and same(focus.head.glows[1].color, ns.CastBar.EDGE_COLOR))
 check("its bar is 191 by 8", focus.holder.width == 191 and focus.holder.height == 8)
+
+local focusCast, focusTot = focus.cast, focus.tot
+check("a focus that isn't casting has no cast bar, and one without a target no arrows", not focusCast.frame.shown
+    and not focusTot.frame.shown)
+units.focus.cast = { name = "Heal", locked = secret(false) }
+unitEvent("UNIT_SPELLCAST_START", "focus")
+check("a focus's cast shows its own bar with the spell name", focusCast.frame.shown and focusCast.text.fs.text == "Heal"
+    and glowsMatch(focusCast.text) and focusCast.fill.timer.d.cast == "focus" and not target.cast.frame.shown)
+check("with the same ring and outline for casts you can interrupt", focusCast.ring.shown
+    and issecretvalue(focusCast.edges.top.colorFrom[1]) and focusCast.ring.alphaFrom[3] == 1)
+check("as wide as the HP bar, above the label", focusCast.frame.width == bar.FOCUS.w
+    and focusCast.frame.points.TOPRIGHT[1] == focus.holder and near(focusCast.frame.points.TOPRIGHT[3], 0)
+    and near(focusCast.frame.points.TOPRIGHT[4], bar.FOCUS_CAST_AT.y)
+    and bar.FOCUS_CAST_AT.y + bar.CAST.nameY > bar.FOCUS.headY)
+check("the target's and focus's cast bars are one shape, with the name at the same spot",
+    focusCast.frame.height == target.cast.frame.height and #focusCast.shades == #target.cast.shades
+    and focusCast.text.fs.points.RIGHT[1] == focusCast.frame and target.cast.text.fs.points.RIGHT[1] == target.cast.frame
+    and focusCast.text.fs.points.RIGHT[2] == "TOPRIGHT"
+    and near(focusCast.text.fs.points.RIGHT[3], target.cast.text.fs.points.RIGHT[3])
+    and near(focusCast.text.fs.points.RIGHT[4], target.cast.text.fs.points.RIGHT[4]))
+XIVForeverDB.targetCast = false
+bar.changed()
+check("the target's cast setting leaves the focus's alone", focusCast.frame.shown)
+XIVForeverDB.targetCast, XIVForeverDB.focusCast = nil, false
+bar.changed()
+check("which has its own", not focusCast.frame.shown)
+unitEvent("UNIT_SPELLCAST_DELAYED", "focus")
+check("and stays off through the cast", not focusCast.frame.shown)
+XIVForeverDB.focusCast = nil
+bar.changed()
+check("back on, it picks the cast up partway", focusCast.frame.shown)
+units.focus.cast = nil
+unitEvent("UNIT_SPELLCAST_INTERRUPTED", "focus")
+check("an interrupt takes it away", not focusCast.frame.shown)
+
+units.focustarget = { name = "Thicc Smalls", hp = 50, max = 100, player = true }
+unitEvent("UNIT_TARGET", "focus")
+check("the focus's target shows with its name and HP", focusTot.frame.shown and focusTot.name.fs.text == "Thicc Smalls"
+    and focusTot.kind == "player" and focusTot.gauge.fill.value == 50 and not target.tot.frame.shown)
+check("below the focus bar, after the arrows, ending where the bar ends",
+    near(focusTot.gauge.frame.points.TOPLEFT[4], bar.snap(focus, bar.FOCUS_TOT.below.y - bar.FOCUS.h - bar.TOT.y))
+    and near(focusTot.gauge.frame.points.TOPLEFT[3] + focusTot.gauge.frame.width, bar.FOCUS.w)
+    and focusTot.chevrons.points.LEFT[3] == 0)
+local belowTop = focusTot.gauge.frame.points.TOPLEFT[4]
+XIVForeverDB.focusTotSpot = "indent"
+bar.changed()
+check("Below, indented is as low, a step right and sticks out past the bar",
+    near(focusTot.gauge.frame.points.TOPLEFT[4], belowTop) and focusTot.gauge.frame.points.TOPLEFT[3] > bar.FOCUS_TOT.below.x
+    and focusTot.gauge.frame.width == bar.TOT.w and focusTot.right > bar.FOCUS.w
+    and focusTot.gauge.frame.points.TOPLEFT[3] - focusTot.chevrons.points.LEFT[3] == bar.FOCUS_TOT.below.x)
+XIVForeverDB.focusTotSpot = "right"
+bar.changed()
+check("Right is spaced as the target's target is, with the names level",
+    near(focusTot.gauge.frame.points.TOPLEFT[3] - bar.FOCUS.w, bar.TOT.x - bar.BAR.w)
+    and near(focusTot.chevrons.points.LEFT[3] - bar.FOCUS.w, bar.TOT.chevronX - bar.BAR.w)
+    and near(focusTot.gauge.frame.points.TOPLEFT[4], bar.snap(focus, 0.2)) and focusTot.gauge.frame.width == bar.TOT.w)
+XIVForeverDB.focusTotSpot = nil
+bar.changed()
+units.focustarget.hp = 30
+focusTot.frame.scripts.OnUpdate(focusTot.frame, 0.1)
+check("its health waits for the next tick too", focusTot.gauge.fill.value == 50)
+focusTot.frame.scripts.OnUpdate(focusTot.frame, 0.15)
+check("and catches up", focusTot.gauge.fill.value == 30)
+XIVForeverDB.focusTot = false
+bar.changed()
+check("it can be turned off", not focusTot.frame.shown and focus.holder.shown)
+XIVForeverDB.focusTot = nil
+bar.changed()
+check("and on again", focusTot.frame.shown)
+units.focustarget = nil
+unitEvent("UNIT_TARGET", "focus")
+check("and leaves when the focus drops its target", not focusTot.frame.shown)
 XIVForeverDB.focusBar = false
 bar.changed()
 check("the focus bar can be turned off", not focus.holder.shown and target.holder.shown)
@@ -602,7 +715,7 @@ local long = bar.BAR.w * 1.5
 check("Bar length and thickness reshape the bar", near(target.holder.width, long) and near(target.gauge.frame.height, 12)
     and near(target.gauge.frame.width, long))
 check("the cast bar and the target's target keep to its right end",
-    near(target.cast.frame.points.TOPLEFT[3], long - bar.CAST.right - bar.CAST.w)
+    target.cast.frame.points.TOPRIGHT[1] == target.holder and near(target.cast.frame.points.TOPRIGHT[3], bar.CAST_AT.x)
     and near(target.tot.gauge.frame.points.TOPLEFT[3], bar.TOT.x + long - bar.BAR.w))
 check("statuses start below the thicker bar and wrap at its length",
     near(statuses.points.TOPLEFT[4], -bar.snap(bar.fit, bar.SLOT.y + 12 - bar.BAR.h)) and near(statuses.lineSize, long))
@@ -639,9 +752,68 @@ check("and back", same(target.gauge.fill.color, bar.KINDS.player.fill))
 
 XIVForeverDB.focusHead, XIVForeverDB.focusLength = false, 150
 bar.changed()
-check("the focus bar can drop its label and grow", not focus.head.fs.shown and near(focus.holder.width, bar.FOCUS.w * 1.5))
+check("the focus bar can drop its label and grow", not focus.head.fs.shown and near(focus.holder.width, bar.snap(focus, bar.FOCUS.w * 1.5)))
+check("its cast bar and its target's bar grow with it", near(focus.cast.frame.width, focus.holder.width)
+    and near(focus.tot.gauge.frame.points.TOPLEFT[3] + focus.tot.gauge.frame.width, focus.holder.width))
 XIVForeverDB.focusHead, XIVForeverDB.focusLength = nil, nil
 bar.changed()
+
+local function whole(units, p)
+    return math.abs(units * p - math.floor(units * p + 0.5)) < 1e-6
+end
+local function crisp(gauge, p)
+    local line = gauge.edges.top.height
+    local track, fill, sides = gauge.track.points, gauge.fill.points, gauge.edges
+    local even = whole(line, p) and line * p > 0.99 and math.abs(line * p - p) <= math.max(0.5, 1 - p) + 1e-6
+        and sides.bottom.height == line and sides.left.width == line and sides.right.width == line
+        and whole(gauge.frame.width, p) and whole(gauge.frame.height, p)
+    for _, box in ipairs({ track, fill }) do
+        even = even and box.TOPLEFT[3] == line and box.TOPLEFT[4] == -line
+            and box.BOTTOMRIGHT[3] == -line and box.BOTTOMRIGHT[4] == line
+    end
+    for _, shade in ipairs(gauge.shades) do
+        local reach = shade.points.TOPLEFT[4]
+        even = even and whole(reach, p) and reach > 0 and shade.points.TOPLEFT[3] == -reach
+            and shade.points.BOTTOMRIGHT[3] == reach and shade.points.BOTTOMRIGHT[4] == -reach
+    end
+    return even
+end
+local function placedWhole(frame, point, p)
+    return whole(frame.points[point][3], p) and whole(frame.points[point][4], p)
+end
+local screen = GetPhysicalScreenSize
+for _, high in ipairs({ 800, 1080, 1200, 1296, 1440, 1516, 1620, 2160 }) do
+    GetPhysicalScreenSize = function() return high * 16 / 9, high end
+    for _, spot in ipairs({ "below", "indent", "right" }) do
+        XIVForeverDB.focusTotSpot = spot
+        bar.layout()
+        local p, even = high / 1080, true
+        for _, view in ipairs(bar.views) do
+            even = even and near(view.p, p) and crisp(view.gauge, p) and crisp(view.cast, p) and crisp(view.tot.gauge, p)
+                and placedWhole(view.cast.frame, "TOPRIGHT", p) and placedWhole(view.tot.gauge.frame, "TOPLEFT", p)
+        end
+        check(("every outline is as thick on all four sides, %.2f pixels to a unit, %s"):format(p, spot), even)
+    end
+    check("and the focus's bars still end together", near(focus.cast.frame.width, focus.holder.width))
+    local p, level = high / 1080, true
+    for age = 0, bar.RING.life, 0.05 do
+        focus.cast.ring.age = 0
+        focus.cast.ring.scripts.OnUpdate(focus.cast.ring, age % bar.RING.every)
+        for _, wave in ipairs({ focus.cast.ring.young, focus.cast.ring.old }) do
+            local at, corner = wave.frame.points.TOPLEFT, wave.corners[1]
+            local height = focus.cast.frame.height + 2 * at[4]
+            level = level and centered(wave, focus.cast) and placedWhole(wave.frame, "TOPLEFT", p) and whole(corner.width, p)
+                and whole(corner.height, p) and 2 * corner.height <= height + 1e-6 and corner.height >= bar.RING.reach
+            for _, other in ipairs(wave.corners) do
+                level = level and other.width == corner.width and other.height == corner.height
+            end
+        end
+    end
+    check(("the ring stays as far from every side, %.2f pixels to a unit"):format(p), level)
+end
+GetPhysicalScreenSize = screen
+XIVForeverDB.focusTotSpot = nil
+bar.layout()
 
 local panelParent = newObject("Frame", nil, UIParent)
 panelParent:SetScale(0.75)
@@ -652,6 +824,20 @@ local panel = bar.panel
 check("the menu's preview draws its own target and focus bars", root.parent == stage and panel.target.holder.parent == root
     and panel.target.name.fs.text == bar.PANEL.name and panel.focus.name.fs.text == bar.PANEL.focus
     and panel.target.cast.frame.shown and panel.target.tot.frame.shown and panel.target.mark.shown)
+check("with the focus's cast and target", panel.focus.cast.frame.shown and panel.focus.cast.text.fs.text == bar.PANEL.focusCast
+    and panel.focus.tot.frame.shown and panel.focus.tot.name.fs.text == bar.PANEL.focusTot)
+local wholeZoom = zoom
+XIVForeverDB.focusCast, XIVForeverDB.focusTot = false, false
+root, zoom = bar.sample(stage)
+check("which follow their settings and give their room back", not panel.focus.cast.frame.shown
+    and not panel.focus.tot.frame.shown and panel.focus.holder.shown and zoom >= wholeZoom)
+XIVForeverDB.focusCast, XIVForeverDB.focusTot = nil, nil
+XIVForeverDB.focusTotSpot = "right"
+root, zoom = bar.sample(stage)
+check("and a focus's target on the right needs no height", near(panel.focus.tot.gauge.frame.points.TOPLEFT[3], bar.snap(panel.focus, panel.focus.w + 43))
+    and zoom >= wholeZoom)
+XIVForeverDB.focusTotSpot = nil
+root, zoom = bar.sample(stage)
 check("shrunk to fit the stage when the bar is wider", zoom < 1
     and near(root:GetEffectiveScale(), zoom * target.holder:GetEffectiveScale()))
 check("with the target's statuses under it", panel.slots[1].slot.shown and panel.slots[4].slot.shown)
@@ -669,11 +855,16 @@ XIVForeverDB.targetTot, XIVForeverDB.targetStatuses, XIVForeverDB.focusBar = nil
 check("and is drawn once", bar.sample(stage) == root and bar.panel == panel)
 
 local click, focusClick, totClick = _G.XIVForeverTargetBarClick, _G.XIVForeverFocusBarClick, _G.XIVForeverTargetTargetClick
+local focusTotClick = _G.XIVForeverFocusTargetClick
 check("the target bar takes mouse clicks: left targets, right opens the unit's menu", click.attrs.unit == "target"
     and click.attrs["*type1"] == "target" and click.attrs["*type2"] == "togglemenu" and click.parent == UIParent)
 check("and so do the focus bar and the target's target", focusClick.attrs.unit == "focus" and totClick.attrs.unit == "targettarget"
     and totClick.attrs["*type2"] == "togglemenu")
-check("each shows while its unit exists", watched[click] and watched[focusClick] and watched[totClick])
+check("and the focus's target", focusTotClick.attrs.unit == "focustarget" and focusTotClick.attrs["*type1"] == "target"
+    and focusTotClick.attrs["*type2"] == "togglemenu" and focusTotClick.points.TOPLEFT[1] == focusClick
+    and focusTotClick.width == focus.tot.gauge.frame.width)
+check("each shows while its unit exists", watched[click] and watched[focusClick] and watched[totClick]
+    and watched[focusTotClick])
 local clickAt = click:GetPoint()
 check("they copy the bars' places but anchor to the screen, so the bars stay free to show and hide in a fight",
     click.points[clickAt][1] == UIParent and clickAt == target.holder:GetPoint() and click.width == target.holder.width
@@ -682,14 +873,19 @@ check("they copy the bars' places but anchor to the screen, so the bars stay fre
 XIVForeverDB.targetTot = false
 bar.changed()
 check("no target's target click while that gauge is off", not watched[totClick] and not totClick.shown and watched[click])
-XIVForeverDB.targetTot = nil
+XIVForeverDB.targetTot, XIVForeverDB.focusTot = nil, false
+bar.changed()
+check("nor a focus's target click while that one is off", watched[totClick] and not watched[focusTotClick]
+    and watched[focusClick])
+XIVForeverDB.focusTot = nil
 combat = true
 XIVForeverDB.focusBar = false
 bar.changed()
 check("in a fight the clicks wait", watched[focusClick] and bar.clicksPending)
 combat = false
 fire("PLAYER_REGEN_ENABLED")
-check("until it ends", not watched[focusClick] and not focusClick.shown and not bar.clicksPending)
+check("until it ends", not watched[focusClick] and not focusClick.shown and not watched[focusTotClick]
+    and not bar.clicksPending)
 XIVForeverDB.focusBar = nil
 bar.changed()
 
@@ -697,7 +893,8 @@ XIVForeverDB.targetBar = "game"
 bar.changed()
 check("Game's own puts the game's frames back", not target.on and not focus.on and TargetFrame.parent == UIParent and FocusFrame.parent == UIParent and TargetFrame.mouse == true)
 check("and stops reading auras", not statuses.enabled)
-check("and leaves clicks to the game's frames", not watched[click] and not watched[focusClick] and not watched[totClick])
+check("and leaves clicks to the game's frames", not watched[click] and not watched[focusClick] and not watched[totClick]
+    and not watched[focusTotClick])
 combat = true
 XIVForeverDB.targetBar = nil
 bar.changed()
@@ -867,8 +1064,8 @@ check("the game's buffs and debuffs are moved out of sight", BuffFrame.parent ==
     and info.veil.alpha == 0)
 check("and can't be hovered or right-clicked there", mouseOff(BuffFrame) and mouseOff(DebuffFrame)
     and not BuffFrame.CollapseAndExpandButton.mouse)
-check("it sits in the top right corner, left of the minimap", info.holder.points.TOPRIGHT[2] == "TOPRIGHT"
-    and near(info.holder.points.TOPRIGHT[3], -270) and near(info.holder.points.TOPRIGHT[4], -12))
+check("it sits in the top right, under the server info bar and left of the minimap", info.holder.points.TOPRIGHT[2] == "TOPRIGHT"
+    and near(info.holder.points.TOPRIGHT[3], -350) and near(info.holder.points.TOPRIGHT[4], -70))
 
 GamepadMode.FrameControlsManager.isUIFocused = true
 GamepadMode.FrameControlsManager.focusedFrame = BuffFrame
@@ -1067,7 +1264,7 @@ check("enfeeblements move to their own bar", not mine.groups.debuffs.enabled and
     and harmful.groups.debuffs.enabled and not harmful.groups["debuffs+"].enabled
     and harmful.groups.debuffs.slot.dispel ~= nil and not harmful.groups.debuffs.options.layout.forceNewLine)
 check("each bar has its own place, below the first", XIVForeverStatusDebuffs.points.TOPRIGHT[2] == "TOPRIGHT"
-    and near(XIVForeverStatusDebuffs.points.TOPRIGHT[4], -62) and near(XIVForeverStatusOther.points.TOPRIGHT[4], -112)
+    and near(XIVForeverStatusDebuffs.points.TOPRIGHT[4], -120) and near(XIVForeverStatusOther.points.TOPRIGHT[4], -170)
     and near(info.holder.height, bar.SLOT.h))
 XIVForeverDB.statusDebuffsScale = 150
 XIVForeverDB.statusOtherAlpha = 40

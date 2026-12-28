@@ -117,6 +117,8 @@ GetBindingKey = function(command)
     return index and padActions[index] or nil
 end
 GetTime = function() return 100 end
+GetInstanceInfo = function() return "", "none", 0, "", 0, 0, false, 0 end
+C_Map = { GetBestMapForUnit = function() return nil end }
 GetBindingAction = function(key)
     if key == "PAD2" and GamepadActionBarEditFrame.activeMode == "BIND_ACTION" then
         return "CLICK InputFunctionBindingButton_PAD2:LeftButton"
@@ -247,7 +249,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
-for _, file in ipairs({ "Core.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -342,7 +344,7 @@ check("the first test's spell moves to set 1 left slot 8", actions[192] and acti
 check("its item moves to set 4 right slot 1", actions[21] and actions[21][2] == 6948)
 check("a slot that already held something is left alone", actions[194][4] == 5)
 check("the move happens once", XIVForeverCharDB.crossbar.moved == true)
-check("and says so", said[#said] and said[#said]:find("moved 2") ~= nil and said[#said]:find("1 slots") ~= nil)
+check("and says so", said[#said] and said[#said]:find("onto your hotbars: 2.", 1, true) ~= nil and said[#said]:find("held something: 1.", 1, true) ~= nil)
 check("the cursor is empty after moving", cursor == nil)
 
 local function findSlot(key, index)

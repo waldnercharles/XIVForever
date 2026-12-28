@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local partyList = {}
 xiv.PartyList = partyList
 
@@ -49,8 +51,9 @@ partyList.ROWS = 5
 partyList.ORIGIN = { x = 46, y = 28 }
 partyList.ROW_SIZE = { w = 252, h = 40 }
 partyList.TILE = { x = -40, y = -26, w = 236, h = 42 }
-partyList.BAR = { w = 87.5, h = 7.5, foot = 1.2, over = 1 }
+partyList.BAR = { x = 0, y = 0, w = 87.5, h = 7.5, foot = 1.2, over = 1 }
 partyList.MP_X = 105
+partyList.MP_BAR = { x = partyList.MP_X, y = 0, w = partyList.BAR.w, h = partyList.BAR.h }
 partyList.NAME_BASE = -2
 partyList.NUMBER_BASE = 16.6
 partyList.DOWN = { x = 5, y = 5, scale = 0.5 }
@@ -106,6 +109,26 @@ partyList.SUMMON = { "RaidFrame-Icon-SummonPending", "RaidFrame-Icon-SummonAccep
 partyList.REZ = "RaidFrame-Icon-Rez"
 partyList.LEADER_ATLAS = "UI-HUD-UnitFrame-Player-Group-LeaderIcon"
 partyList.UNITS = { "player", "party1", "party2", "party3", "party4" }
+partyList.PET_UNITS = { "pet", "partypet1", "partypet2", "partypet3", "partypet4" }
+partyList.PETS_MINE = "mine"
+partyList.PETS_ALL = "all"
+partyList.PET_PICTURE = "art"
+partyList.PET_CHOCOBO = "chocobo"
+partyList.PET_ART = { 0.08, 0.92, 0.08, 0.92 }
+partyList.PLACE = [[
+    local x = self:GetAttribute("xiv-x")
+    local slot = 0
+    for index = 1, self:GetAttribute("xiv-rows") do
+        local row = self:GetFrameRef("xiv-row-" .. index)
+        if row:IsShown() then
+            slot = slot + 1
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", "$parent", "TOPLEFT", x, self:GetAttribute("xiv-y-" .. slot))
+        end
+    end
+]]
+partyList.PLACE_RUN = [[ self:RunAttribute("xiv-place") ]]
+partyList.PLACE_WRAP = [[ owner:RunAttribute("xiv-place") ]]
 partyList.HELPFUL = "HELPFUL|PLAYER"
 partyList.GAME_FRAMES = { "PartyFrame" }
 partyList.HARMFUL = "HARMFUL"
@@ -117,15 +140,17 @@ partyList.STATE_EVENTS = { "UNIT_CONNECTION", "UNIT_FLAGS" }
 partyList.OTHER_EVENTS = { "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_IN_RANGE_UPDATE" }
 
 partyList.SAMPLES = {
-    { name = "Grimtusk", class = "WARRIOR", health = 4870, power = 100, mana = false, cast = "Slam",
+    { name = "Grimtusk", class = "WARRIOR", health = 4870, power = 100, mana = false, cast = tr("Slam"),
         debuff = "Interface\\Icons\\Spell_Shadow_CreepingPlague" },
-    { name = "Stormhoof", class = "SHAMAN", health = 2950, power = 3410, mana = true, cast = "Healing Wave",
+    { name = "Stormhoof", class = "SHAMAN", health = 2950, power = 3410, mana = true, cast = tr("Healing Wave"),
         debuff = "Interface\\Icons\\Spell_Nature_CorrosiveBreath" },
-    { name = "Frostbyte", class = "MAGE", health = 2980, power = 3120, mana = true, cast = "Frostbolt",
+    { name = "Frostbyte", class = "MAGE", health = 2980, power = 3120, mana = true, cast = tr("Frostbolt"),
         debuff = "Interface\\Icons\\Spell_Frost_FrostNova" },
-    { name = "Arrowroot", class = "HUNTER", health = 3105, power = 3800, mana = true, cast = "Aimed Shot",
+    { name = "Arrowroot", class = "HUNTER", health = 3105, power = 3800, mana = true, cast = tr("Aimed Shot"),
         debuff = "Interface\\Icons\\Spell_Shadow_CurseOfSargeras" },
 }
+partyList.SAMPLE_PET = { name = "Ironfang", health = 1840, power = 100, mana = false, cast = "",
+    icon = "Interface\\Icons\\Ability_Hunter_Pet_Wolf" }
 partyList.SAMPLE_BUFFS = {
     { icon = "Interface\\Icons\\Spell_Holy_Renew", timer = "12" },
     { icon = "Interface\\Icons\\Spell_Holy_WordFortitude", timer = "28m" },
@@ -162,6 +187,9 @@ partyList.fit = xiv.TargetBar.newFit()
 partyList.grid = xiv.TargetBar.newFit()
 partyList.started = 0
 partyList.phase = nil
+partyList.petsBound = 0
+partyList.petIcons = {}
+partyList.skipping = false
 
 local G = xiv.GlowText
 local trails = xiv.Trails
@@ -242,68 +270,64 @@ local function newBar(owner, texture)
     return bar
 end
 
-local function newGauge(owner, row, x, y, w, h)
-    local B = partyList.BAR
-    local frame = CreateFrame("Frame", nil, owner)
-    frame:SetSize(w, h)
-    place(frame, "TOPLEFT", row, x, y)
-
-    local shades = {}
-    for i, step in ipairs(partyList.SHADE) do
-        local shade = frame:CreateTexture(nil, "BACKGROUND", nil, -i)
-        shade:SetTexture(partyList.WHITE)
-        shade:SetPoint("TOPLEFT", frame, "TOPLEFT", -step[1], step[1])
-        shade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", step[1], -step[1])
-        shades[i] = shade
-    end
-
-    local track = frame:CreateTexture(nil, "BORDER")
-    track:SetTexture(partyList.WHITE)
-    track:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-    track:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-
-    local fill = newBar(frame)
-    fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-    fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-    local foot = newBar(frame)
-    foot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
-    foot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-    foot:SetHeight(B.foot)
-    foot:SetFrameLevel(fill:GetFrameLevel() + 1)
-
-    return { frame = frame, shades = shades, track = track, fill = fill, foot = foot,
-        edges = xiv.TargetBar.edges(frame, "ARTWORK"), w = w - 2, h = h - 2 }
+local function newGauge(owner, row, box)
+    local gauge = xiv.TargetBar.newGauge(owner, partyList.SHADE)
+    gauge.fill:SetValue(0)
+    local foot = newBar(gauge.frame)
+    foot:SetFrameLevel(gauge.fill:GetFrameLevel() + 1)
+    gauge.row, gauge.box, gauge.foot = row, box, foot
+    return gauge
 end
 
 local function addShields(gauge)
-    local B = partyList.BAR
     local fillEnd = gauge.fill:GetStatusBarTexture()
 
     local clip = CreateFrame("Frame", nil, gauge.frame)
-    clip:SetPoint("TOPLEFT", gauge.frame, "TOPLEFT", 1, -1)
-    clip:SetPoint("BOTTOMRIGHT", gauge.frame, "BOTTOMRIGHT", -1, 1)
+    clip:SetAllPoints(gauge.fill)
     clip:SetClipsChildren(true)
     clip:SetFrameLevel(gauge.foot:GetFrameLevel() + 2)
     local shield = newBar(clip)
-    shield:SetSize(gauge.w, gauge.h)
     shield:SetPoint("TOPLEFT", fillEnd, "TOPRIGHT", 0, 0)
     local heal = newBar(clip)
-    heal:SetSize(gauge.w, gauge.h)
     heal:SetPoint("TOPLEFT", shield:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
 
     local high = CreateFrame("Frame", nil, gauge.frame)
-    high:SetPoint("TOPLEFT", gauge.frame, "TOPLEFT", 1, B.h + B.over - 1)
-    high:SetSize(gauge.w, gauge.h)
     high:SetClipsChildren(true)
     local over = newBar(high)
-    over:SetSize(gauge.w, gauge.h)
-    over:SetPoint("TOPLEFT", fillEnd, "TOPRIGHT", -gauge.w, B.h + B.over)
 
     local s, c = partyList.SHIELD, partyList.HEAL
     shield:SetStatusBarColor(s[1], s[2], s[3])
     over:SetStatusBarColor(s[1], s[2], s[3])
     heal:SetStatusBarColor(c[1], c[2], c[3], c[4])
     gauge.shield, gauge.heal, gauge.over, gauge.high = shield, heal, over, high
+end
+
+local function fitShields(gauge, wide, tall)
+    local rise = xiv.TargetBar.snap(gauge, gauge.h + partyList.BAR.over)
+    gauge.shield:SetSize(wide, tall)
+    gauge.heal:SetSize(wide, tall)
+    gauge.high:SetSize(wide, tall)
+    gauge.high:SetPoint("TOPLEFT", gauge.fill, "TOPLEFT", 0, rise)
+    gauge.over:SetSize(wide, tall)
+    gauge.over:SetPoint("TOPLEFT", gauge.fill:GetStatusBarTexture(), "TOPRIGHT", -wide, rise)
+end
+
+local function fitGauge(gauge, p)
+    if gauge.fitted == p then
+        return
+    end
+    gauge.fitted = p
+    local TB, O, box = xiv.TargetBar, partyList.ORIGIN, gauge.box
+    TB.fitGauge(gauge, box.w, box.h, p)
+
+    local frame, foot, line = gauge.frame, gauge.foot, gauge.line
+    frame:SetPoint("TOPLEFT", gauge.row, "TOPLEFT", TB.snap(gauge, O.x + box.x), -TB.snap(gauge, O.y + box.y))
+    foot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", line, line)
+    foot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -line, line)
+    foot:SetHeight(math.max(line, TB.snap(gauge, partyList.BAR.foot)))
+    if gauge.shield then
+        fitShields(gauge, gauge.w - 2 * line, gauge.h - 2 * line)
+    end
 end
 
 local function paintGauge(gauge, palette)
@@ -370,14 +394,14 @@ local function statusLayout(fit, index)
     return { elementSpacing = gap, lineSpacing = gap, groupSpacing = gap, layoutIndex = index }
 end
 
-local function newStatuses(row, index)
+local function newStatuses(row, unit)
     local S = partyList.STATUS
-    local auras = CreateFrame("AuraContainer", "XIVForeverPartyStatuses" .. index, row.shelf, "CustomAuraContainerTemplate")
+    local auras = CreateFrame("AuraContainer", "XIVForeverPartyStatuses" .. row.index, row.shelf, "CustomAuraContainerTemplate")
     auras:SetSize(1, 1)
     auras:SetPoint("TOPLEFT", row.shelf, "TOPLEFT", 0, 0)
     auras:SetFlowLayoutAnchorPoint("TOPLEFT")
     auras:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Down)
-    auras:SetUnit(partyList.UNITS[index])
+    auras:SetUnit(unit)
     auras:AddAuraGroup("debuffs", partyList.HARMFUL, { maxFrameCount = S.max, initializeFrame = initOther,
         layout = statusLayout(partyList.fit, 1) })
     auras:AddAuraGroup("buffs", partyList.HELPFUL, { maxFrameCount = S.max, initializeFrame = initOwn,
@@ -442,12 +466,11 @@ local function newRow(holder, index, name, fit)
     row.job = job
 
     local B = partyList.BAR
-    row.hp = newGauge(body, row, 0, 0, B.w, B.h)
+    row.hp = newGauge(body, row, B)
     row.hp.trail = trails.new(row.hp.frame, row.hp.fill, row.hp.foot:GetFrameLevel() + 1, trails.LOOKS.party)
     addShields(row.hp)
-    row.mp = newGauge(body, row, partyList.MP_X, 0, B.w, B.h)
-    local C = partyList.CAST
-    row.cast = newGauge(body, row, C.x, C.y, C.w, C.h)
+    row.mp = newGauge(body, row, partyList.MP_BAR)
+    row.cast = newGauge(body, row, partyList.CAST)
     row.cast.frame:Hide()
     paintGauge(row.cast, partyList.CAST_GAUGE)
 
@@ -497,7 +520,7 @@ local function newRow(holder, index, name, fit)
 
     row.castText = G.new(words, partyList.NAME_FONT, partyList.NAME_SIZE, partyList.CAST_RINGS, A.TEXT)
     row.castText.fs:SetJustifyH("RIGHT")
-    placeText(row.castText.fs, "RIGHT", row, C.textRight, C.textBase)
+    placeText(row.castText.fs, "RIGHT", row, partyList.CAST.textRight, partyList.CAST.textBase)
     G.paint(row.castText, partyList.CAST_TEXT)
     G.show(row.castText, false)
 
@@ -505,7 +528,7 @@ local function newRow(holder, index, name, fit)
     shelf:SetSize(1, 1)
     row.shelf = shelf
     if name then
-        row.statuses = newStatuses(row, index)
+        row.statuses = newStatuses(row, partyList.UNITS[index] or partyList.PET_UNITS[index - partyList.ROWS])
     end
     row.debuffSlot = newSampleSlot(row, "debuff", fit)
     row.debuffSlot.cleanse:Show()
@@ -528,10 +551,12 @@ end
 local function layoutLine(row, level)
     local L = partyList.LINE
     local base = partyList.NAME_BASE
-    local box = partyList.BOX_CELLS[row.index]
     local x = L.box
-    setGlyph(row.box, row, box, "box", x, base + L.boxDrop)
-    x = x + glyphWidth(box, "box") + L.lvGap
+    if not row.pet then
+        setGlyph(row.box, row, partyList.BOX_CELLS[row.index], "box", x, base + L.boxDrop)
+    end
+    showGlyph(row.box, not row.pet and not row.casting)
+    x = x + glyphWidth(partyList.BOX_CELLS[1], "box") + L.lvGap
     setGlyph(row.lv, row, "lv", "lv", x, base + L.glyphDrop)
     x = x + glyphWidth("lv", "lv") + L.digitGap
     local advance = glyphWidth("d0", "digit")
@@ -559,8 +584,35 @@ local function setLevel(row, level)
     layoutLine(row, text)
 end
 
+local function petIcon(file)
+    local ring = xiv.JobIcons.RING_ICON
+    if not file then
+        return ring
+    end
+    local cached = partyList.petIcons[file]
+    if not cached then
+        cached = { file = ring.file, coords = ring.coords, art = { file = file, coords = partyList.PET_ART } }
+        partyList.petIcons[file] = cached
+    end
+    return cached
+end
+
+local function setPetIcon(row, unit)
+    local shown = xiv.setting("partyJob")
+    if shown and xiv.setting("partyPetIcon") == partyList.PET_CHOCOBO then
+        xiv.JobIcons.paint(row.job, xiv.JobIcons.CHOCOBO_ICON)
+    elseif shown then
+        xiv.JobIcons.paint(row.job, petIcon(row.sample and row.sample.icon), unit, nil, partyList.PET_PICTURE)
+    end
+    xiv.JobIcons.show(row.job, shown)
+end
+
 local function setJob(row, class, unit)
     row.jobClass, row.jobUnit = class, unit
+    if row.pet then
+        setPetIcon(row, unit)
+        return
+    end
     local icon = xiv.setting("partyJob") and xiv.JobIcons.of(class) or nil
     if icon then
         xiv.JobIcons.paint(row.job, icon, unit, class, xiv.setting("partyPortrait"))
@@ -621,7 +673,7 @@ local function showCast(row, on)
     row.cast.frame:SetShown(on)
     G.show(row.castText, on)
     G.show(row.name, not on)
-    showGlyph(row.box, not on)
+    showGlyph(row.box, not on and not row.pet)
     showGlyph(row.lv, not on)
     local count = #row.level
     for i, glyph in ipairs(row.digits) do
@@ -649,9 +701,12 @@ end
 
 local function readState(row)
     local unit = row.unit
-    local _, class = UnitClass(unit)
-    if xiv.isSecret(class) then
-        class = nil
+    local class = nil
+    if not row.pet then
+        local _, token = UnitClass(unit)
+        if not xiv.isSecret(token) then
+            class = token
+        end
     end
     paint(row, UnitIsDeadOrGhost(unit) or not UnitIsConnected(unit), plusClass(class))
 end
@@ -662,11 +717,16 @@ end
 
 local function readRange(row)
     local unit = row.unit
-    if UnitIsUnit(unit, "player") then
+    if unit == "pet" or UnitIsUnit(unit, "player") then
         row.body:SetAlpha(1)
         return
     end
-    row.body:SetAlphaFromBoolean(UnitInRange(unit), 1, rangeAlpha())
+    local near, checked = UnitInRange(unit)
+    if row.pet and not xiv.isSecret(checked) and not checked then
+        row.body:SetAlpha(1)
+        return
+    end
+    row.body:SetAlphaFromBoolean(near, 1, rangeAlpha())
 end
 
 local function readHealth(row)
@@ -711,7 +771,7 @@ end
 
 local function showPower(row, mana)
     local which = xiv.setting("partyPower")
-    local on = which == "all" or (which == "mana" and mana)
+    local on = (which == "all" or (which == "mana" and mana)) and (not row.pet or xiv.setting("partyPetPower"))
     row.mp.frame:SetShown(on)
     G.show(row.power, on)
 end
@@ -722,8 +782,12 @@ local function readPowerType(row)
     readPower(row)
 end
 
+local function castsShown(row)
+    return xiv.setting(row.pet and "partyPetCasts" or "partyCasts")
+end
+
 local function readCast(row)
-    if not xiv.setting("partyCasts") then
+    if not castsShown(row) then
         showCast(row, false)
         return
     end
@@ -933,7 +997,7 @@ local function showSample(row, state)
         atlas = partyList.REZ
     end
     setCenter(row, atlas)
-    local casting = state.casting == true and xiv.setting("partyCasts")
+    local casting = state.casting == true and castsShown(row)
     showCast(row, casting)
     if casting then
         row.cast.fill:SetMinMaxValues(0, 1)
@@ -981,13 +1045,31 @@ local function iconShift(grid)
     return xiv.TargetBar.snap(grid, -partyList.ICON.x)
 end
 
-local function placeRows(rows, parent, grid)
-    local shift = iconShift(grid)
-    for index, row in ipairs(rows) do
-        row:SetPoint("TOPLEFT", parent, "TOPLEFT", -shift, -xiv.TargetBar.snap(grid, rowOffset(index)))
+local function slotY(grid, slot)
+    return -xiv.TargetBar.snap(grid, rowOffset(slot))
+end
+
+local function dressRows(rows, shift, grid)
+    for _, row in ipairs(rows) do
+        fitGauge(row.hp, grid.p)
+        fitGauge(row.mp, grid.p)
+        fitGauge(row.cast, grid.p)
         row:SetHitRectInsets(shift, 0, 0, 0)
         placeMarks(row, shift)
     end
+end
+
+local function placeRows(rows, parent, grid)
+    local shift = iconShift(grid)
+    local slot = 0
+    for _, row in ipairs(rows) do
+        if row:IsShown() then
+            slot = slot + 1
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", parent, "TOPLEFT", -shift, slotY(grid, slot))
+        end
+    end
+    dressRows(rows, shift, grid)
 end
 
 local function placeShelf(row, grid, scale)
@@ -1029,6 +1111,17 @@ local function fitStatuses()
     end
 end
 
+function partyList.petCount()
+    local mode = xiv.setting("partyPets")
+    if mode == partyList.PETS_ALL then
+        return #partyList.PET_UNITS
+    end
+    if mode == partyList.PETS_MINE then
+        return 1
+    end
+    return 0
+end
+
 local function watchSelf(row, hide)
     if hide then
         RegisterStateDriver(row, "visibility", partyList.SELF_SOLO)
@@ -1056,10 +1149,32 @@ holder:SetFrameStrata("LOW")
 holder:Hide()
 partyList.holder = holder
 
-for index = 1, partyList.ROWS do
+local placer = CreateFrame("Frame", nil, holder, "SecureHandlerBaseTemplate")
+placer:SetAttribute("xiv-place", partyList.PLACE)
+placer:SetAttribute("xiv-rows", partyList.ROWS + #partyList.PET_UNITS)
+partyList.placer = placer
+
+for index = 1, partyList.ROWS + #partyList.PET_UNITS do
     local row = newRow(holder, index, "XIVForeverPartyRow" .. index, partyList.fit)
+    row.pet = index > partyList.ROWS
+    if row.pet then
+        row:Hide()
+    end
     row.body:SetScript("OnEvent", onRowEvent)
     partyList.rows[index] = row
+    placer:SetFrameRef("xiv-row-" .. index, row)
+    SecureHandlerWrapScript(row, "OnShow", placer, partyList.PLACE_WRAP)
+    SecureHandlerWrapScript(row, "OnHide", placer, partyList.PLACE_WRAP)
+end
+
+local function placeLive(grid)
+    local shift = iconShift(grid)
+    placer:SetAttribute("xiv-x", -shift)
+    for slot = 1, #partyList.rows do
+        placer:SetAttribute("xiv-y-" .. slot, slotY(grid, slot))
+    end
+    dressRows(partyList.rows, shift, grid)
+    placer:Execute(partyList.PLACE_RUN)
 end
 
 function partyList.layout()
@@ -1072,11 +1187,11 @@ function partyList.layout()
     holder:SetScale(k)
     holder:SetSize(partyList.ROW_SIZE.w, (partyList.ROWS - 1) * xiv.setting("partySpacing") + partyList.ROW_SIZE.h)
     xiv.Layout.anchor(holder, "party", k)
-    xiv.TargetBar.align(holder, "LEFT")
+    xiv.Layout.align(holder, "LEFT")
     holder:SetAlpha((100 - xiv.setting("partyAlpha")) / 100)
 
     xiv.TargetBar.fitTo(partyList.grid, holder)
-    placeRows(partyList.rows, holder, partyList.grid)
+    placeLive(partyList.grid)
     fitStatuses()
     if partyList.live then
         watchSelf(partyList.rows[1], xiv.setting("partyHideSolo"))
@@ -1086,6 +1201,10 @@ end
 
 function partyList.shows()
     return xiv.setting("partyList") == "ffxiv"
+end
+
+function partyList.skipsPets()
+    return partyList.shows() and partyList.petCount() > 0 and xiv.setting("partyPetSkip")
 end
 
 local function holdDaylight(want)
@@ -1133,13 +1252,62 @@ local function ownEntries()
     return list
 end
 
+local function bindPets()
+    local count = partyList.petCount()
+    if count == partyList.petsBound then
+        return false
+    end
+    partyList.petsBound = count
+    for k, unit in ipairs(partyList.PET_UNITS) do
+        local row = partyList.rows[partyList.ROWS + k]
+        if k <= count then
+            bindUnit(row, unit)
+            RegisterUnitWatch(row)
+        else
+            UnregisterUnitWatch(row)
+            bindUnit(row, nil)
+            row:Hide()
+        end
+    end
+    return true
+end
+
+local function selectPets()
+    local skip = partyList.skipsPets()
+    if skip == partyList.skipping then
+        return false
+    end
+    partyList.skipping = skip
+    local click = not skip and "target" or nil
+    for k = 1, #partyList.PET_UNITS do
+        partyList.rows[partyList.ROWS + k]:SetAttribute("*type1", click)
+    end
+    return true
+end
+
+function partyList.takesPet()
+    return partyList.live and partyList.petsBound > 0
+end
+
+function partyList.lists(unit)
+    for k = 1, partyList.petsBound do
+        local listed = partyList.PET_UNITS[k]
+        if unit == listed or xiv.ask(UnitIsUnit, unit, listed) then
+            return true
+        end
+    end
+    return false
+end
+
 local function bindLive()
-    for index, row in ipairs(partyList.rows) do
+    for index = 1, partyList.ROWS do
+        local row = partyList.rows[index]
         bindUnit(row, partyList.UNITS[index])
         if index > 1 then
             RegisterUnitWatch(row)
         end
     end
+    bindPets()
     partyList.live = true
     partyList.layout()
     holder:Show()
@@ -1157,6 +1325,7 @@ local function unbindLive()
         row:Hide()
     end
     partyList.live = false
+    partyList.petsBound = 0
     holder:Hide()
     xiv.Party.own = nil
 end
@@ -1168,17 +1337,22 @@ local function applyLive()
     if partyList.testing then
         return
     end
-    if on == partyList.live then
-        if on then
-            partyList.layout()
+    local skipped = selectPets()
+    if on and partyList.live then
+        local changed = bindPets()
+        partyList.layout()
+        if not changed and not skipped then
+            return
         end
+        xiv.Party.own = ownEntries()
+    elseif on then
+        bindLive()
+    elseif partyList.live then
+        unbindLive()
+    else
         return
     end
-    if on then
-        bindLive()
-    else
-        unbindLive()
-    end
+    xiv.ParameterBar.placePet()
     xiv.PartyNav.refresh()
     xiv.Party.update()
 end
@@ -1201,10 +1375,25 @@ end
 
 local function samplesForParty()
     local list = {}
+    local skip = partyList.skipsPets()
     for index, row in ipairs(partyList.rows) do
-        list[index] = { frame = row.tile, unit = row.unit, sample = row.sample and index or nil }
+        if row:IsShown() and not (row.pet and skip) then
+            list[#list + 1] = { frame = row.tile, unit = row.unit, sample = row.sample and index or nil }
+        end
     end
     return list
+end
+
+local function samplePet()
+    local pet = partyList.rows[partyList.ROWS + 1]
+    if partyList.petCount() == 0 then
+        bindUnit(pet, nil)
+        pet:Hide()
+        return
+    end
+    bindSample(pet, partyList.SAMPLE_PET)
+    showSample(pet, partyList.STATES[1])
+    pet:Show()
 end
 
 local function applyTest(on)
@@ -1220,6 +1409,7 @@ local function applyTest(on)
             bindSample(rows[index], partyList.SAMPLES[index - 1])
             rows[index]:Show()
         end
+        samplePet()
         partyList.started = GetTime()
         partyList.phase = nil
         partyList.layout()
@@ -1232,6 +1422,9 @@ local function applyTest(on)
         holder:Hide()
         for _, row in ipairs(rows) do
             bindUnit(row, nil)
+            if row.pet then
+                row:Hide()
+            end
         end
         xiv.Party.samples = nil
         partyList.live = false
@@ -1246,18 +1439,22 @@ function partyList.toggleTest()
     partyList.testWanted = on
     if InCombatLockdown() then
         partyList.testPending = true
-        xiv.say("the party list test " .. (on and "starts" or "stops") .. " after combat.")
+        xiv.say(on and tr("the party list test starts after combat.") or tr("the party list test stops after combat."))
         return
     end
     applyTest(on)
     if on then
-        xiv.say("party list test on: you and four sample members. Type /xiv test party again to stop.")
+        xiv.say(tr("party list test on: you and four sample members. Type /xiv test party again to stop."))
     else
-        xiv.say("party list test off.")
+        xiv.say(tr("party list test off."))
     end
 end
 
 function partyList.preview()
+    if partyList.testing and not InCombatLockdown() then
+        samplePet()
+        xiv.Party.samples = samplesForParty()
+    end
     partyList.layout()
     if InCombatLockdown() or partyList.testWanted or IsInGroup() or not partyList.shows() then
         return
@@ -1277,9 +1474,11 @@ local function newPanel(stage)
     local root = CreateFrame("Frame", nil, stage)
     root:SetSize(1, 1)
     local panel = { root = root, fit = xiv.TargetBar.newFit(), grid = xiv.TargetBar.newFit(), rows = {} }
-    for index = 1, partyList.ROWS do
+    for index = 1, partyList.ROWS + 1 do
         panel.rows[index] = newRow(root, index, nil, panel.fit)
     end
+    panel.pet = panel.rows[partyList.ROWS + 1]
+    panel.pet.pet = true
 
     local P = partyList.PANEL
     panel.hard = xiv.Party.newMark(panel.rows[P.hard].tile, "hard")
@@ -1297,13 +1496,13 @@ end
 local function drawPanel(panel)
     local P, level = partyList.PANEL, UnitLevel("player")
     for index, row in ipairs(panel.rows) do
-        local sample = partyList.SAMPLES[index - 1] or selfSample()
+        local sample = row.pet and partyList.SAMPLE_PET or partyList.SAMPLES[index - 1] or selfSample()
         row.sample = sample
         setJob(row, sample.class, sample.unit)
         setLevel(row, level)
         G.set(row.name, sample.name)
         G.set(row.castText, sample.cast)
-        showSample(row, partyList.PANEL_STATES[index])
+        showSample(row, partyList.PANEL_STATES[index] or partyList.STATES[1])
         row.cast.fill:SetValue(P.castFill)
         row.cast.foot:SetValue(P.castFill)
     end
@@ -1325,7 +1524,11 @@ local function panelSize()
         width = math.max(width, partyList.ORIGIN.x + S.x + reach)
     end
     width = width - shift
-    return width, (partyList.ROWS - 1) * xiv.setting("partySpacing") + P.h
+    local rows = partyList.ROWS
+    if partyList.petCount() > 0 then
+        rows = rows + 1
+    end
+    return width, (rows - 1) * xiv.setting("partySpacing") + P.h
 end
 
 function partyList.sample(stage)
@@ -1334,6 +1537,7 @@ function partyList.sample(stage)
         panel = newPanel(stage)
         partyList.panel = panel
     end
+    panel.pet:SetShown(partyList.petCount() > 0)
 
     local P = partyList.PANEL
     local unit = holder:GetEffectiveScale() / stage:GetEffectiveScale()
@@ -1350,7 +1554,7 @@ function partyList.sample(stage)
     root:SetScale(k)
     root:ClearAllPoints()
     root:SetPoint("TOPLEFT", stage, "TOPLEFT", P.pad / k, -P.pad / k)
-    xiv.TargetBar.align(root, "LEFT")
+    xiv.Layout.align(root, "LEFT")
 
     local TB = xiv.TargetBar
     TB.fitTo(panel.grid, root)
@@ -1404,7 +1608,18 @@ xiv.on("GROUP_ROSTER_UPDATE", function()
         return
     end
     for _, row in ipairs(partyList.rows) do
-        if UnitExists(row.unit) then
+        if row.unit and UnitExists(row.unit) then
+            readUnit(row)
+            row.statuses:UpdateAllAuras()
+        end
+    end
+end)
+
+xiv.on("UNIT_PET", function(_, owner)
+    local unit = owner == "player" and "pet" or string.gsub(owner, "^party", "partypet")
+    for k = 1, partyList.petsBound do
+        local row = partyList.rows[partyList.ROWS + k]
+        if row.unit == unit and UnitExists(unit) then
             readUnit(row)
             row.statuses:UpdateAllAuras()
         end

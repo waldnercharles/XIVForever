@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local placement = {}
 xiv.Placement = placement
 
@@ -127,7 +129,7 @@ end
 
 local function describe(set, side, index)
     local trigger = side == "L" and xiv.Pad.LEFT_TRIGGER or xiv.Pad.RIGHT_TRIGGER
-    return "cross hotbar " .. set .. " (" .. xiv.Pad.keyName(trigger) .. " + " .. xiv.Pad.keyName(xiv.Pad.SLOT_KEYS[index]) .. ")"
+    return tr("cross hotbar %1 (%2 + %3)", set, xiv.Pad.keyName(trigger), xiv.Pad.keyName(xiv.Pad.SLOT_KEYS[index]))
 end
 
 function placement.placeNew(slots, id, name)
@@ -140,7 +142,7 @@ function placement.placeNew(slots, id, name)
     end
     put(id, slot)
     xiv.Log.add("placed", name .. " " .. set .. side .. index)
-    xiv.say("put " .. name .. " on " .. describe(set, side, index) .. ".")
+    xiv.say(tr("put %1 on %2.", name, describe(set, side, index)))
     return true
 end
 
@@ -196,7 +198,7 @@ function placement.run()
             local count = xiv.setting("xhbRankUp") and placement.upgrade(slots, id, rank, name) or 0
             if count > 0 then
                 xiv.Log.add("rank", name .. " " .. rank .. " x" .. count)
-                xiv.say(name .. " is now rank " .. rank .. " on the cross hotbar.")
+                xiv.say(tr("%1 is now rank %2 on the cross hotbar.", name, rank))
             end
         elseif xiv.setting("xhbAutoPlace") then
             placement.placeNew(slots, id, name)

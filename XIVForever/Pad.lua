@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local pad = {}
 xiv.Pad = pad
 
@@ -123,20 +125,20 @@ function pad.baseKey(key)
 end
 
 pad.MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true, RMETA = true }
-pad.MOD_NAMES = { ALT = "Alt", CTRL = "Ctrl", SHIFT = "Shift" }
+pad.MOD_NAMES = { ALT = tr("Alt"), CTRL = tr("Ctrl"), SHIFT = tr("Shift") }
 pad.NAMES = {
     Letters = {
         PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y", PADLSHOULDER = "LB", PADRSHOULDER = "RB",
-        PADLTRIGGER = "LT", PADRTRIGGER = "RT", PADBACK = "Back", PADFORWARD = "Start", PADLSTICK = "L3", PADRSTICK = "R3",
+        PADLTRIGGER = "LT", PADRTRIGGER = "RT", PADBACK = xiv.sense("Back", "button"), PADFORWARD = tr("Start"), PADLSTICK = "L3", PADRSTICK = "R3",
     },
     Shapes = {
-        PAD1 = "Cross", PAD2 = "Circle", PAD3 = "Square", PAD4 = "Triangle", PADLSHOULDER = "L1", PADRSHOULDER = "R1",
-        PADLTRIGGER = "L2", PADRTRIGGER = "R2", PADBACK = "Touchpad", PADFORWARD = "Options", PADLSTICK = "L3", PADRSTICK = "R3",
+        PAD1 = xiv.sense("Cross", "button"), PAD2 = tr("Circle"), PAD3 = tr("Square"), PAD4 = tr("Triangle"), PADLSHOULDER = "L1", PADRSHOULDER = "R1",
+        PADLTRIGGER = "L2", PADRTRIGGER = "R2", PADBACK = tr("Touchpad"), PADFORWARD = xiv.sense("Options", "button"), PADLSTICK = "L3", PADRSTICK = "R3",
     },
     common = {
-        PADDUP = "D-pad up", PADDDOWN = "D-pad down", PADDLEFT = "D-pad left", PADDRIGHT = "D-pad right",
-        PADSYSTEM = "Guide", PADSOCIAL = "Share", PADPADDLE1 = "Paddle 1", PADPADDLE2 = "Paddle 2",
-        PADPADDLE3 = "Paddle 3", PADPADDLE4 = "Paddle 4",
+        PADDUP = tr("D-pad up"), PADDDOWN = tr("D-pad down"), PADDLEFT = tr("D-pad left"), PADDRIGHT = tr("D-pad right"),
+        PADSYSTEM = xiv.sense("Guide", "button"), PADSOCIAL = tr("Share"), PADPADDLE1 = tr("Paddle 1"), PADPADDLE2 = tr("Paddle 2"),
+        PADPADDLE3 = tr("Paddle 3"), PADPADDLE4 = tr("Paddle 4"),
     },
 }
 
@@ -246,7 +248,7 @@ end
 
 function pad.describe(binding, style)
     if type(binding) ~= "string" or binding == "" then
-        return "Not set"
+        return tr("Not set")
     end
     local names = {}
     for _, part in ipairs(pad.parts(binding)) do

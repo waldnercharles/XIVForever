@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local progress = {}
 xiv.QuestProgress = progress
 
@@ -8,15 +10,16 @@ local function rgb(r, g, b)
 end
 
 progress.FONT = xiv.wordFont("AxisRegular.ttf")
-progress.SIZE = 18
+progress.SIZE = 14.5
 progress.ASCENT = 0.88
 progress.PALETTE = { core = rgb(165, 241, 252), edge = rgb(173, 199, 255), band = rgb(17, 86, 128) }
 progress.BAND_SHADE = 0.45
-progress.RINGS = { { key = "edge", r = 1.07, a = 0.35 } }
+progress.RINGS = { { key = "edge", r = 0.86, a = 0.35 } }
 progress.BAND = { rise = 0.391, solid = 0.17, fade = 0.588, pad = 0.095, ramp = 0.521 }
 progress.BAND_ART = { w = 64, h = 32, cap = 16 }
 progress.BAND_FILE = xiv.MEDIA .. "Textures\\ProgressBand"
-progress.FADE_IN = 0.17
+progress.DELAY = 0.25
+progress.FADE_IN = 0.2
 progress.FADE_OUT = 0.1
 progress.SLIDE = 0.1
 progress.STACK = 3
@@ -26,7 +29,7 @@ progress.TYPES = { "QUEST_ADD_KILL_SII", "QUEST_ADD_ITEM_SII", "QUEST_ADD_FOUND_
 progress.FINISHED = "QUEST_COMPLETE_S"
 progress.DAYLIGHT = "progress"
 progress.LOGIN_DELAY = 1
-progress.SAMPLES = { "Kobold Vermin slain: 4/10", "Gold Dust: 2/10", "Kobold Camp Cleanup completed." }
+progress.SAMPLES = { tr("Kobold Vermin slain: 4/10"), tr("Gold Dust: 2/10"), tr("Kobold Camp Cleanup completed.") }
 progress.PANEL = { pad = 16, zoom = 2 }
 
 progress.ids = {}
@@ -85,10 +88,10 @@ local function newBand(parent)
     return band
 end
 
-local function paint(line, palette, alpha)
+local function paint(line, palette, alpha, band)
     G.paint(line.text, palette, alpha)
     local c = palette.band
-    local a = A.glowAlpha(alpha)
+    local a = A.glowAlpha(band)
     for _, piece in ipairs(line.band) do
         piece:SetVertexColor(c[1], c[2], c[3], a)
     end
@@ -103,8 +106,9 @@ end
 
 local function newLine(parent)
     local text = G.new(parent, progress.FONT, progress.SIZE, progress.RINGS, A.TEXT)
+    G.justify(text, "LEFT", "TOP")
     local line = { text = text, band = newBand(parent), shownAt = nil, slot = 0, fromY = 0, movedAt = -math.huge }
-    paint(line, paletteOf(), 1)
+    paint(line, paletteOf(), 1, 1)
     showLine(line, false)
     return line
 end
@@ -143,16 +147,23 @@ local function bandHeight(size)
     return 2 * (progress.BAND.solid + progress.BAND.fade) * size
 end
 
-local function place(line, parent, point, base, size)
+local function snapped(origin, offset, pixel)
+    return math.floor((origin + offset) / pixel + 0.5) * pixel - origin
+end
+
+local function place(line, parent, base, size)
     local B = progress.BAND
     local fs = line.text.fs
+    local pixel = 1 / xiv.Layout.pixels(parent)
+    local x, y = parent:GetCenter()
     fs:ClearAllPoints()
-    fs:SetPoint("TOP", parent, point, 0, base + progress.ASCENT * size)
+    fs:SetPoint("TOPLEFT", parent, "CENTER", snapped(x, -fs:GetStringWidth() / 2, pixel),
+        snapped(y, base + progress.ASCENT * size, pixel))
 
     local height = bandHeight(size)
     local left, middle, right = line.band[1], line.band[2], line.band[3]
     middle:ClearAllPoints()
-    middle:SetPoint("CENTER", parent, point, 0, base + B.rise * size)
+    middle:SetPoint("CENTER", parent, "CENTER", 0, base + B.rise * size)
     middle:SetSize(fs:GetStringWidth() + 2 * B.pad * size, height)
     left:ClearAllPoints()
     left:SetPoint("RIGHT", middle, "LEFT")
@@ -167,10 +178,15 @@ local function slotBase(slot, size)
 end
 
 function progress.layout()
-    xiv.Layout.place(frame, "progress")
+    local k = xiv.setting("progressScale") / 100
+    frame:SetScale(k)
+    xiv.Layout.anchor(frame, "progress", k)
+
     local size = A.scaled(progress.SIZE)
+    local pixel = 1 / xiv.Layout.pixels(frame)
     local widest = 0
     for _, line in ipairs(progress.lines) do
+        G.snap(line.text, pixel)
         if line.shownAt then
             widest = math.max(widest, line.text.fs:GetStringWidth())
         end
@@ -178,15 +194,24 @@ function progress.layout()
     frame:SetSize(bandWidth(widest, size), bandHeight(size))
 end
 
-local function alphaAt(age, hold)
-    if age < progress.FADE_IN then
-        return age / progress.FADE_IN
+local function textAlpha(age, leaving)
+    if age < progress.DELAY then
+        return 0
     end
-    local t = age - progress.FADE_IN - hold
-    if t < 0 then
+    if age < progress.DELAY + progress.FADE_IN then
+        return (age - progress.DELAY) / progress.FADE_IN
+    end
+    if age < leaving then
         return 1
     end
-    return 1 - t / progress.FADE_OUT
+    return 1 - (age - leaving) / progress.FADE_OUT
+end
+
+local function bandAlpha(age, leaving)
+    if age < leaving then
+        return 1
+    end
+    return 1 - (age - leaving) / progress.FADE_OUT
 end
 
 local function baseAt(line, now, size)
@@ -208,8 +233,7 @@ end
 
 local function step()
     local now = GetTime()
-    local hold = xiv.setting("progressHold")
-    local leaving = progress.FADE_IN + hold
+    local leaving = progress.DELAY + progress.FADE_IN + xiv.setting("progressHold")
     local life = leaving + progress.FADE_OUT
     local order = progress.order
     local i = 1
@@ -240,8 +264,8 @@ local function step()
             end
             slot = slot + 1
         end
-        paint(line, palette, alphaAt(age, hold))
-        place(line, frame, "CENTER", baseAt(line, now, size), size)
+        paint(line, palette, textAlpha(age, leaving), bandAlpha(age, leaving))
+        place(line, frame, baseAt(line, now, size), size)
     end
 end
 
@@ -255,7 +279,7 @@ local function freeLine()
 end
 
 local function settled(now)
-    local leaving = progress.FADE_IN + xiv.setting("progressHold")
+    local leaving = progress.DELAY + progress.FADE_IN + xiv.setting("progressHold")
     local count = 0
     for _, index in ipairs(progress.order) do
         if now - progress.lines[index].shownAt < leaving then
@@ -377,19 +401,15 @@ function progress.sample(stage)
     local palette = paletteOf()
     local widest = 0
     for i, line in ipairs(panel.lines) do
-        paint(line, palette, 1)
+        paint(line, palette, 1, 1)
         showLine(line, i <= count)
         if i <= count then
             widest = math.max(widest, line.text.fs:GetStringWidth())
         end
     end
-    local size = A.scaled(progress.SIZE)
-    local top = bandHeight(size) / 2
-    for i = 1, count do
-        place(panel.lines[i], panel.root, "TOP", slotBase(i - 1, size) - top, size)
-    end
 
     local P = progress.PANEL
+    local size = A.scaled(progress.SIZE)
     local width = bandWidth(widest, size)
     local height = bandHeight(size) + (count - 1) * progress.PITCH * size
     local unit = frame:GetEffectiveScale() / stage:GetEffectiveScale()
@@ -403,6 +423,12 @@ function progress.sample(stage)
     local root = panel.root
     root:SetSize(width, height)
     root:SetScale(zoom * unit)
+    local pixel = 1 / xiv.Layout.pixels(root)
+    local top = height / 2 - bandHeight(size) / 2
+    for i = 1, count do
+        G.snap(panel.lines[i].text, pixel)
+        place(panel.lines[i], root, top + slotBase(i - 1, size), size)
+    end
     return root, zoom
 end
 

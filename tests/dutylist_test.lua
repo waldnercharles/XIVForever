@@ -93,7 +93,11 @@ local function newObject(kind)
     function o:SetScript(k, fn) self.scripts[k] = fn end
     function o:HookScript(k, fn) self.scripts[k] = fn end
     function o:SetParent(p) self.parent = p end
+    function o:GetLeft() return self.rect[1] end
+    function o:GetTop() return self.rect[2] + self.rect[4] end
+    function o:GetFrameLevel() return 1 end
     function o:GetRect() return self.rect[1], self.rect[2], self.rect[3], self.rect[4] end
+    function o:GetCenter() return self.rect[1] + self.rect[3] / 2, self.rect[2] + self.rect[4] / 2 end
     function o:CreateTexture() local t = newObject("Texture") t.rect = { 10, 20, 24, 24 } return t end
     function o:CreateFontString()
         local fs = newObject("FontString")
@@ -133,6 +137,7 @@ CreateFrame = function(kind, name, parent, template)
     frames[#frames + 1] = o
     return o
 end
+GetPhysicalScreenSize = function() return 1920, 1440 end
 UIParent = newObject()
 function UIParent:GetHeight() return 1080 end
 function UIParent:GetWidth() return 1920 end
@@ -276,6 +281,7 @@ C_SuperTrack = {
     SetSuperTrackedUserWaypoint = function(on) trackingPin = on end,
 }
 C_Map = {
+    GetBestMapForUnit = function() return nil end,
     HasUserWaypoint = function() return userPin ~= nil end,
     CanSetUserWaypointOnMap = function(map) return map ~= 947 end,
     SetUserWaypoint = function(point) userPin = point end,
@@ -421,6 +427,7 @@ local function load(name)
 end
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
 load("Appearance.lua")
@@ -441,7 +448,9 @@ ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = fun
     yieldFocus = function(name) yielding[name] = true end, windowsUp = function() return windowsUp end,
     uiFocused = function() return uiFocused end }
 local function commit(game) for _, fn in ipairs(commitListeners) do fn(game or {}) end end
-ns.Pad = { HUD = "PADBACK", baseKey = function(key) return (string.gsub(key, "^.*%-", "")) end }
+ns.Pad = { HUD = "PADBACK", baseKey = function(key) return (string.gsub(key, "^.*%-", "")) end,
+    allVariants = function(key) return { key, "SHIFT-" .. key } end }
+ns.Minimap = { obstacle = function() return MinimapCluster end }
 local voices, listened = {}, {}
 ns.Narrator = {
     questVoice = function(id) return voices[id] end,
@@ -457,20 +466,28 @@ ns.Talk = { focus = function(on) talkFocus = on end }
 local function place(region, parent, x, y) region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y) end
 ns.MenuView = {
     PARTS = { cursor = { file = "Cursor", w = 128, h = 128, rect = { 20, 108, 30, 104 } }, frame = {}, list = { gold = {} },
-        radio = { on = {} } },
+        radio = { on = {} }, check = { box = {}, on = {} }, scroll = { rect = { 2, 12, 2, 30 }, cap = 5 } },
     TEXTURES = "Menu\\", POKE = { reach = 0.088 }, poke = function() return 0 end, FONT_BODY = "Axis", TEXT = { 1, 1, 1 },
     TEXT_LIFT = 1,
     draw = {
         image = function(parent) return parent:CreateTexture() end,
         text = function(parent, _, size) local fs = parent:CreateFontString() fs.size = size return fs end,
         place = place, placeLeft = place, placeCenter = place,
+        verticalThree = function(parent) return { top = parent:CreateTexture() } end, layoutVertical = function() end,
+        showVertical = function(slice, on) slice.top:SetShown(on) end,
         nineSlice = function() return { pieces = {} } end, layoutNine = function() end, tintNine = function() end,
     },
 }
 load("NpcArt.lua")
 load("QuestMarks.lua")
 load("DutyList.lua")
+load("Background.lua")
+load("QuestFacts.lua")
+load("Route.lua")
+load("Window.lua")
 load("HudMenu.lua")
+local mapUp = false
+ns.MapWindow = { waiting = function() return mapUp end }
 load("DutyNav.lua")
 load("QuestProgress.lua")
 
@@ -844,6 +861,39 @@ check("and offers none where the map takes no pins", itemLabeled("Set a waypoint
 ns.HudMenu.close()
 nextWaypoints[menuQuest] = nil
 questMaps[menuQuest] = nil
+
+local dropAnchor = newObject("Button")
+dropAnchor.rect = { 900, 600, 20, 30 }
+local kept, ran = 0, 0
+local topItems = { { label = "Paper Map", run = function() ran = ran + 1 end }, { label = "Calendar", macro = "/calendar" },
+    { label = "Mailbox", keep = true, run = function() kept = kept + 1 end } }
+ns.HudMenu.open(dropAnchor, topItems, nil, { drop = true, pad = true })
+local dropFrame = ns.HudMenu.frame
+local hung = dropFrame.points.TOPLEFT or dropFrame.points.TOPRIGHT
+check("a dropdown hangs from the middle of its button", near(hung.x * dropFrame.scale, 910) and near(hung.y * dropFrame.scale, 615))
+check("and takes A, B and the D-pad while it's open", claims["top-menu"].PAD1 == ns.HudMenu.CONFIRM
+    and claims["top-menu"].PAD2 == ns.HudMenu.BACK and claims["top-menu"].PADDUP and claims["top-menu"]["SHIFT-PADDDOWN"])
+_G.XIVForeverHudMenuDown.scripts.OnClick()
+local secure = _G[ns.HudMenu.SECURE]
+check("a row the game must run itself puts a secure button over it, and A clicks that", secure.shown
+    and secure:GetAttribute("macrotext") == "/calendar" and claims["top-menu"].PAD1 == ns.HudMenu.SECURE)
+_G.XIVForeverHudMenuDown.scripts.OnClick()
+check("leaving the row takes it away again", not secure.shown and claims["top-menu"].PAD1 == ns.HudMenu.CONFIRM)
+_G[ns.HudMenu.CONFIRM].scripts.OnClick()
+check("a row that stays runs and leaves the menu open", kept == 1 and ns.HudMenu.isOpen())
+_G.XIVForeverHudMenuUp.scripts.OnClick()
+secure.scripts.PostClick(secure)
+check("the secure row closes the menu and lets the buttons go", not ns.HudMenu.isOpen() and not secure.shown
+    and claims["top-menu"] == nil)
+combat = true
+ns.HudMenu.open(dropAnchor, topItems, nil, { drop = true, pad = true })
+check("in a fight the dropdown opens for the mouse alone", ns.HudMenu.isOpen() and claims["top-menu"] == nil)
+combat = false
+ns.HudMenu.close()
+hit.scripts.OnClick(hit, "RightButton")
+check("a quest's menu still opens beside it and claims nothing", claims["top-menu"] == nil
+    and not ns.HudMenu.drop)
+ns.HudMenu.close()
 
 local question = nil
 ns.Dialogue = { question = function(text, yes) question = { text = text, yes = yes } end }
@@ -1298,17 +1348,31 @@ local function bandY(i) return progress.lines[progress.order[i]].band[2].points.
 check("a kill shows mid-screen in blue, with the game's sound", line.shown and first.fs.text == "Kobold Vermin slain: 5/10"
     and near(first.fs.color[1], 165 / 255) and sounds[#sounds] == 1101)
 check("over a deep blue band", progress.lines[1].band[2].shown and near(progress.lines[1].band[2].vertex[3], 128 / 255))
+local pixel = 768 / 1440
+local function onPixel(origin, offset) local n = (origin + offset) / pixel return math.abs(n - math.floor(n + 0.5)) < 1e-6 end
+local lx, ly = line:GetCenter()
+local top = first.fs.points.TOPLEFT
 check("the band's middle 89 px above the middle of the screen, the baseline 82", line.points.CENTER.relPoint == "CENTER"
-    and line.points.CENTER.y == 89 and near(bandY(1), 0) and near(first.fs.points.TOP.y, (0.88 - 0.391) * 18))
+    and line.points.CENTER.y == 89 and near(bandY(1), 0) and math.abs(top.y - (0.88 - 0.391) * 14.5) <= pixel / 2
+    and math.abs(top.x + first.fs:GetStringWidth() / 2) <= pixel / 2)
+check("the text sits on whole screen pixels, drawn from its left and top edges", onPixel(lx, top.x) and onPixel(ly, top.y)
+    and first.fs.justifyH == "LEFT" and first.fs.justifyV == "TOP" and first.rings[1].copies[3].justifyH == "LEFT")
+check("and so does its pale edge", near(first.rings[1].copies[1].points.CENTER.x, 2 * pixel)
+    and first.rings[1].copies[1].points.CENTER.y == 0 and near(first.rings[1].copies[5].points.CENTER.x, pixel)
+    and near(first.rings[1].copies[5].points.CENTER.y, pixel))
+check("the band shows at once, the text not yet", first.fs.color[4] == 0 and progress.lines[1].band[2].vertex[4] == 1)
 line.scripts.OnUpdate()
 check("the update in the same frame as the kill keeps the line", line.shown and progress.lines[1].shownAt ~= nil)
-now = now + 0.085
+now = now + 0.15
 line.scripts.OnUpdate()
-check("fading in", near(first.fs.color[4], 0.5) and near(progress.lines[1].band[2].vertex[4], 0.5))
+check("the text waits a quarter second", first.fs.color[4] == 0 and progress.lines[1].band[2].vertex[4] == 1)
+now = now + 0.2
+line.scripts.OnUpdate()
+check("then fades in", near(first.fs.color[4], 0.5) and progress.lines[1].band[2].vertex[4] == 1)
 now = now + 3
 line.scripts.OnUpdate()
 check("holding", first.fs.color[4] == 1)
-now = now + 0.6
+now = now + 0.7
 line.scripts.OnUpdate()
 check("then gone", not line.shown)
 XIVForeverDB.progressHold = 6
@@ -1318,13 +1382,14 @@ line.scripts.OnUpdate()
 check("Time shown keeps it longer", line.shown)
 fire("UI_INFO_MESSAGE", 302, "Gold Dust: 1/10")
 check("a new line goes under the one showing", shownLines() == 2
-    and progress.lines[progress.order[2]].text.fs.text == "Gold Dust: 1/10" and near(bandY(2), -1.79 * 18))
-now = now + 1.2
+    and progress.lines[progress.order[2]].text.fs.text == "Gold Dust: 1/10" and near(bandY(2), -1.79 * 14.5))
+now = now + 1.48
 line.scripts.OnUpdate()
-check("as the older one fades out", progress.lines[progress.order[1]].text.fs.color[4] < 1 and near(bandY(2), -1.79 * 18))
+check("as the older one fades out", progress.lines[progress.order[1]].text.fs.color[4] < 1
+    and progress.lines[progress.order[1]].band[2].vertex[4] < 1 and near(bandY(2), -1.79 * 14.5))
 now = now + 0.05
 line.scripts.OnUpdate()
-check("the newer one moves up into its place", near(bandY(2), -1.79 * 18 / 2))
+check("the newer one moves up into its place", near(bandY(2), -1.79 * 14.5 / 2))
 now = now + 0.06
 line.scripts.OnUpdate()
 check("and settles there", shownLines() == 1 and near(bandY(1), 0))
@@ -1336,13 +1401,20 @@ line.scripts.OnUpdate()
 check("three at most, the newest at the bottom and the oldest dropped", shownLines() == 3
     and progress.lines[progress.order[1]].text.fs.text == "Kobold Vermin slain: 7/10"
     and progress.lines[progress.order[3]].text.fs.text == "Kobold Vermin slain: 9/10"
-    and near(bandY(1), 0) and near(bandY(3), -2 * 1.79 * 18))
+    and near(bandY(1), 0) and near(bandY(3), -2 * 1.79 * 14.5))
 XIVForeverDB.progressStack = "replace"
 fire("UI_INFO_MESSAGE", 302, "Gold Dust: 2/10")
 check("XIV+ Replace takes the place of every line showing", shownLines() == 1
     and progress.lines[progress.order[1]].text.fs.text == "Gold Dust: 2/10" and near(bandY(1), 0))
 XIVForeverDB.progressStack = nil
 XIVForeverDB.progressHold = nil
+check("its text matches the game's yellow line: Axis 14.5 in the game's UI units", first.fs.size == 14.5 and line.scale == 1)
+XIVForeverDB.progressScale = 125
+progress.layout()
+check("Element Size 125% draws it at XIV's size, in the same place", line.scale == 1.25
+    and near(line.points.CENTER.y, 89 / 1.25))
+XIVForeverDB.progressScale = nil
+progress.layout()
 now = now + 20
 line.scripts.OnUpdate()
 fire("UI_INFO_MESSAGE", 50, "Not enough rage")
@@ -1467,7 +1539,7 @@ check("the menu is FFXIV's context menu: 22 rows, Axis 14, 17 before the text an
     and near(box.height, 6 * 22 + 2 * menu.PAD) and near(box.scale, 1)
     and near(box.rows[1].width, box.width) and not box.rows[7].shown)
 check("its selected row is FFXIV's dark band, and the hand stands at its left edge",
-    near(box.band.rest.width, box.width - 2 * menu.BAND.inset - menu.BAND.cap)
+    near(box.band.rest.width, box.width - 2 * menu.BAND.inset - ns.Window.BAND.cap)
     and near(box.band.left.points.TOPLEFT.y, -menu.PAD) and box.cursor.points.RIGHT.x <= menu.HAND_X)
 press("XIVForeverDutyMenuDown")
 check("on Open in the quest log, A takes the same secure route", header.bindings.PAD1 == "XIVForeverDutyMenuLog"
@@ -1692,6 +1764,15 @@ press("XIVForeverDutyOpen")
 check("HUD Select again moves on to the Duty List", header:GetAttribute("xiv-mode") == "list" and not talkFocus
     and C.hand.shown and header.bindings.PAD3 == "XIVForeverDutySub")
 check("and from there to the game's windows", header.bindings.PADBACK == "command:TOGGLEUIFOCUS")
+mapUp = true
+ns.DutyNav.refresh()
+check("by way of the paper map, if it's open", header.bindings.PADBACK == "XIVForeverMapFocus")
+fire("PLAYER_REGEN_DISABLED")
+check("which a fight skips", header.bindings.PADBACK == "command:TOGGLEUIFOCUS")
+fire("PLAYER_REGEN_ENABLED")
+mapUp = false
+ns.DutyNav.refresh()
+check("and closing it does too", header.bindings.PADBACK == "command:TOGGLEUIFOCUS")
 uiFocused = true
 commit()
 check("the game's window cursor taking over ends ours", header:GetAttribute("xiv-mode") == nil
@@ -1728,6 +1809,12 @@ menu.close()
 XIVForeverDB.dutyNav = false
 settle()
 check("Controller cursor off lets Back go", claims["duty-nav"] == nil)
+mapUp = true
+ns.DutyNav.refresh()
+check("unless the paper map is open for it to reach", claims["duty-nav"].PADBACK == "XIVForeverMapFocus")
+mapUp = false
+ns.DutyNav.refresh()
+check("until that closes", claims["duty-nav"] == nil)
 XIVForeverDB.dutyNav = nil
 
 print(failed and "SOME FAILED" or "ALL PASSED")

@@ -30,9 +30,17 @@ DEBUFF_CELL = (96, 0)
 FRAME_CELL = (96, 128)
 CHEVRON_CELL = (192, 0, 64, 48)
 CHEVRON_HEIGHT = 46
-RING_CELL = (192, 64, 64, 32)
-RING_RADIUS = 16
-RING_LINE = 2
+RING_SIZE = (256, 64)
+RING_CELL = 32
+RING_COLUMNS = 8
+RING_TEXEL = 0.5
+RING_RADII = [3.5 + 0.25 * i for i in range(11)]
+RING_LINE = 0.88
+RING_CREAM = (255, 230, 192)
+RING_ORANGE = (252, 102, 12)
+RING_OUTER = (0.71, 5.5, 2.63)
+RING_INNER = (0.6, 6.2, 1.2)
+RING_END = (0.7, 8.8)
 MASK_SIZE = 128
 
 CLEANSE_SIZE = (64, 16)
@@ -141,16 +149,57 @@ def chevrons(info):
     return cell
 
 
-def ring():
-    w, h = RING_CELL[2:]
-    big = Image.new("L", (w * SS, h * SS), 0)
-    draw = ImageDraw.Draw(big)
-    draw.rounded_rectangle([0, 0, w * SS - 1, h * SS - 1], radius=RING_RADIUS * SS, fill=255)
-    draw.rounded_rectangle([RING_LINE * SS, RING_LINE * SS, (w - RING_LINE) * SS - 1, (h - RING_LINE) * SS - 1],
-        radius=(RING_RADIUS - RING_LINE) * SS, fill=0)
-    alpha = big.resize((w, h), Image.LANCZOS)
-    white = Image.new("L", (w, h), 255)
-    return Image.merge("RGBA", (white, white, white, alpha))
+def ring_layers(s, end):
+    away = np.maximum(np.abs(s) - RING_LINE / 2, 0)
+    amount, reach, power = RING_OUTER
+    outer = amount * np.clip(1 - away / reach, 0, 1) ** power
+    amount, reach, power = RING_INNER
+    inner = amount * np.clip(1 - away / reach, 0, 1) ** power
+    amount, reach = RING_END
+    inner = np.maximum(inner, amount * np.clip(1 - np.maximum(end - RING_LINE / 2, 0) / reach, 0, 1))
+    glow = np.where(s > 0, outer, inner)
+    line = (np.abs(s) <= RING_LINE / 2).astype(float)
+    return line, glow
+
+
+def ring_cell(shape):
+    ys, xs = (np.mgrid[0:RING_CELL * SS, 0:RING_CELL * SS] + 0.5) / SS * RING_TEXEL
+    line, glow = ring_layers(*shape(xs, ys))
+    alpha = line + glow * (1 - line)
+    color = np.array(RING_CREAM) * line[..., None] + np.array(RING_ORANGE) * (glow * (1 - line))[..., None]
+    pool = lambda v: v.reshape(RING_CELL, SS, RING_CELL, SS, -1).mean(axis=(1, 3))
+    alpha, color = pool(alpha), pool(color)
+    rgb = np.where(alpha > 0, color / np.maximum(alpha, 1e-6), np.array(RING_ORANGE, dtype=float))
+    pixels = np.dstack([rgb, alpha * 255]).round().clip(0, 255).astype(np.uint8)
+    pixels[-1:], pixels[:, -1:] = 0, 0
+    return Image.fromarray(pixels, "RGBA")
+
+
+def ring_corner(radius):
+    def shape(xs, ys):
+        center = RING_OUTER[1] + radius
+        dx, dy = np.maximum(center - xs, 0), np.maximum(center - ys, 0)
+        deep = (xs >= center) & (ys >= center)
+        s = np.where(deep, np.maximum(center - xs, center - ys), np.hypot(dx, dy)) - radius
+        end = xs - center + np.sqrt(np.maximum(radius ** 2 - dy ** 2, 0))
+        return s, end
+    return shape
+
+
+def ring_top(xs, ys):
+    return RING_OUTER[1] - ys, np.full_like(xs, np.inf)
+
+
+def ring_side(xs, ys):
+    return RING_OUTER[1] - xs, xs - RING_OUTER[1]
+
+
+def cast_ring():
+    out = Image.new("RGBA", RING_SIZE, (0, 0, 0, 0))
+    shapes = [ring_corner(radius) for radius in RING_RADII] + [ring_top, ring_side]
+    for i, shape in enumerate(shapes):
+        out.paste(ring_cell(shape), (i % RING_COLUMNS * RING_CELL, i // RING_COLUMNS * RING_CELL))
+    return out
 
 
 def fill():
@@ -201,11 +250,11 @@ def bake(media):
         mask(inner).save(os.path.join(textures, "Status" + name.capitalize() + "Mask.tga"), compression="tga_rle")
         boxes[name] = inner_box(inner)
     atlas.alpha_composite(chevrons(fetch(TARGET_INFO)), CHEVRON_CELL[:2])
-    atlas.alpha_composite(ring(), RING_CELL[:2])
     atlas.save(os.path.join(textures, "TargetBar.tga"), compression="tga_rle")
     edges.save(os.path.join(textures, "StatusEdge.tga"), compression="tga_rle")
     glosses.save(os.path.join(textures, "StatusGloss.tga"), compression="tga_rle")
     fill().save(os.path.join(textures, "CastFill.tga"), compression="tga_rle")
+    cast_ring().save(os.path.join(textures, "CastRing.tga"), compression="tga_rle")
     cleanse().save(os.path.join(textures, "StatusCleanse.tga"), compression="tga_rle")
     for name, box in boxes.items():
         print(name, "inner box (hr1 px of 48x64):", ", ".join("%.2f" % v for v in box))

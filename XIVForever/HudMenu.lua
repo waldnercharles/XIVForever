@@ -22,11 +22,16 @@ hudMenu.TEXT_SIZE = 14
 hudMenu.RIGHT = 39
 hudMenu.SLOT = 24
 hudMenu.MARK = 9
+hudMenu.CHECK = 16
+hudMenu.IMAGE = 18
+hudMenu.IMAGE_ROOM = 23
+hudMenu.THUMB = { right = 11, width = 5, least = 24 }
 hudMenu.HAND = 24
 hudMenu.HAND_X = 12
-hudMenu.BAND = { left = { 0.5, 32, 44.5, 87.5 }, rest = { 32, 127.5, 44.5, 87.5 }, cap = 16, inset = 2, alpha = 214 / 255 }
-hudMenu.VISIBLE = 8
+hudMenu.BAND = { inset = 2, alpha = 214 / 255 }
+hudMenu.VISIBLE = xiv.Window.MENU_ROWS
 hudMenu.GAP = 14
+hudMenu.WHOLE = { 0, 1, 0, 1 }
 hudMenu.TEXT = { 240 / 255, 238 / 255, 231 / 255 }
 hudMenu.OFF = { 165 / 255, 164 / 255, 157 / 255 }
 
@@ -35,6 +40,12 @@ hudMenu.frame = nil
 hudMenu.watchers = {}
 hudMenu.unbindPending = false
 hudMenu.BACK = "XIVForeverHudMenuBack"
+hudMenu.CONFIRM = "XIVForeverHudMenuConfirm"
+hudMenu.SECURE = "XIVForeverHudMenuSecure"
+hudMenu.CLAIM = "top-menu"
+hudMenu.pad = false
+hudMenu.drop = false
+hudMenu.claimed = nil
 
 local function view()
     return xiv.MenuView
@@ -51,7 +62,13 @@ local function newRow(frame, index)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.index = index
     row.label = draw.text(row, view().FONT_BODY, hudMenu.TEXT_SIZE, hudMenu.TEXT)
-    draw.placeLeft(row.label, row, hudMenu.TEXT_X, hudMenu.ROW_H / 2 - view().TEXT_LIFT)
+    row.image = row:CreateTexture(nil, "ARTWORK")
+    row.image:SetSize(hudMenu.IMAGE, hudMenu.IMAGE)
+    draw.placeCenter(row.image, row, hudMenu.TEXT_X + hudMenu.IMAGE / 2, hudMenu.ROW_H / 2)
+    row.box = draw.image(row, "ARTWORK", P.check, P.check.box)
+    row.box:SetSize(hudMenu.CHECK, hudMenu.CHECK)
+    row.checked = draw.image(row, "ARTWORK", P.check, P.check.on, 1)
+    row.checked:SetAllPoints(row.box)
     row.dot = draw.image(row, "OVERLAY", P.radio, P.radio.on)
     row.dot:SetSize(hudMenu.MARK, hudMenu.MARK)
     row.arrow = draw.image(row, "OVERLAY", hudMenu.ART, hudMenu.ARROW.rect)
@@ -78,11 +95,6 @@ local function newRow(frame, index)
     return row
 end
 
-local function handSize()
-    local P = view().PARTS.cursor
-    return hudMenu.HAND * (P.rect[2] - P.rect[1]) / (P.rect[4] - P.rect[3]), hudMenu.HAND
-end
-
 local function newFrame(frame)
     local draw, F = view().draw, hudMenu.FRAME
     local nine = { edge = F.edge, pieces = {} }
@@ -90,23 +102,6 @@ local function newFrame(frame)
         nine.pieces[i] = draw.image(frame, "BACKGROUND", hudMenu.ART, rect)
     end
     return nine
-end
-
-local function newBand(frame)
-    local draw, P, B = view().draw, view().PARTS, hudMenu.BAND
-    local band = { left = draw.image(frame, "BORDER", P.list, B.left), rest = draw.image(frame, "BORDER", P.list, B.rest) }
-    band.left:SetAlpha(B.alpha)
-    band.rest:SetAlpha(B.alpha)
-    band.left:SetWidth(B.cap)
-    return band
-end
-
-local function placeBand(frame, width, y)
-    local draw, B, band = view().draw, hudMenu.BAND, frame.band
-    draw.place(band.left, frame, B.inset, y)
-    band.left:SetHeight(hudMenu.ROW_H)
-    draw.place(band.rest, frame, B.inset + B.cap, y)
-    band.rest:SetSize(width - 2 * B.inset - B.cap, hudMenu.ROW_H)
 end
 
 local function textWidths(frame)
@@ -135,15 +130,47 @@ function hudMenu.poke()
     end
 end
 
+local function padButton(name, run)
+    local button = CreateFrame("Button", name, UIParent)
+    button:RegisterForClicks("AnyDown")
+    button:SetScript("OnClick", run)
+end
+
+local function buildPad()
+    padButton(hudMenu.CONFIRM, function()
+        hudMenu.confirm()
+    end)
+    padButton("XIVForeverHudMenuUp", function()
+        hudMenu.step(-1)
+    end)
+    padButton("XIVForeverHudMenuDown", function()
+        hudMenu.step(1)
+    end)
+end
+
+local function buildSecure()
+    local button = CreateFrame("Button", hudMenu.SECURE, UIParent, "SecureActionButtonTemplate")
+    button:SetFrameStrata("DIALOG")
+    button:SetFrameLevel(hudMenu.frame:GetFrameLevel() + 20)
+    button:RegisterForClicks("LeftButtonDown")
+    button:SetAttribute("useOnKeyDown", true)
+    button:SetAttribute("type", "macro")
+    button:SetScript("PostClick", function()
+        xiv.Sounds.accept()
+        hudMenu.close()
+    end)
+    button:Hide()
+    hudMenu.secure = button
+end
+
 local function build()
-    local draw, P = view().draw, view().PARTS
     local frame = CreateFrame("Frame", "XIVForeverHudMenu", UIParent)
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
     frame.panel = newFrame(frame)
-    frame.band = newBand(frame)
-    frame.cursor = draw.image(frame, "OVERLAY", P.cursor, P.cursor.rect)
-    frame.cursor:SetSize(handSize())
+    frame.band = xiv.Window.band(frame, hudMenu.BAND.alpha)
+    frame.thumb = xiv.Window.thumb(frame)
+    frame.cursor = xiv.Window.hand(frame, hudMenu.HAND)
     frame.rows = {}
     for index = 1, hudMenu.VISIBLE do
         frame.rows[index] = newRow(frame, index)
@@ -163,18 +190,21 @@ local function build()
     end)
     frame:Hide()
     hudMenu.frame = frame
+    buildPad()
     return frame
 end
 
 local function place(frame, anchor)
-    local unit = xiv.Layout.unit()
-    frame:SetScale(unit * xiv.setting("dutyScale") / 100)
+    frame:SetScale(xiv.setting("dutyScale") / 100)
     local k = anchor:GetEffectiveScale() / frame:GetEffectiveScale()
     local left, bottom, width, height = anchor:GetRect()
     local middle = (left + width / 2) * anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local y = (bottom + height) * k
     frame:ClearAllPoints()
-    if middle > UIParent:GetWidth() / 2 then
+    if hudMenu.drop then
+        local point = middle > UIParent:GetWidth() / 2 and "TOPRIGHT" or "TOPLEFT"
+        frame:SetPoint(point, UIParent, "BOTTOMLEFT", (left + width / 2) * k, (bottom + height / 2) * k)
+    elseif middle > UIParent:GetWidth() / 2 then
         frame:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left * k - hudMenu.GAP, y)
     else
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (left + width) * k + hudMenu.GAP, y)
@@ -193,6 +223,15 @@ local function notify()
     end
 end
 
+local function setImage(texture, image)
+    texture:SetShown(image ~= nil)
+    if image then
+        local coords = image.coords or hudMenu.WHOLE
+        texture:SetTexture(image.texture)
+        texture:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    end
+end
+
 local function fill(frame, menu, count)
     local widest = 0
     for index, row in ipairs(frame.rows) do
@@ -202,6 +241,9 @@ local function fill(frame, menu, count)
             local color = item.disabled and hudMenu.OFF or hudMenu.TEXT
             row.label:SetTextColor(color[1], color[2], color[3])
             row.dot:SetShown(item.current == true)
+            row.box:SetShown(item.check ~= nil)
+            row.checked:SetShown(item.check == true)
+            setImage(row.image, item.image)
             row.arrow:SetShown(item.submenu ~= nil)
             row.icon:SetShown(item.icon ~= nil)
             if item.icon then
@@ -215,6 +257,62 @@ local function fill(frame, menu, count)
     return widest
 end
 
+local function claimPad(confirm)
+    if not hudMenu.pad or hudMenu.claimed == confirm then
+        return
+    end
+    hudMenu.claimed = confirm
+    local keys = {}
+    for key, target in pairs({ PAD1 = confirm, PAD2 = hudMenu.BACK, PADDUP = "XIVForeverHudMenuUp", PADDDOWN = "XIVForeverHudMenuDown" }) do
+        for _, variant in ipairs(xiv.Pad.allVariants(key)) do
+            keys[variant] = target
+        end
+    end
+    xiv.Binds.claim(hudMenu.CLAIM, keys, false, false, false, true)
+end
+
+local function releasePad()
+    if hudMenu.claimed then
+        hudMenu.claimed = nil
+        xiv.Binds.release(hudMenu.CLAIM)
+    end
+end
+
+local function placeSecure(frame, menu, width)
+    local item = menu.items[menu.index]
+    if InCombatLockdown() then
+        return
+    end
+    if item.macro == nil then
+        if hudMenu.secure then
+            hudMenu.secure:Hide()
+        end
+        claimPad(hudMenu.CONFIRM)
+        return
+    end
+
+    if hudMenu.secure == nil then
+        buildSecure()
+    end
+    local secure = hudMenu.secure
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    secure:SetAttribute("macrotext", item.macro)
+    secure:ClearAllPoints()
+    secure:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", frame:GetLeft() * k, (frame:GetTop() - frame.cursorY) * k)
+    secure:SetSize(width * k, hudMenu.ROW_H * k)
+    secure:Show()
+    claimPad(hudMenu.SECURE)
+end
+
+local function hasImages(menu)
+    for _, item in ipairs(menu.items) do
+        if item.image then
+            return true
+        end
+    end
+    return false
+end
+
 function hudMenu.render()
     local frame = hudMenu.frame
     local menu = top()
@@ -222,7 +320,8 @@ function hudMenu.render()
     local count = math.min(hudMenu.VISIBLE, #menu.items)
     local widest = fill(frame, menu, count)
 
-    local width = hudMenu.TEXT_X + widest + hudMenu.RIGHT
+    local textX = hudMenu.TEXT_X + (hasImages(menu) and hudMenu.IMAGE_ROOM or 0)
+    local width = textX + widest + hudMenu.RIGHT
     local height = count * hudMenu.ROW_H + 2 * hudMenu.PAD
     local F = hudMenu.FRAME
     frame:SetSize(width, height)
@@ -231,6 +330,8 @@ function hudMenu.render()
         local row = frame.rows[index]
         local item = menu.items[menu.first + index - 1]
         row:SetSize(width, hudMenu.ROW_H)
+        draw.placeLeft(row.label, row, textX, hudMenu.ROW_H / 2 - view().TEXT_LIFT)
+        draw.placeCenter(row.box, row, width - hudMenu.SLOT, hudMenu.ROW_H / 2)
         draw.placeCenter(row.arrow, row, width - hudMenu.SLOT, hudMenu.ROW_H / 2)
         draw.placeCenter(row.icon, row, width - hudMenu.SLOT, hudMenu.ROW_H / 2)
         draw.placeCenter(row.dot, row, width - hudMenu.SLOT - (item.submenu and hudMenu.ARROW.size or 0), hudMenu.ROW_H / 2)
@@ -238,9 +339,14 @@ function hudMenu.render()
     frame.widths = textWidths(frame)
 
     frame.cursorY = hudMenu.PAD + (menu.index - menu.first) * hudMenu.ROW_H
-    placeBand(frame, width, frame.cursorY)
+    local inset = hudMenu.BAND.inset
+    xiv.Window.layoutBand(frame.band, frame, inset, frame.cursorY, width - 2 * inset, hudMenu.ROW_H)
+    local T, more = hudMenu.THUMB, #menu.items - count
+    xiv.Window.layoutThumb(frame.thumb, frame, width - T.right, hudMenu.PAD, T.width, count * hudMenu.ROW_H,
+        count / #menu.items, more > 0 and (menu.first - 1) / more or 0, T.least)
     hudMenu.poke()
     frame:Show()
+    placeSecure(frame, menu, width)
     notify()
 end
 
@@ -278,8 +384,11 @@ local function unbindEscape(frame)
     ClearOverrideBindings(frame)
 end
 
-function hudMenu.open(anchor, items, onClose)
+function hudMenu.open(anchor, items, onClose, options)
     local frame = hudMenu.frame or build()
+    releasePad()
+    hudMenu.drop = options ~= nil and options.drop
+    hudMenu.pad = options ~= nil and options.pad and not InCombatLockdown()
     for i = #hudMenu.stack, 1, -1 do
         hudMenu.stack[i] = nil
     end
@@ -298,6 +407,10 @@ function hudMenu.close()
         hudMenu.stack[i] = nil
     end
     hudMenu.frame:Hide()
+    if hudMenu.secure and not InCombatLockdown() then
+        hudMenu.secure:Hide()
+    end
+    releasePad()
     unbindEscape(hudMenu.frame)
     notify()
     local onClose = hudMenu.onClose
@@ -357,6 +470,11 @@ function hudMenu.confirm()
     if item.submenu then
         hudMenu.push(item.submenu())
         return "submenu"
+    end
+    if item.keep then
+        item.run()
+        hudMenu.render()
+        return "stay"
     end
     hudMenu.close()
     item.run()

@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local music = {}
 xiv.Music = music
 
@@ -577,8 +579,8 @@ music.placeByKey = {}
 music.tracks = {}
 music.others = {}
 music.choices = {
-    { value = "game", label = "Usual music", text = "The game's own music." },
-    { value = "none", label = "Silent", text = "No music." },
+    { value = "game", label = tr("Usual music"), text = tr("The game's own music.") },
+    { value = "none", label = tr("Silent"), text = tr("No music.") },
 }
 music.row = nil
 music.clock = nil
@@ -605,10 +607,10 @@ end
 
 for _, group in ipairs(music.PLACES) do
     for _, row in ipairs(group) do
-        local place = { key = row[1], label = row[2], day = row[3], night = row[4] or row[3], battle = row[5],
+        local place = { key = row[1], label = tr(row[2]), day = row[3], night = row[4] or row[3], battle = row[5],
             boss = row[6] or row[5], town = row.town }
         music.placeByKey[place.key] = place
-        music.choices[#music.choices + 1] = { value = place.key, label = place.label, group = group.group }
+        music.choices[#music.choices + 1] = { value = place.key, label = place.label, group = tr(group.group) }
         addTrack(place.day)
         addTrack(place.night)
         addTrack(place.battle)
@@ -626,6 +628,7 @@ for _, zone in ipairs(music.ZONES) do
     if zone.alias then
         zone.name = music.zoneById[zone.alias].name
     else
+        zone.name = tr(zone.name)
         xiv.DEFAULTS[zone.key] = zone.music
     end
 end
@@ -633,6 +636,7 @@ for _, list in ipairs({ music.DUNGEONS, music.RAIDS }) do
     for _, duty in ipairs(list) do
         assert(music.placeByKey[duty.music], duty.music)
         duty.key = "musicDuty" .. duty.id
+        duty.name = tr(duty.name)
         music.instanceById[duty.id] = duty
         xiv.DEFAULTS[duty.key] = duty.music
     end
@@ -775,11 +779,11 @@ local function syncRow(record)
 end
 
 function music.pick()
+    local record, inside = music.place()
+    syncRow(record)
     if not music.installed() then
         return nil
     end
-    local record, inside = music.place()
-    syncRow(record)
     if music.previewing then
         return music.previewTrack
     end

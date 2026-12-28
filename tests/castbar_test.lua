@@ -40,9 +40,16 @@ local function newObject(kind, name)
     function o:ClearAllPoints() self.points = {} end
     function o:SetSize(w, h) self.width, self.height = w, h end
     function o:SetWidth(w) self.width = w end
+    function o:SetHeight(h) self.height = h end
     function o:GetWidth() return self.width or 0 end
     function o:GetHeight() return self.height or 0 end
     function o:GetEffectiveScale() return self.scale end
+    function o:GetLeft() return self.left or 0 end
+    function o:GetTop() return self.top or 0 end
+    function o:GetPoint()
+        local point, at = next(self.points)
+        return point, at[1], at[2], at[3], at[4]
+    end
     function o:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
     function o:SetStatusBarColor(r, g, b) self.barColor = { r, g, b } end
     function o:SetFrameLevel(l) self.level = l end
@@ -74,6 +81,8 @@ CreateFrame = function(kind, name)
     frames[#frames + 1] = o
     return o
 end
+local high = 768
+GetPhysicalScreenSize = function() return high * 16 / 9, high end
 UIParent = newObject("Frame", "UIParent")
 function UIParent:GetHeight() return 1080 end
 GetTime = function() return now end
@@ -139,6 +148,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 load("Appearance.lua")
 load("Layout.lua")
@@ -355,8 +365,8 @@ check("XIV brings the pink back", live.fill.coords[3] == F.y / bar.ATLAS_HEIGHT 
 local cellX, shoutX = live.cells[1].points.LEFT[3], live.shoutX
 XIVForeverDB.castBarLength = 150
 bar.changed()
-check("Bar length stretches the bar's middle", holder.width == 240 and live.track.center.width == 142 + 80
-    and live.frame.right.points.TOPLEFT[3] == 147 + 80)
+check("Bar length stretches the bar's middle", holder.width == 240 and live.track.right.points.TOPRIGHT[3] == -5
+    and live.frame.right.points.TOPRIGHT[1] == holder and live.frame.center.points.BOTTOMRIGHT[1] == live.frame.right)
 check("the time left keeps to its right end", near(live.cells[1].points.LEFT[3], cellX + 80))
 check("and INTERRUPTED stays over its middle", near(live.shoutX, shoutX + 40))
 startCast("Frostbolt", 2.5, "Cast-a", 116)
@@ -444,7 +454,37 @@ end
 run(3)
 check("one bar: casts create no frames, textures or text", regions == before and #frames == framesBefore)
 
-ns.TargetBar = { align = function() end }
+local function whole(units, p) return math.abs(units * p - math.floor(units * p + 0.5)) < 1e-6 end
+local function evenStrip(strip, on, p)
+    local left, right, piece = strip.left, strip.right, strip.piece
+    local x, y = left.points.TOPLEFT[3], left.points.TOPLEFT[4]
+    local wide = (left.coords[2] - left.coords[1]) * bar.ATLAS_WIDTH * bar.TEXEL
+    local tall = (left.coords[4] - left.coords[3]) * bar.ATLAS_HEIGHT * bar.TEXEL
+    return left.points.TOPLEFT[1] == on and whole(x, p) and whole(y, p) and right.points.TOPRIGHT[3] == -x
+        and right.points.TOPRIGHT[4] == y and left.width == right.width and whole(left.width, p) and whole(left.height, p)
+        and near(wide, left.width) and near(tall, left.height) and near(left.coords[1], piece.x / bar.ATLAS_WIDTH)
+        and near(right.coords[2], (piece.x + piece.w) / bar.ATLAS_WIDTH)
+end
+for _, tall in ipairs({ 800, 900, 921.6, 1080, 1152, 1440 }) do
+    high = tall
+    holder.left, holder.top = 100.3, 200.7
+    bar.layout()
+    local p, icon = tall / 768, live.icon.points
+    local at = holder.points[next(holder.points)]
+    local x, y = at[3] - ns.setting("castBarX"), at[4] - ns.setting("castBarY")
+    check(("at %.2f pixels to a unit the frame, track and fill keep even margins on whole pixels"):format(p),
+        whole(holder.width, p) and evenStrip(live.frame, holder, p) and evenStrip(live.track, holder, p)
+        and near(live.fillWidth, holder.width - 2 * live.fill.points.TOPLEFT[3]) and whole(live.fill.height, p)
+        and live.fill.points.TOPLEFT[3] == live.meter.points.TOPLEFT[3] and live.fill.height == live.meter.height)
+    check("so does the icon in its frame", whole(live.iconFrame.width, p) and whole(live.iconFrame.points.TOPLEFT[3], p)
+        and icon.TOPLEFT[3] == -icon.BOTTOMRIGHT[3] and whole(icon.TOPLEFT[4], p) and whole(icon.BOTTOMRIGHT[4], p))
+    check("and the bar sits on a whole pixel", whole(100.3 + x, p) and whole(200.7 + y, p)
+        and math.abs(x * p) <= 0.5 and math.abs(y * p) <= 0.5)
+end
+high = 768
+holder.left, holder.top = nil, nil
+bar.layout()
+
 local stage = CreateFrame("Frame")
 stage:SetSize(788, 340)
 stage.scale = 1

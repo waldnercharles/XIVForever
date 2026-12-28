@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local options = {}
 xiv.Options = options
 
@@ -55,7 +57,7 @@ local function tooltip(entry)
         local lines = { xiv.Schema.text(entry) }
         for _, item in ipairs(xiv.Schema.values(entry)) do
             if item.text then
-                lines[#lines + 1] = item.label .. ": " .. item.text
+                lines[#lines + 1] = tr("%1: %2", item.label, item.text)
             end
         end
         return table.concat(lines, "\n")
@@ -117,7 +119,7 @@ local function register()
             if entry.tab == tab.key and entry.kind ~= "chord" and entry.kind ~= "sets" and not entry.menuOnly then
                 if entry.section ~= section then
                     section = entry.section
-                    addHeader(layout, tab.page .. " / " .. tab.label .. ": " .. section)
+                    addHeader(layout, tr("%1: %2", tab.page .. " / " .. tab.label, xiv.sense(section, "section")))
                 end
                 addEntry(category, layout, entry)
             end
@@ -148,7 +150,7 @@ end
 
 function options.resetAll()
     if InCombatLockdown() then
-        xiv.say("can't reset settings in a fight.")
+        xiv.say(tr("can't reset settings in a fight."))
         return
     end
     if xiv.GameSettings.managed() then
@@ -165,7 +167,7 @@ end
 
 function options.confirmReset(again)
     if InCombatLockdown() then
-        xiv.say("can't reset settings in a fight.")
+        xiv.say(tr("can't reset settings in a fight."))
         return
     end
     if options.resetArmed() then
@@ -173,23 +175,24 @@ function options.confirmReset(again)
         return
     end
     options.resetUntil = GetTime() + options.RESET_WINDOW
-    xiv.say(again .. " within " .. options.RESET_WINDOW .. " seconds to put every setting back to its default. Your cross hotbar slots stay.")
+    xiv.say(tr("%1 within %2 seconds to put every setting back to its default. Your cross hotbar slots stay.", again,
+        options.RESET_WINDOW))
 end
 
 local function onOff(value)
     if value then
-        return "on"
+        return tr("on")
     end
-    return "off"
+    return tr("off")
 end
 
 local function listSounds()
     for _, event in ipairs(xiv.Sounds.EVENTS) do
         local label = xiv.Sounds.choiceLabel(event, xiv.Sounds.choice(event))
         if xiv.Sounds.deferred(event) then
-            label = label .. " (DaylightUI's sound plays instead)"
+            label = tr("%1 (DaylightUI's sound plays instead)", label)
         end
-        xiv.say(event.label .. ": " .. label)
+        xiv.say(tr("%1: %2", event.label, label))
     end
 end
 
@@ -198,21 +201,21 @@ local function listSoundKeys()
     for _, sound in ipairs(xiv.SOUNDS) do
         keys[#keys + 1] = sound.key
     end
-    xiv.say("Sounds: " .. table.concat(keys, ", "))
+    xiv.say(tr("Sounds: %1", table.concat(keys, ", ")))
 end
 
 local CROSSBAR_TOGGLES = { wx = "xhbWX", both = "xhbLR", sets = "xhbSetChange", forms = "xhbForms", top = "xhbShowTop", lock = "xhbLock" }
 local CROSSBAR_NAMES = {
-    xhbWX = "WXHB double tap",
-    xhbLR = "expanded hold",
-    xhbSetChange = "R1 set change",
-    xhbForms = "sets per form",
-    xhbShowTop = "always display WXHB",
-    xhbLock = "slot lock",
+    xhbWX = tr("WXHB double tap"),
+    xhbLR = tr("expanded hold"),
+    xhbSetChange = tr("R1 set change"),
+    xhbForms = tr("sets per form"),
+    xhbShowTop = tr("always display WXHB"),
+    xhbLock = tr("slot lock"),
 }
 
 local function crossbarSay(text)
-    xiv.say("Cross hotbar: " .. text)
+    xiv.say(tr("Cross hotbar: %1", text))
 end
 
 local function crossbarCommand(rest)
@@ -224,43 +227,43 @@ local function crossbarCommand(rest)
         if on then
             local other = crossbar.otherController()
             if other then
-                crossbarSay(other .. " is also running. Both use the triggers, so turn it off first.")
+                crossbarSay(tr("%1 is also running. Both use the triggers, so turn it off first.", other))
             end
         end
         options.set("crossbar", on)
-        crossbarSay(onOff(on) .. ".")
+        crossbarSay(tr("%1.", onOff(on)))
         return
     end
     if word == "hold" or word == "toggle" or word == "mixed" then
         options.set("xhbActivation", word)
-        crossbarSay("L2 and R2 now use " .. word .. ".")
+        crossbarSay(tr("L2 and R2 now use %1.", xiv.Schema.label(xiv.Schema.byKey.xhbActivation, word)))
         return
     end
     if word == "tap" then
         local ticks = tonumber(value)
         if not ticks or ticks < 2 or ticks > 5 then
-            crossbarSay("use /xiv crossbar tap 2 to 5. Each step adds 0.2 s.")
+            crossbarSay(tr("use /xiv crossbar tap 2 to 5. Each step adds 0.2 s."))
             return
         end
         ticks = math.floor(ticks)
         options.set("xhbTapTicks", ticks)
-        crossbarSay("double-tap window " .. string.format("%.1f", 0.2 * ticks) .. " s.")
+        crossbarSay(tr("double-tap window %1 s.", string.format("%.1f", 0.2 * ticks)))
         return
     end
     if word == "scale" then
         local percent = tonumber(value)
         if not percent or percent < 60 or percent > 200 then
-            crossbarSay("use /xiv crossbar scale 60 to 200 (percent, in steps of 5).")
+            crossbarSay(tr("use /xiv crossbar scale 60 to 200 (percent, in steps of 5)."))
             return
         end
         options.set("xhbScale", xiv.Schema.clamp(xiv.Schema.byKey.xhbScale, percent))
-        crossbarSay("size " .. tostring(xiv.setting("xhbScale")) .. "%.")
+        crossbarSay(tr("size %1%.", xiv.setting("xhbScale")))
         return
     end
     local key = CROSSBAR_TOGGLES[word]
     if key then
         options.set(key, not xiv.setting(key))
-        crossbarSay(CROSSBAR_NAMES[key] .. " " .. onOff(xiv.setting(key)) .. ".")
+        crossbarSay(tr("%1 %2.", CROSSBAR_NAMES[key], onOff(xiv.setting(key))))
         return
     end
     if word == "status" then
@@ -274,7 +277,7 @@ local function crossbarCommand(rest)
         crossbarSay("debug " .. onOff(crossbar.debug) .. ".")
         return
     end
-    crossbarSay("unknown option " .. word .. ". /xiv help lists them.")
+    crossbarSay(tr("unknown option %1. /xiv help lists them.", word))
 end
 
 local BANNER_WORDS = {
@@ -285,7 +288,7 @@ local BANNER_WORDS = {
 local function bannerCommand(rest)
     local key = BANNER_WORDS[string.lower(rest or "")]
     if not key then
-        xiv.say("/xiv banner quest, complete, level, zone, area, duty, cleared or failed shows that banner.")
+        xiv.say(tr("/xiv banner quest, complete, level, zone, area, duty, cleared or failed shows that banner."))
         return
     end
     xiv.Banner.preview(key)
@@ -310,16 +313,20 @@ SlashCmdList.XIVFOREVER = function(message)
     end
     if command == "arrow" then
         options.set("arrow", not xiv.setting("arrow"))
-        xiv.say("Target arrow " .. onOff(xiv.setting("arrow")) .. ".")
+        xiv.say(tr("Target arrow %1.", onOff(xiv.setting("arrow"))))
         return
     end
     if command == "mute" then
         options.set("sounds", not xiv.setting("sounds"))
-        xiv.say("Sounds " .. onOff(xiv.setting("sounds")) .. ".")
+        xiv.say(tr("Sounds %1.", onOff(xiv.setting("sounds"))))
         return
     end
     if command == "countdown" then
         xiv.Countdown.preview()
+        return
+    end
+    if command == "map" then
+        xiv.MapWindow.toggle()
         return
     end
     if command == "cast" or command == "castbar" then
@@ -344,7 +351,7 @@ SlashCmdList.XIVFOREVER = function(message)
             xiv.PartyList.toggleTest()
             return
         end
-        xiv.say("/xiv test party shows the party list with you and four sample members.")
+        xiv.say(tr("/xiv test party shows the party list with you and four sample members."))
         return
     end
     if command == "crossbar" or command == "xhb" then
@@ -354,10 +361,11 @@ SlashCmdList.XIVFOREVER = function(message)
     if command == "ranks" then
         local count = xiv.Placement.upgradeAll()
         if count == nil then
-            xiv.say("can't change the cross hotbar in combat or while something is on the cursor.")
+            xiv.say(tr("can't change the cross hotbar in combat or while something is on the cursor."))
             return
         end
-        xiv.say("upgraded " .. count .. " cross hotbar slot" .. (count == 1 and "" or "s") .. " to your best rank.")
+        xiv.say(count == 1 and tr("upgraded 1 cross hotbar slot to your best rank.")
+            or tr("upgraded %1 cross hotbar slots to your best rank.", count))
         return
     end
     if command == "ring" and string.lower(rest) == "trace" then
@@ -374,24 +382,25 @@ SlashCmdList.XIVFOREVER = function(message)
     end
     if command == "mark" then
         xiv.Log.add("mark", rest)
-        xiv.say("marked the event log" .. (rest ~= "" and (": " .. rest) or "") .. ". It's saved when you reload or log out.")
+        xiv.say(rest == "" and tr("marked the event log. It's saved when you reload or log out.")
+            or tr("marked the event log: %1. It's saved when you reload or log out.", rest))
         return
     end
     if command == "log" then
         if string.lower(rest) == "clear" then
             xiv.Log.clear()
-            xiv.say("event log cleared.")
+            xiv.say(tr("event log cleared."))
             return
         end
         xiv.Log.show(tonumber(rest) or xiv.Log.SHOWN)
         return
     end
     if command == "help" then
-        xiv.say("/xiv opens the main menu. /xiv options opens these settings in the Options window. /xiv arrow toggles the target arrow, /xiv mute toggles sounds, /xiv sounds lists each moment's sound and /xiv play <sound> plays one.")
-        xiv.say("Samples: /xiv banner quest, complete, level, zone, area, duty, cleared or failed. /xiv countdown, /xiv obtained, /xiv cast (or /xiv cast interrupt), /xiv damage, and /xiv test party (again to stop).")
-        xiv.say("/xiv reset, twice within 5 seconds, puts every XIV Forever setting back to its default; your cross hotbar slots stay.")
-        xiv.say("/xiv mark <note> marks the event log the moment something goes wrong. /xiv log [count] shows the latest entries, /xiv log clear empties it.")
-        xiv.say("/xiv crossbar turns the cross hotbar on or off. Add hold, toggle or mixed for the trigger style; tap 2-5 for the double-tap window; wx, both, sets, forms, top or lock to toggle those options; scale 60-200 for its size; status or debug to track down problems.")
+        xiv.say(tr("/xiv opens the main menu. /xiv options opens these settings in the Options window. /xiv arrow toggles the target arrow, /xiv mute toggles sounds, /xiv sounds lists each moment's sound and /xiv play <sound> plays one."))
+        xiv.say(tr("Samples: /xiv banner quest, complete, level, zone, area, duty, cleared or failed. /xiv countdown, /xiv obtained, /xiv cast (or /xiv cast interrupt), /xiv damage, and /xiv test party (again to stop)."))
+        xiv.say(tr("/xiv reset, twice within 5 seconds, puts every XIV Forever setting back to its default; your cross hotbar slots stay."))
+        xiv.say(tr("/xiv mark <note> marks the event log the moment something goes wrong. /xiv log [count] shows the latest entries, /xiv log clear empties it."))
+        xiv.say(tr("/xiv crossbar turns the cross hotbar on or off. Add hold, toggle or mixed for the trigger style; tap 2-5 for the double-tap window; wx, both, sets, forms, top or lock to toggle those options; scale 60-200 for its size; status or debug to track down problems."))
         return
     end
     if command == "options" then
@@ -399,7 +408,7 @@ SlashCmdList.XIVFOREVER = function(message)
         return
     end
     if command == "reset" then
-        options.confirmReset("type /xiv reset again")
+        options.confirmReset(tr("type /xiv reset again"))
         return
     end
     xiv.Menu.toggle()

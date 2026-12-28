@@ -30,8 +30,8 @@ frame:Hide()
 rested.frame = frame
 newMoon(frame)
 
-local function moonSize(unit)
-    local size = rested.SIZE * xiv.setting("restedSize") / 100 * unit
+local function moonSize()
+    local size = rested.SIZE * xiv.setting("restedSize") / 100
     return size * rested.ASPECT, size
 end
 
@@ -45,13 +45,13 @@ function rested.layout()
     if attached() then
         local holder = xiv.ExpBar.live.holder
         frame:SetParent(holder)
-        frame:SetSize(moonSize(1))
+        frame:SetSize(moonSize())
         frame:SetPoint("CENTER", holder, "RIGHT", rested.AT_BAR.x, rested.AT_BAR.y)
         return
     end
 
     frame:SetParent(shell)
-    frame:SetSize(moonSize(xiv.Layout.unit()))
+    frame:SetSize(moonSize())
     xiv.Layout.anchor(frame, "rested", 1)
 end
 
@@ -84,7 +84,7 @@ function rested.sample(stage)
     end
 
     local P = rested.PANEL
-    local width, height = moonSize(xiv.Layout.unit())
+    local width, height = moonSize()
     local unit = frame:GetEffectiveScale() / stage:GetEffectiveScale()
     local room = math.min((stage:GetWidth() - 2 * P.pad) / (width * unit),
         (stage:GetHeight() - 2 * P.pad) / (height * unit))

@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local merchant = {}
 xiv.Merchant = merchant
 
@@ -66,8 +68,8 @@ local function report()
     if count == 0 then
         return
     end
-    local items = count == 1 and "1 grey item" or count .. " grey items"
-    xiv.say("sold " .. items .. " for " .. xiv.Money.text(earned) .. ".")
+    local money = xiv.Money.text(earned)
+    xiv.say(count == 1 and tr("sold 1 grey item for %1.", money) or tr("sold %1 grey items for %2.", count, money))
 end
 
 local function repair()
@@ -79,11 +81,11 @@ local function repair()
         return
     end
     if GetMoney() < cost then
-        xiv.say("repairs cost " .. xiv.Money.text(cost) .. ", more than you have.")
+        xiv.say(tr("repairs cost %1, more than you have.", xiv.Money.text(cost)))
         return
     end
     RepairAllItems()
-    xiv.say("repaired your gear for " .. xiv.Money.text(cost) .. ".")
+    xiv.say(tr("repaired your gear for %1.", xiv.Money.text(cost)))
 end
 
 local function step()

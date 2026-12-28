@@ -1,9 +1,10 @@
-local _, xiv = ...
+local addon, xiv = ...
 
 local marks = {}
 xiv.QuestMarks = marks
 
-marks.CONTRACT = 5
+marks.CONTRACT = 6
+marks.OLD_CONTRACT = 5
 marks.DELAY = 0.2
 marks.HIGHER = 7
 marks.REPEATABLE = 1
@@ -31,9 +32,21 @@ local function hasBit(mask, bit)
     return math.floor(mask / bit) % 2 == 1
 end
 
+local function library()
+    local ask = rawget(_G, "GetLibQuestieDB")
+    if ask then
+        return ask(marks.CONTRACT, addon)
+    end
+    local lib = rawget(_G, "LibQuestieDB")
+    if type(lib) == "table" and lib.RequireContract(marks.OLD_CONTRACT) then
+        return lib
+    end
+    return nil
+end
+
 local function connect()
-    local lib = LibQuestieDB
-    if type(lib) ~= "table" or not lib.RequireContract(marks.CONTRACT) then
+    local lib = library()
+    if lib == nil then
         return
     end
     marks.db = lib
@@ -274,6 +287,8 @@ local function offered(id)
     end
     return state, false
 end
+
+marks.offered = offered
 
 local function startsAt(unit)
     local guid = xiv.ask(UnitGUID, unit)

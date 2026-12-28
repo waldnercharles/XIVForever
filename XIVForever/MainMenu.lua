@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local main = {}
 xiv.MainMenu = main
 
@@ -19,15 +21,15 @@ local function category(label, home, keys)
 end
 
 main.CATEGORIES = {
-    category("Character", "character", {
+    category(tr("Character"), "character", {
         "stance", "sit", "spellbook", "talents", "currency", "character", "bags", "reputation", "pvpRank", "collections", "pvpFlag",
     }),
-    category("Duty", "quests", { "quests", "groupFinder", "adventureGuide", "calendar", "guide", "chooseGuide" }),
-    category("Logs", "professions", { "professions", "legacy", "achievements", "compareAchievements" }),
-    category("Travel", "map", { "map", "hearthstone" }),
-    category("Party", "partyMembers", { "partyMembers", "readyCheck", "countdown" }),
-    category("Social", "friends", { "friends", "guild", "housing" }),
-    category("System", "settings", {
+    category(tr("Duty"), "quests", { "quests", "groupFinder", "adventureGuide", "calendar", "guide", "chooseGuide" }),
+    category(tr("Logs"), "professions", { "professions", "legacy", "achievements", "compareAchievements" }),
+    category(tr("Travel"), "map", { "map", "minimapMenu", "hearthstone" }),
+    category(tr("Party"), "partyMembers", { "partyMembers", "readyCheck", "countdown" }),
+    category(tr("Social"), "friends", { "friends", "guild", "housing" }),
+    category(tr("System"), "settings", {
         "support", "shop", "settings", "keybind", "hudLayout", "editMode", "macros", "clock", "addons", "gameMenu", "logout", "quit",
     }),
 }

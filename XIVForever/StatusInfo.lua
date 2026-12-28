@@ -567,7 +567,7 @@ local function placePart(part, split)
     xiv.TargetBar.fitTo(fit, holder)
     holder:SetSize(lineSize(fit), partHeight(part, split))
     xiv.Layout.anchor(holder, part.prefix, k)
-    xiv.TargetBar.align(holder, "RIGHT")
+    xiv.Layout.align(holder, "RIGHT")
     holder:SetAlpha(1 - xiv.setting(part.prefix .. "Alpha") / 100)
     fitContainer(part)
     placeSamples(part.samples, fit, part.rank)
@@ -674,7 +674,7 @@ function statusInfo.sample(stage)
     frame:SetSize(1, 1)
     frame:ClearAllPoints()
     frame:SetPoint(fill.point, stage, fill.point, fill.sign * pad / scale, -pad / scale)
-    xiv.TargetBar.align(frame, fill.side)
+    xiv.Layout.align(frame, fill.side)
     return frame, zoom
 end
 

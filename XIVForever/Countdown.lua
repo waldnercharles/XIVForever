@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local countdown = {}
 xiv.Countdown = countdown
 
@@ -24,7 +26,7 @@ countdown.START_SETTLE = 0.3
 countdown.START_HOLD = 2
 countdown.START_FADE = 0.3
 countdown.MARKS = { [20] = true, [15] = true, [10] = true, [5] = true }
-countdown.MESSAGE = "Battle commencing in %d seconds!"
+countdown.MESSAGE = tr("Battle commencing in %d seconds!")
 countdown.MESSAGE_HOLD = 3
 countdown.MESSAGE_FADE = 0.3
 countdown.MESSAGE_DROP = 0.1
@@ -108,16 +110,16 @@ end
 
 function countdown.note()
     if rival() then
-        return "DaylightUI shows its own pull timer, so this one steps aside. Change a setting here to take over again, or turn DaylightUI's off in DaylightUI > Unit Frames > Pull timer."
+        return tr("DaylightUI shows its own pull timer, so this one steps aside. Change a setting here to take over again, or turn DaylightUI's off in DaylightUI > Unit Frames > Pull timer.")
     end
     if xiv.daylightHeld("UnitFrames", countdown.DAYLIGHT) then
-        return "DaylightUI's pull timer is hidden while this isn't set to Default. Your DaylightUI settings stay as they are."
+        return tr("DaylightUI's pull timer is hidden while this isn't set to Default. Your DaylightUI settings stay as they are.")
     end
     return nil
 end
 
 local function scale()
-    return UIParent:GetHeight() * xiv.setting("countdownSize") / 100
+    return countdown.SCREEN * xiv.setting("countdownSize") / 100
 end
 
 local function setPart(view, part, span)

@@ -1,11 +1,13 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local narrator = {}
 xiv.Narrator = narrator
 
 narrator.ID = "XIVForever"
-narrator.TITLE = "XIV Forever"
-narrator.DESCRIPTION = "Shows each line in XIV Forever's text box at the bottom of the screen. Its pages turn with the voice, and places, books and bosses get boxes of their own."
+narrator.TITLE = tr("XIV Forever")
+narrator.DESCRIPTION = tr("Shows each line in XIV Forever's text box at the bottom of the screen. Its pages turn with the voice, and places, books and bosses get boxes of their own.")
 narrator.SOURCE_STYLES = { places = "dark", readables = "parchment", bosses = "shout" }
 narrator.REMEMBERED = "aetheric"
 narrator.CHAT_STYLES = {

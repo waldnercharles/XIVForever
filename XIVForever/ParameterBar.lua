@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local paramBar = {}
 xiv.ParameterBar = paramBar
 
@@ -24,9 +26,13 @@ paramBar.OVER = 1.5
 paramBar.CAP = 0.36
 
 paramBar.LABEL_FONT = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
+paramBar.FILTER_FONT = xiv.wordFont("MiedingerMedium.ttf")
 paramBar.VALUE_FONT = xiv.MEDIA .. "Fonts\\EurostileExtended.ttf"
 paramBar.LABEL = { size = 11.8, x = 5, y = 21.5 }
 paramBar.VALUE = { size = 21.2, x = 88.75, y = 19.3 }
+paramBar.FILTER = { size = 11.8, x = 24.9, y = -0.9, iconX = 4.1, iconY = 12.7, icon = 20 }
+paramBar.FILTER_TEXT = { core = rgb(255, 255, 255), halo = rgb(243, 134, 30), edge = rgb(243, 134, 30) }
+paramBar.WEAPONS = { drawn = { x = 392, y = 0, w = 40, h = 40 }, sheathed = { x = 440, y = 0, w = 40, h = 40 } }
 paramBar.TEXT = { core = rgb(246, 242, 235), halo = rgb(192, 169, 124), edge = rgb(192, 169, 124) }
 paramBar.RINGS = { { key = "halo", r = 1.4, a = 0.2 }, { key = "edge", r = 0.4, a = 0.41 } }
 paramBar.SHIELD = rgb(255, 196, 20)
@@ -41,7 +47,7 @@ paramBar.LIGHT = { 1, 248 / 255, 189 / 255, 0.6 }
 paramBar.TRAIL = 28
 
 paramBar.KINDS = { "hp", "mp", "tp" }
-paramBar.LABELS = { hp = "HP", mp = "MP", tp = "TP" }
+paramBar.LABELS = { hp = tr("HP"), mp = tr("MP"), tp = tr("TP") }
 paramBar.HP_MP = { "hp", "mp" }
 paramBar.HP_TP = { "hp", "tp" }
 paramBar.HP_MP_TP = { "hp", "mp", "tp" }
@@ -65,8 +71,8 @@ paramBar.IDLE = "idle"
 paramBar.WAKES = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true }
 paramBar.COSTLY = { "mp", "tp" }
 paramBar.SAMPLE = { health = 4870, healthMax = 6000, shield = 720, heal = 600, mana = 3410, manaMax = 4580, tp = 60,
-    tpMax = 100, token = "ENERGY", cost = 640, light = 0.55 }
-paramBar.PANEL = { pad = 16, zoom = 2, top = 10, h = 36 }
+    tpMax = 100, token = "ENERGY", cost = 640, light = 0.55, filter = "All" }
+paramBar.PANEL = { pad = 16, zoom = 2, top = 16, h = 36 }
 
 paramBar.HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION" }
 paramBar.POWER_EVENTS = { "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER" }
@@ -82,6 +88,7 @@ paramBar.token = nil
 paramBar.powerType = nil
 paramBar.formPower = paramBar.ENERGY
 paramBar.formToken = paramBar.ENERGY_TOKEN
+paramBar.filter = { name = nil, drawn = false, key = nil }
 paramBar.percent = false
 paramBar.shields = false
 paramBar.goldHP = false
@@ -108,8 +115,6 @@ local G = xiv.GlowText
 local trails = xiv.Trails
 local T = paramBar.TEXEL
 local F = paramBar.FILL
-local FILL_W = F.w * T
-local FILL_H = F.h * T
 local LABEL_BASE = -(paramBar.LABEL.y + paramBar.CAP * paramBar.LABEL.size)
 local VALUE_BASE = -(paramBar.VALUE.y + paramBar.CAP * paramBar.VALUE.size)
 local TRACK_END = (paramBar.TRACK.cellX + paramBar.TRACK.w) * T
@@ -121,34 +126,6 @@ local function crop(texture, x, y, w, h)
 end
 
 paramBar.crop = crop
-
-local function slice(holder, owner, layer, piece)
-    local cap, middle = piece.cap, piece.w - 2 * piece.cap
-    local top = -piece.cellY * T
-    local height = piece.h * T
-
-    local left = owner:CreateTexture(nil, layer)
-    crop(left, piece.x, piece.y, cap, piece.h)
-    left:SetPoint("TOPLEFT", holder, "TOPLEFT", piece.cellX * T, top)
-    left:SetSize(cap * T, height)
-
-    local center = owner:CreateTexture(nil, layer)
-    crop(center, piece.x + cap, piece.y, middle, piece.h)
-    center:SetPoint("TOPLEFT", holder, "TOPLEFT", (piece.cellX + cap) * T, top)
-
-    local right = owner:CreateTexture(nil, layer)
-    crop(right, piece.x + cap + middle, piece.y, cap, piece.h)
-    right:SetSize(cap * T, height)
-
-    return { piece = piece, center = center, right = right }
-end
-
-local function stretchSlice(holder, part, stretch)
-    local piece = part.piece
-    local middle = piece.w - 2 * piece.cap
-    part.center:SetSize(middle * T + stretch, piece.h * T)
-    part.right:SetPoint("TOPLEFT", holder, "TOPLEFT", (piece.cellX + piece.cap + middle) * T + stretch, -piece.cellY * T)
-end
 
 local function newText(owner, path, size, role)
     local text = G.new(owner, path, size, paramBar.RINGS, role)
@@ -174,23 +151,25 @@ local function trace(owner, layer, from, fromPoint, meter)
     return texture
 end
 
-local function stretchGauge(gauge, stretch)
-    local frame = gauge.frame
-    frame:SetWidth(paramBar.WIDTH + stretch)
-    stretchSlice(frame, gauge.track, stretch)
-    stretchSlice(frame, gauge.border, stretch)
-    local w = FILL_W + stretch
-    gauge.meter:SetWidth(w)
-    gauge.shield:SetWidth(w)
-    gauge.heal:SetWidth(w)
-    gauge.high:SetWidth(w)
-    gauge.over:SetWidth(w)
-    gauge.cost:SetWidth(w)
-    gauge.timer:SetWidth(w)
+local function fitGauge(gauge, width, p)
+    local L, frame = xiv.Layout, gauge.frame
+    local side, tall, over = L.snap(F.cellX * T, p), L.snap(F.h * T, p), L.line(paramBar.OVER, p)
+    local w, stretch = width - 2 * side, width - paramBar.WIDTH
+    frame:SetWidth(width)
+    L.fitStrip(gauge.track, frame, p)
+    L.fitStrip(gauge.border, frame, p)
+    gauge.meter:SetPoint("TOPLEFT", frame, "TOPLEFT", side, -L.snap(F.cellY * T, p))
+    gauge.meter:SetSize(w, tall)
+    gauge.shield:SetSize(w, tall)
+    gauge.heal:SetSize(w, tall)
+    gauge.high:SetSize(w, over)
+    gauge.over:SetSize(w, over)
+    gauge.cost:SetSize(w, tall)
+    gauge.timer:SetSize(w, tall)
     gauge.over:ClearAllPoints()
     gauge.over:SetPoint("TOPLEFT", gauge.meter:GetStatusBarTexture(), "TOPRIGHT", -w, 0)
     if gauge.gold then
-        gauge.shielded:SetWidth(paramBar.WIDTH + stretch + 2 * paramBar.SHIELD_CLIP.side)
+        gauge.shielded:SetWidth(width + 2 * paramBar.SHIELD_CLIP.side)
         A.place(gauge.gold.fs, "CENTER", frame, "TOPLEFT", paramBar.VALUE.x + stretch / 2, VALUE_BASE, paramBar.CAP)
     end
     if gauge.valueRight then
@@ -211,7 +190,7 @@ local function shieldClips(gauge, frame, rim)
     local C = paramBar.SHIELD_CLIP
     local shielded = newMeter(frame)
     shielded:SetPoint("TOPLEFT", frame, "TOPLEFT", -C.side, 0)
-    shielded:SetSize(paramBar.WIDTH + 2 * C.side, FILL_H)
+    shielded:SetHeight(F.h * T)
     local lit = shielded:GetStatusBarTexture()
     gauge.shielded = shielded
 
@@ -228,6 +207,37 @@ local function shieldClips(gauge, frame, rim)
     return clipInside(plain)
 end
 
+local function newFilter(frame, rim)
+    local F = paramBar.FILTER
+    local icon = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", F.iconX, F.iconY)
+    icon:SetSize(F.icon, F.icon)
+    local text = newText(rim, paramBar.FILTER_FONT, F.size, A.TEXT)
+    G.paint(text, paramBar.FILTER_TEXT)
+    A.place(text.fs, "LEFT", frame, "TOPLEFT", F.x, F.y, paramBar.CAP)
+    return { icon = icon, text = text }
+end
+
+local function drawFilter(filter, name, drawn, key)
+    local on = name ~= nil
+    filter.icon:SetShown(on)
+    G.show(filter.text, on)
+    if not on then
+        return
+    end
+    G.set(filter.text, xiv.capitals(name))
+    local V = xiv.MenuView
+    local cell = key and V.CELLS[key]
+    if not cell then
+        local W = drawn and paramBar.WEAPONS.drawn or paramBar.WEAPONS.sheathed
+        crop(filter.icon, W.x, W.y, W.w, W.h)
+        return
+    end
+    filter.icon:SetTexture(V.TEXTURES .. (V.GLYPH_FILES[xiv.Pad.style()] or V.GLYPH_FILES.Letters))
+    filter.icon:SetTexCoord(cell[1] / V.GLYPH_TEXTURE_W, (cell[1] + cell[4]) / V.GLYPH_TEXTURE_W,
+        cell[2] / V.GLYPH_TEXTURE_H, (cell[2] + cell[4]) / V.GLYPH_TEXTURE_H)
+end
+
 local function newGauge(owner, kind)
     local frame = CreateFrame("Frame", nil, owner)
     frame:SetSize(paramBar.WIDTH, paramBar.HEIGHT)
@@ -238,8 +248,6 @@ local function newGauge(owner, kind)
         toAlpha = 0 }
 
     local meter = newMeter(frame)
-    meter:SetPoint("TOPLEFT", frame, "TOPLEFT", F.cellX * T, -F.cellY * T)
-    meter:SetSize(FILL_W, FILL_H)
     meter:SetFrameLevel(level + 1)
     local reached = meter:GetStatusBarTexture()
     gauge.meter = meter
@@ -250,10 +258,8 @@ local function newGauge(owner, kind)
     clip:SetClipsChildren(true)
     clip:SetFrameLevel(level + 2)
     local shield = newMeter(clip)
-    shield:SetSize(FILL_W, FILL_H)
     shield:SetPoint("TOPLEFT", reached, "TOPRIGHT", 0, 0)
     local heal = newMeter(clip)
-    heal:SetSize(FILL_W, FILL_H)
     heal:SetPoint("TOPLEFT", shield:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
     gauge.shield, gauge.heal = shield, heal
     local cost = newMeter(clip)
@@ -261,7 +267,6 @@ local function newGauge(owner, kind)
     cost:SetStatusBarColor(C[1], C[2], C[3], C[4])
     cost:SetReverseFill(true)
     cost:SetPoint("TOPRIGHT", reached, "TOPRIGHT", 0, 0)
-    cost:SetSize(FILL_W, FILL_H)
     cost:Hide()
     gauge.cost = cost
 
@@ -280,7 +285,6 @@ local function newGauge(owner, kind)
 
     local high = CreateFrame("Frame", nil, frame)
     high:SetPoint("TOPLEFT", meter, "TOPLEFT", 0, 0)
-    high:SetSize(FILL_W, paramBar.OVER)
     high:SetClipsChildren(true)
     high:SetFrameLevel(level + 3)
     local over = CreateFrame("StatusBar", nil, high)
@@ -288,7 +292,6 @@ local function newGauge(owner, kind)
     over:SetStatusBarColor(s[1], s[2], s[3])
     over:SetMinMaxValues(0, 1)
     over:SetValue(0)
-    over:SetSize(FILL_W, paramBar.OVER)
     gauge.high, gauge.over = high, over
 
     local lit = CreateFrame("Frame", nil, frame)
@@ -299,7 +302,6 @@ local function newGauge(owner, kind)
     lit:Hide()
     local timer = newMeter(lit)
     timer:SetPoint("TOPLEFT", meter, "TOPLEFT", 0, 0)
-    timer:SetSize(FILL_W, FILL_H)
     local edge = timer:GetStatusBarTexture()
     local light = timer:CreateTexture(nil, "OVERLAY")
     light:SetTexture(paramBar.WHITE)
@@ -315,9 +317,9 @@ local function newGauge(owner, kind)
     rim:SetAllPoints(frame)
     rim:SetFrameLevel(level + 4)
 
-    gauge.track = slice(frame, frame, "BACKGROUND", paramBar.TRACK)
+    gauge.track = xiv.Layout.newStrip(frame, "BACKGROUND", paramBar.TRACK, crop)
     gauge.fill = trace(frame, "ARTWORK", meter, "TOPLEFT", meter)
-    gauge.border = slice(frame, rim, "BORDER", paramBar.FRAME)
+    gauge.border = xiv.Layout.newStrip(rim, "BORDER", paramBar.FRAME, crop)
 
     local L = paramBar.LABEL
     gauge.label = newText(rim, paramBar.LABEL_FONT, L.size, A.TEXT)
@@ -326,11 +328,13 @@ local function newGauge(owner, kind)
     local valueOwner = rim
     if kind == "hp" then
         valueOwner = shieldClips(gauge, frame, rim)
+        gauge.filter = newFilter(frame, rim)
+        drawFilter(gauge.filter, nil)
     end
     gauge.value = newText(valueOwner, paramBar.VALUE_FONT, paramBar.VALUE.size, A.NUMBER)
     gauge.value.fs:SetJustifyH("CENTER")
 
-    stretchGauge(gauge, 0)
+    fitGauge(gauge, paramBar.WIDTH, 1)
     return gauge
 end
 
@@ -347,13 +351,17 @@ local function glide(bar, t)
             gauge.frame:Hide()
         end
     end
+    if t == 1 and bar.prefix then
+        xiv.Layout.place(bar.holder, bar.prefix)
+        xiv.Layout.align(bar.holder, "LEFT")
+    end
 end
 
 local function newBar(parent, name)
     local holder = CreateFrame("Frame", name, parent)
     holder:SetSize(2 * paramBar.WIDTH, paramBar.HEIGHT)
     holder:EnableMouse(false)
-    local bar = { holder = holder, gauges = {}, fromWidth = 0, toWidth = 0, time = 0 }
+    local bar = { holder = holder, gauges = {}, p = 1, fromWidth = 0, toWidth = 0, time = 0 }
     for _, kind in ipairs(paramBar.KINDS) do
         bar.gauges[kind] = newGauge(holder, kind)
     end
@@ -372,8 +380,8 @@ local function newBar(parent, name)
     return bar
 end
 
-local function stretchFor()
-    return paramBar.WIDTH * (xiv.setting("paramLength") / 100 - 1)
+local function length()
+    return paramBar.WIDTH * xiv.setting("paramLength") / 100
 end
 
 local function fillColor(kind, token)
@@ -416,8 +424,9 @@ local function paintFill(gauge, token)
 end
 
 local function arrange(bar, kinds, slots, ease)
-    local gap = xiv.setting("paramGap")
-    local pitch = paramBar.WIDTH + stretchFor() + gap
+    local snap = xiv.Layout.snap
+    local gap = snap(xiv.setting("paramGap"), bar.p)
+    local pitch = snap(length(), bar.p) + gap
     for _, kind in ipairs(paramBar.KINDS) do
         local gauge = bar.gauges[kind]
         gauge.fromX, gauge.toX = gauge.x, gauge.x
@@ -443,12 +452,12 @@ local function arrange(bar, kinds, slots, ease)
 end
 
 local function shape(bar, kinds, slots, token, ease)
-    local stretch = stretchFor()
+    local width = xiv.Layout.snap(length(), bar.p)
     local labels = xiv.setting("paramLabels")
     local values = xiv.setting("paramValues")
     for _, kind in ipairs(paramBar.KINDS) do
         local gauge = bar.gauges[kind]
-        stretchGauge(gauge, stretch)
+        fitGauge(gauge, width, bar.p)
         paintFill(gauge, token)
         G.show(gauge.label, labels)
         G.show(gauge.value, values)
@@ -493,6 +502,7 @@ end
 local live = newBar(xiv.Layout.shell("param"), "XIVForeverParameterBar")
 live.holder:SetFrameStrata("LOW")
 live.holder:Hide()
+live.prefix = "param"
 paramBar.live = live
 local holder = live.holder
 
@@ -621,8 +631,7 @@ local function readPower(changed)
     end
 end
 
-local function readAll()
-    readKinds()
+local function readBars()
     resetHealth()
     readPower()
 end
@@ -733,6 +742,22 @@ local function castSucceeded(unit, castGUID, spellID)
     end
 end
 
+function paramBar.placePet()
+    local pet = rawget(_G, paramBar.PET_FRAME)
+    if type(pet) ~= "table" then
+        return
+    end
+    local player = rawget(_G, paramBar.GAME_FRAME)
+    local home = xiv.homes[pet] or pet:GetParent()
+    if xiv.PartyList.takesPet() then
+        xiv.park(pet, xiv.hiddenParent)
+    elseif paramBar.parked and home == player then
+        xiv.park(pet, UIParent)
+    else
+        xiv.unpark(pet)
+    end
+end
+
 local function park(on)
     paramBar.parkWanted = on
     if InCombatLockdown() then
@@ -746,22 +771,15 @@ local function park(on)
     paramBar.parked = on
 
     local player = rawget(_G, paramBar.GAME_FRAME)
-    local pet = rawget(_G, paramBar.PET_FRAME)
-    if on then
-        if type(pet) == "table" and pet:GetParent() == player then
-            xiv.park(pet, UIParent)
-        end
-        if type(player) == "table" then
-            xiv.park(player, xiv.hiddenParent)
-        end
+    paramBar.placePet()
+    if type(player) ~= "table" then
         return
     end
-    if type(player) == "table" then
-        xiv.unpark(player)
+    if on then
+        xiv.park(player, xiv.hiddenParent)
+        return
     end
-    if type(pet) == "table" then
-        xiv.unpark(pet)
-    end
+    xiv.unpark(player)
 end
 
 paramBar.park = park
@@ -926,8 +944,30 @@ holder:SetScript("OnEvent", function(_, event, ...)
     fadeTo(alphaFor())
 end)
 
+function paramBar.showsFilter()
+    return xiv.setting("paramFilter") and paramBar.filter.name ~= nil and holder:IsShown()
+end
+
+local function refreshFilter()
+    local filter = paramBar.filter
+    drawFilter(live.gauges.hp.filter, xiv.setting("paramFilter") and filter.name or nil, filter.drawn, filter.key)
+end
+
+function paramBar.setFilter(name, drawn, key)
+    local filter = paramBar.filter
+    if name == filter.name and drawn == filter.drawn and key == filter.key then
+        return
+    end
+    filter.name, filter.drawn, filter.key = name, drawn, key
+    refreshFilter()
+end
+
 function paramBar.layout()
     xiv.Layout.place(holder, "param")
+    live.p = xiv.Layout.pixels(holder)
+    if holder:IsShown() then
+        readKinds()
+    end
     fadeTo(alphaFor(), true)
 end
 
@@ -943,7 +983,7 @@ function paramBar.valueRight(on)
         return
     end
     tp.valueRight = on
-    stretchGauge(tp, stretchFor())
+    fitGauge(tp, xiv.Layout.snap(length(), live.p), live.p)
 end
 
 function paramBar.refresh()
@@ -965,11 +1005,12 @@ function paramBar.refresh()
         paramBar.sweepGen = paramBar.sweepGen + 1
     end
     listen(on)
+    refreshFilter()
     holder:SetShown(on)
-    if on then
-        readAll()
-    end
     paramBar.layout()
+    if on then
+        readBars()
+    end
 end
 
 function paramBar.changed()
@@ -980,13 +1021,14 @@ local function newPanel(stage)
     local root = CreateFrame("Frame", nil, stage)
     root:SetSize(1, 1)
     local bar = newBar(root)
-    bar.holder:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -paramBar.PANEL.top)
     return { root = root, bar = bar }
 end
 
 local function drawPanel(panel)
     local bar, S = panel.bar, paramBar.SAMPLE
     local token = paramBar.token or S.token
+    bar.p = xiv.Layout.pixels(bar.holder)
+    bar.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", 0, -xiv.Layout.snap(paramBar.PANEL.top, bar.p))
     shape(bar, paramBar.HP_MP_TP, 3, token)
 
     local hp = bar.gauges.hp
@@ -998,6 +1040,10 @@ local function drawPanel(panel)
     else
         formatHealth(hp, "%d", S.health)
     end
+
+    local filter = paramBar.filter
+    local filterName = xiv.setting("paramFilter") and xiv.setting("nav") and (filter.name or S.filter) or nil
+    drawFilter(hp.filter, filterName, filter.drawn, filter.key)
 
     local mp, tp = bar.gauges.mp, bar.gauges.tp
     setMeter(mp, S.manaMax, S.mana)
@@ -1024,7 +1070,7 @@ function paramBar.sample(stage)
     end
 
     local P = paramBar.PANEL
-    local width = 3 * (paramBar.WIDTH + stretchFor()) + 2 * xiv.setting("paramGap")
+    local width = 3 * length() + 2 * xiv.setting("paramGap")
     local unit = holder:GetEffectiveScale() / stage:GetEffectiveScale()
     local room = math.min((stage:GetWidth() - 2 * P.pad) / (width * unit),
         (stage:GetHeight() - 2 * P.pad) / ((P.top + P.h) * unit))
@@ -1038,7 +1084,7 @@ function paramBar.sample(stage)
     root:SetScale(k)
     root:ClearAllPoints()
     root:SetPoint("TOPLEFT", stage, "TOPLEFT", P.pad / k, -P.pad / k)
-    xiv.TargetBar.align(root, "LEFT")
+    xiv.Layout.align(root, "LEFT")
     drawPanel(panel)
     return root, zoom
 end
@@ -1056,7 +1102,7 @@ xiv.onLoad(paramBar.refresh)
 xiv.on("PLAYER_ENTERING_WORLD", function()
     paramBar.layout()
     if holder:IsShown() then
-        readAll()
+        readBars()
     end
 end)
 

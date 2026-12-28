@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local jobIcons = {}
 xiv.JobIcons = jobIcons
 
@@ -12,31 +14,32 @@ jobIcons.ART_INSET = 7 / 64
 jobIcons.ART_CROP = 0.08
 jobIcons.BACKS = { TANK = 45, HEALER = 46, DAMAGER = 47 }
 jobIcons.TINT = 48
+jobIcons.CHOCOBO = 49
 
 jobIcons.JOBS = {
-    "Gladiator", "Pugilist", "Marauder", "Lancer", "Archer", "Conjurer", "Thaumaturge",
-    "Carpenter", "Blacksmith", "Armorer", "Goldsmith", "Leatherworker", "Weaver", "Alchemist", "Culinarian",
-    "Miner", "Botanist", "Fisher",
-    "Paladin", "Monk", "Warrior", "Dragoon", "Bard", "White Mage", "Black Mage", "Arcanist", "Summoner",
-    "Scholar", "Rogue", "Ninja", "Machinist", "Dark Knight", "Astrologian", "Samurai", "Red Mage", "Blue Mage",
-    "Gunbreaker", "Dancer", "Reaper", "Sage", "Viper", "Pictomancer", "Beastmaster",
+    tr("Gladiator"), tr("Pugilist"), tr("Marauder"), tr("Lancer"), tr("Archer"), tr("Conjurer"), tr("Thaumaturge"),
+    tr("Carpenter"), tr("Blacksmith"), tr("Armorer"), tr("Goldsmith"), tr("Leatherworker"), tr("Weaver"), tr("Alchemist"), tr("Culinarian"),
+    tr("Miner"), tr("Botanist"), tr("Fisher"),
+    xiv.sense("Paladin", "job"), tr("Monk"), tr("Warrior"), tr("Dragoon"), tr("Bard"), tr("White Mage"), tr("Black Mage"), tr("Arcanist"), tr("Summoner"),
+    tr("Scholar"), xiv.sense("Rogue", "job"), tr("Ninja"), tr("Machinist"), tr("Dark Knight"), tr("Astrologian"), tr("Samurai"), tr("Red Mage"), tr("Blue Mage"),
+    tr("Gunbreaker"), tr("Dancer"), tr("Reaper"), tr("Sage"), tr("Viper"), tr("Pictomancer"), tr("Beastmaster"),
 }
 jobIcons.CRAFTERS = { first = 8, last = 18 }
 
 jobIcons.CLASSES = {
-    { token = "WARRIOR", label = "Warrior", job = 21, role = "TANK", playable = true },
-    { token = "PALADIN", label = "Paladin", job = 19, role = "TANK", playable = true },
-    { token = "HUNTER", label = "Hunter", job = 5, role = "DAMAGER", playable = true },
-    { token = "ROGUE", label = "Rogue", job = 29, role = "DAMAGER", playable = true },
-    { token = "PRIEST", label = "Priest", job = 24, role = "HEALER", playable = true },
-    { token = "SHAMAN", label = "Shaman", job = 40, role = "HEALER", playable = true },
-    { token = "MAGE", label = "Mage", job = 25, role = "DAMAGER", playable = true },
-    { token = "WARLOCK", label = "Warlock", job = 27, role = "DAMAGER", playable = true },
-    { token = "DRUID", label = "Druid", job = 6, role = "HEALER", playable = true },
-    { token = "DEATHKNIGHT", label = "Death Knight", job = 32, role = "TANK" },
-    { token = "MONK", label = "Monk", job = 20, role = "DAMAGER" },
-    { token = "DEMONHUNTER", label = "Demon Hunter", job = 30, role = "DAMAGER" },
-    { token = "EVOKER", label = "Evoker", job = 35, role = "DAMAGER" },
+    { token = "WARRIOR", label = tr("Warrior"), job = 21, role = "TANK", playable = true },
+    { token = "PALADIN", label = tr("Paladin"), job = 19, role = "TANK", playable = true },
+    { token = "HUNTER", label = tr("Hunter"), job = 5, role = "DAMAGER", playable = true },
+    { token = "ROGUE", label = tr("Rogue"), job = 29, role = "DAMAGER", playable = true },
+    { token = "PRIEST", label = tr("Priest"), job = 24, role = "HEALER", playable = true },
+    { token = "SHAMAN", label = tr("Shaman"), job = 40, role = "HEALER", playable = true },
+    { token = "MAGE", label = tr("Mage"), job = 25, role = "DAMAGER", playable = true },
+    { token = "WARLOCK", label = tr("Warlock"), job = 27, role = "DAMAGER", playable = true },
+    { token = "DRUID", label = tr("Druid"), job = 6, role = "HEALER", playable = true },
+    { token = "DEATHKNIGHT", label = tr("Death Knight"), job = 32, role = "TANK" },
+    { token = "MONK", label = tr("Monk"), job = 20, role = "DAMAGER" },
+    { token = "DEMONHUNTER", label = tr("Demon Hunter"), job = 30, role = "DAMAGER" },
+    { token = "EVOKER", label = tr("Evoker"), job = 35, role = "DAMAGER" },
 }
 
 jobIcons.ICONS = {}
@@ -77,17 +80,18 @@ for job = jobIcons.CRAFTERS.first, jobIcons.CRAFTERS.last do
 end
 local ring = xivIcon(jobIcons.RING)
 jobIcons.RING_ICON = ring
+jobIcons.CHOCOBO_ICON = xivIcon(jobIcons.CHOCOBO)
 for _, class in ipairs(jobIcons.CLASSES) do
     local coords = CLASS_ICON_TCOORDS[class.token]
     assert(coords, class.token)
-    addChoice(class.token, class.label .. " (WoW)", { file = jobIcons.WOW, coords = coords })
+    addChoice(class.token, tr("%1 (WoW)", class.label), { file = jobIcons.WOW, coords = coords })
     class.key = "classIcon" .. class.token
     class.xiv = "xiv" .. class.job
     xiv.DEFAULTS[class.key] = class.xiv
     jobIcons.BY_CLASS[class.token] = class
 end
 for _, class in ipairs(jobIcons.CLASSES) do
-    addChoice("framed" .. class.token, class.label .. " (WoW framed)", { file = ring.file, coords = ring.coords,
+    addChoice("framed" .. class.token, tr("%1 (WoW framed)", class.label), { file = ring.file, coords = ring.coords,
         art = { file = jobIcons.WOW, coords = cropped(CLASS_ICON_TCOORDS[class.token]) } })
 end
 

@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local controls = {}
 xiv.Controls = controls
 
@@ -18,7 +20,7 @@ controls.TRIGGERS = { PADLTRIGGER = true, PADRTRIGGER = true }
 controls.AXES = { PADRSTICKUP = "PADRSTICKVERTICAL", PADRSTICKDOWN = "PADRSTICKVERTICAL" }
 controls.PREFIX = "bind_"
 controls.DOER = "XIVForeverDo_"
-controls.UNSET = "Not Assigned"
+controls.UNSET = tr("Not Assigned")
 
 local LAYER = controls.LAYER .. controls.SEP
 

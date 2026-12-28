@@ -121,7 +121,7 @@ ns.Crossbar = {
 }
 C_CVar = { GetCVar = function(name) return ns.readCVar(name) end }
 
-for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "AutoRun.lua" }) do
+for _, file in ipairs({ "Words.lua", "Actions.lua", "Controls.lua", "Pad.lua", "AutoRun.lua" }) do
     assert(loadfile(dir .. "/" .. file))("XIVForever", ns)
 end
 local run = ns.AutoRun

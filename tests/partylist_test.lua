@@ -10,6 +10,19 @@ issecretvalue = function(v) return type(v) == "table" and getmetatable(v) == sec
 local combat = false
 local protectedWrites = 0
 
+local function runSecure(body, frame, owner)
+    local fn = assert(loadstring(body))
+    setfenv(fn, setmetatable({ self = frame, owner = owner }, { __index = _G }))
+    return fn()
+end
+
+local function fireWrap(frame, script)
+    local wrap = frame.wraps and frame.wraps[script]
+    if wrap then
+        runSecure(wrap.body, frame, wrap.header)
+    end
+end
+
 local function newObject(kind, name, parent)
     local o = { kind = kind, name = name, parent = parent, scripts = {}, shown = true, alpha = 1, scale = 1,
         points = {}, level = 1, events = {}, attrs = {}, min = 0, max = 1, value = 0 }
@@ -23,11 +36,17 @@ local function newObject(kind, name, parent)
     function o:Show()
         if self.secure and combat then protectedWrites = protectedWrites + 1 end
         self.shown = true
+        fireWrap(self, "OnShow")
     end
     function o:Hide()
         if self.secure and combat then protectedWrites = protectedWrites + 1 end
         self.shown = false
+        fireWrap(self, "OnHide")
     end
+    function o:SetFrameRef(k, f) self.refs = self.refs or {} self.refs[k] = f end
+    function o:GetFrameRef(k) return self.refs[k] end
+    function o:Execute(body) runSecure(body, self) end
+    function o:RunAttribute(k) runSecure(self.attrs[k], self) end
     function o:SetShown(v) self.shown = v and true or false end
     function o:IsShown() return self.shown end
     function o:IsVisible()
@@ -61,6 +80,7 @@ local function newObject(kind, name, parent)
     function o:ClearAllPoints() self.points = {} end
     function o:SetSize(w, h) self.width, self.height = w, h end
     function o:SetWidth(w) self.width = w end
+    function o:SetHeight(h) self.height = h end
     function o:SetFrameLevel(l) self.level = l end
     function o:GetFrameLevel() return self.level end
     function o:GetParent() return self.parent end
@@ -151,6 +171,10 @@ GetPhysicalScreenSize = function() return 1920, 1080 end
 function UIParent:GetHeight() return 1080 end
 GetTime = function() return now end
 hooksecurefunc = function() end
+SecureHandlerWrapScript = function(frame, script, header, body)
+    frame.wraps = frame.wraps or {}
+    frame.wraps[script] = { header = header, body = body }
+end
 securecallfunction = function(fn, ...) return fn(...) end
 GameTooltip_Hide = function() end
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
@@ -253,6 +277,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 CLASS_ICON_TCOORDS = {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
@@ -277,6 +302,8 @@ function ns.Party.newMark(frame, kind)
     return mark
 end
 ns.PartyNav = { refresh = function() refreshes = refreshes + 1 end }
+local petPlacements = 0
+ns.ParameterBar = { placePet = function() petPlacements = petPlacements + 1 end }
 load("PartyList.lua")
 
 local events = nil
@@ -305,7 +332,8 @@ XIVForeverDB = { partyList = "game" }
 fire("ADDON_LOADED", "XIVForever")
 fire("PLAYER_ENTERING_WORLD")
 
-check("five rows, all secure unit buttons", #rows == 5 and rows[1].secure and rows[5].secure)
+check("ten rows, five for members and five for pets, all secure unit buttons", #rows == 10 and rows[1].secure
+    and rows[10].secure and not rows[5].pet and rows[6].pet and not rows[6].shown)
 check("the list stays hidden until the test starts", not holder.shown)
 check("rows step down by 40 at 1080p", rows[2].points.TOPLEFT[4] == -40 and rows[5].points.TOPLEFT[4] == -160)
 check("placed and scaled like the target bar", holder.scale == 1 and holder.points.TOPLEFT[3] == 24 and holder.points.TOPLEFT[4] == -300)
@@ -543,6 +571,27 @@ XIVForeverDB.partyHideSolo = false
 list.changed()
 check("and turning it off shows your row for good", rows[1].drivers.visibility == nil and rows[1].shown)
 
+local screen = GetPhysicalScreenSize
+for _, high in ipairs({ 800, 1080, 1296, 1440, 1620 }) do
+    GetPhysicalScreenSize = function() return high * 16 / 9, high end
+    list.layout()
+    local p, even = high / 1080, true
+    local function whole(units)
+        return math.abs(units * p - math.floor(units * p + 0.5)) < 1e-6
+    end
+    for _, gauge in ipairs({ rows[1].hp, rows[2].mp, rows[3].cast }) do
+        local line, at = gauge.line, gauge.frame.points.TOPLEFT
+        even = even and whole(line) and line * p > 0.99 and gauge.edges.top.height == line and gauge.edges.right.width == line
+            and whole(gauge.frame.width) and whole(gauge.frame.height) and whole(at[3]) and whole(at[4])
+            and whole(gauge.foot.height) and gauge.foot.height > 0 and gauge.track.points.TOPLEFT[3] == line
+    end
+    local hp = rows[1].hp
+    check(("the bars' outlines are as thick on all four sides, %.2f pixels to a unit"):format(p), even
+        and math.abs(hp.shield.width - (hp.w - 2 * hp.line)) < 1e-6 and whole(hp.high.points.TOPLEFT[4]))
+end
+GetPhysicalScreenSize = screen
+list.layout()
+
 XIVForeverDB.partyColors = "plus"
 list.changed()
 local core, edge, fill = ns.Appearance.classTints("PRIEST")
@@ -558,6 +607,114 @@ XIVForeverDB.colorSoftness = nil
 XIVForeverDB.partyColors = nil
 list.changed()
 check("XIV goes back to the fitted colors", same(rows[1].name.fs.color, list.TEXT.core) and same(rows[1].hp.fill.color, list.GAUGE.fill))
+
+check("pets stay out of the list by default", ns.DEFAULTS.partyPets == "none" and not rows[6].shown and not list.takesPet())
+XIVForeverDB.partyPets = "mine"
+XIVForeverDB.partyHideSolo = true
+XIVForeverDB.partyColors = "plus"
+members.pet = true
+local placed, told = petPlacements, refreshes
+list.changed()
+check("Your pet: its row follows your pet and comes and goes with it", rows[6].attrs.unit == "pet" and rows[6].unitWatch
+    and rows[6].body.events.UNIT_HEALTH == "pet" and rows[6].statuses.unit == "pet" and rows[6].statuses.enabled
+    and rows[7].attrs.unit == nil and not rows[7].unitWatch)
+check("the game's pet frame is told to step aside, and D-pad targeting to count the pet", list.takesPet()
+    and petPlacements == placed + 1 and refreshes == told + 1 and list.lists("pet") and not list.lists("partypet1"))
+check("solo, your own row still hides, so a lone pet shows alone as FFXIV's chocobo does",
+    rows[1].drivers.visibility == list.SELF_SOLO)
+check("the pet keeps the XIV colors and shows its portrait in the class ring", rows[6].class == nil
+    and same(rows[6].name.fs.color, list.TEXT.core) and rows[6].job.art.texture == "portrait:pet" and rows[6].job.art.shown)
+check("like a chocobo it has no party number, and by default it shows its MP", not rows[6].box.core.shown
+    and rows[2].box.core.shown and ns.DEFAULTS.partyPetPower and rows[6].mp.frame.shown and rows[6].power.fs.shown
+    and rows[6].body.events.UNIT_POWER_UPDATE == "pet")
+me.cast = "Firebolt"
+rows[6].body.scripts.OnEvent(rows[6].body, "UNIT_SPELLCAST_START", "pet")
+check("and its casts, as a chocobo does", ns.DEFAULTS.partyPetCasts and rows[6].casting
+    and rows[6].castText.fs.text == "Firebolt" and not rows[6].name.fs.shown and not rows[6].box.core.shown)
+XIVForeverDB.partyPetCasts = false
+rows[6].body.scripts.OnEvent(rows[6].body, "UNIT_SPELLCAST_START", "pet")
+check("Display pets' casts off keeps a pet's name line", not rows[6].casting and rows[6].name.fs.shown)
+mine.body.scripts.OnEvent(mine.body, "UNIT_SPELLCAST_START", "player")
+check("but members still show theirs", mine.casting)
+me.cast = nil
+mine.body.scripts.OnEvent(mine.body, "UNIT_SPELLCAST_STOP", "player")
+XIVForeverDB.partyPetCasts = nil
+XIVForeverDB.partyPetPower = false
+list.changed()
+check("Display pets' MP off drops a pet's MP bar but not a member's", not rows[6].mp.frame.shown
+    and not rows[6].power.fs.shown and mine.mp.frame.shown)
+XIVForeverDB.partyPetPower = nil
+XIVForeverDB.partyPetIcon = "chocobo"
+list.changed()
+local chocobo = ns.JobIcons.CHOCOBO_ICON.coords
+check("Chocobo pet icons paint the companion's icon instead of the portrait", same(rows[6].job.coords, chocobo)
+    and rows[6].job.texture == ns.JobIcons.ATLAS and not rows[6].job.art.shown and rows[6].job.shown
+    and chocobo[1] == 0 and chocobo[3] == 6 / 8)
+XIVForeverDB.partyPetIcon = nil
+list.changed()
+check("Portrait brings the face back", rows[6].job.art.texture == "portrait:pet" and rows[6].job.art.shown)
+check("pet rows target on a left click by default", rows[6].attrs["*type1"] == "target" and not list.skipsPets())
+told = refreshes
+XIVForeverDB.partyPetSkip = true
+list.changed()
+check("Skip pets when selecting: a left click on a pet does nothing, and D-pad targeting is told",
+    list.skipsPets() and rows[6].attrs["*type1"] == nil and rows[10].attrs["*type1"] == nil
+    and rows[6].attrs["*type2"] == "togglemenu" and rows[2].attrs["*type1"] == "target" and refreshes == told + 1)
+XIVForeverDB.partyPetSkip = nil
+list.changed()
+check("off again, a click targets the pet", not list.skipsPets() and rows[6].attrs["*type1"] == "target"
+    and refreshes == told + 2)
+check("the highlight and D-pad targeting use its tile", ns.Party.own[6].frame == rows[6].tile and ns.Party.own[6].unit == "pet")
+rows[3]:Hide() rows[4]:Hide() rows[5]:Hide()
+rows[6]:Show()
+check("it sits right under the last member, in fights too", rows[6].points.TOPLEFT[4] == -80
+    and rows[6].points.TOPLEFT[1] == "$parent" and rows[2].points.TOPLEFT[4] == -40)
+rows[3]:Show()
+check("and moves down a row when someone joins", rows[6].points.TOPLEFT[4] == -120 and rows[3].points.TOPLEFT[4] == -80)
+placed, told = petPlacements, refreshes
+list.changed()
+check("a setting change that keeps the pets bound leaves them be", petPlacements == placed and refreshes == told)
+rows[6].statuses.refreshed = 0
+fire("UNIT_PET", "player")
+check("a new pet is read at once", rows[6].statuses.refreshed == 1)
+XIVForeverDB.partyPets = "all"
+list.changed()
+check("All pets: every party member's pet gets a row, yours first", rows[6].attrs.unit == "pet"
+    and rows[7].attrs.unit == "partypet1" and rows[10].attrs.unit == "partypet4" and rows[10].unitWatch
+    and list.lists("partypet4"))
+rows[4]:Show() rows[5]:Show()
+rows[7]:Show() rows[8]:Show() rows[9]:Show() rows[10]:Show()
+rows[10].body.scripts.OnEvent(rows[10].body, "UNIT_LEVEL", "partypet4")
+check("ten rows fit, the last pet in the tenth place without a number", rows[10].points.TOPLEFT[4] == -360
+    and not rows[10].box.core.shown and rows[10].body.events.UNIT_HEALTH == "partypet4")
+rows[7]:Hide() rows[8]:Hide() rows[9]:Hide() rows[10]:Hide()
+members.partypet1 = true
+rows[7].statuses.refreshed = 0
+fire("UNIT_PET", "party1")
+check("a party member's new pet is read too", rows[7].statuses.refreshed == 1)
+members.partypet1 = nil
+XIVForeverDB.partyPets = nil
+list.changed()
+check("None lets them go and gives the pet frame back", not rows[6].shown and rows[6].attrs.unit == nil
+    and not rows[6].unitWatch and not rows[10].unitWatch and not list.takesPet() and not list.lists("pet"))
+members.pet = nil
+rows[4]:Show() rows[5]:Show()
+XIVForeverDB.partyHideSolo, XIVForeverDB.partyColors = false, nil
+list.changed()
+local wasGrouped = grouped
+grouped = false
+XIVForeverDB.partyPets = "mine"
+list.preview()
+check("solo, the sample party gets a sample pet under it", list.testing and rows[6].sample == list.SAMPLE_PET
+    and rows[6].shown and rows[6].job.art.texture == list.SAMPLE_PET.icon and not rows[6].box.core.shown
+    and rows[6].points.TOPLEFT[4] == -200 and ns.Party.samples[6].frame == rows[6].tile)
+XIVForeverDB.partyPets = nil
+list.preview()
+check("and drops it as soon as pets go off", not rows[6].shown and #ns.Party.samples == 5)
+now = now + list.PREVIEW
+timers[#timers]()
+check("then your own list again", not list.testing and list.live and not rows[6].shown)
+grouped = wasGrouped
 
 XIVForeverDB.partyHealth = "percent"
 list.changed()
@@ -713,8 +870,9 @@ function stage:GetHeight() return 266 end
 XIVForeverDB.partyColors, XIVForeverDB.partyPower = "plus", "mana"
 local root, zoom = list.sample(stage)
 local panel = list.panel.rows
-check("the side panel shows you and four members at true size", root.parent == stage and zoom == 1 and #panel == 5
-    and panel[1].name.fs.text == "Lyse" and panel[2].name.fs.text == "Grimtusk" and panel[1].attrs.unit == nil)
+check("the side panel shows you and four members at true size", root.parent == stage and zoom == 1 and #panel == 6
+    and panel[1].name.fs.text == "Lyse" and panel[2].name.fs.text == "Grimtusk" and panel[1].attrs.unit == nil
+    and not panel[6].shown)
 check("its rows are plain frames with no statuses of their own", not panel[1].secure and panel[1].statuses == nil)
 check("Mana only hides the warrior's MP there too", not panel[2].mp.frame.shown and panel[3].mp.frame.shown)
 check("XIV+ colors the samples by class", same(panel[3].hp.fill.color, select(3, ns.Appearance.classTints("SHAMAN"))))

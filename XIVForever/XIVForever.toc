@@ -1,6 +1,15 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: XIV Forever
 ## Notes: XIV Forever's HUD: banners, cast bar, HP, MP and EXP bars, target and focus bars, status effects, nameplates, Duty List, text boxes and balloons, flying text, obtained pop-ups, target markers, party list, main menu, D-pad targeting, cross hotbar, fonts and sounds.
+## Notes-deDE: Das HUD von XIV Forever: Banner, Zauberbalken, LP-, MP- und EXP-Leisten, Ziel- und Fokusleiste, Statuseffekte, Namensplaketten, Aufgabenliste, Textboxen und Sprechblasen, Kampftext, Beutemeldungen, Zielmarkierungen, Gruppenliste, Hauptmenü, Steuerkreuz-Zielauswahl, Kreuz-Kommandomenü, Schriftarten und Sounds.
+## Notes-frFR: L'ATH de XIV Forever : bannières, barre de sorts, barres de PV, PM et EXP, barres de cible et de focalisation, effets, barres d'info, Liste des objectifs, boîtes de dialogue et bulles, texte flottant, notifications de gains, marqueurs de cible, liste des équipiers, menu principal, ciblage au pavé directionnel, croix de raccourcis, polices et sons.
+## Notes-esES: El HUD de XIV Forever: carteles, barra de lanzamiento, barras de HP, MP y EXP, barras de objetivo y de foco, efectos de estado, placas de nombre, lista de tareas, cuadros de texto y globos, texto flotante, avisos de obtención, marcadores de objetivo, lista del grupo, menú principal, selección con la cruceta, barra en cruz, fuentes y sonidos.
+## Notes-esMX: El HUD de XIV Forever: carteles, barra de lanzamiento, barras de HP, MP y EXP, barras de objetivo y de foco, efectos de estado, placas de nombre, lista de tareas, cuadros de texto y globos, texto flotante, avisos de obtención, marcadores de objetivo, lista del grupo, menú principal, selección con la cruceta, barra en cruz, fuentes y sonidos.
+## Notes-ptBR: O HUD do XIV Forever: banners, barra de lançamento, barras de HP, MP e EXP, barras de alvo e de foco, efeitos de status, placas de identificação, Lista de tarefas, caixas de texto e balões, texto flutuante, avisos de ganhos, marcadores de alvo, lista do grupo, menu principal, seleção de alvo com D-pad, barra cruzada, fontes e sons.
+## Notes-ruRU: Интерфейс XIV Forever: баннеры, индикатор заклинаний, полосы HP, MP и опыта, полосы цели и запомненной цели, эффекты, индикаторы здоровья, список заданий, текстовые окна и облачка, всплывающий текст боя, уведомления о добыче, метки цели, список группы, главное меню, выбор цели крестовиной, крестовая панель, шрифты и звуки.
+## Notes-koKR: XIV Forever의 HUD: 배너, 시전바, HP·MP·경험치 막대, 대상 막대와 주시 대상 막대, 상태 효과, 이름표, 할 일 목록, 대사창과 말풍선, 떠오르는 전투 숫자, 획득 알림, 대상 표시기, 파티 목록, 주 메뉴, 방향 패드 대상 선택, 십자 단축바, 글꼴과 소리.
+## Notes-zhCN: XIV Forever的HUD：横幅、施法条、HP、MP与经验条、目标条与焦点条、状态效果、姓名板、任务列表、对话框与对话气泡、浮动文字、获得提示、目标标记、小队列表、主菜单、方向键选择目标、十字热键栏、字体和声音。
+## Notes-zhTW: XIV Forever的HUD：橫幅、施法條、HP、MP與經驗值條、目標條與專注目標條、狀態效果、名條、任務清單、對話框與對話氣泡、戰鬥浮動文字、獲得提示、目標標記、小隊列表、主選單、方向鍵選取目標、十字快速鍵、字型與聲音。
 ## Author: waldnercharles
 ## Version: @project-version@
 ## X-License: MIT
@@ -8,7 +17,7 @@
 ## IconTexture: Interface\AddOns\XIVForever_Media\Textures\Icon
 ## SavedVariables: XIVForeverDB, XIVForeverLog
 ## SavedVariablesPerCharacter: XIVForeverCharDB
-## Dependencies: XIVForever_Media
+## Dependencies: XIVForever_Media, XIVForever_Maps
 ## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie, Polestar, XIVForever_Music, Spoken, Hekili
 
 Libs\LibStub\LibStub.lua
@@ -16,6 +25,16 @@ Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
 Libs\LibSharedMedia-3.0\lib.xml
 
 Core.lua
+Words.lua
+Locales\deDE.lua [AllowLoadTextLocale deDE]
+Locales\frFR.lua [AllowLoadTextLocale frFR]
+Locales\esES.lua [AllowLoadTextLocale esES, esMX]
+Locales\esMX.lua [AllowLoadTextLocale esMX]
+Locales\ptBR.lua [AllowLoadTextLocale ptBR]
+Locales\ruRU.lua [AllowLoadTextLocale ruRU]
+Locales\koKR.lua [AllowLoadTextLocale koKR]
+Locales\zhCN.lua [AllowLoadTextLocale zhCN]
+Locales\zhTW.lua [AllowLoadTextLocale zhTW]
 Money.lua
 Log.lua
 Media.lua
@@ -28,6 +47,8 @@ Music.lua
 Target.lua
 Party.lua
 TitleGlyphs.lua
+TitleCyrillic.lua [AllowLoadTextLocale ruRU]
+TitleScripts.lua
 Banner.lua
 Countdown.lua
 FlyText.lua
@@ -41,6 +62,7 @@ TargetBar.lua
 BuffCategories.lua
 StatusInfo.lua
 PartyList.lua
+Weapon.lua
 ParameterBar.lua
 ExpBar.lua
 NamePlateGlyphs.lua
@@ -52,6 +74,7 @@ InstancePlates.lua
 WorldNames.lua
 OwnPlate.lua
 JobGauge.lua
+Window.lua
 DutyList.lua
 HudMenu.lua
 QuestProgress.lua
@@ -65,12 +88,31 @@ DialogueCamera.lua
 Dialogue.lua
 Balloons.lua
 Rested.lua
+PaperMap.lua
+WorldMap.lua
+MapFloors.lua
+MapGround.lua
+DungeonMap.lua
+Background.lua
+Outline.lua
+QuestAreas.lua
+QuestFacts.lua
+Route.lua
+Minimap.lua
+MapFocus.lua
+MapWindow.lua
+MapMarks.lua
+MapRoute.lua
+MapLog.lua
+QuestPage.lua
+ServerInfo.lua
 Actions.lua
 Controls.lua
 Pad.lua
 Binds.lua
 AutoRun.lua
 Keybinds.lua
+MapCommand.lua
 Crossbar.lua
 Placement.lua
 ProcSpells.lua
@@ -85,7 +127,6 @@ DutyNav.lua
 Schema.lua
 Options.lua
 MainMenu.lua
-Window.lua
 MenuView.lua
 Menu.lua
 StartGuard.lua

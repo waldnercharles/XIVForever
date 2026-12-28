@@ -764,7 +764,7 @@ local select = handle("XIVForeverSelect")
 select.bindings, select.refs = {}, { ["xiv-crossbar"] = header }
 stamped(select)
 select.GetFrameRef, select.RunAttribute = header.GetFrameRef, header.RunAttribute
-select.attrs = { ["xiv-apply"] = selectApply, ["xiv-apply-yield"] = selectYield, ["xiv-nattack"] = 1,
+select.attrs = { ["xiv-apply"] = selectApply, ["xiv-apply-yield"] = selectYield, ["xiv-nattack"] = 1, ["xiv-hold"] = true,
     ["xiv-attack-1"] = "PAD3", ["xiv-attack-button"] = "XIVForeverInteractAttack", ["xiv-nselect"] = 1,
     ["xiv-select-1"] = "PAD1" }
 press("R")
@@ -789,6 +789,27 @@ release("R")
 check("letting go of R2 hands A back to Select", winner("PAD1", header, select) == "INTERACTTARGET")
 select:RunAttribute("xiv-apply")
 check("and Select binding again leaves the put-away cross hotbar alone", next(header.bindings) == nil)
+select.attrs["xiv-act"] = nil
+select.attrs["xiv-fresh"] = 1
+select:RunAttribute("xiv-apply")
+check("a new enemy in front with Target only off: Select leaves Interact as the game has it", next(select.bindings) == nil)
+select.attrs["xiv-fresh-on"] = 1
+select.attrs["xiv-fresh-button"] = "XIVForeverInteractTarget"
+select:RunAttribute("xiv-apply")
+check("with it on, A and X only target the new enemy", select.bindings.PAD3 == "XIVForeverInteractTarget"
+    and select.bindings.PAD1 == nil)
+select.attrs["xiv-nattack"], select.attrs["xiv-attack-2"] = 2, "PAD1"
+select.attrs["xiv-hold"] = nil
+select.attrs["xiv-fresh"] = nil
+select.attrs["xiv-attack"] = 1
+select.attrs["xiv-act"] = 1
+select:RunAttribute("xiv-apply")
+check("once it's targeted, without Attack never turns off, A interacts and X goes back to the game",
+    select.bindings.PAD1 == "INTERACTTARGET" and select.bindings.PAD3 == nil)
+select.attrs["xiv-hold"] = true
+select:RunAttribute("xiv-apply")
+check("and with it, both start the attack", select.bindings.PAD1 == "XIVForeverInteractAttack"
+    and select.bindings.PAD3 == "XIVForeverInteractAttack")
 header.ClearBindings, header.SetBindingClick, header.SetBinding = plainClear, plainClick, plainBind
 
 print(failed and "SOME FAILED" or "ALL PASSED")

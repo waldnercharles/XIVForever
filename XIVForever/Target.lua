@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local arrow = {}
 xiv.Arrow = arrow
 
@@ -29,9 +31,9 @@ arrow.COLORS = {
 }
 arrow.RING_BOOST = 1.24
 arrow.CHOICES = {
-    { value = "ffxiv", label = "By combat" },
-    { value = "reaction", label = "By reaction" },
-    { value = "white", label = "White" },
+    { value = "ffxiv", label = tr("By combat") },
+    { value = "reaction", label = tr("By reaction") },
+    { value = "white", label = tr("White") },
 }
 arrow.LIFT = 10
 arrow.SLIDE_TIME = 0.15
@@ -539,7 +541,7 @@ end
 function arrow.probe()
     local unit = (UnitExists("target") and "target") or (UnitExists("softenemy") and "softenemy") or "softfriend"
     if not UnitExists(unit) then
-        return "no target or soft target"
+        return tr("no target or soft target")
     end
     return reading(unit)
 end

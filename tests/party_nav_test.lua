@@ -48,7 +48,7 @@ local function newObject(kind, name)
     function o:ClearBindings() guard(self) self.bindings = {} end
     function o:SetBindingClick(_, key, target) guard(self) self.bindings[key] = target end
     function o:SetFrameRef(label, ref) self.refs[label] = ref end
-    function o:RunAttribute(k) return runSnippet(self.attrs[k], self, "self", self) end
+    function o:RunAttribute(k, ...) return runSnippet("local self = owner\n" .. self.attrs[k], self, "...", ...) end
     function o:GetFrameRef(label) return self.refs[label] end
     function o:RegisterForClicks(...) self.clicks = { ... } end
     function o:RegisterEvent() end
@@ -73,6 +73,8 @@ end
 
 UIParent = newObject("Frame", "UIParent")
 GetTime = function() return 100 end
+GetInstanceInfo = function() return "", "none", 0, "", 0, 0, false, 0 end
+C_Map = { GetBestMapForUnit = function() return nil end }
 GetBindingAction = function() return "" end
 C_Spell = C_Spell or {}
 C_Spell.GetSpellName = C_Spell.GetSpellName or function(id) return "Spell " .. id end
@@ -186,8 +188,10 @@ UnitIsUnit = function(a, b)
     if a == "softfriend" then a = softFriend end
     return a ~= nil and units[a] ~= nil and units[a] == units[b]
 end
-UnitInParty = function(unit) if unit == "target" then unit = target end return unit ~= nil and units[unit] ~= nil end
-UnitInRaid = function() return false end
+UnitPlayerOrPetInParty = function(unit) if unit == "target" then unit = target end return unit ~= nil and units[unit] ~= nil end
+UnitPlayerOrPetInRaid = function() return false end
+local listedPets = {}
+local skippedPets = false
 
 local unitFrames = {}
 EnumerateFrames = function(after)
@@ -230,7 +234,7 @@ env.IsSpellHarmful = function() return false end
 env.math, env.ipairs, env.pairs, env.tonumber = math, ipairs, pairs, tonumber
 
 runSnippet = function(body, header, args, ...)
-    local fn = assert(loadstring("local " .. args .. " = ...\n" .. body))
+    local fn = assert(loadstring(args == "..." and body or "local " .. args .. " = ...\n" .. body))
     setfenv(fn, env)
     local owner, was = env.owner, restricted
     env.owner = header
@@ -274,10 +278,22 @@ local function registered(button, down)
     return false
 end
 
+local walkTarget = function() end
+
 local function click(button, down)
     button.fired = {}
     if registered(button, down) then
+        if button.scripts.PreClick then
+            button.scripts.PreClick(button, "LeftButton", down)
+        end
         invoke(button, #button.wraps, down)
+        local fired = button.fired[1]
+        if fired and fired.type == "macro" and fired.macrotext then
+            walkTarget(fired.macrotext)
+        end
+        if button.scripts.PostClick then
+            button.scripts.PostClick(button, "LeftButton", down)
+        end
     end
     return button.fired[1]
 end
@@ -289,10 +305,20 @@ local function tap(button)
 end
 
 local ns = {}
+ns.PartyList = { lists = function(unit) return listedPets[unit] == true end, skipsPets = function() return skippedPets end }
 ns.Sounds = { EVENTS = {}, WINDOWS = {}, byKey = {}, fire = function(event) soundFired = (soundFired or 0) + 1 end, ui = function(key) uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = key end, cursor = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "cursor" end, accept = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "accept" end, back = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "back" end, blocked = function() uiSounds = uiSounds or {} uiSounds[#uiSounds + 1] = "blocked" end }
 ns.Nameplates = { GROUPS = {} }
 ns.FlyText = { LOOKS = { dealt = { glow = { 1, 0.45, 0.1 } }, taken = { glow = { 0.9, 0.12, 0.1 } },
     healed = { glow = { 0.3, 0.9, 0.25 } } } }
+wipe = function(list) for key in pairs(list) do list[key] = nil end return list end
+local barFilter, barShown = {}, false
+ns.ParameterBar = { setFilter = function(name, drawn, key) barFilter = { name = name, drawn = drawn, key = key } end,
+    showsFilter = function() return barShown end, HP_SWATCH = { 0.45, 0.66, 0.18 } }
+local sheath, sheathes = 1, 0
+GetSheathState = function() return sheath end
+ToggleSheath = function() sheathes = sheathes + 1 end
+UnitCastingInfo = function() return nil end
+UnitChannelInfo = function() return nil end
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
 local pickRings = 0
@@ -303,7 +329,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Party.lua", "Crossbar.lua", "DispelSpells.lua", "Dispels.lua", "GameSettings.lua", "PartyNav.lua", "Music.lua", "Schema.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Party.lua", "Crossbar.lua", "DispelSpells.lua", "Dispels.lua", "GameSettings.lua", "Weapon.lua", "PartyNav.lua", "Music.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -366,6 +392,9 @@ local enemyUnits = { boss = true }
 env.SecureCmdOptionParse = function(text)
     if text == "[@target,exists] 1; 0" then
         return target and "1" or "0"
+    end
+    if text == "[harm] harm; [exists] help; none" then
+        return target and (enemyUnits[target] and "harm" or "help") or "none"
     end
     if text == "[@target,help] 1; 0" then
         return (target and not enemyUnits[target]) and "1" or "0"
@@ -433,6 +462,22 @@ set("navPets", false)
 aimAt(ENEMY)
 tap(down) tap(up) tap(up)
 check("with pets off, up from the top wraps to the last member", pickUnit() == "party3")
+listedPets.pet = true
+nav.refresh()
+aimAt(ENEMY)
+tap(down) tap(up) tap(up)
+check("but a pet in the party list is a member: up from the top wraps to your pet", pickUnit() == "pet")
+skippedPets = true
+set("navPets", true)
+aimAt(ENEMY)
+tap(down) tap(up) tap(up)
+check("when the party list skips pets, the D-pad passes over every pet, even with pets included", pickUnit() == "party3")
+skippedPets = false
+set("navPets", false)
+listedPets.pet = nil
+nav.refresh()
+aimAt(ENEMY)
+tap(down) tap(up) tap(up)
 
 _G.XIVForeverPress1.attrs.type = "action"
 _G.XIVForeverPress1.attrs.action = 300
@@ -538,6 +583,170 @@ check("without the cross hotbar nothing would use a circle, so the D-pad targets
 ns.Crossbar.enable()
 aimAt(ENEMY)
 check("with the cross hotbar back, circles return", tap(down) == nil and pickUnit() == "player")
+
+local function weaponTo(state)
+    sheath = state
+    ns.Weapon.read()
+end
+local function endFight()
+    combat = false
+    fire("PLAYER_REGEN_ENABLED")
+end
+local function startFight()
+    fire("PLAYER_REGEN_DISABLED")
+    combat = true
+end
+
+local ENEMIES, ENEMIES_BACK = ns.Keybinds.cycle("/targetenemy"), ns.Keybinds.cycle("/targetenemy 1")
+check("sheathed cycles All and drawn cycles Enemies by default, as in the original", ns.DEFAULTS.filterSheathed == "all"
+    and ns.DEFAULTS.filterDrawn == "enemies" and barFilter.name == "All" and barFilter.drawn == false and barFilter.key == nil)
+
+local TO_ENEMY, TO_FRIEND = "/targetenemy\n/targetfriend [noharm]", "/targetfriend\n/targetenemy [harm]"
+local TO_ENEMY_BACK, TO_FRIEND_BACK = "/targetenemy 1\n/targetfriend [noharm] 1", "/targetfriend 1\n/targetenemy [harm] 1"
+local foes, friends, plated = {}, {}, {}
+local steps = {}
+
+local function guidOf(unit)
+    if unit == "target" then unit = target end
+    return plated[unit] or unit
+end
+UnitGUID = function(unit) return guidOf(unit) end
+UnitIsDead = function() return false end
+UnitIsVisible = function(unit) return UnitExists(unit) end
+UnitInParty = function(unit) return string.sub(tostring(guidOf(unit)), 1, 5) == "party" end
+UnitCanAttack = function(_, unit) return enemyUnits[guidOf(unit)] == true end
+env.PlayerCanAttack = function(unit) return enemyUnits[guidOf(unit)] == true end
+env.UnitPlayerOrPetInParty = UnitInParty
+C_NamePlate.GetNamePlateForUnit = function(unit)
+    for _, guid in pairs(plated) do
+        if guid == guidOf(unit) then return {} end
+    end
+    return nil
+end
+
+local function after(list, back)
+    for i, one in ipairs(list) do
+        if one == target then
+            return list[(i - 1 + (back and -1 or 1)) % #list + 1]
+        end
+    end
+    return list[1]
+end
+local function crowd(enemyList, friendList, plates)
+    foes, friends = enemyList, friendList
+    for i = 1, 40 do units["nameplate" .. i] = nil plated["nameplate" .. i] = nil end
+    for i, guid in ipairs(plates) do plated["nameplate" .. i] = guid units["nameplate" .. i] = guid end
+    for _, guid in ipairs(enemyList) do enemyUnits[guid] = true units[guid] = units[guid] or guid end
+    for _, guid in ipairs(friendList) do units[guid] = units[guid] or guid end
+    for _, unit in ipairs({ "party1", "party2", "party3", "party4" }) do units[unit] = nil end
+    target = nil
+end
+local function walk(count, button)
+    steps = {}
+    walkTarget = function(text)
+        local toFriend, back = text:find("^/targetfriend") ~= nil, text:find(" 1\n") ~= nil or text:find(" 1$") ~= nil
+        target = after(toFriend and friends or foes, back) or after(toFriend and foes or friends, back)
+        steps[#steps + 1] = target or "none"
+    end
+    for _ = 1, count do tap(button) end
+    walkTarget = function() end
+    return table.concat(steps, " ")
+end
+
+local savedUnits = {}
+for unit, value in pairs(units) do savedUnits[unit] = value end
+crowd({ "e1", "e2", "e3" }, { "f1", "f2" }, { "e1", "e2", "e3", "f1", "f2" })
+check("All: right goes through the enemies, then the friends, then starts over", walk(11, right) == "e1 e2 e3 f1 f2 e1 e2 e3 f1 f2 e1")
+check("All: left turns back the way you came first", walk(2, left) == "e3 e2")
+crowd({ "e1", "e2" }, { "f1", "f2" }, { "e1", "e2" })
+check("All: with no plates over friends it goes on until one comes round again", walk(8, right) == "e1 e2 f1 f2 f1 e1 e2 f1")
+crowd({}, { "f1", "f2", "f3" }, { "f1", "f2", "f3" })
+check("All: with no enemies around it stays with the friends", walk(7, right) == "f1 f2 f3 f1 f2 f3 f1")
+crowd({ "e1", "e2" }, {}, { "e1", "e2" })
+check("All: with no friends around it stays with the enemies", walk(5, right) == "e1 e2 e1 e2 e1")
+crowd({ "e1", "e2", "e3" }, { "f1" }, { "e1", "e2", "e3", "f1" })
+walk(2, right)
+target = "e1"
+check("All: a target you choose yourself starts the round over from there", walk(3, right) == "e2 e3 f1")
+
+aimAt("e1")
+check("All: the presses run the game's own commands", tap(right).macrotext == TO_ENEMY and tap(left).macrotext == TO_ENEMY_BACK)
+crowd({ "e1" }, { "f1" }, { "e1", "f1" })
+aimAt("e1")
+check("All: from the only enemy it turns to a friend", tap(right).macrotext == TO_FRIEND)
+nav.at = nil
+check("and back the same way", tap(left).macrotext == TO_FRIEND_BACK)
+
+crowd({ "e1", "e2", "e3" }, { "f1", "f2" }, { "e1", "e2", "e3", "f1", "f2" })
+aimAt("e1")
+combat = true
+check("All: in a fight the secure code counts plates to turn", walk(9, right) == "e2 e3 f1 f2 e1 e2 e3 f1 f2" and protectedWrites == 0)
+combat = false
+for unit in pairs(units) do units[unit] = savedUnits[unit] end
+for unit, value in pairs(savedUnits) do units[unit] = value end
+plated = {}
+aimAt(nil)
+check("All: with no target, right starts on an enemy", tap(right).macrotext == ENEMIES .. "\n/targetfriend [noharm]")
+aimAt("party1")
+weaponTo(2)
+check("drawing your weapon switches to Enemies", barFilter.name == "Enemies" and barFilter.drawn == true and barFilter.key == nil
+    and tap(right).macrotext == ENEMIES and tap(left).macrotext == ENEMIES_BACK)
+weaponTo(1)
+check("and sheathing it goes back to All", barFilter.name == "All" and barFilter.drawn == false
+    and header().attrs["xiv-target-next"] == ENEMIES .. "\n/targetfriend [noharm]")
+
+errorText = nil
+startFight()
+check("a fight starting switches to Enemies before the game locks it, even with the weapon still sheathed",
+    barFilter.name == "Enemies" and barFilter.drawn == true and tap(right).macrotext == ENEMIES and protectedWrites == 0)
+weaponTo(2)
+weaponTo(1)
+check("sheathing in a fight changes nothing", barFilter.name == "Enemies" and barFilter.drawn == true and protectedWrites == 0)
+check("switching on its own prints nothing", errorText == nil)
+endFight()
+check("a fight ending with the weapon away goes back to All", barFilter.name == "All" and barFilter.drawn == false)
+bind("filterParty", "PADLSHOULDER+PAD3")
+startFight()
+barShown = true
+tap(_G.XIVForeverFilter_party)
+check("a filter button in a fight shows its button in place of the sword", barFilter.name == "Party" and barFilter.key == "PAD3"
+    and tap(right).macrotext == "/targetparty")
+check("with the bar showing the filter, nothing is printed", errorText == nil)
+barShown = false
+tap(_G.XIVForeverFilter_party)
+check("without it, the filter's name is printed", errorText == "D-pad: party members")
+errorText = nil
+weaponTo(2)
+endFight()
+nav.refresh()
+check("your own pick stays past the fight while the weapon is out, and through a refresh", barFilter.name == "Party"
+    and barFilter.key == "PAD3" and tap(right).macrotext == "/targetparty")
+check("and a refresh doesn't print it again", errorText == nil)
+weaponTo(1)
+check("until you sheathe", barFilter.name == "All" and barFilter.key == nil)
+tap(_G.XIVForeverFilter_players)
+check("a filter with no button bound keeps the sword", barFilter.name == "Players" and barFilter.key == nil)
+weaponTo(2)
+check("until you draw", barFilter.name == "Enemies")
+weaponTo(1)
+
+set("filterSheathed", "friends")
+check("choosing another sheathed filter applies at once", barFilter.name == "Friends"
+    and tap(right).macrotext == ns.Keybinds.cycle("/targetfriend") and tap(left).macrotext == ns.Keybinds.cycle("/targetfriend 1"))
+aimAt(ENEMY)
+check("and leaves nothing of All behind", tap(right).macrotext == ns.Keybinds.cycle("/targetfriend"))
+set("filterDrawn", "keep")
+weaponTo(2)
+check("No change keeps the filter as you draw", barFilter.name == "Friends" and barFilter.drawn == true)
+tap(_G.XIVForeverFilter_party)
+set("filterSheathed", "keep")
+weaponTo(1)
+check("and keeps your own pick as you sheathe", barFilter.name == "Party" and barFilter.drawn == false)
+bind("filterParty", "")
+set("filterSheathed", "enemies")
+set("filterDrawn", "enemies")
+weaponTo(2)
+weaponTo(1)
 
 aimAt(ENEMY)
 fired = tap(right)
@@ -789,6 +998,7 @@ check("test over: the real party list comes back", partyList():find("^raid1 raid
     and header().attrs["xiv-test"] == nil)
 
 set("nav", false)
+check("off: the bar shows no filter", barFilter.name == nil)
 check("off again: the D-pad and Auto-Run go back to the game", owner().PADDUP == nil and owner().PADLSHOULDER == nil and pickUnit() == nil)
 
 local lines = nav.describe()

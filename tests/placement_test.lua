@@ -66,6 +66,7 @@ local function load(name)
 end
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 ns.loadFont = function() return true end
 ns.watchFonts = function() end
 load("Appearance.lua")

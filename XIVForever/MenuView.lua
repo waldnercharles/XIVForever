@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local view = {}
 xiv.MenuView = view
 
@@ -16,7 +18,7 @@ view.WINDOW_SHADE = 0.6
 view.HOME_SHADE = 0.78
 view.HEADER_LINE_X = 10 * view.U
 view.HEADER_LINE_Y = 102 * view.U
-view.TITLE = "XIV Forever Settings"
+view.TITLE = tr("XIV Forever Settings")
 view.TITLE_X = 206 * view.U
 view.TITLE_SIZE = 45.6
 view.TITLE_DESCENT = 0.208
@@ -69,7 +71,7 @@ view.FOOTER_LINE_Y = 852 * view.U
 view.LIST_BOTTOM = 836 * view.U
 view.BUTTON_Y = 867 * view.U
 view.BUTTON_UNIT = 1.5 * view.U
-view.BUTTONS = { "Default", "Apply", "Close" }
+view.BUTTONS = { xiv.sense("Default", "button"), tr("Apply"), tr("Close") }
 view.BUTTON_DEFAULT = 1
 view.BUTTON_APPLY = 2
 view.BUTTON_CLOSE = 3
@@ -119,6 +121,7 @@ view.DETAIL_TITLE_Y = 34
 view.DETAIL_TITLE_SIZE = 30
 view.DETAIL_RULE_GAP = 12
 view.DETAIL_SIZE = 21
+view.DETAIL_NAME_W = 170
 view.DETAIL_NOTE_SIZE = 20
 view.DETAIL_SPACING = 7
 view.DETAIL_MIN = 18
@@ -126,7 +129,7 @@ view.DETAIL_CLEAR = 16
 view.STAGE_H = 300
 view.STAGE_CAPTION = 12
 view.STAGE_SHADE = 0.55
-view.STAGE_TITLE = "Preview"
+view.STAGE_TITLE = tr("Preview")
 view.STAGE_TITLE_SIZE = 32
 view.ASK_W = 400 * view.BUTTON_UNIT
 view.ASK_TOP = 22 * view.BUTTON_UNIT
@@ -139,6 +142,13 @@ view.ASK_BUTTON_GAP = 32 * view.BUTTON_UNIT
 view.FOOTER_RULE_Y = 1192
 view.FOOTER_Y = 1240
 view.GLYPH = 40
+view.HINT_SIZE = 26
+view.HINT_MIN = 18
+view.HINT_GAP = 44
+view.HINT_GAP_STEP = 3
+view.STRIP_GLYPH = 32
+view.STRIP_GAP = 32
+view.STRIP_INSET = 36
 view.VALUE_SIZE = 24
 view.ARROW = 14
 view.ARROW_HIT = 32
@@ -159,7 +169,7 @@ view.SET_DIGIT = 2
 view.LABEL_SIZE = 26
 view.LABEL_SMALL = 22
 view.LABEL_SPACING = 7
-view.VALUE_MIN = 18
+view.VALUE_MIN = 12
 view.FIT_MARGIN = 2
 view.PICK_TEXT_ROOM = 96
 view.HOME_TITLE_Y = 92
@@ -204,7 +214,7 @@ view.SWATCH = 24
 view.SWATCH_EDGE = 2
 view.SWATCH_GAP = 12
 view.ICON = 40
-view.PICK_VISIBLE = 8
+view.PICK_VISIBLE = xiv.Window.MENU_ROWS
 view.STRIP_WIDTH = 1480
 view.STRIP_HEIGHT = 156
 view.STRIP_TOP = 36
@@ -226,8 +236,8 @@ view.PULSE_PERIOD = 1.6
 view.TEXTURES = xiv.MEDIA .. "Textures\\Menu\\"
 view.FONT_BODY = xiv.wordFont("AxisRegular.ttf")
 view.FONT_MEDIUM = xiv.wordFont("AxisMedium.ttf")
-view.FONT_CAPS = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
-view.FONT_TITLE = xiv.MEDIA .. "Fonts\\TrumpGothicMedium.ttf"
+view.FONT_CAPS = xiv.wordFont("MiedingerMedium.ttf")
+view.FONT_TITLE = xiv.wordFont("TrumpGothicMedium.ttf")
 view.TEXT = { 0.94, 0.92, 0.88 }
 view.MUTED = { 0.62, 0.61, 0.58 }
 view.GOLD = { 0.87, 0.76, 0.52 }
@@ -282,6 +292,8 @@ view.CELLS = {
     PADLSTICKHORIZONTAL = { 58, 160, 60, 40 },
     PADRSTICKVERTICAL = { 0, 200, 56, 40 },
     PADRSTICKHORIZONTAL = { 58, 200, 60, 40 },
+    PADRSTICKLEFT = { 58, 200, 60, 40 },
+    PADRSTICKRIGHT = { 58, 200, 60, 40 },
 }
 view.handlers = {}
 view.rows = {}
@@ -591,14 +603,25 @@ local function fitLabel(label, value, room)
     label:SetWidth(room)
 end
 
-local function fitValue(value, text, room)
+local function shrink(value, text, most)
     local size = view.VALUE_SIZE
     value:SetFont(view.FONT_BODY, size, "")
-    value:SetWidth(0)
     value:SetText(text)
-    while size > view.VALUE_MIN and value:GetStringWidth() > room - view.FIT_MARGIN do
+    while size > view.VALUE_MIN and value:GetStringWidth() > most do
         size = size - 1
         value:SetFont(view.FONT_BODY, size, "")
+    end
+    return value:GetStringWidth() <= most
+end
+
+local function fitValue(value, text, room)
+    local most = room - view.FIT_MARGIN
+    value:SetWidth(0)
+    if not shrink(value, text, most) then
+        local ending = string.match(text, ": (.+)")
+        if ending then
+            shrink(value, ending, most)
+        end
     end
     value:SetWidth(room)
 end
@@ -609,8 +632,6 @@ local function makeSwatch(parent)
     swatch.edge:SetColorTexture(0, 0, 0, 1)
     swatch.edge:SetSize(view.SWATCH, view.SWATCH)
     swatch.fill = parent:CreateTexture(nil, "OVERLAY", nil, 1)
-    swatch.fill:SetSize(view.SWATCH - 2 * view.SWATCH_EDGE, view.SWATCH - 2 * view.SWATCH_EDGE)
-    swatch.fill:SetPoint("CENTER", swatch.edge, "CENTER", 0, 0)
     return swatch
 end
 
@@ -619,6 +640,7 @@ local function showSwatch(swatch, color, parent, x, cy)
     swatch.fill:SetShown(color ~= nil)
     if color then
         swatch.fill:SetColorTexture(color[1], color[2], color[3], 1)
+        xiv.TargetBar.inset(swatch.fill, swatch.edge, xiv.Layout.line(view.SWATCH_EDGE, xiv.Layout.pixels(parent)))
         placeCenter(swatch.edge, parent, x, cy)
     end
 end
@@ -741,7 +763,7 @@ local function layoutBindSlot(bind, parent, binding, x, cy, width, prompt)
     bind.text:SetWidth(width - 24)
     placeCenter(bind.text, parent, x + width / 2, cy - view.TEXT_LIFT)
     if prompt or binding == "" then
-        bind.text:SetText(prompt or xiv.Controls.UNSET)
+        fitValue(bind.text, prompt or xiv.Controls.UNSET, width - 24)
         color(bind.text, prompt and view.BRIGHT or view.MUTED)
         bind.text:Show()
         return
@@ -833,7 +855,7 @@ local function layoutControl(c, parent, item, x, cy, width)
         placeCenter(c.on, parent, x + 16, cy)
         c.box:SetShown(not on)
         c.on:SetShown(on)
-        c.state:SetText(on and "On" or "Off")
+        c.state:SetText(on and tr("On") or tr("Off"))
         color(c.state, on and view.TEXT or view.MUTED)
         placeLeft(c.state, parent, x + 52, cy - view.TEXT_LIFT)
         c.state:Show()
@@ -983,7 +1005,7 @@ local function makeRow(parent, index)
     local row = CreateFrame("Button", nil, parent)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.index = index
-    row.section = text(row, view.FONT_CAPS, view.HEAD_SIZE, view.GOLD)
+    row.section = text(row, view.FONT_CAPS, view.HEAD_SIZE * xiv.CAPS_GROW, view.GOLD)
     row.rule = threeSlice(row, "ARTWORK", P.line, P.line.rect, P.line.cap)
     row.label = text(row, view.FONT_BODY, view.LABEL_SIZE, view.TEXT)
     row.was = text(row, view.FONT_BODY, 22, view.MUTED, "RIGHT")
@@ -1004,8 +1026,8 @@ end
 local function makeHint(parent)
     return {
         glyphs = { makeGlyph(parent), makeGlyph(parent) },
-        prefix = text(parent, view.FONT_BODY, 26, view.MUTED),
-        label = text(parent, view.FONT_BODY, 26, view.TEXT),
+        prefix = text(parent, view.FONT_BODY, view.HINT_SIZE, view.MUTED),
+        label = text(parent, view.FONT_BODY, view.HINT_SIZE, view.TEXT),
         width = 0,
     }
 end
@@ -1018,8 +1040,10 @@ local function hideHint(slot)
     end
 end
 
-local function hintWidth(slot, hint, height)
+local function hintWidth(slot, hint, height, size)
     local width = 0
+    slot.prefix:SetFont(view.FONT_BODY, size, "")
+    slot.label:SetFont(view.FONT_BODY, size, "")
     if hint.prefix then
         slot.prefix:SetText(hint.prefix)
         width = width + slot.prefix:GetStringWidth() + 10
@@ -1063,15 +1087,36 @@ local function placeHint(slot, hint, parent, x, cy)
     slot.label:Show()
 end
 
-local function renderHints(slots, hints, parent, x, cy, alignRight, height, gap)
+local function measureHints(slots, hints, height, gap, size)
     local total = 0
-    local count = math.min(#hints, #slots)
-    for index = 1, count do
-        total = total + hintWidth(slots[index], hints[index], height)
+    for index = 1, math.min(#hints, #slots) do
+        total = total + hintWidth(slots[index], hints[index], height, size)
         if index > 1 then
             total = total + gap
         end
     end
+    return total
+end
+
+local function fitHints(strips, room, height, gap)
+    local size = view.HINT_SIZE
+    while size > view.HINT_MIN do
+        local total = (#strips - 1) * gap
+        for _, strip in ipairs(strips) do
+            total = total + measureHints(strip.slots, strip.hints, height, gap, size)
+        end
+        if total <= room then
+            break
+        end
+        size = size - 1
+        gap = gap - view.HINT_GAP_STEP
+    end
+    return gap, size
+end
+
+local function renderHints(slots, hints, parent, x, cy, alignRight, height, gap, size)
+    local total = measureHints(slots, hints, height, gap, size)
+    local count = math.min(#hints, #slots)
     local cursor = alignRight and (x - total) or x
     for index = 1, count do
         placeHint(slots[index], hints[index], parent, cursor, cy)
@@ -1091,7 +1136,7 @@ local function makePicker(parent, name)
     picker.highlight = image(picker, "BORDER", P.list, P.list.gold)
     picker.cursor = image(picker, "OVERLAY", P.cursor, P.cursor.rect)
     picker.cursor:SetSize(view.PICK_CURSOR_W, view.PICK_CURSOR_H)
-    picker.thumb = verticalThree(picker, "OVERLAY", P.scroll, P.scroll.rect, P.scroll.cap)
+    picker.thumb = xiv.Window.thumb(picker)
     picker.rows = {}
     for index = 1, view.PICK_VISIBLE do
         local row = CreateFrame("Button", nil, picker)
@@ -1491,7 +1536,6 @@ local function buildPanel(page)
     view.detailValues = {}
     for index = 1, 6 do
         local name = paragraph(panel, view.FONT_MEDIUM, view.DETAIL_SIZE, view.GOLD, 6)
-        name:SetWidth(170)
         local body = paragraph(panel, view.FONT_BODY, view.DETAIL_SIZE, view.BODY, 6)
         view.detailValues[index] = { name = name, body = body }
     end
@@ -1533,7 +1577,7 @@ local function buildAsk(page)
     ask.text = paragraph(ask, view.FONT_BODY, view.ASK_TEXT_SIZE, view.TEXT, 8)
     ask.text:SetJustifyH("CENTER")
     ask.text:SetWidth(view.ASK_W - 2 * view.ASK_SIDE)
-    ask.buttons = { makeButton(ask, 1, "Yes", "ask", view.ASK_BUTTON_W), makeButton(ask, 2, "No", "ask", view.ASK_BUTTON_W) }
+    ask.buttons = { makeButton(ask, 1, tr("Yes"), "ask", view.ASK_BUTTON_W), makeButton(ask, 2, tr("No"), "ask", view.ASK_BUTTON_W) }
     ask.cursor = makeCursor(ask)
     ask.blocker = blocker
     view.ask = ask
@@ -1637,7 +1681,7 @@ function view.build(header)
     view.cursor:Hide()
     view.scrollTrack = page:CreateTexture(nil, "ARTWORK")
     view.scrollTrack:SetColorTexture(1, 1, 1, 0.08)
-    view.scrollThumb = verticalThree(page, "OVERLAY", P.scroll, P.scroll.rect, P.scroll.cap)
+    view.scrollThumb = xiv.Window.thumb(page)
     buildPanel(page)
 
     view.footerLeft = {}
@@ -1659,6 +1703,7 @@ end
 
 view.MOVER_EDGE = 2
 view.MOVER_FILL = 0.12
+view.MOVER_LEVEL = 10
 
 function view.buildMover(header)
     local mover = CreateFrame("Frame", "XIVForeverMenuMover", header)
@@ -1666,19 +1711,9 @@ function view.buildMover(header)
     local fill = mover:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints()
     fill:SetColorTexture(view.GOLD[1], view.GOLD[2], view.GOLD[3], view.MOVER_FILL)
-    local edges = {}
-    for i, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
-        { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-        local edge = mover:CreateTexture(nil, "BORDER")
-        edge:SetColorTexture(view.GOLD[1], view.GOLD[2], view.GOLD[3], 1)
-        edge:SetPoint(side[1])
-        edge:SetPoint(side[2])
-        if i <= 2 then
-            edge:SetHeight(view.MOVER_EDGE)
-        else
-            edge:SetWidth(view.MOVER_EDGE)
-        end
-        edges[i] = edge
+    mover.edges = xiv.TargetBar.newEdges(mover, "BORDER")
+    for _, edge in pairs(mover.edges) do
+        edge:SetVertexColor(view.GOLD[1], view.GOLD[2], view.GOLD[3])
     end
     mover:EnableMouse(true)
     mover:SetScript("OnMouseDown", function()
@@ -1702,6 +1737,8 @@ function view.showMover(frame)
     end
     mover:ClearAllPoints()
     mover:SetAllPoints(frame)
+    mover:SetFrameLevel(frame:GetFrameLevel() + view.MOVER_LEVEL)
+    xiv.TargetBar.fitEdges(mover.edges, mover, xiv.Layout.line(view.MOVER_EDGE, xiv.Layout.pixels(mover)))
     mover:Show()
 end
 
@@ -1715,7 +1752,7 @@ function view.buildStrip(header)
     strip.glow = nineSlice(strip, "BORDER", P.input, 16)
     layoutNine(strip.glow, strip, -10, -10, view.STRIP_WIDTH + 20, view.STRIP_HEIGHT + 20)
     showNine(strip.glow, false)
-    strip.section = text(strip, view.FONT_CAPS, 20, view.GOLD)
+    strip.section = text(strip, view.FONT_CAPS, 20 * xiv.CAPS_GROW, view.GOLD)
     place(strip.section, strip, 36, 18)
     strip.label = text(strip, view.FONT_MEDIUM, 30, view.TEXT)
     strip.label:SetWidth(view.STRIP_CONTROL_X - 36 - 24)
@@ -1750,7 +1787,7 @@ end
 function view.fit()
     local width = UIParent:GetWidth()
     local height = UIParent:GetHeight()
-    local scale = math.min(width / view.WIDTH, height / view.HEIGHT)
+    local scale = math.min(width / view.WIDTH, height / view.HEIGHT, 1 / view.U)
     if scale <= 0 then
         scale = 1
     end
@@ -2049,7 +2086,7 @@ local function renderHeading(row, item, width)
     row.bar:Hide()
     row.back:Hide()
     row.forward:Hide()
-    row.section:SetText(string.upper(item.section))
+    row.section:SetText(xiv.capitals(item.section))
     placeLeft(row.section, row, 20, view.HEAD_TEXT)
     row.section:Show()
     local start = 20 + row.section:GetStringWidth() + view.HEAD_RULE_GAP
@@ -2061,7 +2098,7 @@ local function renderSetting(row, item)
     local cy = view.ROW / 2
     row:SetAlpha(item.off and view.OFF_ALPHA or 1)
     local room = view.controlLeft - view.LABEL_X - view.LABEL_GAP
-    local tag = item.was and "was " .. item.was or item.login
+    local tag = item.was and tr("was %1", item.was) or item.login
     if tag then
         row.was:SetText(tag)
         color(row.was, item.was and view.MUTED or view.GOLD)
@@ -2119,21 +2156,14 @@ function view.renderRows(items, jump)
 end
 
 function view.renderScroll(first, shown, total)
-    if total <= shown then
-        view.scrollTrack:Hide()
-        showVertical(view.scrollThumb, false)
-        return
-    end
     local top = view.listTop
     local height = view.LIST_BOTTOM - top
     local x = view.listRight + view.SCROLL_GAP
     place(view.scrollTrack, view.canvas, x - 2, top)
     view.scrollTrack:SetSize(4, height)
-    view.scrollTrack:Show()
-    local thumb = math.max(48, height * shown / total)
-    local offset = (height - thumb) * (first - 1) / math.max(1, total - shown)
-    layoutVertical(view.scrollThumb, view.canvas, x - 5, top + offset, 10, thumb)
-    showVertical(view.scrollThumb, true)
+    view.scrollTrack:SetShown(total > shown)
+    xiv.Window.layoutThumb(view.scrollThumb, view.canvas, x - 5, top, 10, height, shown / total,
+        (first - 1) / math.max(1, total - shown), 48)
 end
 
 function view.renderSample(sample)
@@ -2166,10 +2196,24 @@ local function sizeDetail(size)
     view.detailSize = size
     view.detailText:SetFont(view.FONT_BODY, size, "")
     for _, line in ipairs(view.detailValues) do
-        line.name:SetFont(view.FONT_MEDIUM, size, "")
         line.body:SetFont(view.FONT_BODY, size, "")
     end
     view.detailNote:SetFont(view.FONT_BODY, size - view.DETAIL_SIZE + view.DETAIL_NOTE_SIZE, "")
+end
+
+local function fitWords(label, text, size, room)
+    label:SetFont(view.FONT_MEDIUM, size, "")
+    label:SetWidth(0)
+    local widest = 0
+    for word in string.gmatch(text, "%S+") do
+        label:SetText(word)
+        widest = math.max(widest, label:GetStringWidth())
+    end
+    if widest > room - 1 then
+        label:SetFont(view.FONT_MEDIUM, math.floor(size * (room - 1) / widest), "")
+    end
+    label:SetWidth(room)
+    label:SetText(text)
 end
 
 local function stackDetail(detail, top, brief)
@@ -2185,6 +2229,8 @@ local function stackDetail(detail, top, brief)
         if value then
             local described = not brief or value.current
             line.body:SetShown(described)
+            local room = described and view.DETAIL_NAME_W or view.panelWidth - 2 * view.PANEL_PAD
+            fitWords(line.name, value.label, view.detailSize, room)
             place(line.name, panel, x, y)
             place(line.body, panel, x + 190, y)
             local height = line.name:GetStringHeight()
@@ -2220,7 +2266,6 @@ function view.renderDetail(detail)
         line.name:SetShown(value ~= nil)
         line.body:SetShown(value ~= nil)
         if value then
-            line.name:SetText(value.label)
             color(line.name, value.current and view.BRIGHT or view.GOLD)
             line.body:SetText(value.text)
         end
@@ -2248,16 +2293,16 @@ function view.renderDetail(detail)
 end
 
 function view.renderFooter(left, right)
+    local from, to, cy = view.LEFT, view.RIGHT, view.FOOTER_Y
     if view.screen == "page" then
-        local cy = view.HINT_BAR_Y + view.HINT_BAR_H / 2
-        renderHints(view.footerLeft, left or {}, view.canvas, view.WINDOW_X + view.HINT_INSET, cy, false, view.GLYPH, 44)
-        renderHints(view.footerRight, right or {}, view.canvas, view.WINDOW_X + view.WINDOW_W - view.HINT_INSET, cy, true,
-            view.GLYPH, 44)
-        return
+        from, to = view.WINDOW_X + view.HINT_INSET, view.WINDOW_X + view.WINDOW_W - view.HINT_INSET
+        cy = view.HINT_BAR_Y + view.HINT_BAR_H / 2
     end
-    local cy = view.FOOTER_Y
-    renderHints(view.footerLeft, left or {}, view.canvas, view.LEFT, cy, false, view.GLYPH, 44)
-    renderHints(view.footerRight, right or {}, view.canvas, view.RIGHT, cy, true, view.GLYPH, 44)
+    left, right = left or {}, right or {}
+    local strips = { { slots = view.footerLeft, hints = left }, { slots = view.footerRight, hints = right } }
+    local gap, size = fitHints(strips, to - from, view.GLYPH, view.HINT_GAP)
+    renderHints(view.footerLeft, left, view.canvas, from, cy, false, view.GLYPH, gap, size)
+    renderHints(view.footerRight, right, view.canvas, to, cy, true, view.GLYPH, gap, size)
 end
 
 local function layoutTiles(sections, current, focus)
@@ -2445,15 +2490,8 @@ function view.renderPicker(which, picker, x, y, width, flipAt, up)
     frame.cursorY = nil
     frame.highlight:Hide()
     frame.cursor:Hide()
-    if #picker.items > count then
-        local track = count * view.PICK_ROW_H
-        local thumb = math.max(40, track * count / #picker.items)
-        local offset = (track - thumb) * (picker.first - 1) / math.max(1, #picker.items - count)
-        layoutVertical(frame.thumb, frame, width - 16, 12 + offset, 6, thumb)
-        showVertical(frame.thumb, true)
-    else
-        showVertical(frame.thumb, false)
-    end
+    xiv.Window.layoutThumb(frame.thumb, frame, width - 16, 12, 6, count * view.PICK_ROW_H, count / #picker.items,
+        (picker.first - 1) / math.max(1, #picker.items - count))
     for index, row in ipairs(frame.rows) do
         local item = picker.items[picker.first + index - 1]
         if index <= count and item then
@@ -2486,9 +2524,9 @@ function view.renderStrip(strip)
     local frame = view.strip
     local room = view.STRIP_CONTROL_X - 36 - 24
     frame.section:SetWidth(0)
-    frame.section:SetText(string.upper(strip.section or ""))
+    frame.section:SetText(xiv.capitals(strip.section or ""))
     if frame.section:GetStringWidth() > room then
-        frame.section:SetText(string.upper(strip.short or ""))
+        frame.section:SetText(xiv.capitals(strip.short or ""))
     end
     frame.section:SetWidth(room)
     frame.label:SetText(strip.label or "")
@@ -2499,7 +2537,10 @@ function view.renderStrip(strip)
     end
     frame.was:SetText(strip.was or "")
     showNine(frame.glow, strip.focused and true or false)
-    renderHints(frame.hints, strip.hints or {}, frame, view.STRIP_WIDTH - 36, 128, true, 32, 32)
+    local hints = strip.hints or {}
+    local gap, size = fitHints({ { slots = frame.hints, hints = hints } }, view.STRIP_WIDTH - 2 * view.STRIP_INSET,
+        view.STRIP_GLYPH, view.STRIP_GAP)
+    renderHints(frame.hints, hints, frame, view.STRIP_WIDTH - view.STRIP_INSET, 128, true, view.STRIP_GLYPH, gap, size)
 end
 
 function view.showCanvas(shown, instant)
@@ -2675,6 +2716,7 @@ end
 view.draw = {
     image = image, text = text, place = place, placeCenter = placeCenter, placeLeft = placeLeft,
     threeSlice = threeSlice, layoutThree = layoutThree, showThree = showThree,
+    verticalThree = verticalThree, layoutVertical = layoutVertical, showVertical = showVertical,
     nineSlice = nineSlice, layoutNine = layoutNine, tintNine = tintNine,
     makeGlyph = makeGlyph, setGlyph = setGlyph, placeGlyph = placeGlyph, hideGlyph = hideGlyph,
 }

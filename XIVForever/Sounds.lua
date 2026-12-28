@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local sounds = {}
 xiv.Sounds = sounds
 
@@ -28,35 +30,35 @@ sounds.DAYLIGHT_PING = "dewdrop"
 sounds.DAYLIGHT_WINDOWS = "soundKinds.windows"
 
 sounds.EVENTS = {
-    { key = "target", label = "Target selected", sound = "switchTarget", pool = "short", files = { 567453 } },
-    { key = "untarget", label = "Target cleared", sound = "untarget", pool = "short", files = { 567520 } },
-    { key = "combat", label = "Combat starts", sound = "aggro", pool = "short" },
-    { key = "open", label = "Window opens", sound = "openWindow", pool = "short", daylight = "windows", windows = "open" },
-    { key = "close", label = "Window closes", sound = "closeWindow", pool = "short", daylight = "windows", windows = "close" },
-    { key = "click", label = "Menu buttons and tabs", sound = "confirm", pool = "short", daylight = "clicks",
+    { key = "target", label = tr("Target selected"), sound = "switchTarget", pool = "short", files = { 567453 } },
+    { key = "untarget", label = tr("Target cleared"), sound = "untarget", pool = "short", files = { 567520 } },
+    { key = "combat", label = tr("Combat starts"), sound = "aggro", pool = "short" },
+    { key = "open", label = tr("Window opens"), sound = "openWindow", pool = "short", daylight = "windows", windows = "open" },
+    { key = "close", label = tr("Window closes"), sound = "closeWindow", pool = "short", daylight = "windows", windows = "close" },
+    { key = "click", label = tr("Menu buttons and tabs"), sound = "confirm", pool = "short", daylight = "clicks",
         files = { 567481, 567422 },
         kits = { 852, 853, 854, 855, 825, 841, 207760 } },
-    { key = "chat", label = "Chat opens", sound = "game", pool = "short", gap = 0.5 },
-    { key = "whisper", label = "Whisper received", sound = "notification", pool = "short", files = { 567421 }, daylight = "chat", gap = 1 },
-    { key = "invite", label = "Group invite", sound = "tell1", pool = "short", files = { 567451 }, channel = "Master" },
-    { key = "ready", label = "Ready check, dungeon ready", sound = "tell2", pool = "short", files = { 567478 }, channel = "Master" },
-    { key = "error", label = "Error message", sound = "error", pool = "short", daylight = "errors", gap = 0.75 },
-    { key = "loot", label = "Loot window", sound = "obtainItem", pool = "short", gap = 0.5 },
-    { key = "gearSet", label = "Equipment set", sound = "gearSet", pool = "short" },
-    { key = "hotbarSet", label = "Cross hotbar set changes", sound = "changeHotbar", pool = "short" },
-    { key = "screenshot", label = "Screenshot", sound = "screenshot", pool = "short" },
-    { key = "questAccept", label = "Quest accepted", sound = "questAccepted", pool = "accept", gap = 1 },
-    { key = "questComplete", label = "Quest turned in", sound = "questComplete", pool = "complete", files = { 567439 }, gap = 1 },
-    { key = "questReady", label = "Quest ready to turn in", sound = "none", pool = "short", gap = 1 },
-    { key = "levelUp", label = "Level up", sound = "levelUp", pool = "fanfare", files = { 569593 } },
-    { key = "spell", label = "New spell learned", sound = "featureUnlocked", pool = "fanfare", gap = 3,
+    { key = "chat", label = tr("Chat opens"), sound = "game", pool = "short", gap = 0.5 },
+    { key = "whisper", label = tr("Whisper received"), sound = "notification", pool = "short", files = { 567421 }, daylight = "chat", gap = 1 },
+    { key = "invite", label = tr("Group invite"), sound = "tell1", pool = "short", files = { 567451 }, channel = "Master" },
+    { key = "ready", label = tr("Ready check, dungeon ready"), sound = "tell2", pool = "short", files = { 567478 }, channel = "Master" },
+    { key = "error", label = tr("Error message"), sound = "error", pool = "short", daylight = "errors", gap = 0.75 },
+    { key = "loot", label = tr("Loot window"), sound = "obtainItem", pool = "short", gap = 0.5 },
+    { key = "gearSet", label = tr("Equipment set"), sound = "gearSet", pool = "short" },
+    { key = "hotbarSet", label = tr("Cross hotbar set changes"), sound = "changeHotbar", pool = "short" },
+    { key = "screenshot", label = tr("Screenshot"), sound = "screenshot", pool = "short" },
+    { key = "questAccept", label = tr("Quest accepted"), sound = "questAccepted", pool = "accept", gap = 1 },
+    { key = "questComplete", label = tr("Quest turned in"), sound = "questComplete", pool = "complete", files = { 567439 }, gap = 1 },
+    { key = "questReady", label = tr("Quest ready to turn in"), sound = "none", pool = "short", gap = 1 },
+    { key = "levelUp", label = tr("Level up"), sound = "levelUp", pool = "fanfare", files = { 569593 } },
+    { key = "spell", label = tr("New spell learned"), sound = "featureUnlocked", pool = "fanfare", gap = 3,
         teach = { 568274, 1416766, 1416767, 1416768 } },
-    { key = "achievement", label = "Achievement", sound = "huntingLog", pool = "fanfare", gap = 2 },
-    { key = "lootWon", label = "Loot roll won", sound = "winLot", pool = "fanfare", files = { 642829 } },
-    { key = "instance", label = "Entering a dungeon", sound = "enterInstance", pool = "fanfare" },
-    { key = "partyFull", label = "Party full", sound = "fullParty", pool = "fanfare" },
-    { key = "wipe", label = "Boss fight failed", sound = "instanceFailed", pool = "fanfare" },
-    { key = "camp", label = "Logging out", sound = "logOut", pool = "fanfare", channel = "Master" },
+    { key = "achievement", label = tr("Achievement"), sound = "huntingLog", pool = "fanfare", gap = 2 },
+    { key = "lootWon", label = tr("Loot roll won"), sound = "winLot", pool = "fanfare", files = { 642829 } },
+    { key = "instance", label = tr("Entering a dungeon"), sound = "enterInstance", pool = "fanfare" },
+    { key = "partyFull", label = tr("Party full"), sound = "fullParty", pool = "fanfare" },
+    { key = "wipe", label = tr("Boss fight failed"), sound = "instanceFailed", pool = "fanfare" },
+    { key = "camp", label = tr("Logging out"), sound = "logOut", pool = "fanfare", channel = "Master" },
 }
 
 sounds.DUCK_CVARS = { "Sound_MusicVolume", "Sound_AmbienceVolume", "Sound_SFXVolume", "Sound_DialogVolume" }
@@ -66,17 +68,17 @@ sounds.DUCK_OUT = 1
 sounds.STOP_FADE = 500
 
 sounds.WINDOWS = {
-    { key = "character", label = "Character, spellbook and professions", default = "game",
+    { key = "character", label = tr("Character, spellbook and professions"), default = "game",
         open = { 839, 207757, 73917 }, close = { 840, 207758, 73918 }, openFile = 567507, closeFile = 567433 },
-    { key = "map", label = "Map, quest log and quest givers", default = "game",
+    { key = "map", label = tr("Map, quest log and quest givers"), default = "game",
         open = { 844, 875 }, close = { 845, 876, 877, 879 }, openFile = 567504, closeFile = 567508 },
-    { key = "bags", label = "Bags and loot", default = "game",
+    { key = "bags", label = tr("Bags and loot"), default = "game",
         open = { 862, 143054 }, close = { 863 }, openFile = 567461, closeFile = 567512 },
-    { key = "books", label = "Journals, books and mail", default = "game",
+    { key = "books", label = tr("Journals, books and mail"), default = "game",
         open = { 829, 834 }, close = { 830, 835 }, openFile = 567440, closeFile = 567496 },
-    { key = "menu", label = "Game menu and other windows", default = "ffxiv",
+    { key = "menu", label = tr("Game menu and other windows"), default = "ffxiv",
         open = { 850 }, close = { 851 }, openFile = 567490, closeFile = 567464 },
-    { key = "achievements", label = "Achievements", default = "ffxiv",
+    { key = "achievements", label = tr("Achievements"), default = "ffxiv",
         open = { 13832 }, close = { 13833 }, openFile = 567511, closeFile = 567509 },
 }
 
@@ -170,12 +172,12 @@ end
 function sounds.choiceLabel(event, value)
     if value == "game" then
         if sounds.hasGameSound(event) then
-            return "Default"
+            return tr("Default")
         end
-        return "Off"
+        return tr("Off")
     end
     if value == "none" then
-        return "Silent"
+        return tr("Silent")
     end
     local sound = xiv.SOUND_BY_KEY[value]
     if sound then
@@ -264,21 +266,21 @@ end
 function sounds.deferNote(event)
     local note = nil
     if event.daylight == "windows" then
-        note = "DaylightUI is playing its own window sounds. To hear these, change DaylightUI > General > Sounds > Windows"
+        note = tr("DaylightUI is playing its own window sounds. To hear these, change DaylightUI > General > Sounds > Windows.")
     elseif event.daylight == "clicks" then
-        note = "DaylightUI is playing its own click sounds. To hear these, change DaylightUI > General > Sounds > Clicks"
+        note = tr("DaylightUI is playing its own click sounds. To hear these, change DaylightUI > General > Sounds > Clicks.")
     elseif event.daylight == "chat" then
-        note = "DaylightUI is playing its own whisper sound. To hear this one, change DaylightUI > Chat > Whisper sound"
+        note = tr("DaylightUI is playing its own whisper sound. To hear this one, change DaylightUI > Chat > Whisper sound.")
     elseif event.daylight == "errors" then
-        note = "DaylightUI is playing its own error sound. To hear this one, turn off DaylightUI > QoL > Error sound"
+        note = tr("DaylightUI is playing its own error sound. To hear this one, turn off DaylightUI > QoL > Error sound.")
     end
     if not note then
         return nil
     end
     if event.daylight == "chat" then
-        return note .. ". XIV Forever can't replace this one while DaylightUI uses the same sound for guild chat or alerts."
+        return note .. tr(" XIV Forever can't replace this one while DaylightUI uses the same sound for guild chat or alerts.")
     end
-    return note .. "."
+    return note
 end
 
 local function daylightKeeps(event, file)

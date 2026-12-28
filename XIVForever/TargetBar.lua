@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local targetBar = {}
 xiv.TargetBar = targetBar
 
@@ -20,14 +22,14 @@ targetBar.STATUS_MASK = {
 targetBar.CLEANSE = xiv.MEDIA .. "Textures\\StatusCleanse"
 targetBar.CLEANSE_TYPES = { "Magic", "Curse", "Disease", "Poison" }
 targetBar.CHEVRONS = { x = 192, y = 0, w = 64, h = 48 }
-targetBar.RING = { x = 192, y = 64, w = 64, h = 32, cap = 16 }
-targetBar.CAST_FILL = xiv.MEDIA .. "Textures\\CastFill"
+targetBar.CAST_RING = xiv.MEDIA .. "Textures\\CastRing"
 targetBar.WHITE = "Interface\\Buttons\\WHITE8X8"
 targetBar.RAID_ICONS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 targetBar.TEXEL = 0.5
 
 targetBar.NAME_FONT = xiv.wordFont("AxisRegular.ttf")
-targetBar.LEVEL_FONT = xiv.MEDIA .. "Fonts\\MavenPro-Bold.ttf"
+targetBar.LEVEL = tr("Lv")
+targetBar.LEVEL_FONT = xiv.labelFont("MavenPro-Bold.ttf", targetBar.LEVEL)
 targetBar.DIGIT_FONT = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 targetBar.TIMER_FONTS = xiv.TIMER_FONTS
 targetBar.NAME_SIZE = 13.7
@@ -51,14 +53,22 @@ targetBar.CAP_TOP = 0.15
 targetBar.BAR = { w = 434, h = 7 }
 targetBar.TEXT = { x = 2.5, y = 2.2, levelGap = 4, nameGap = 2, percentGap = 6 }
 targetBar.MARK = { size = 13, gap = 5 }
-targetBar.CAST = { w = 190, h = 7.5, right = 1.25, rise = 16.5, textRight = 2.5, textY = 4.8, ringX = 7, ringY = 6 }
+targetBar.CAST = { w = 190, h = 7, nameX = 1.5, nameY = -12.2 }
+targetBar.CAST_AT = { x = -2, y = 17 }
 targetBar.TOT = { x = 477, y = 0.6, w = 146, h = 6, chevronX = 440, chevronY = 3, nameX = 1 }
 targetBar.SLOT = { w = 23, h = 30.67, gap = 5, x = 2.3, y = 12, line = 7, timer = 25.9, max = 30 }
 targetBar.ICON_BOX = { buff = { 1.92, 1.95, 21.08, 24.92 }, debuff = { 1.92, 5.75, 21.08, 28.72 } }
 targetBar.ICON_CROP = xiv.ICON_CROP
 targetBar.CLEANSE_BOX = { rise = 0.96, h = 5.75 }
 targetBar.FOCUS = { w = 191, h = 8, x = 1, headY = 16, nameY = 3, levelGap = 1, nameGap = 3 }
+targetBar.FOCUS_CAST_AT = { x = 0, y = 44, spans = true }
+targetBar.FOCUS_TOT = {
+    below = { x = 37, y = -24, chevronX = 0 },
+    indent = { x = 74, y = -24, chevronX = 37 },
+    right = { x = 43, y = 0.8, chevronX = 6 },
+}
 targetBar.SHADE = { { 1, 0.35 }, { 2, 0.18 } }
+targetBar.CAST_SHADE = { { 1, 0.47 }, { 2, 0.4 }, { 3, 0.21 }, { 4, 0.11 }, { 5, 0.1 } }
 targetBar.GLOW = {
     { 0.8, 0 }, { -0.8, 0 }, { 0, 0.8 }, { 0, -0.8 },
     { 0.57, 0.57 }, { -0.57, 0.57 }, { 0.57, -0.57 }, { -0.57, -0.57 },
@@ -66,14 +76,13 @@ targetBar.GLOW = {
 targetBar.EDGE_ALPHA = 0.6
 targetBar.CAST_ALPHA = 0.33
 targetBar.TOT_TICK = 0.2
-targetBar.PULSE = 0.9
-targetBar.PULSE_GROW = 1.12
-targetBar.RING_ALPHA = 0.6
+targetBar.RING = { w = 256, h = 64, cell = 32, columns = 8, topX = 111, topY = 32, sideX = 128, sideY = 47, strip = 1,
+    side = 14.5, reach = 5.5, tight = 3.5, round = 6, step = 0.25, wide = 0.4, run = 17.7, rise = 8.3, every = 0.8, life = 1.15 }
 targetBar.PREVIEW = 5
-targetBar.SAMPLE = { name = "Striking Dummy", level = "1", focus = "Little Ladybug", focusLevel = "2" }
-targetBar.PANEL = { name = "Striking Dummy", level = "1", hp = 0.74, percent = 74, mark = 8, cast = "Fireball",
+targetBar.SAMPLE = { name = tr("Striking Dummy"), level = "1", focus = tr("Little Ladybug"), focusLevel = "2" }
+targetBar.PANEL = { name = tr("Striking Dummy"), level = "1", hp = 0.74, percent = 74, mark = 8, cast = tr("Fireball"),
     castFill = 0.6, dots = 0.22, tot = "Moonwhisper", totClass = "DRUID", focus = "Moonwhisper", focusLevel = "2",
-    focusClass = "DRUID", top = 30, gap = 30, timer = 9, pad = 24, zoom = 3 }
+    focusClass = "DRUID", focusCast = tr("Healing Touch"), focusTot = tr("Striking Dummy"), top = 30, gap = 30, timer = 9, pad = 24, zoom = 3 }
 targetBar.PANEL_STATUSES = {
     { kind = "buff", icon = "Interface\\Icons\\Spell_Nature_Thorns", timer = "9m" },
     { kind = "debuff", icon = "Interface\\Icons\\Spell_Nature_StarFall", timer = "12" },
@@ -81,7 +90,8 @@ targetBar.PANEL_STATUSES = {
     { kind = "debuff", icon = "Interface\\Icons\\Spell_Nature_StrangleVines", timer = "4" },
 }
 targetBar.PLUS = "plus"
-targetBar.HEAD_TEXT = "FOCUS TARGET"
+targetBar.HEAD_TEXT = tr("FOCUS TARGET")
+targetBar.HEAD_FONT = xiv.labelFont("MiedingerMedium.ttf", targetBar.HEAD_TEXT)
 targetBar.ON_ICON = "icon"
 
 targetBar.KINDS = {
@@ -110,11 +120,10 @@ targetBar.restylePending = false
 targetBar.fitPending = false
 targetBar.dots = false
 targetBar.CAST_COLORS = {
-    top = { rgb(194, 158, 52), rgb(236, 70, 70) },
-    bottom = { rgb(145, 106, 33), rgb(186, 40, 46) },
-    track = { rgb(46, 32, 12), rgb(40, 12, 12) },
+    outline = { rgb(247, 154, 0), rgb(247, 97, 107) },
+    shade = { rgb(107, 77, 0), rgb(107, 0, 0) },
+    track = rgb(49, 32, 8),
 }
-targetBar.RING_COLOR = rgb(214, 200, 184)
 
 targetBar.HELPFUL = "HELPFUL"
 targetBar.HARMFUL = "HARMFUL"
@@ -165,9 +174,14 @@ local function color(c, a)
     return CreateColor(c[1], c[2], c[3], a or 1)
 end
 
-local CAST_TINT = {}
-for key, pair in pairs(targetBar.CAST_COLORS) do
-    CAST_TINT[key] = { color(pair[1]), color(pair[2]) }
+local function castTint(pair, alpha)
+    return { color(pair[1], alpha), color(pair[2], alpha) }
+end
+
+local CAST_OUTLINE = castTint(targetBar.CAST_COLORS.outline)
+local CAST_SHADES = {}
+for i, step in ipairs(targetBar.CAST_SHADE) do
+    CAST_SHADES[i] = castTint(targetBar.CAST_COLORS.shade, step[2])
 end
 
 local function crop(texture, piece)
@@ -237,56 +251,74 @@ local function showText(text, on)
     end
 end
 
-local function edges(frame, layer)
-    local top = frame:CreateTexture(nil, layer)
-    top:SetTexture(targetBar.WHITE)
-    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, 0)
-    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, 0)
-    top:SetHeight(1)
-    local bottom = frame:CreateTexture(nil, layer)
-    bottom:SetTexture(targetBar.WHITE)
-    bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 0)
-    bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 0)
-    bottom:SetHeight(1)
-    local left = frame:CreateTexture(nil, layer)
-    left:SetTexture(targetBar.WHITE)
-    left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -1)
-    left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 1)
-    left:SetWidth(1)
-    local right = frame:CreateTexture(nil, layer)
-    right:SetTexture(targetBar.WHITE)
-    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -1)
-    right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 1)
-    right:SetWidth(1)
-    return { top = top, bottom = bottom, left = left, right = right }
+local function newEdges(frame, layer)
+    local edges = {}
+    for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+        local edge = frame:CreateTexture(nil, layer)
+        edge:SetTexture(targetBar.WHITE)
+        edges[side] = edge
+    end
+    return edges
 end
 
-local function newGauge(owner, w, h, fillTexture)
+local function newGauge(owner, steps)
     local frame = CreateFrame("Frame", nil, owner)
-    frame:SetSize(w, h)
 
     local shades = {}
-    for i, step in ipairs(targetBar.SHADE) do
+    for i in ipairs(steps) do
         local shade = frame:CreateTexture(nil, "BACKGROUND", nil, -i)
         shade:SetTexture(targetBar.WHITE)
-        shade:SetPoint("TOPLEFT", frame, "TOPLEFT", -step[1], step[1])
-        shade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", step[1], -step[1])
         shades[i] = shade
     end
 
     local track = frame:CreateTexture(nil, "BORDER")
     track:SetTexture(targetBar.WHITE)
-    track:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-    track:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
 
     local fill = CreateFrame("StatusBar", nil, frame)
-    fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-    fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-    fill:SetStatusBarTexture(fillTexture or targetBar.WHITE)
+    fill:SetStatusBarTexture(targetBar.WHITE)
     fill:SetMinMaxValues(0, 1)
     fill:SetValue(1)
 
-    return { frame = frame, shades = shades, track = track, fill = fill, edges = edges(frame, "ARTWORK") }
+    return { frame = frame, steps = steps, shades = shades, track = track, fill = fill,
+        edges = newEdges(frame, "ARTWORK"), p = 1, w = 0, h = 0, line = 1 }
+end
+
+local function snap(fit, units)
+    return xiv.Layout.snap(units, fit.p)
+end
+
+local function inset(region, frame, by)
+    region:SetPoint("TOPLEFT", frame, "TOPLEFT", by, -by)
+    region:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -by, by)
+end
+
+local function fitEdges(edges, frame, line)
+    edges.top:SetPoint("TOPLEFT", frame, "TOPLEFT", line, 0)
+    edges.top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -line, 0)
+    edges.top:SetHeight(line)
+    edges.bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", line, 0)
+    edges.bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -line, 0)
+    edges.bottom:SetHeight(line)
+    edges.left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -line)
+    edges.left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, line)
+    edges.left:SetWidth(line)
+    edges.right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -line)
+    edges.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, line)
+    edges.right:SetWidth(line)
+end
+
+local function fitGauge(gauge, w, h, p)
+    gauge.p = p
+    gauge.w, gauge.h, gauge.line = snap(gauge, w), snap(gauge, h), xiv.Layout.line(1, p)
+
+    local frame, line = gauge.frame, gauge.line
+    frame:SetSize(gauge.w, gauge.h)
+    for i, shade in ipairs(gauge.shades) do
+        inset(shade, frame, -snap(gauge, gauge.steps[i][1]))
+    end
+    inset(gauge.track, frame, line)
+    inset(gauge.fill, frame, line)
+    fitEdges(gauge.edges, frame, line)
 end
 
 local function paintGauge(gauge, kind)
@@ -301,74 +333,122 @@ local function paintGauge(gauge, kind)
     end
 end
 
-local function ringPieces(frame)
+local function ringCrop(texture, x, y, w, h)
     local R = targetBar.RING
-    local height = targetBar.CAST.h + 2 * targetBar.CAST.ringY
-    local cap = R.cap * height / R.h
+    local left, right = x / R.w, (x + w / T) / R.w
+    local top, bottom = y / R.h, (y + h / T) / R.h
+    if texture.flipX then
+        left, right = right, left
+    end
+    if texture.flipY then
+        top, bottom = bottom, top
+    end
+    texture:SetTexCoord(left, right, top, bottom)
+end
+
+local function newWave(ring, gauge)
+    local frame = CreateFrame("Frame", nil, ring)
+    frame:SetFrameLevel(ring:GetFrameLevel())
+
     local pieces = {}
-    local left = frame:CreateTexture(nil, "ARTWORK")
-    crop(left, { x = R.x, y = R.y, w = R.cap, h = R.h })
-    left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    left:SetWidth(cap)
-    pieces[1] = left
-    local right = frame:CreateTexture(nil, "ARTWORK")
-    crop(right, { x = R.x + R.w - R.cap, y = R.y, w = R.cap, h = R.h })
-    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    right:SetWidth(cap)
-    pieces[2] = right
-    local middle = frame:CreateTexture(nil, "ARTWORK")
-    crop(middle, { x = R.x + R.cap, y = R.y, w = R.w - 2 * R.cap, h = R.h })
-    middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
-    middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
-    pieces[3] = middle
-    local c = targetBar.RING_COLOR
-    for _, piece in ipairs(pieces) do
-        piece:SetVertexColor(c[1], c[2], c[3], targetBar.RING_ALPHA)
+    for i = 1, 8 do
+        local piece = frame:CreateTexture(nil, "ARTWORK")
+        piece:SetTexture(targetBar.CAST_RING)
+        pieces[i] = piece
+    end
+
+    local corners = { pieces[1], pieces[2], pieces[3], pieces[4] }
+    for i, point in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+        corners[i]:SetPoint(point, frame, point, 0, 0)
+        corners[i].flipX, corners[i].flipY = i % 2 == 0, i > 2
+    end
+
+    local top, bottom, left, right = pieces[5], pieces[6], pieces[7], pieces[8]
+    top:SetPoint("TOPLEFT", corners[1], "TOPRIGHT", 0, 0)
+    top:SetPoint("BOTTOMRIGHT", corners[2], "BOTTOMLEFT", 0, 0)
+    bottom:SetPoint("TOPLEFT", corners[3], "TOPRIGHT", 0, 0)
+    bottom:SetPoint("BOTTOMRIGHT", corners[4], "BOTTOMLEFT", 0, 0)
+    bottom.flipY = true
+    left:SetPoint("TOPLEFT", corners[1], "BOTTOMLEFT", 0, 0)
+    left:SetPoint("BOTTOMRIGHT", corners[3], "TOPRIGHT", 0, 0)
+    right:SetPoint("TOPLEFT", corners[2], "BOTTOMLEFT", 0, 0)
+    right:SetPoint("BOTTOMRIGHT", corners[4], "TOPRIGHT", 0, 0)
+    right.flipX = true
+
+    return { frame = frame, gauge = gauge, corners = corners, top = top, bottom = bottom, left = left, right = right,
+        out = 0, up = 0, p = 0 }
+end
+
+local function placeWave(wave, age)
+    local R, frame, gauge = targetBar.RING, wave.frame, wave.gauge
+    frame:SetAlpha(1 - age / R.life)
+
+    local p, out, up = gauge.p, snap(gauge, R.reach + R.wide + R.run * age), snap(gauge, R.reach + R.rise * age)
+    if out == wave.out and up == wave.up and p == wave.p then
+        return
+    end
+    wave.out, wave.up, wave.p = out, up, p
+    frame:SetPoint("TOPLEFT", gauge.frame, "TOPLEFT", -out, up)
+    frame:SetPoint("BOTTOMRIGHT", gauge.frame, "BOTTOMRIGHT", out, -up)
+
+    local half = gauge.h / 2 + up
+    local radius = math.max(R.tight, math.min(half - R.reach, R.round))
+    local step = math.floor((radius - R.tight) / R.step)
+    local x, y = step % R.columns * R.cell, math.floor(step / R.columns) * R.cell
+    local side = snap(gauge, R.side)
+    local deep = math.floor(math.min(half, R.reach + radius) * p + 0.01) / p
+    for _, corner in ipairs(wave.corners) do
+        corner:SetSize(side, deep)
+        ringCrop(corner, x, y, side, deep)
+    end
+    ringCrop(wave.top, R.topX, R.topY, R.strip, deep)
+    ringCrop(wave.bottom, R.topX, R.topY, R.strip, deep)
+    ringCrop(wave.left, R.sideX, R.sideY, side, R.strip)
+    ringCrop(wave.right, R.sideX, R.sideY, side, R.strip)
+end
+
+local function pulseRing(ring, elapsed)
+    local R = targetBar.RING
+    local age = (ring.age + elapsed) % R.every
+    ring.age = age
+    placeWave(ring.young, age)
+
+    local lingers = age + R.every < R.life
+    ring.old.frame:SetShown(lingers)
+    if lingers then
+        placeWave(ring.old, age + R.every)
     end
 end
 
-local function newCast(holder)
+local function newCast(holder, nameX, nameY)
     local C = targetBar.CAST
-    local gauge = newGauge(holder, C.w, C.h, targetBar.CAST_FILL)
+    local gauge = newGauge(holder, targetBar.CAST_SHADE)
+    fitGauge(gauge, C.w, C.h, 1)
     local frame = gauge.frame
-    frame:SetPoint("TOPLEFT", holder, "TOPLEFT", targetBar.BAR.w - C.right - C.w, C.rise)
     frame:Hide()
-    for i, shade in ipairs(gauge.shades) do
-        shade:SetVertexColor(0.12, 0.08, 0.02, targetBar.SHADE[i][2])
-    end
+    local track = targetBar.CAST_COLORS.track
+    gauge.track:SetVertexColor(track[1], track[2], track[3])
     gauge.fill:SetStatusBarColor(1, 1, 1)
 
+    gauge.fill:SetFrameLevel(frame:GetFrameLevel() + 2)
+
     local ring = CreateFrame("Frame", nil, frame)
-    ring:SetPoint("TOPLEFT", frame, "TOPLEFT", -C.ringX, C.ringY)
-    ring:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", C.ringX, -C.ringY)
-    ringPieces(ring)
-    local wave = CreateFrame("Frame", nil, ring)
-    wave:SetAllPoints(ring)
-    ringPieces(wave)
-    local pulse = wave:CreateAnimationGroup()
-    pulse:SetLooping("REPEAT")
-    local grow = pulse:CreateAnimation("Scale")
-    grow:SetScaleFrom(1, 1)
-    grow:SetScaleTo(targetBar.PULSE_GROW, targetBar.PULSE_GROW)
-    grow:SetOrigin("CENTER", 0, 0)
-    grow:SetDuration(targetBar.PULSE)
-    local fade = pulse:CreateAnimation("Alpha")
-    fade:SetFromAlpha(1)
-    fade:SetToAlpha(0)
-    fade:SetDuration(targetBar.PULSE)
+    ring:SetAllPoints(frame)
+    ring:SetFrameLevel(frame:GetFrameLevel() + 1)
+    ring.old, ring.young = newWave(ring, gauge), newWave(ring, gauge)
+    ring.age = 0
+    pulseRing(ring, 0)
+    ring:SetScript("OnUpdate", pulseRing)
 
     local words = CreateFrame("Frame", nil, frame)
     words:SetAllPoints(holder)
     words:SetFrameLevel(frame:GetFrameLevel() + 3)
     local text = newText(words, targetBar.NAME_FONT, targetBar.NAME_SIZE, targetBar.CAST_ALPHA)
-    text.fs:SetJustifyH("RIGHT")
-    xiv.Appearance.place(text.fs, "RIGHT", holder, "TOPLEFT", targetBar.BAR.w - C.textRight, C.textY, CAP)
     paintText(text, xiv.CastBar.TEXT_COLOR, xiv.CastBar.EDGE_COLOR)
+    xiv.Appearance.place(text.fs, "RIGHT", frame, "TOPRIGHT", nameX, nameY, CAP)
 
     gauge.ring = ring
-    gauge.pulse = pulse
+    gauge.words = words
     gauge.text = text
     return gauge
 end
@@ -417,10 +497,6 @@ end
 
 targetBar.timerOptions = timerOptions
 
-local function snap(fit, units)
-    return math.floor(units * fit.p + 0.5) / fit.p
-end
-
 local function fitAt(fit, p)
     local S, C = targetBar.SLOT, targetBar.CLEANSE_BOX
     fit.p = p
@@ -446,19 +522,9 @@ local function fitTo(fit, frame)
     return true
 end
 
-local function align(frame, side)
-    local p = xiv.Layout.pixels(frame)
-    local edge = side == "RIGHT" and frame:GetRight() or frame:GetLeft()
-    local top = frame:GetTop()
-    local point, relative, relativePoint, x, y = frame:GetPoint(1)
-    frame:SetPoint(point, relative, relativePoint, x + (math.floor(edge * p + 0.5) - edge * p) / p,
-        y + (math.floor(top * p + 0.5) - top * p) / p)
-end
-
 targetBar.snap = snap
 targetBar.newFit = newFit
 targetBar.fitTo = fitTo
-targetBar.align = align
 targetBar.fit = newFit()
 
 local function timerFont()
@@ -575,12 +641,15 @@ end
 
 targetBar.dressStatus = dressStatus
 targetBar.addEdge = addEdge
-targetBar.edges = edges
+targetBar.inset = inset
+targetBar.newEdges = newEdges
+targetBar.fitEdges = fitEdges
 targetBar.newText = newText
 targetBar.setText = setText
 targetBar.paintText = paintText
 targetBar.showText = showText
 targetBar.newGauge = newGauge
+targetBar.fitGauge = fitGauge
 targetBar.paintGauge = paintGauge
 
 local function cleanseOptions()
@@ -687,7 +756,7 @@ local function fitStatuses(view)
     targetBar.restyleStatuses()
 end
 
-local function newTot(holder)
+local function newTot(holder, unit)
     local O = targetBar.TOT
     local frame = CreateFrame("Frame", nil, holder)
     frame:SetAllPoints(holder)
@@ -697,15 +766,12 @@ local function newTot(holder)
     local C = targetBar.CHEVRONS
     crop(chevrons, C)
     chevrons:SetSize(C.w * T, C.h * T)
-    chevrons:SetPoint("LEFT", holder, "TOPLEFT", O.chevronX, -O.chevronY)
 
-    local gauge = newGauge(frame, O.w, O.h)
-    gauge.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", O.x, -O.y)
-
+    local gauge = newGauge(frame, targetBar.SHADE)
+    fitGauge(gauge, O.w, O.h, 1)
     local name = newText(frame, targetBar.NAME_FONT, targetBar.NAME_SIZE, targetBar.EDGE_ALPHA)
-    xiv.Appearance.place(name.fs, "LEFT", holder, "TOPLEFT", O.x + O.nameX, targetBar.TEXT.y, CAP)
-
-    return { frame = frame, gauge = gauge, name = name, chevrons = chevrons, kind = nil, class = nil }
+    return { frame = frame, gauge = gauge, name = name, chevrons = chevrons, unit = unit, kind = nil, class = nil,
+        right = 0, bottom = 0 }
 end
 
 local function newView(parent, name, unit, layout)
@@ -715,8 +781,9 @@ local function newView(parent, name, unit, layout)
     holder:EnableMouse(false)
 
     local view = { unit = unit, holder = holder, layout = layout, on = false, kind = nil, class = nil,
-        percentMode = false, sampleUntil = 0, w = w, h = h, drop = 0 }
-    view.gauge = newGauge(holder, w, h)
+        percentMode = false, sampleUntil = 0, p = 1, w = w, h = h, drop = 0 }
+    view.gauge = newGauge(holder, targetBar.SHADE)
+    fitGauge(view.gauge, w, h, 1)
     view.gauge.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
     view.trail = trails.new(view.gauge.frame, view.gauge.fill, view.gauge.fill:GetFrameLevel(), trails.LOOKS.target)
     local clip = CreateFrame("Frame", nil, view.gauge.fill)
@@ -735,10 +802,13 @@ local function newView(parent, name, unit, layout)
     A.place(view.percent.fs, "LEFT", holder, "TOPLEFT", x, y, CAP)
     view.level = newText(words, targetBar.LEVEL_FONT, targetBar.LEVEL_SIZE, targetBar.EDGE_ALPHA, A.NUMBER)
     A.place(view.level.fs, "LEFT", holder, "TOPLEFT", x, y, CAP)
-    setText(view.level, "Lv")
+    setText(view.level, targetBar.LEVEL)
     view.digits = newText(words, targetBar.DIGIT_FONT, targetBar.DIGIT_SIZE, targetBar.EDGE_ALPHA, A.NUMBER)
     A.place(view.digits.fs, "LEFT", view.level.fs, "RIGHT", layout.levelGap, 0, CAP, targetBar.LEVEL_SIZE)
     view.name = newText(words, targetBar.NAME_FONT, targetBar.NAME_SIZE, targetBar.EDGE_ALPHA)
+
+    view.cast = newCast(holder, targetBar.CAST.nameX, targetBar.CAST.nameY)
+    view.tot = newTot(holder, layout.totUnit)
     return view
 end
 
@@ -747,13 +817,11 @@ local function dressTarget(view)
     view.mark:SetTexture(targetBar.RAID_ICONS)
     view.mark:SetSize(targetBar.MARK.size, targetBar.MARK.size)
     view.mark:Hide()
-    view.cast = newCast(view.holder)
-    view.tot = newTot(view.holder)
 end
 
 local function dressFocus(view)
     local F = targetBar.FOCUS
-    view.head = newText(view.words, targetBar.DIGIT_FONT, targetBar.HEAD_SIZE, targetBar.CAST_ALPHA)
+    view.head = newText(view.words, targetBar.HEAD_FONT, targetBar.HEAD_SIZE, targetBar.CAST_ALPHA)
     xiv.Appearance.place(view.head.fs, "LEFT", view.holder, "TOPLEFT", F.x, F.headY, CAP)
     setText(view.head, targetBar.HEAD_TEXT)
     paintText(view.head, xiv.CastBar.TEXT_COLOR, xiv.CastBar.EDGE_COLOR)
@@ -761,13 +829,14 @@ end
 
 targetBar.TARGET_LAYOUT = { x = targetBar.TEXT.x, y = targetBar.TEXT.y, levelGap = targetBar.TEXT.levelGap,
     nameGap = targetBar.TEXT.nameGap, percentGap = targetBar.TEXT.percentGap, w = targetBar.BAR.w, h = targetBar.BAR.h,
-    length = "targetLength", thickness = "targetThickness",
-    prefix = "target" }
+    length = "targetLength", thickness = "targetThickness", castAt = targetBar.CAST_AT, castKey = "targetCast",
+    totUnit = "targettarget", totKey = "targetTot", prefix = "target" }
 
 local F = targetBar.FOCUS
 targetBar.FOCUS_LAYOUT = { x = F.x, y = F.nameY, levelGap = F.levelGap, nameGap = F.nameGap,
     percentGap = targetBar.TEXT.percentGap, w = F.w, h = F.h, length = "focusLength",
-    prefix = "focus" }
+    castAt = targetBar.FOCUS_CAST_AT, castKey = "focusCast", totUnit = "focustarget", totKey = "focusTot",
+    totSpot = "focusTotSpot", prefix = "focus" }
 
 local target = newView(UIParent, "XIVForeverTargetBar", "target", targetBar.TARGET_LAYOUT)
 target.holder:SetFrameStrata("LOW")
@@ -810,24 +879,24 @@ end
 target.click = newClick("XIVForeverTargetBarClick", target.holder, "target", targetBar.CLICK_LIFT)
 focus.click = newClick("XIVForeverFocusBarClick", focus.holder, "focus", targetBar.CLICK_LIFT)
 target.tot.click = newClick("XIVForeverTargetTargetClick", target.tot.gauge.frame, "targettarget", targetBar.CLICK_LIFT * 2)
+focus.tot.click = newClick("XIVForeverFocusTargetClick", focus.tot.gauge.frame, "focustarget", targetBar.CLICK_LIFT * 2)
 
-local function besideTarget()
-    if target.tot.frame:IsShown() then
-        return target.tot.gauge.frame
+target.click.view, target.tot.click.view = target, target
+focus.click.view, focus.tot.click.view = focus, focus
+
+local function rightmost(view)
+    if view.tot.frame:IsShown() and view.tot.right > view.w then
+        return view.tot.gauge.frame
     end
-    return target.holder
+    return view.holder
 end
-
-target.click.beside = besideTarget
-target.tot.click.beside = besideTarget
-focus.click.beside = function() return focus.holder end
 
 function targetBar.placeMenu(click)
     local menu = Menu.GetManager():GetOpenMenu()
     if not menu then
         return
     end
-    local beside = click.beside()
+    local beside = rightmost(click.view)
     local _, y = beside:GetCenter()
     local high = y * beside:GetEffectiveScale() > UIParent:GetHeight() * UIParent:GetEffectiveScale() / 2
     local edge = high and "TOP" or "BOTTOM"
@@ -845,6 +914,7 @@ end
 target.click:SetScript("PostClick", menuBeside)
 focus.click:SetScript("PostClick", menuBeside)
 target.tot.click:SetScript("PostClick", menuBeside)
+focus.tot.click:SetScript("PostClick", menuBeside)
 
 local function cover(click, frame, to)
     local point, _, relativePoint, x, y = frame:GetPoint(1)
@@ -872,9 +942,11 @@ function targetBar.watchClicks()
     cover(target.click, target.holder, UIParent)
     cover(focus.click, focus.holder, UIParent)
     cover(target.tot.click, target.tot.gauge.frame, target.click)
+    cover(focus.tot.click, focus.tot.gauge.frame, focus.click)
     watch(target.click, target.on)
     watch(focus.click, focus.on)
     watch(target.tot.click, target.on and xiv.setting("targetTot"))
+    watch(focus.tot.click, focus.on and xiv.setting("focusTot"))
 end
 
 function targetBar.kindOf(unit)
@@ -1036,37 +1108,35 @@ local function castInfo(unit)
 end
 
 local function tintCast(cast, locked, hostile)
-    local e = cast.edges
     if hostile then
-        local top, bottom, track = CAST_TINT.top, CAST_TINT.bottom, CAST_TINT.track
-        e.top:SetVertexColorFromBoolean(locked, top[1], top[2])
-        e.left:SetVertexColorFromBoolean(locked, top[1], top[2])
-        e.right:SetVertexColorFromBoolean(locked, top[1], top[2])
-        e.bottom:SetVertexColorFromBoolean(locked, bottom[1], bottom[2])
-        cast.track:SetVertexColorFromBoolean(locked, track[1], track[2])
+        for _, edge in pairs(cast.edges) do
+            edge:SetVertexColorFromBoolean(locked, CAST_OUTLINE[1], CAST_OUTLINE[2])
+        end
+        for i, shade in ipairs(cast.shades) do
+            shade:SetVertexColorFromBoolean(locked, CAST_SHADES[i][1], CAST_SHADES[i][2])
+        end
         cast.ring:SetAlphaFromBoolean(locked, 0, 1)
+        cast.ring:Show()
         return
     end
-    local colors = targetBar.CAST_COLORS
-    local top, bottom, track = colors.top[1], colors.bottom[1], colors.track[1]
-    e.top:SetVertexColor(top[1], top[2], top[3])
-    e.left:SetVertexColor(top[1], top[2], top[3])
-    e.right:SetVertexColor(top[1], top[2], top[3])
-    e.bottom:SetVertexColor(bottom[1], bottom[2], bottom[3])
-    cast.track:SetVertexColor(track[1], track[2], track[3])
-    cast.ring:SetAlpha(0)
+    local outline, glow = targetBar.CAST_COLORS.outline[1], targetBar.CAST_COLORS.shade[1]
+    for _, edge in pairs(cast.edges) do
+        edge:SetVertexColor(outline[1], outline[2], outline[3])
+    end
+    for i, shade in ipairs(cast.shades) do
+        shade:SetVertexColor(glow[1], glow[2], glow[3], targetBar.CAST_SHADE[i][2])
+    end
+    cast.ring:Hide()
 end
 
 local function stopCast(cast)
     cast.frame:Hide()
-    cast.pulse:Stop()
+    cast.ring.age = 0
 end
 
-local function readCast(view)
-    local cast = view.cast
-    local unit = view.unit
+local function showCast(cast, unit)
     local name, locked, channel = castInfo(unit)
-    if not xiv.setting("targetCast") or type(name) == "nil" then
+    if type(name) == "nil" then
         stopCast(cast)
         return
     end
@@ -1077,23 +1147,37 @@ local function readCast(view)
     setText(cast.text, name)
     tintCast(cast, locked, UnitCanAttack("player", unit))
     cast.frame:Show()
-    if not cast.pulse:IsPlaying() then
-        cast.pulse:Play()
+end
+
+function targetBar.casting(unit)
+    return type(castInfo(unit)) ~= "nil"
+end
+
+targetBar.newCast = newCast
+targetBar.tintCast = tintCast
+targetBar.stopCast = stopCast
+targetBar.showCast = showCast
+
+local function readCast(view)
+    if not xiv.setting(view.layout.castKey) then
+        stopCast(view.cast)
+        return
     end
+    showCast(view.cast, view.unit)
 end
 
 local function totHealth(tot)
-    paintTot(tot, targetBar.kindOf("targettarget"), classOf("targettarget"))
-    health(tot.gauge, "targettarget", EASE)
+    paintTot(tot, targetBar.kindOf(tot.unit), classOf(tot.unit))
+    health(tot.gauge, tot.unit, EASE)
 end
 
 local function readTot(view)
     local tot = view.tot
-    if not xiv.setting("targetTot") or not UnitExists("targettarget") then
+    if not xiv.setting(view.layout.totKey) or not UnitExists(tot.unit) then
         tot.frame:Hide()
         return
     end
-    setText(tot.name, UnitName("targettarget"))
+    setText(tot.name, UnitName(tot.unit))
     totHealth(tot)
     tot.frame:Show()
 end
@@ -1110,10 +1194,8 @@ local function sample(view)
     if view.mark then
         view.mark:Hide()
     end
-    if view.cast then
-        stopCast(view.cast)
-        view.tot.frame:Hide()
-    end
+    stopCast(view.cast)
+    view.tot.frame:Hide()
     arrange(view)
     view.holder:Show()
 end
@@ -1141,25 +1223,27 @@ local function read(view)
         mark(view)
     end
     lead(view)
-    if view.cast then
-        readCast(view)
-        readTot(view)
-    end
+    readCast(view)
+    readTot(view)
     view.holder:Show()
 end
 
-local ticker = CreateFrame("Frame", nil, target.holder)
-local tickWait = 0
-ticker:SetScript("OnUpdate", function(_, elapsed)
-    tickWait = tickWait + elapsed
-    if tickWait < targetBar.TOT_TICK then
-        return
-    end
-    tickWait = 0
-    if target.tot.frame:IsShown() and UnitExists("targettarget") then
-        totHealth(target.tot)
-    end
-end)
+local function tick(tot)
+    local wait = 0
+    tot.frame:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait + elapsed
+        if wait < targetBar.TOT_TICK then
+            return
+        end
+        wait = 0
+        if UnitExists(tot.unit) then
+            totHealth(tot)
+        end
+    end)
+end
+
+tick(target.tot)
+tick(focus.tot)
 
 local function daylightFrames()
     return xiv.daylight() ~= nil and C_AddOns.IsAddOnLoaded(targetBar.DAYLIGHT_MODULE)
@@ -1241,38 +1325,60 @@ local function size(view)
     return L.w * xiv.setting(L.length) / 100, h
 end
 
+local function placeTot(view, x, top, w, chevronX, chevronY)
+    local O, holder, tot = targetBar.TOT, view.holder, view.tot
+    tot.chevrons:ClearAllPoints()
+    tot.chevrons:SetPoint("LEFT", holder, "TOPLEFT", chevronX, top - chevronY)
+    local left = snap(view, x)
+    fitGauge(tot.gauge, snap(view, x + w) - left, O.h, view.p)
+    tot.gauge.frame:ClearAllPoints()
+    tot.gauge.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", left, snap(view, top - O.y))
+    xiv.Appearance.place(tot.name.fs, "LEFT", holder, "TOPLEFT", x + O.nameX, top + targetBar.TEXT.y, CAP)
+    tot.right, tot.bottom = x + w, O.y + O.h - top
+end
+
+local function placeFocusTot(view, spot)
+    local O, B, w, h = targetBar.TOT, targetBar.FOCUS_TOT[spot], view.w, view.h
+    if spot == "right" then
+        placeTot(view, w + B.x, B.y, O.w, w + B.chevronX, B.y + O.chevronY * h / targetBar.BAR.h)
+        return
+    end
+    placeTot(view, B.x, B.y - h, spot == "below" and w - B.x or O.w, B.chevronX, O.chevronY)
+end
+
 local function shape(view)
-    local w, h = size(view)
+    local gauge = view.gauge
+    view.p = xiv.Layout.pixels(view.holder)
+    local wide, high = size(view)
+    fitGauge(gauge, wide, high, view.p)
+    local w, h = gauge.w, gauge.h
     view.w, view.h = w, h
     view.holder:SetSize(w, h)
-    view.gauge.frame:SetSize(w, h)
-    view.shade:SetWidth(w - 2)
+    view.shade:SetWidth(w - 2 * gauge.line)
     if view.head then
         showText(view.head, xiv.setting("focusHead"))
     end
-    if not view.cast then
+
+    local L, cast = view.layout, view.cast.frame
+    local C = L.castAt
+    fitGauge(view.cast, C.spans and w or targetBar.CAST.w, targetBar.CAST.h, view.p)
+    cast:ClearAllPoints()
+    cast:SetPoint("TOPRIGHT", view.holder, "TOPRIGHT", snap(view, C.x), snap(view, C.y))
+
+    if L.totSpot then
+        placeFocusTot(view, xiv.setting(L.totSpot))
         return
     end
-
-    local C, O, holder = targetBar.CAST, targetBar.TOT, view.holder
-    local A = xiv.Appearance
-    view.cast.frame:ClearAllPoints()
-    view.cast.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", w - C.right - C.w, C.rise)
-    A.place(view.cast.text.fs, "RIGHT", holder, "TOPLEFT", w - C.textRight, C.textY, CAP)
-
-    local tot, shift = view.tot, w - targetBar.BAR.w
-    tot.chevrons:ClearAllPoints()
-    tot.chevrons:SetPoint("LEFT", holder, "TOPLEFT", O.chevronX + shift, -O.chevronY * h / targetBar.BAR.h)
-    tot.gauge.frame:ClearAllPoints()
-    tot.gauge.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", O.x + shift, -O.y)
-    A.place(tot.name.fs, "LEFT", holder, "TOPLEFT", O.x + shift + O.nameX, targetBar.TEXT.y, CAP)
+    local O = targetBar.TOT
+    local shift = w - targetBar.BAR.w
+    placeTot(view, O.x + shift, 0, O.w, O.chevronX + shift, O.chevronY * h / targetBar.BAR.h)
 end
 
 local function place(view)
-    shape(view)
     local prefix = view.layout.prefix
     xiv.Layout.place(view.holder, prefix)
-    align(view.holder, "LEFT")
+    shape(view)
+    xiv.Layout.align(view.holder, "LEFT")
     view.holder:SetAlpha(1 - xiv.setting(prefix .. "Alpha") / 100)
     if view.statuses then
         fitStatuses(view)
@@ -1302,9 +1408,9 @@ function targetBar.refresh()
     target.statuses:SetAuraGroupFilterString("debuffs",
         xiv.setting("targetMine") and targetBar.HARMFUL_MINE or targetBar.HARMFUL)
     targetBar.layout()
-    target.tot.kind = nil
     for _, view in ipairs(targetBar.views) do
         view.kind = nil
+        view.tot.kind = nil
         read(view)
     end
 end
@@ -1339,6 +1445,29 @@ local function newPanel(stage)
     return panel
 end
 
+local function drawPanelCast(view, name, hostile)
+    local cast = view.cast
+    if not xiv.setting(view.layout.castKey) then
+        stopCast(cast)
+        return
+    end
+    cast.fill:SetMinMaxValues(0, 1)
+    cast.fill:SetValue(targetBar.PANEL.castFill)
+    setText(cast.text, name)
+    tintCast(cast, false, hostile)
+    cast.frame:Show()
+end
+
+local function drawPanelTot(view, name, kind, class)
+    local tot = view.tot
+    tot.kind = nil
+    paintTot(tot, kind, class)
+    setText(tot.name, name)
+    tot.gauge.fill:SetMinMaxValues(0, 1)
+    tot.gauge.fill:SetValue(1)
+    tot.frame:SetShown(xiv.setting(view.layout.totKey))
+end
+
 local function drawPanelTarget(panel)
     local P, view = targetBar.PANEL, panel.target
     local percentMode = xiv.setting("targetPercent")
@@ -1355,25 +1484,8 @@ local function drawPanelTarget(panel)
     view.mark:SetShown(xiv.setting("targetMark"))
     SetRaidTargetIconTexture(view.mark, P.mark)
     arrange(view)
-
-    local cast = view.cast
-    if xiv.setting("targetCast") then
-        cast.fill:SetMinMaxValues(0, 1)
-        cast.fill:SetValue(P.castFill)
-        setText(cast.text, P.cast)
-        tintCast(cast, false, true)
-        cast.frame:Show()
-    else
-        stopCast(cast)
-    end
-
-    local tot = view.tot
-    tot.kind = nil
-    paintTot(tot, "player", plusClass(P.totClass))
-    setText(tot.name, P.tot)
-    tot.gauge.fill:SetMinMaxValues(0, 1)
-    tot.gauge.fill:SetValue(1)
-    tot.frame:SetShown(xiv.setting("targetTot"))
+    drawPanelCast(view, P.cast, true)
+    drawPanelTot(view, P.tot, "player", plusClass(P.totClass))
 end
 
 local function drawPanelStatuses(panel)
@@ -1412,6 +1524,8 @@ local function drawPanelFocus(panel)
     view.gauge.fill:SetMinMaxValues(0, 1)
     view.gauge.fill:SetValue(1)
     arrange(view)
+    drawPanelCast(view, P.focusCast, false)
+    drawPanelTot(view, P.focusTot, "passive", nil)
 end
 
 function targetBar.sample(stage)
@@ -1421,26 +1535,31 @@ function targetBar.sample(stage)
         targetBar.panel = panel
     end
 
-    local P, F, O = targetBar.PANEL, targetBar.FOCUS, targetBar.TOT
+    local P, F = targetBar.PANEL, targetBar.FOCUS
     local t, f = panel.target, panel.focus
     shape(t)
     shape(f)
-    drawPanelTarget(panel)
-    drawPanelFocus(panel)
 
     local unit = target.holder:GetEffectiveScale() / stage:GetEffectiveScale()
     local wide = t.w
     if xiv.setting("targetTot") then
-        wide = t.w - targetBar.BAR.w + O.x + O.w
+        wide = t.tot.right
     end
     local below = t.h
     if xiv.setting("targetStatuses") ~= "none" then
         below = statusTop(t) + (targetBar.SLOT.h + P.timer) * xiv.setting("targetStatusSize") / 100
     end
-    local focusTop = P.top + below + P.gap + F.headY
-    local width = math.max(wide, f.w)
+    local focusTop = P.top + below + P.gap + (xiv.setting("focusCast") and targetBar.FOCUS_CAST_AT.y or F.headY)
+    local focusWide, focusDeep = f.w, f.h
+    if xiv.setting("focusTot") then
+        focusWide, focusDeep = math.max(f.w, f.tot.right), math.max(f.h, f.tot.bottom)
+    end
+    local width, bottom = math.max(wide, focusWide), focusTop + focusDeep + P.timer
+    if not xiv.setting("focusBar") then
+        width, bottom = wide, P.top + below
+    end
     local room = math.min((stage:GetWidth() - 2 * P.pad) / (width * unit),
-        (stage:GetHeight() - 2 * P.pad) / ((focusTop + F.h + P.timer) * unit))
+        (stage:GetHeight() - 2 * P.pad) / (bottom * unit))
     local zoom = room
     if room >= 1 then
         zoom = math.min(P.zoom, math.floor(room))
@@ -1450,16 +1569,20 @@ function targetBar.sample(stage)
     panel.root:SetScale(scale)
     panel.root:ClearAllPoints()
     panel.root:SetPoint("TOPLEFT", stage, "TOPLEFT", P.pad / scale, -P.pad / scale)
-    align(panel.root, "LEFT")
+    shape(t)
+    shape(f)
+    xiv.Layout.align(panel.root, "LEFT")
 
     t.holder:ClearAllPoints()
     t.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", 0, -P.top)
-    align(t.holder, "LEFT")
+    xiv.Layout.align(t.holder, "LEFT")
     f.holder:ClearAllPoints()
     f.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", 0, -focusTop)
-    align(f.holder, "LEFT")
+    xiv.Layout.align(f.holder, "LEFT")
     f.holder:SetShown(xiv.setting("focusBar"))
+    drawPanelTarget(panel)
     drawPanelStatuses(panel)
+    drawPanelFocus(panel)
     return panel.root, zoom
 end
 
@@ -1480,9 +1603,7 @@ local function onUnitEvent(event, unit)
         return
     end
     if targetBar.CAST_EVENTS[event] then
-        if view.cast then
-            readCast(view)
-        end
+        readCast(view)
     elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         follow(view, event, health(view.gauge, unit, IMMEDIATE))
         shade(view)
@@ -1496,7 +1617,7 @@ local function onUnitEvent(event, unit)
     elseif event == "UNIT_FACTION" or event == "UNIT_FLAGS" then
         paintView(view, targetBar.kindOf(unit), classOf(unit))
         lead(view)
-    elseif event == "UNIT_TARGET" and view.tot then
+    elseif event == "UNIT_TARGET" then
         readTot(view)
     end
 end
@@ -1520,6 +1641,7 @@ end)
 
 xiv.on("PLAYER_FOCUS_CHANGED", function()
     focus.kind = nil
+    focus.tot.kind = nil
     read(focus)
 end)
 

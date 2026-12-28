@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local crossbar = {}
 xiv.Crossbar = crossbar
 
@@ -685,7 +687,7 @@ local PRESS_AFTER = [[
 ]]
 
 local function say(text)
-    xiv.say("Cross hotbar: " .. text)
+    xiv.say(tr("Cross hotbar: %1", text))
 end
 
 function crossbar.store()
@@ -917,8 +919,8 @@ function crossbar.migrate()
     end
     store.moved = true
     if placed > 0 or kept > 0 then
-        say("moved " .. placed .. " abilities from the old test bar onto your hotbars"
-            .. (kept > 0 and ("; " .. kept .. " slots already held something and were left alone") or "") .. ".")
+        say(tr("Abilities moved from the old test bar onto your hotbars: %1. Slots left alone because they already held"
+            .. " something: %2.", placed, kept))
     end
     crossbar.notify()
     return true
@@ -1673,7 +1675,7 @@ end
 function crossbar.enable()
     if InCombatLockdown() then
         crossbar.wanted = true
-        say("turns on after combat.")
+        say(tr("turns on after combat."))
         return false
     end
     crossbar.wanted = nil
@@ -1692,7 +1694,7 @@ end
 function crossbar.disable()
     if InCombatLockdown() then
         crossbar.wanted = false
-        say("turns off after combat.")
+        say(tr("turns off after combat."))
         return false
     end
     crossbar.wanted = nil

@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local dialogue = {}
 xiv.Dialogue = dialogue
 
@@ -7,8 +9,8 @@ dialogue.CLAIM = "dialogue"
 dialogue.GONE_DELAY = 0.1
 dialogue.FINISH_DELAY = 0.3
 dialogue.FORCE_DELAY = 1.5
-dialogue.PROMPT = "What will you do?"
-dialogue.CANCEL = "Cancel"
+dialogue.PROMPT = tr("What will you do?")
+dialogue.CANCEL = tr("Cancel")
 dialogue.SERVICES = {
     [132050] = "bank",
     [132051] = "battlemaster",
@@ -87,25 +89,23 @@ dialogue.WAYS = {
 dialogue.GAME_ICON = 16 / 24
 dialogue.WHOLE = { 0, 1, 0, 1 }
 dialogue.LOCKED = "%s (%s)"
-dialogue.NEED_LEVEL = "Lv. %d"
-dialogue.AFTER = "after %s"
+dialogue.NEED_LEVEL = tr("Lv. %d")
+dialogue.AFTER = tr("after %s")
 dialogue.REASONS = "%s, %s"
-dialogue.ACCEPT = "Accept"
-dialogue.DECLINE = "Decline"
-dialogue.HAND_OVER = "Hand Over"
-dialogue.COMPLETE = "Complete"
-dialogue.YES = "Yes"
-dialogue.NO = "No"
-dialogue.PVP = "This quest flags you for PvP. Accept it?"
-dialogue.PAY = "Pay %s to complete this quest?"
-dialogue.SALE = "Picking gil gives you this, which sells for %s."
+dialogue.ACCEPT = tr("Accept")
+dialogue.DECLINE = tr("Decline")
+dialogue.HAND_OVER = tr("Hand Over")
+dialogue.COMPLETE = tr("Complete")
+dialogue.YES = tr("Yes")
+dialogue.NO = tr("No")
+dialogue.PVP = tr("This quest flags you for PvP. Accept it?")
+dialogue.PAY = tr("Pay %s to complete this quest?")
+dialogue.SALE = tr("Picking gil gives you this, which sells for %s.")
 dialogue.SALE_COLOR = { 1, 0.82, 0 }
 dialogue.UPGRADE = "upgrade"
 dialogue.PICKS = 9
 dialogue.MECHANICAL = 9
 dialogue.DEMON = 3
-dialogue.SPIRITS = { "spirit", "ghost", "specter", "spectre", "wraith", "phantom", "shade", "apparition", "banshee", "wisp" }
-dialogue.POWERS = { "c'thun", "yogg", "n'zoth", "y'shaarj", "old god", "sargeras", "kil'jaeden", "archimonde" }
 dialogue.GOSSIP_EVENTS = { "GOSSIP_SHOW", "GOSSIP_CLOSED" }
 dialogue.GOSSIP_FRAME_EVENTS = { "GOSSIP_SHOW", "GOSSIP_CLOSED", "QUEST_LOG_UPDATE" }
 dialogue.QUEST_EVENTS = { "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_FINISHED",
@@ -199,10 +199,10 @@ function dialogue.styleFor(name)
     if style then
         return style
     end
-    if name and nameHas(name, dialogue.POWERS) then
+    if name and nameHas(name, xiv.powers) then
         return "unknown"
     end
-    if name and nameHas(name, dialogue.SPIRITS) then
+    if name and nameHas(name, xiv.spirits) then
         return "ghostly"
     end
     return "normal"
@@ -392,7 +392,12 @@ local function wayTo(option)
     if (option.overrideIconID or option.icon) ~= dialogue.TALK_ICON then
         return nil
     end
-    local name = string.lower(option.name):gsub("%.$", "")
+    local phrase = option.name:gsub("%.$", ""):gsub("。$", "")
+    local spoken = xiv.phrases[phrase]
+    if spoken then
+        return dialogue.ways[spoken]
+    end
+    local name = string.lower(phrase)
     for _, article in ipairs(dialogue.ARTICLES) do
         if name:sub(1, #article) == article then
             name = name:sub(#article + 1)

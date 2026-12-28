@@ -1,17 +1,18 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local flytext = {}
 xiv.FlyText = flytext
 
 flytext.MAX = 48
-flytext.SCREEN = 1080
 flytext.FONTS = { "XIV Jupiter Figures", "XIV Jupiter", "XIV Cinzel" }
 flytext.FALLBACK = xiv.MEDIA .. "Fonts\\Cinzel-Regular.ttf"
 flytext.NAME_FONT = xiv.wordFont("AxisMedium.ttf")
 flytext.BANG = xiv.MEDIA .. "Textures\\FlyTextBang"
 flytext.NUMBER = 25
 flytext.CRIT = 1.3
-flytext.SIZES = { [100] = "Standard", [115] = "Large", [135] = "Maximum" }
+flytext.SIZES = { [100] = tr("Standard"), [115] = tr("Large"), [135] = tr("Maximum") }
 flytext.WORD = 0.85
 flytext.NAME = 18
 flytext.ICON = 17
@@ -57,18 +58,18 @@ flytext.LOOKS = {
 flytext.COLOR_KEYS = { dealt = "damageColorDealt", taken = "damageColorTaken", healed = "damageColorHealed" }
 flytext.SELF_KINDS = { WOUND = "taken", HEAL = "healed" }
 flytext.WORDS = {
-    MISS = "Miss",
-    DODGE = "Dodge",
-    PARRY = "Parry",
-    BLOCK = "Block",
-    EVADE = "Evade",
-    IMMUNE = "Invulnerable",
-    DEFLECT = "Deflect",
-    REFLECT = "Reflect",
-    RESIST = "Resist",
-    ABSORB = "Absorb",
+    MISS = tr("Miss"),
+    DODGE = tr("Dodge"),
+    PARRY = tr("Parry"),
+    BLOCK = tr("Block"),
+    EVADE = tr("Evade"),
+    IMMUNE = tr("Invulnerable"),
+    DEFLECT = tr("Deflect"),
+    REFLECT = tr("Reflect"),
+    RESIST = tr("Resist"),
+    ABSORB = tr("Absorb"),
 }
-flytext.SAMPLE_NAME = "Heavy Swing"
+flytext.SAMPLE_NAME = tr("Heavy Swing")
 flytext.SAMPLE_ICON = "Interface\\Icons\\INV_Sword_04"
 flytext.SAMPLES = {
     { "dealt", 1234, false, true, 1 },
@@ -227,11 +228,7 @@ local function readTints()
 end
 
 function flytext.sizeText(value)
-    local name = flytext.SIZES[value]
-    if name then
-        return name .. " (" .. value .. "%)"
-    end
-    return value .. "%"
+    return flytext.SIZES[value] or value .. "%"
 end
 
 local function refit()
@@ -243,15 +240,14 @@ local function refit()
 end
 
 local function placeSelf()
-    local unit = UIParent:GetHeight() / flytext.SCREEN
-    flytext.selfX = xiv.setting("damageSelfX") * unit
-    flytext.selfY = xiv.setting("damageSelfY") * unit
+    flytext.selfX = xiv.setting("damageSelfX")
+    flytext.selfY = xiv.setting("damageSelfY")
 end
 
 local function restyle()
     placeSelf()
     local face = flytext.font()
-    local scale = UIParent:GetHeight() * xiv.setting("damageSize") / 100 / flytext.SCREEN
+    local scale = xiv.setting("damageSize") / 100
     if face == flytext.face and scale == flytext.scale then
         return
     end

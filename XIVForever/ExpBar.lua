@@ -1,31 +1,34 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local expBar = {}
 xiv.ExpBar = expBar
 
-expBar.TRACK = { x = 320, y = 0, w = 28, h = 22, cap = 10, shadow = 8 }
+expBar.TRACK = { x = 320, y = 0, glow = 4,
+    cols = { { 0, 8 }, { 8.5, 1 }, { 12.5, 3 }, { 18.5, 1 }, { 20, 8 } },
+    rows = { { 0, 8 }, { 8.5, 1 }, { 10.5, 1 }, { 12.5, 1 }, { 14, 8 } } }
 expBar.FILL = { x = 324, y = 24, w = 24, h = 6 }
 expBar.REST = { x = 324, y = 40, w = 24, h = 6 }
 expBar.QUESTS = { x = 356, y = 0, w = 24, h = 6 }
 expBar.GREY = { x = 356, y = 16, w = 24, h = 6 }
 expBar.GAIN = { x = 324, y = 26, w = 24, h = 2 }
 expBar.GAIN_TINT = { 1, 0.94, 0.8 }
-expBar.TEXEL = 0.5
 expBar.WIDTH = 472
 expBar.BAR_H = 3
 expBar.FILL_MIN = 0.001
 expBar.CAP = 0.36
 
 expBar.NAME_FONT = xiv.wordFont("AxisRegular.ttf")
-expBar.LEVEL_FONT = xiv.MEDIA .. "Fonts\\MavenPro-Bold.ttf"
 expBar.TEXT = { size = 12.5, x = -6.7, y = 10.55, jobGap = 3.15, levelGap = 10.65 }
 expBar.LEVEL_SIZE = 13.6
-expBar.FORMAT = "EXP %s/%s"
+expBar.FORMAT = tr("EXP %s/%s")
 expBar.CAPPED = "EXP -/-"
 expBar.REP_FORMAT = "%s %s/%s"
 expBar.REP_HOLD = 4
 expBar.STANDING = "FACTION_STANDING_LABEL"
-expBar.LEVEL = "Lv"
+expBar.LEVEL = tr("Lv")
+expBar.LEVEL_FONT = xiv.labelFont("MavenPro-Bold.ttf", expBar.LEVEL)
 expBar.JOBS = {
     WARRIOR = "WAR", PALADIN = "PLD", HUNTER = "HUN", ROGUE = "ROG", PRIEST = "PRI", SHAMAN = "SHA", MAGE = "MAG",
     WARLOCK = "WLK", DRUID = "DRU", DEATHKNIGHT = "DRK", MONK = "MNK", DEMONHUNTER = "DHN", EVOKER = "EVK",
@@ -59,8 +62,6 @@ local A = xiv.Appearance
 local P = xiv.ParameterBar
 local G = xiv.GlowText
 local TEXT_BASE = -(expBar.TEXT.y + expBar.CAP * expBar.TEXT.size)
-local K = expBar.TRACK
-local TRACK_INSET = (K.cap - K.shadow) * expBar.TEXEL
 
 local function crop(texture, piece)
     P.crop(texture, piece.x, piece.y, piece.w, piece.h)
@@ -70,22 +71,16 @@ local function newBar(parent, name)
     local holder = CreateFrame("Frame", name, parent)
     holder:SetSize(expBar.WIDTH, expBar.BAR_H)
     holder:EnableMouse(false)
-    local bar = { holder = holder }
+    local bar = { holder = holder, track = {}, width = expBar.WIDTH, tall = expBar.BAR_H, line = 1 }
 
-    local T = expBar.TEXEL
-    local middle = K.w - 2 * K.cap
-    local left = holder:CreateTexture(nil, "BACKGROUND")
-    P.crop(left, K.x, K.y, K.cap, K.h)
-    left:SetSize(K.cap * T, K.h * T)
-    left:SetPoint("LEFT", holder, "LEFT", -K.shadow * T, 0)
-    local track = holder:CreateTexture(nil, "BACKGROUND")
-    P.crop(track, K.x + K.cap, K.y, middle, K.h)
-    track:SetPoint("LEFT", left, "RIGHT", 0, 0)
-    local right = holder:CreateTexture(nil, "BACKGROUND")
-    P.crop(right, K.x + K.cap + middle, K.y, K.cap, K.h)
-    right:SetSize(K.cap * T, K.h * T)
-    right:SetPoint("LEFT", track, "RIGHT", 0, 0)
-    bar.track = track
+    local K = expBar.TRACK
+    for _, row in ipairs(K.rows) do
+        for _, col in ipairs(K.cols) do
+            local piece = holder:CreateTexture(nil, "BACKGROUND")
+            P.crop(piece, K.x + col[1], K.y + row[1], col[2], row[2])
+            bar.track[#bar.track + 1] = piece
+        end
+    end
 
     local rest = holder:CreateTexture(nil, "BORDER")
     crop(rest, expBar.REST)
@@ -103,7 +98,6 @@ local function newBar(parent, name)
 
     local fill = holder:CreateTexture(nil, "ARTWORK")
     crop(fill, expBar.FILL)
-    fill:SetPoint("LEFT", holder, "LEFT", TRACK_INSET, 0)
     bar.fill = fill
 
     local X = expBar.TEXT
@@ -116,14 +110,33 @@ local function newBar(parent, name)
     return bar
 end
 
-local function widthFor()
+local function length()
     return expBar.WIDTH * xiv.setting("expLength") / 100
 end
 
+local function fitBar(bar, p)
+    local L, holder = xiv.Layout, bar.holder
+    local glow, line = L.snap(expBar.TRACK.glow, p), L.line(1, p)
+    local width, tall = L.snap(length(), p), math.max(3 * line, L.snap(expBar.BAR_H, p))
+    bar.width, bar.tall, bar.line = width, tall, line
+    holder:SetSize(width, tall)
+
+    local xs = { -glow, 0, line, width - line, width, width + glow }
+    local ys = { -glow, 0, line, tall - line, tall, tall + glow }
+    local index = 0
+    for row = 1, #ys - 1 do
+        for col = 1, #xs - 1 do
+            index = index + 1
+            local piece = bar.track[index]
+            piece:SetPoint("TOPLEFT", holder, "TOPLEFT", xs[col], -ys[row])
+            piece:SetPoint("BOTTOMRIGHT", holder, "TOPLEFT", xs[col + 1], -ys[row + 1])
+        end
+    end
+    bar.fill:SetPoint("LEFT", holder, "LEFT", line, 0)
+end
+
 local function shape(bar)
-    local width = widthFor()
-    bar.holder:SetWidth(width)
-    bar.track:SetSize(width - 2 * TRACK_INSET, K.h * expBar.TEXEL)
+    fitBar(bar, xiv.Layout.pixels(bar.holder))
     local text = xiv.setting("expText")
     G.show(bar.job, text)
     G.show(bar.level, text)
@@ -132,14 +145,14 @@ end
 
 local function stretch(texture, bar, from, amount, width)
     texture:ClearAllPoints()
-    texture:SetPoint("LEFT", bar.holder, "LEFT", TRACK_INSET + from * width, 0)
-    texture:SetSize(math.max(amount * width, expBar.FILL_MIN), expBar.BAR_H)
+    texture:SetPoint("LEFT", bar.holder, "LEFT", bar.line + from * width, 0)
+    texture:SetSize(math.max(amount * width, expBar.FILL_MIN), bar.tall)
     texture:SetShown(amount > 0)
 end
 
 local function setFill(bar, fill, cur, max, rested, quests)
-    local width = widthFor() - 2 * TRACK_INSET
-    bar.fill:SetSize(math.max(fill / max * width, expBar.FILL_MIN), expBar.BAR_H)
+    local width = bar.width - 2 * bar.line
+    bar.fill:SetSize(math.max(fill / max * width, expBar.FILL_MIN), bar.tall)
     bar.fill:SetShown(fill > 0)
     stretch(bar.gain, bar, fill / max, (cur - fill) / max, width)
 
@@ -369,6 +382,8 @@ expBar.park = park
 
 function expBar.layout()
     xiv.Layout.place(holder, "exp")
+    shape(live)
+    xiv.Layout.align(holder, "LEFT")
     holder:SetAlpha(1 - xiv.setting("expAlpha") / 100)
 end
 
@@ -384,7 +399,6 @@ function expBar.refresh()
     xiv.standIn(expBar.STAND_IN, on)
     park(on)
     expBar.layout()
-    shape(live)
     if not xiv.setting("expRepFlash") then
         expBar.flashGen = expBar.flashGen + 1
         expBar.flashing = false
@@ -401,7 +415,6 @@ local function newPanel(stage)
     local root = CreateFrame("Frame", nil, stage)
     root:SetSize(1, 1)
     local bar = newBar(root)
-    bar.holder:SetPoint("LEFT", root, "TOPLEFT", expBar.PANEL.left, -expBar.PANEL.top)
     return { root = root, bar = bar }
 end
 
@@ -416,7 +429,7 @@ function expBar.sample(stage)
     end
 
     local Q = expBar.PANEL
-    local width = Q.left + widthFor()
+    local width = Q.left + length()
     local unit = holder:GetEffectiveScale() / stage:GetEffectiveScale()
     local room = math.min((stage:GetWidth() - 2 * Q.pad) / (width * unit),
         (stage:GetHeight() - 2 * Q.pad) / (Q.h * unit))
@@ -430,7 +443,7 @@ function expBar.sample(stage)
     root:SetScale(k)
     root:ClearAllPoints()
     root:SetPoint("TOPLEFT", stage, "TOPLEFT", Q.pad / k, -Q.pad / k)
-    xiv.TargetBar.align(root, "LEFT")
+    xiv.Layout.align(root, "LEFT")
 
     local S = expBar.SAMPLE
     local _, class = UnitClass("player")
@@ -441,8 +454,11 @@ function expBar.sample(stage)
     if xiv.setting("expQuests") then
         quests = S.quests
     end
-    shape(panel.bar)
-    draw(panel.bar, class, S.level, S.xp, S.max, rested, quests, S.xp)
+    local L, bar = xiv.Layout, panel.bar
+    shape(bar)
+    local p = L.pixels(bar.holder)
+    bar.holder:SetPoint("TOPLEFT", root, "TOPLEFT", L.snap(Q.left, p), -L.snap(Q.top - expBar.BAR_H / 2, p))
+    draw(bar, class, S.level, S.xp, S.max, rested, quests, S.xp)
     return root, zoom
 end
 
@@ -482,5 +498,12 @@ xiv.on("PLAYER_REGEN_ENABLED", function()
     end
 end)
 
-xiv.on("UI_SCALE_CHANGED", expBar.layout)
-xiv.on("DISPLAY_SIZE_CHANGED", expBar.layout)
+local function rescaled()
+    expBar.layout()
+    if expBar.on then
+        readXP()
+    end
+end
+
+xiv.on("UI_SCALE_CHANGED", rescaled)
+xiv.on("DISPLAY_SIZE_CHANGED", rescaled)

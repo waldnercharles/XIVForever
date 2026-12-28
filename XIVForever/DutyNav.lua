@@ -33,6 +33,7 @@ dutyNav.MENU_STEPS = {
 dutyNav.built = false
 dutyNav.pending = false
 dutyNav.claimed = nil
+dutyNav.target = nil
 dutyNav.boxWanted = false
 dutyNav.fighting = false
 dutyNav.inBox = false
@@ -79,7 +80,11 @@ local BIND = [[
         return
     end
     local list = self:GetAttribute("xiv-list") == 1 and (self:GetAttribute("xiv-count") or 0) > 0
-    if (mode ~= "box" or not list) and self:GetAttribute("xiv-windows") == 1 then
+    if mode == "box" and list then
+        self:SetBindingClick(true, hud, "XIVForeverDutyOpen")
+    elseif self:GetAttribute("xiv-map") == 1 then
+        self:SetBindingClick(true, hud, "XIVForeverMapFocus")
+    elseif self:GetAttribute("xiv-windows") == 1 then
         self:SetBinding(true, hud, "TOGGLEUIFOCUS")
     else
         self:SetBindingClick(true, hud, "XIVForeverDutyOpen")
@@ -464,22 +469,32 @@ local function offer(header)
     local nav = xiv.setting("dutyNav")
     local list = nav and xiv.DutyList.shows()
     local box = nav and dutyNav.boxWanted and not dutyNav.fighting
+    local map = xiv.MapWindow.waiting() and not dutyNav.fighting
     header:SetAttribute("xiv-list", list and 1 or nil)
     header:SetAttribute("xiv-box", box and 1 or nil)
+    header:SetAttribute("xiv-map", map and 1 or nil)
     if header:GetAttribute("xiv-mode") == "box" and not box then
         header:SetAttribute("xiv-mode", nil)
     end
     SecureHandlerExecute(header, BIND)
-    local key = (list or box) and xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil
-    if key == dutyNav.claimed then
+    local target = (list or box) and "XIVForeverDutyOpen" or map and "XIVForeverMapFocus" or nil
+    local key = target and xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil
+    if key == dutyNav.claimed and target == dutyNav.target then
         return
     end
-    dutyNav.claimed = key
+    dutyNav.claimed, dutyNav.target = key, target
     if key then
-        xiv.Binds.claim(dutyNav.CLAIM, { [key] = "XIVForeverDutyOpen" }, true)
+        xiv.Binds.claim(dutyNav.CLAIM, { [key] = target }, true)
     else
         xiv.Binds.release(dutyNav.CLAIM)
     end
+end
+
+function dutyNav.refresh()
+    if InCombatLockdown() or not dutyNav.build() then
+        return
+    end
+    offer(dutyNav.header)
 end
 
 function dutyNav.write(rows, count)
@@ -525,10 +540,7 @@ end
 
 function dutyNav.box(on)
     dutyNav.boxWanted = on
-    if InCombatLockdown() or not dutyNav.build() then
-        return
-    end
-    offer(dutyNav.header)
+    dutyNav.refresh()
 end
 
 xiv.Binds.yieldFocus(dutyNav.CLAIM)

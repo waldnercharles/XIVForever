@@ -1,6 +1,7 @@
 local _, xiv = ...
 
 xiv.TITLE_GLYPHS = {
+    ending = "",
     glowScale = 2,
     sizes = {
         large = { cap = 96, width = 2048, height = 1024, glowWidth = 2048, glowHeight = 512 },

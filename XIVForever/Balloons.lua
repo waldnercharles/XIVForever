@@ -33,7 +33,7 @@ local function coords(texture, x0, x1, y0, y1)
 end
 
 local function units(frame)
-    return UIParent:GetEffectiveScale() * xiv.Layout.unit() / frame:GetEffectiveScale()
+    return UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
 end
 
 local function piece(frame, x0, x1, y0, y1)

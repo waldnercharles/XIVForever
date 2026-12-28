@@ -156,6 +156,7 @@ C_Item = {
     GetItemInfo = function(link) return link, link, 2, 10, 10, "Armor", "Mail", 1, "", 1, prices[link] end,
 }
 GetMoneyString = function(money) return money .. "c" end
+GOLD_AMOUNT_SYMBOL, SILVER_AMOUNT_SYMBOL, COPPER_AMOUNT_SYMBOL = "g", "s", "c"
 local questID = 7
 GetQuestID = function() return questID end
 C_QuestLog = { GetLogIndexForQuestID = function() return nil end, GetNumQuestLogEntries = function() return 5, 3 end, GetInfo = function() return { level = 30 } end }
@@ -290,6 +291,7 @@ for _, e in ipairs({ "ITEM_TEXT_BEGIN", "ITEM_TEXT_READY", "ITEM_TEXT_CLOSED" })
 
 local allGivenBack = false
 local settings = { dialogue = true, dialogueChoices = "field", dialogueStyles = true, dialogueLines = true, talkScale = 100,
+    talkAt = "BOTTOM", talkX = 0, talkY = 27,
     balloons = true, dutyScale = 100, rewardUpgrades = true, rewardGil = "off", rewardPick = "glow",
     talkSpeed = "xiv", talkFade = "xiv", talkAuto = "off", talkVoiceType = "letter", talkHighlight = false,
     spokenGreetingFirst = false, spokenGreetings = "always", spokenStop = "accept", money = "coins",
@@ -324,7 +326,13 @@ local ns = {
     loadFont = function() return true end,
     Log = { add = noop },
     Layout = { unit = function() return 1 end, width = function() return 1920 end, scale = function() return 1 end,
-        pixels = function() return density end, yieldTo = noop },
+        pixels = function() return density end, yieldTo = noop,
+        place = function(frame, prefix)
+            local at = settings[prefix .. "At"]
+            frame:ClearAllPoints()
+            frame:SetPoint(at, UIParent, at, settings[prefix .. "X"], settings[prefix .. "Y"])
+            return 1
+        end },
     Pad = { allVariants = function(key) return { key, "SHIFT-" .. key } end, style = function() return "Letters" end },
     Binds = {
         claim = function(name, keys, _, _, _, force) claims[name] = { keys = keys, force = force } end,
@@ -344,26 +352,6 @@ local ns = {
     DutyNav = { box = function(on) boxOffered = on end },
     GlowText = { DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 0.7071, 0.7071 }, { -0.7071, 0.7071 },
         { 0.7071, -0.7071 }, { -0.7071, -0.7071 } } },
-    Window = {
-        TEXTURES = "Media\\Textures\\Window\\", ATLAS_W = 512, ATLAS_H = 256,
-        PARTS = { tile = { 128, 224, 0, 96 } },
-        TILE = 48, ICON = 40, ICON_X = 4, ICON_Y = 3, CLOSE = 28,
-        frame = function(parent) return { parent:CreateTexture() } end,
-        layoutFrame = noop,
-        showFrame = noop,
-        line = slices,
-        button = slices,
-        backdrop = slices,
-        close = function(parent) return parent:CreateTexture() end,
-        layoutLine = noop,
-        layoutSlices = noop,
-        showSlices = function(s, shown)
-            for _, key in ipairs({ "left", "middle", "right" }) do
-                s[key]:SetShown(shown)
-            end
-        end,
-        tintSlices = function(s, r) tints[s] = r end,
-    },
     HudMenu = { ART = { file = "ContextMenu", w = 128, h = 128 },
         FRAME = { edge = 16, left = 6, top = 5, right = 6, bottom = 9, pieces = { {}, {}, {}, {}, {}, {}, {}, {}, {} } },
         BAND = { left = {}, rest = {}, cap = 16, inset = 2, alpha = 1 }, TEXT = { 1, 1, 1 }, OFF = { 0.6, 0.6, 0.6 } },
@@ -395,6 +383,11 @@ local function fire(event, ...)
     end
 end
 
+ns.Layout.frames = {}
+ns.Layout.add = function(prefix, frame) ns.Layout.frames[prefix] = frame end
+assert(loadfile(dir .. "/Words.lua"))("XIVForever", ns)
+assert(loadfile(dir .. "/Window.lua"))("XIVForever", ns)
+ns.Window.tintSlices = function(slice, r) tints[slice] = r end
 for _, file in ipairs({ "Money", "Talk", "Choices", "QuestScene", "Journal", "Narrator", "Dialogue", "Balloons" }) do
     assert(loadfile(dir .. "/" .. file .. ".lua"))("XIVForever", ns)
 end
@@ -425,6 +418,9 @@ check("book HTML becomes plain paragraphs", dialogue.bookText("<HTML><BODY><H1>T
     == "Title\n\nOne & two\nthree\n\n")
 
 fire("PLAYER_LOGIN")
+check("the text box joins HUD Layout at login, at the bottom centre, 27 up",
+    ns.Layout.frames.talk == talk.frame and talk.frame._.points.BOTTOM[2] == "BOTTOM" and talk.frame._.points.BOTTOM[4] == 27
+    and not talk.isOpen())
 check("the game's gossip, quest and book windows stop hearing their events", not CustomGossipFrameManager:IsEventRegistered("GOSSIP_SHOW")
     and not QuestFrame:IsEventRegistered("QUEST_DETAIL") and not ItemTextFrame:IsEventRegistered("ITEM_TEXT_READY")
     and not GossipFrame:IsEventRegistered("QUEST_LOG_UPDATE"))
@@ -1636,6 +1632,31 @@ check("a word on a wrapped line is found on that line, measured from where the l
     near(talk.frame.lit._.points.TOPLEFT[3], talk.TEXT_X + 20 * 7 - talk.MARK_PAD)
     and near(-talk.frame.lit._.points.TOPLEFT[4], talk.BASELINE - talk.ASCENT * talk.SIZE + talk.PITCH - 3))
 talk.close()
+
+do
+    settings.talkAt, settings.talkX, settings.talkY = "TOPLEFT", 40, -60
+    talk.preview()
+    local sample = talk.speech
+    check("a preview opens a sample box where HUD Layout puts it, with nothing to click", talk.isOpen() and sample.sample
+        and talk.frame._.points.TOPLEFT[3] == 40 and talk.frame._.points.TOPLEFT[4] == -60 and talk.frame._.points.BOTTOM == nil
+        and not talk.frame:IsMouseEnabled())
+    advance(2)
+    talk.preview()
+    check("previewing again keeps the same sample instead of starting it over", talk.speech == sample)
+    advance(2)
+    check("and holds it while changes keep coming", talk.isOpen())
+    advance(1.5)
+    check("then it closes by itself", not talk.isOpen() and talk.speech == nil)
+    talk.open({ name = "Ruuj Skogur", style = "normal", text = "Real words." })
+    local real = talk.speech
+    settings.talkX = 80
+    talk.preview()
+    advance(4)
+    check("a preview moves a real conversation's box but leaves the conversation alone", talk.speech == real and talk.isOpen()
+        and talk.frame._.points.TOPLEFT[3] == 80)
+    talk.close()
+    settings.talkAt, settings.talkX, settings.talkY = "BOTTOM", 0, 27
+end
 
 local readsAsked = {}
 local readQueues = nil

@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local appearance = {}
 xiv.Appearance = appearance
 
@@ -18,12 +20,12 @@ appearance.GRAY = { 0.299, 0.587, 0.114 }
 appearance.CLASS_CORE = 0.55
 appearance.CLASS_EDGE = 0.4
 appearance.PALETTE = {
-    { "White", "ffffff" }, { "Silver", "c7c7cc" }, { "Grey", "99999e" }, { "Slate", "666670" },
-    { "Red", "e64545" }, { "Crimson", "b3243a" }, { "Coral", "ff7f66" }, { "Orange", "ff9933" },
-    { "Amber", "ffb833" }, { "Gold", "ffcc33" }, { "Yellow", "f2e64d" }, { "Lime", "a6e64d" },
-    { "Green", "66e673" }, { "Jade", "33b380" }, { "Teal", "4cc7eb" }, { "Sky", "66b3ff" },
-    { "Blue", "3366e6" }, { "Indigo", "6659e6" }, { "Violet", "9959e6" }, { "Purple", "b34dcc" },
-    { "Magenta", "e64db3" }, { "Pink", "ff8cbf" }, { "Tan", "d9b380" }, { "Brown", "a6734d" },
+    { tr("White"), "ffffff" }, { tr("Silver"), "c7c7cc" }, { tr("Grey"), "99999e" }, { tr("Slate"), "666670" },
+    { tr("Red"), "e64545" }, { tr("Crimson"), "b3243a" }, { tr("Coral"), "ff7f66" }, { tr("Orange"), "ff9933" },
+    { tr("Amber"), "ffb833" }, { tr("Gold"), "ffcc33" }, { tr("Yellow"), "f2e64d" }, { tr("Lime"), "a6e64d" },
+    { tr("Green"), "66e673" }, { tr("Jade"), "33b380" }, { tr("Teal"), "4cc7eb" }, { tr("Sky"), "66b3ff" },
+    { tr("Blue"), "3366e6" }, { tr("Indigo"), "6659e6" }, { tr("Violet"), "9959e6" }, { tr("Purple"), "b34dcc" },
+    { tr("Magenta"), "e64db3" }, { tr("Pink"), "ff8cbf" }, { tr("Tan"), "d9b380" }, { tr("Brown"), "a6734d" },
 }
 appearance.texts = setmetatable({}, { __mode = "k" })
 appearance.loading = {}
@@ -179,7 +181,7 @@ function appearance.refresh()
 end
 
 local function buildFonts(lsm)
-    local values = { { value = appearance.XIV, label = "XIV", text = "Each element keeps its own font." } }
+    local values = { { value = appearance.XIV, label = tr("XIV"), text = tr("Each element keeps its own font.") } }
     local seen = { [appearance.XIV] = true }
     local function add(path, label)
         if seen[path] then

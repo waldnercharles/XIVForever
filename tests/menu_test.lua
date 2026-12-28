@@ -98,6 +98,8 @@ UIParent = newObject("Frame", "UIParent")
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = newObject("GameTooltip", "GameTooltip")
 GetTime = function() return now end
+GetInstanceInfo = function() return "", "none", 0, "", 0, 0, false, 0 end
+C_Map = { GetBestMapForUnit = function() return nil end }
 local pointerX, pointerY = 0, 0
 GetCursorPosition = function() return pointerX, pointerY end
 UnitClass = function() return "Mage", "MAGE" end
@@ -261,6 +263,7 @@ local function load(file)
 end
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 CLASS_ICON_TCOORDS = {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
@@ -365,6 +368,7 @@ ns.QuestProgress = { changed = function() end, layout = function() end, preview 
 ns.WindowCursor = { paint = function() end, sample = function() return nil end }
 ns.ControlGuide = { changed = function() end, layout = function() end, preview = function() end,
     sample = function() return nil end }
+ns.Talk = { previews = 0, preview = function() ns.Talk.previews = ns.Talk.previews + 1 end }
 ns.CastBar = { note = function() return nil end, changed = function() end, preview = function() end,
     FILL_COLOR = { 0.71, 0.2, 0.45 }, CLASS = "class",
     sample = function(stage)
@@ -392,14 +396,22 @@ ns.StatusInfo = { note = function() return nil end, changed = function() end, pr
         return stageSample, 2
     end }
 local targetSampled, targetSample = nil, nil
+local outlined, insets, high = nil, {}, 921.6
+GetPhysicalScreenSize = function() return high * 16 / 9, high end
 ns.TargetBar = { note = function() return nil end, changed = function() end,
+    newEdges = function(frame, layer)
+        return { top = frame:CreateTexture(nil, layer), bottom = frame:CreateTexture(nil, layer),
+            left = frame:CreateTexture(nil, layer), right = frame:CreateTexture(nil, layer) }
+    end,
+    fitEdges = function(_, frame, line) outlined = { frame = frame, line = line } end,
+    inset = function(region, _, by) insets[region] = by end,
     preview = function() targetPreviews = targetPreviews + 1 end,
     sample = function(stage)
         targetSampled = stage
         targetSample = targetSample or CreateFrame("Frame", nil, stage)
         return targetSample, 1
     end }
-for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "Crossbar.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end
 local crossbarSampled, crossbarSample = nil, nil
@@ -774,6 +786,9 @@ for _, item in ipairs(schema.byKey.xhbActivation.values) do item.kept = item.lab
 menu.render()
 local fitted = shownRow("Controls").control.value
 check("a value too long for its field steps its text down, to the smallest size at most", fitted.size == view.VALUE_MIN)
+for _, item in ipairs(schema.byKey.xhbActivation.values) do item.label = "A region with a name far too long: Camp" end
+menu.render()
+check("a place too long for its field leaves its region off", fitted.text == "Camp" and fitted.size == view.VALUE_SIZE)
 for _, item in ipairs(schema.byKey.xhbActivation.values) do item.label = item.kept item.kept = nil end
 menu.render()
 check("and a value that fits keeps the usual size", fitted.size == view.VALUE_SIZE)
@@ -891,6 +906,11 @@ local select = _G.XIVForeverSelect
 check("A acts on a target in the XIV preset: the select keys follow the row, and the driver watches the target",
     select:GetAttribute("xiv-nselect") == 1 and select:GetAttribute("xiv-select-1") == "PAD1"
     and rawget(select, "drivers").act == ns.Keybinds.ACT and owner()["PAD1"] ~= nil)
+ns.Binds.claim("held-window", { PAD1 = "XIVForeverMapAct" }, false, false, false, true)
+check("while a window of ours holds A, the select key leaves it alone", ns.Binds.forced.PAD1
+    and select:GetAttribute("xiv-nselect") == 0)
+ns.Binds.release("held-window")
+check("and takes it back once the window lets go", ns.Binds.forced.PAD1 == nil and select:GetAttribute("xiv-nselect") == 1)
 local crossbarOn = ns.Crossbar.enabled
 ns.Crossbar.enabled = true
 ns.Keybinds.selectKeys()
@@ -902,6 +922,37 @@ check("with Attack never turns off, A starts the attack on a live enemy target i
 XIVForeverDB.xhbAttackHold = false
 ns.Keybinds.selectKeys()
 check("and A interacts as before with it off", select:GetAttribute("xiv-nattack") == 0)
+XIVForeverDB.interactNew = "target"
+ns.Keybinds.selectKeys()
+check("Target only: A on a new enemy runs the targeting macro, with the driver watching for one",
+    select:GetAttribute("xiv-nattack") == 1 and select:GetAttribute("xiv-attack-1") == "PAD1"
+    and select:GetAttribute("xiv-fresh-on") == 1 and select:GetAttribute("xiv-hold") == nil
+    and select:GetAttribute("xiv-fresh-button") == ns.Keybinds.FRESH_BUTTON
+    and rawget(select, "drivers").fresh == ns.Keybinds.FRESH
+    and _G[ns.Keybinds.FRESH_BUTTON]:GetAttribute("macrotext") == ns.Keybinds.TARGET_FRESH)
+local rangedItem = nil
+GetInventoryItemID = function(_, slot) return slot == 18 and rangedItem or nil end
+INVSLOT_RANGED = 18
+Enum.ItemClass = { Weapon = 2, Armor = 4 }
+local itemClasses = { [5240] = 2, [23198] = 4 }
+C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 0, itemClasses[id] end
+XIVForeverDB.interactNew = "ranged"
+ns.Keybinds.selectKeys()
+check("when you'd shoot: nothing in the ranged slot leaves Interact as the game has it",
+    select:GetAttribute("xiv-fresh-on") == nil and rawget(select, "drivers").fresh == ns.Keybinds.FRESH)
+rangedItem = 23198
+ns.Keybinds.selectKeys()
+check("and so does a libram, which isn't a weapon", select:GetAttribute("xiv-fresh-on") == nil)
+rangedItem = 5240
+fire("PLAYER_EQUIPMENT_CHANGED", 18)
+check("equipping a wand makes the first press only target", select:GetAttribute("xiv-fresh-on") == 1)
+local unregistered = nil
+UnregisterStateDriver = function(frame, state) unregistered = state rawget(frame, "drivers")[state] = nil end
+XIVForeverDB.interactNew = nil
+ns.Keybinds.selectKeys()
+check("Target and attack drops the driver and the key list", unregistered == "fresh"
+    and rawget(select, "drivers").fresh == nil and select:GetAttribute("xiv-fresh") == nil
+    and select:GetAttribute("xiv-fresh-on") == nil and select:GetAttribute("xiv-nattack") == 0)
 XIVForeverDB.xhbAttackHold = nil
 ns.Crossbar.enabled = crossbarOn
 ns.Keybinds.selectKeys()
@@ -1067,6 +1118,7 @@ check("and moves each element from its anchor by the same share, so the party li
     ns.setting("partyY") == -360 and ns.setting("guideY") == -12 and ns.setting("xhbY") == 108
     and ns.setting("expY") == 48.5 * 120 / 100 and ns.setting("bannerY") == 36 and ns.setting("partyX") == 24 * 120 / 100)
 check("an element you moved moves by the same share", ns.setting("targetY") == schema.clamp(schema.byKey.targetY, -120))
+check("the text box rises from the screen's bottom by the same share", ns.setting("talkY") == 27 * 120 / 100)
 check("and the moved places count as applied with it", menu.state.before.partyY == -360 and menu.state.before.guideY == -12)
 check("Default on a place follows the Default Size, and the places Apply All set aren't marked changed",
     schema.default(schema.byKey.partyY) == -360 and schema.default(schema.byKey.expY) == 48.5 * 120 / 100)
@@ -1088,7 +1140,7 @@ schema.set(uiSize, 100)
 tap("activate") tap("left") tap("activate")
 check("Apply All at 100% puts every place back, and keeps the one you moved", XIVForeverDB.partyY == nil
     and XIVForeverDB.guideY == nil and XIVForeverDB.expY == nil and XIVForeverDB.restedX == nil
-    and ns.setting("targetY") == -100)
+    and XIVForeverDB.talkY == nil and ns.setting("targetY") == -100)
 schema.put(schema.byKey.targetY, -96)
 check("Apply All at 100% puts every element back", XIVForeverDB.partyScale == nil and XIVForeverDB.restedSize == nil
     and XIVForeverDB.xhbScale == nil and XIVForeverDB.uiSize == nil and menu.state.before.partyScale == 100
@@ -1210,7 +1262,17 @@ local placed = pcall(tap, "activate")
 check("a part of the bar whose size the game keeps secret, such as an HP fill, is left out of the dodge", placed)
 check("Move hides the menu and outlines the bar, showing every bar", menu.state.mode == "place"
     and ns.MenuView.mover.shown and ns.CrossbarView.preview == true and not ns.MenuView.canvas.shown)
+check("the outline is as many whole pixels thick on every side", outlined.frame == ns.MenuView.mover
+    and math.abs(outlined.line * 1.2 - 2) < 1e-9)
+local swatches = 0
+for _, by in pairs(insets) do
+    assert(math.abs(by * 1.2 - 2) < 1e-9, "a color swatch's border is off the pixel grid")
+    swatches = swatches + 1
+end
+check("so are the color swatches' borders", swatches > 0)
 check("and keeps the samples showing while you move it", tickers[#tickers] ~= nil and not tickers[#tickers].cancelled)
+check("the outline sits above what it outlines, even in the same strata",
+    ns.MenuView.mover:GetFrameLevel() == ns.Layout.frames.xhb:GetFrameLevel() + ns.MenuView.MOVER_LEVEL)
 overrides["XIVForeverMenu"] = {}
 ns.Binds.commit()
 check("a binding change underneath while moving puts the menu's keys back on top",
@@ -1308,6 +1370,22 @@ end
 tap("right")
 check("a banner's height applies and shows a sample", selected().key == "bannerY" and XIVForeverDB.bannerY == 31
     and bannerPreviews[#bannerPreviews] == "questAccept")
+for _ = 1, 80 do
+    if selected().key == "talkX" then break end
+    tap("down")
+end
+tap("up")
+tap("up")
+check("the text box has Move, Anchor, Horizontal, Vertical and Element Size on Text & Banners", selected().id == "talkMove"
+    and selected().section == "Text box" and schema.byKey.talkAt.section == "Text box"
+    and schema.byKey.talkY.section == "Text box" and schema.byKey.talkScale.section == "Text box"
+    and schema.byKey.talkScale.tab == "hudText")
+tap("down")
+tap("down")
+tap("right")
+check("moving it applies at once and shows a sample box", XIVForeverDB.talkX == 2 and ns.Talk.previews > 0)
+tap("left")
+check("and back again saves nothing", XIVForeverDB.talkX == nil)
 tap("back")
 for _ = 1, 4 do tap("up") end
 tap("activate")

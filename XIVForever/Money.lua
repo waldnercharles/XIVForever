@@ -1,9 +1,11 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local money = {}
 xiv.Money = money
 
-money.GIL = "%s gil"
+money.GIL = tr("%s gil")
 
 function money.coins(copper)
     local gold = math.floor(copper / 10000)
@@ -11,13 +13,13 @@ function money.coins(copper)
     local rest = copper % 100
     local text = ""
     if gold > 0 then
-        text = gold .. "g"
+        text = gold .. GOLD_AMOUNT_SYMBOL
     end
     if silver > 0 then
-        text = text .. (text ~= "" and " " or "") .. silver .. "s"
+        text = text .. (text ~= "" and " " or "") .. silver .. SILVER_AMOUNT_SYMBOL
     end
     if rest > 0 then
-        text = text .. (text ~= "" and " " or "") .. rest .. "c"
+        text = text .. (text ~= "" and " " or "") .. rest .. COPPER_AMOUNT_SYMBOL
     end
     return text
 end

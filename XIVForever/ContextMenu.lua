@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local view, hud = xiv.MenuView, xiv.HudMenu
 
 local menus = {}
@@ -116,7 +118,7 @@ local function track(skin)
 end
 
 local function newSkin(proxy)
-    local draw, F, B, list = view.draw, hud.FRAME, hud.BAND, view.PARTS.list
+    local draw, F = view.draw, hud.FRAME
 
     local frame = CreateFrame("Frame", nil, proxy)
     frame:Hide()
@@ -127,8 +129,8 @@ local function newSkin(proxy)
     end
     anchorNine(pieces, frame, F.edge)
 
-    local band = { left = draw.image(frame, "BORDER", list, B.left), rest = draw.image(frame, "BORDER", list, B.rest) }
-    band.left:SetWidth(B.cap)
+    local band = xiv.Window.band(frame, 0)
+    band.left:SetWidth(xiv.Window.BAND.cap)
     band.left:Hide()
     band.rest:Hide()
 
@@ -456,7 +458,7 @@ function menus.setup()
     local warm = shelf:CreateFontString(nil, "BACKGROUND")
     warm:SetFontObject(menus.font)
     warm:SetPoint("TOPLEFT")
-    warm:SetText("Set Focus")
+    warm:SetText(tr("Set Focus"))
     warm:SetAlpha(0)
     menus.warm = warm
     menus.setTextColor = warm.SetTextColor

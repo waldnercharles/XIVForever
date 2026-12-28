@@ -30,7 +30,7 @@ local function newObject(kind, name, parent)
     function o:SetScale(s) self.scale = s end
     function o:GetScale() return self.scale or 1 end
     function o:GetEffectiveScale()
-        if self.parent then return (self.scale or 1) * self.parent:GetEffectiveScale() end
+        if self.parent and not self.ignoreParentScale then return (self.scale or 1) * self.parent:GetEffectiveScale() end
         return self.scale or 1
     end
     function o:GetLeft() return 0 end
@@ -44,6 +44,8 @@ local function newObject(kind, name, parent)
     function o:ClearAllPoints() self.points = {} end
     function o:SetAllPoints(rel) self.points = { all = rel } end
     function o:SetSize(w, h) self.width, self.height = w, h end
+    function o:SetWidth(w) self.width = w end
+    function o:SetHeight(h) self.height = h end
     function o:GetWidth() return self.width end
     function o:GetHeight() return self.height end
     function o:SetFrameLevel(l) self.level = l end
@@ -63,6 +65,8 @@ local function newObject(kind, name, parent)
     end
     function o:SetTextColor(r, g, b, a) self.color = { r, g, b, a } end
     function o:SetVertexColor(r, g, b, a) self.color = { r, g, b, a } end
+    function o:SetVertexColorFromBoolean(v, yes, no) self.colorFrom = { v, yes, no } end
+    function o:SetTimerDuration(d, _, direction) self.timer = { d = d, direction = direction } end
     function o:SetStatusBarColor(r, g, b, a) self.color = { r, g, b, a } end
     function o:SetTexture(t) self.texture = t end
     function o:SetTexCoord(...) self.coords = { ... } end
@@ -70,6 +74,10 @@ local function newObject(kind, name, parent)
     function o:RegisterEvent(event) self.events[event] = true end
     function o:CreateAnimationGroup()
         local g = newObject("AnimationGroup", nil, self)
+        g.playing = false
+        function g:Play() self.playing = true end
+        function g:Stop() self.playing = false end
+        function g:IsPlaying() return self.playing end
         function g:CreateAnimation(kind) return newObject(kind, nil, self) end
         return g
     end
@@ -168,6 +176,20 @@ UnitPlayerOrPetInRaid = function(u) return unitOf(u).raid == true end
 C_FriendList = { IsFriend = function(guid) return guid == "Player-friend" end }
 UnitHealth = function(u) return unitOf(u).hp end
 UnitHealthMax = function(u) return unitOf(u).max end
+local castAsks = 0
+UnitCastingInfo = function(u)
+    castAsks = castAsks + 1
+    local c = unitOf(u).cast
+    if not c or c.channel then return nil end
+    return c.name, c.name, 1, 0, 0, false, "Cast-1", c.locked, 1
+end
+UnitChannelInfo = function(u)
+    local c = unitOf(u).cast
+    if not c or not c.channel then return nil end
+    return c.name, c.name, 1, 0, 0, false, c.locked, 1
+end
+UnitCastingDuration = function(u) return { cast = u } end
+UnitChannelDuration = function(u) return { channel = u } end
 local percentCurve = nil
 UnitHealthPercent = function(_, predicted, curve)
     assert(predicted == false)
@@ -291,6 +313,7 @@ end
 local arrowUpdates = 0
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 CLASS_ICON_TCOORDS = {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
@@ -300,7 +323,8 @@ end
 load("Appearance.lua")
 load("JobIcons.lua")
 load("Layout.lua")
-ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 } }
+ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 },
+    newLabel = function(owner) return owner:CreateTexture() end }
 load("DotSpells.lua")
 load("Dots.lua")
 load("Trails.lua")
@@ -399,7 +423,8 @@ check("the hidden game plate updating its click area doesn't take the clicks bac
 check("FFXIV's HP gauge waits below the text, showing only once HP drops below 100%",
     view.bar.frame.shown and issecretvalue(view.bar.frame.alpha) and percentCurve == ns.TargetBar.missing
     and issecretvalue(view.bar.fill.value) and issecretvalue(view.bar.fill.max)
-    and view.bar.frame.width == plates.BAR.w and view.bar.frame.height == plates.BAR.h
+    and near(view.bar.frame.width, ns.Layout.snap(plates.BAR.w, view.bar.p))
+    and near(view.bar.frame.height, ns.Layout.snap(plates.BAR.h, view.bar.p))
     and view.bar.frame.points.TOP[4] == -plates.BAR.drop and view.bar.glow.texture == plates.ART)
 check("the gauge's frame takes the category's frame colour and its fill the name colour", colored(view.bar.glow, COLORS.unengaged.frame)
     and colored(view.bar.fill, COLORS.unengaged.core))
@@ -448,12 +473,90 @@ check("letters are handed back once the fight ends", view.letter == nil and not 
     and wolfView.letter == nil and next(plates.letters) == nil and colored(view.name.fs, COLORS.unengaged.core))
 remove("nameplate7")
 
+local quiet = nil
+units.nameplate1.cast = { name = "Frostbolt", locked = secret(false) }
+check("no cast bar is made until an enemy casts", view.cast == nil)
+fire("UNIT_SPELLCAST_START", "nameplate1")
+local bolt = view.cast
+check("an enemy you aren't targeting shows its cast under the HP gauge", bolt.frame.shown and bolt.frame.parent == view.root
+    and near(bolt.frame.points.TOPLEFT[4], -ns.TargetBar.snap(bolt, plates.BAR.drop + plates.BAR.h + plates.CAST.gap))
+    and near(bolt.frame.points.TOPLEFT[3], -ns.TargetBar.snap(bolt, ns.TargetBar.CAST.w / 2)) and bolt.fill.timer.d.cast == "nameplate1")
+local density = plates.scale() * 1080 / 768
+check("on whole pixels at the plate's own scale, whatever the plate's distance", near(bolt.p, density)
+    and near(bolt.frame.width, ns.TargetBar.snap(bolt, ns.TargetBar.CAST.w)) and near(bolt.frame.height, ns.TargetBar.snap(bolt, ns.TargetBar.CAST.h))
+    and near(bolt.edges.top.height * density, 1) and bolt.edges.left.width == bolt.edges.top.height)
+local function whole(units, p) return math.abs(units * p - math.floor(units * p + 0.5)) < 1e-6 end
+for _, high in ipairs({ 800, 1080, 1200, 1440, 1516, 2160 }) do
+    GetPhysicalScreenSize = function() return high * 16 / 9, high end
+    plates.refresh()
+    local gauge, p = view.bar, plates.scale() * high / 768
+    local reach = gauge.glow.points.TOPLEFT[4]
+    check(("the HP gauge's glow is as wide on all four sides, %.2f pixels to a unit"):format(p), near(gauge.p, p)
+        and whole(gauge.frame.width, p) and whole(gauge.frame.height, p) and whole(reach, p) and reach > 0
+        and gauge.glow.points.TOPLEFT[1] == gauge.frame and gauge.glow.points.TOPLEFT[3] == -reach
+        and gauge.glow.points.BOTTOMRIGHT[3] == reach and gauge.glow.points.BOTTOMRIGHT[4] == -reach
+        and gauge.shield.width == gauge.frame.width and gauge.heal.height == gauge.frame.height
+        and gauge.shade.width == gauge.frame.width)
+end
+GetPhysicalScreenSize = function() return 1920, 1080 end
+plates.refresh()
+check("the target's own cast bar, with the spell name over its right end and CASTING under its middle",
+    bolt.text.fs.text == "Frostbolt" and bolt.text.fs.points.RIGHT[1] == bolt.frame
+    and bolt.text.fs.points.RIGHT[2] == "TOPRIGHT" and bolt.text.fs.points.RIGHT[4] > 0
+    and bolt.label.points.CENTER[1] == bolt.frame and bolt.label.points.CENTER[2] == "BOTTOM")
+check("and the ring and outline that say whether you can interrupt it, even when that's hidden",
+    bolt.ring.shown and bolt.ring.scripts.OnUpdate and issecretvalue(bolt.edges.top.colorFrom[1]))
+units.nameplate1.cast = nil
+fire("UNIT_SPELLCAST_INTERRUPTED", "nameplate1")
+check("an interrupt takes it away", not bolt.frame.shown)
+units.nameplate1.cast = { name = "Drain Life", locked = false, channel = true }
+fire("UNIT_SPELLCAST_CHANNEL_START", "nameplate1")
+check("a channel drains in the same bar", view.cast == bolt and bolt.frame.shown and bolt.fill.timer.d.channel == "nameplate1"
+    and bolt.fill.timer.direction == Enum.StatusBarTimerDirection.RemainingTime)
+plates.hang(view, 14)
+local nameTop = plates.CAST.nameY + plates.CAST.nameH + plates.CAST.nameGap
+check("something else under the gauge pushes it down just far enough to clear the spell name",
+    near(bolt.frame.points.TOPLEFT[4], -ns.TargetBar.snap(bolt, plates.BAR.drop + plates.BAR.h + 14 + nameTop)) and nameTop < plates.CAST.gap)
+plates.hang(view, 5)
+check("and leaves it alone while there's room", near(bolt.frame.points.TOPLEFT[4],
+    -ns.TargetBar.snap(bolt, plates.BAR.drop + plates.BAR.h + plates.CAST.gap)))
+plates.hang(view, 0)
+XIVForeverDB.plateEnemyCasts = false
+plates.changed()
+check("Cast bar off hides it mid-cast", not bolt.frame.shown)
+quiet = castAsks
+fire("UNIT_SPELLCAST_CHANNEL_UPDATE", "nameplate1")
+check("and stops asking about casts", not bolt.frame.shown and castAsks == quiet)
+XIVForeverDB.plateEnemyCasts = nil
+plates.changed()
+check("back on, it picks the cast up partway", bolt.frame.shown)
+local castPlate = plateFor.nameplate1
+driver(NamePlateDriverFrame, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+units.nameplate1.cast = nil
+driver(NamePlateDriverFrame, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("a plate that comes back after the cast ended has no bar", plates.views[castPlate] == view and view.root.shown
+    and not bolt.frame.shown)
+driver(NamePlateDriverFrame, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+units.nameplate1.cast = { name = "Frostbolt", locked = true }
+driver(NamePlateDriverFrame, "NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("and one that comes into view mid-cast has it at once", bolt.frame.shown and bolt.text.fs.text == "Frostbolt"
+    and bolt.edges.top.colorFrom[1] == true)
+units.nameplate1.cast = nil
+fire("UNIT_SPELLCAST_STOP", "nameplate1")
+fire("UNIT_SPELLCAST_START", "nameplate39")
+check("casts by units without a plate are ignored", not bolt.frame.shown)
+
 local healer = add("nameplate2", { name = "Lyse", level = 60, player = true, class = "PRIEST", className = "Priest",
     guild = "Scions", party = true })
 local friend = plates.views[healer]
 check("party members get their job icon and «guild» instead of a level", friend.job.shown and friend.tag.fs.text == "«Scions»"
     and friend.tag.fs.shown and not friend.lv.core.shown and not friend.icon.shown)
 check("in FFXIV's party colour", colored(friend.name.fs, COLORS.party.core))
+units.nameplate2.cast = { name = "Heal", locked = false }
+quiet = castAsks
+fire("UNIT_SPELLCAST_START", "nameplate2")
+check("their casts stay off their plates", friend.cast == nil and castAsks == quiet)
+units.nameplate2.cast = nil
 local right = plates.TAG_GAP + friend.tag.fs:GetStringWidth()
 check("the job icon hangs left, outside the centring", near(friend.name.fs.points.CENTER[3], -right / 2)
     and friend.job.points.RIGHT[1] == friend.name.fs and near(friend.job.points.RIGHT[3], -plates.JOB.gap)
@@ -653,6 +756,23 @@ units.nameplate25.tip.lines[7].leftText = "Rats: 10/10"
 questsChange()
 check("a finished objective takes the frame away", not rat2.quest.shown and not rat2.count.fs.shown)
 
+XIVForeverDB.plateEnemyQuestSpot = "below"
+units.nameplate25.tip.lines[7].leftText = "Rats: 3/10"
+units.nameplate25.cast = { name = "Gnaw", locked = false }
+plates.changed()
+fire("UNIT_SPELLCAST_START", "nameplate25")
+check("a cast bar goes under a quest frame placed below the HP gauge", rat2.quest.shown and rat2.cast.frame.shown
+    and rat2.questBottom < -rat2.floor and near(rat2.cast.frame.points.TOPLEFT[4],
+        -ns.TargetBar.snap(rat2.cast, math.max(rat2.floor + plates.CAST.gap, nameTop - rat2.questBottom))))
+XIVForeverDB.plateEnemyQuestSpot = nil
+units.nameplate25.tip.lines[7].leftText = "Rats: 10/10"
+plates.changed()
+questsChange()
+check("and back up under the gauge without one", not rat2.quest.shown
+    and near(rat2.cast.frame.points.TOPLEFT[4], -ns.TargetBar.snap(rat2.cast, rat2.floor + plates.CAST.gap)))
+units.nameplate25.cast = nil
+fire("UNIT_SPELLCAST_STOP", "nameplate25")
+
 questLog[1] = nil
 reads = readsOf.nameplate25
 questsChange()
@@ -716,6 +836,15 @@ local foe = plates.views[hostile]
 local foeLead = (glyphs.glyphs.lv.advance + glyphs.glyphs["6"].advance + glyphs.glyphs["0"].advance + glyphs.space) * S
 check("hostile players take their own red, apart from the mobs' colors", foe.category == "hostile" and foe.group == "hostile"
     and colored(foe.name.fs, COLORS.hostile.core) and colored(foe.lv.core, COLORS.hostile.core))
+units.nameplate12.cast = { name = "Holy Light", locked = false }
+fire("UNIT_SPELLCAST_START", "nameplate12")
+check("their casts show on their plates", foe.cast.frame.shown and foe.cast.text.fs.text == "Holy Light")
+XIVForeverDB.plateHostileCasts = false
+plates.changed()
+check("with their own setting", not foe.cast.frame.shown)
+XIVForeverDB.plateHostileCasts = nil
+units.nameplate12.cast = nil
+plates.changed()
 check("with Lv and their level, and their job icon left of the level", foe.lv.core.shown and foe.digitCount == 2
     and foe.job.shown and foe.job.points.RIGHT[1] == foe.name.fs and near(foe.job.points.RIGHT[3], -foeLead - plates.JOB.gap)
     and foe.bounds.points.TOPLEFT[1] == foe.job)
@@ -1013,6 +1142,9 @@ check("the XIV+ stretches stay empty while they're off", sampleFoe.bar.shade.val
 check("it fits Element Size 200%, so at 100% it draws at 1X", zoom == 1 and near(root.scale, unit))
 check("the live plates stay as they were", liveUntouched() and plates.views[sampleFoe.root.parent] == nil)
 
+plates.sample(stage, "enemy")
+plates.sample(stage, "hostile")
+plates.sample(stage)
 local made, drawn = #frames, regions
 XIVForeverDB.plateScale = 200
 root, zoom = plates.sample(stage)
@@ -1130,7 +1262,22 @@ check("Enemies: before a fight, in a fight, claimed and defeated, in their four 
 check("letters A, B and C on the three in the fight, and the defeated one's gauge empty", views[1].letter == nil
     and not views[1].letterGlyph.core.shown and views[2].letter == 1 and cellAt(views[3].letterGlyph.core, glyphs.glyphs.B.core)
     and views[4].letter == 3 and views[4].bar.fill.value == 0 and views[4].bar.frame.alpha == 1)
-ok = zoom == 1
+local caster = views[2].cast
+local castDepth = -caster.frame.points.TOPLEFT[4] + ns.TargetBar.CAST.h + plates.CAST.labelY + plates.CAST.labelH / 2
+check("the one in a fight is casting, with a ring for casts you can interrupt", caster.frame.shown
+    and caster.text.fs.text == "Shadow Bolt" and caster.ring.shown and caster.edges.top.colorFrom[1] == false
+    and near(caster.fill.value, plates.PANEL.cast) and views[1].cast == nil)
+check("and its caption makes room for CASTING", captions[2].points.TOP[4] < -castDepth)
+local castZoom = zoom
+XIVForeverDB.plateEnemyCasts = false
+plates.changed()
+root, zoom = plates.sample(stage, "enemy")
+check("Cast bar off takes it out of the preview and gives the room back", not caster.frame.shown and zoom > castZoom
+    and zoom == 1)
+XIVForeverDB.plateEnemyCasts = nil
+plates.changed()
+plates.sample(stage, "enemy")
+ok = true
 for mode, want in pairs({ always = "SSSS", combat = "-SSS", peace = "S---", target = "--S-", never = "----" }) do
     XIVForeverDB.plateEnemyName = mode
     plates.changed()
@@ -1150,7 +1297,9 @@ plates.sample(stage, "hostile")
 check("Hostile players: Lv60 and the job icon, letters once in combat, no guild by default", views[1].lv.core.shown
     and views[1].job.shown and not views[1].tag.fs.shown and views[1].letter == nil and views[2].letter == 1
     and views[3].letter == 2 and colored(views[2].name.fs, COLORS.hostile.core) and not views[4].root.shown)
+check("one of them casting too", views[2].cast.frame.shown and views[2].cast.text.fs.text == "Fireball")
 root, zoom = plates.sample(stage, "npc")
+check("no cast bar left over on an NPC", not views[2].cast.frame.shown)
 check("NPCs: the name in pale green, their title under it and a quest to take, no gauge by default",
     not views[1].lv.core.shown and not views[1].job.shown and colored(views[1].name.fs, COLORS.npc.core)
     and pattern(gauged) == "----" and captions[2].text == "In combat" and views[1].title.fs.text == "Innkeeper"

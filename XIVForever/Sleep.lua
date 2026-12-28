@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local sleep = {}
 xiv.Sleep = sleep
 
@@ -12,7 +14,6 @@ sleep.PROMPT_FADE = 0.5
 sleep.WAKE_FADE = 0.5
 sleep.ZOOM_TO = 5
 sleep.TURN = 40
-sleep.SCREEN = 1080
 sleep.GLYPH = 36
 sleep.TEXT_SIZE = 24
 sleep.LABEL_GAP = 8
@@ -22,8 +23,8 @@ sleep.LOG_OUT = "XIVForeverSleepLogOut"
 sleep.WAKE = "XIVForeverSleepWake"
 sleep.LOG_OUT_KEY = "XIVForeverLogOut"
 sleep.CHOICES = {
-    { pad = "PAD1", keys = { "ENTER" }, button = sleep.LOG_OUT, label = "Log Out" },
-    { pad = "PAD2", keys = { "ESCAPE" }, button = sleep.WAKE, label = "Wake Up" },
+    { pad = "PAD1", keys = { "ENTER" }, button = sleep.LOG_OUT, label = tr("Log Out") },
+    { pad = "PAD2", keys = { "ESCAPE" }, button = sleep.WAKE, label = tr("Wake Up") },
 }
 
 sleep.active = false
@@ -75,7 +76,7 @@ logOutKey:RegisterForClicks("AnyDown")
 logOutKey:SetAttribute("useOnKeyDown", true)
 logOutKey:SetAttribute("type", "macro")
 logOutKey:SetAttribute("macrotext", "/logout")
-_G["BINDING_NAME_CLICK " .. sleep.LOG_OUT_KEY .. ":LeftButton"] = "Log Out"
+_G["BINDING_NAME_CLICK " .. sleep.LOG_OUT_KEY .. ":LeftButton"] = tr("Log Out")
 
 local function smooth(t)
     if t <= 0 then
@@ -89,35 +90,34 @@ end
 
 local function layout()
     local view = xiv.MenuView
-    local unit = UIParent:GetHeight() / sleep.SCREEN
     local file = view.TEXTURES .. (view.GLYPH_FILES[xiv.Pad.style()] or view.GLYPH_FILES.Letters)
     scene:SetScale(UIParent:GetScale())
     scene:ClearAllPoints()
     scene:SetAllPoints(UIParent)
 
     local widths = {}
-    local total = sleep.CHOICE_GAP * unit * (#sleep.CHOICES - 1)
+    local total = sleep.CHOICE_GAP * (#sleep.CHOICES - 1)
     for index, choice in ipairs(sleep.CHOICES) do
         local glyph = sleep.glyphs[index]
         local cell = view.CELLS[choice.pad]
         glyph.icon:SetTexture(file)
         glyph.icon:SetTexCoord(cell[1] / view.GLYPH_TEXTURE_W, (cell[1] + cell[3]) / view.GLYPH_TEXTURE_W,
             cell[2] / view.GLYPH_TEXTURE_H, (cell[2] + cell[4]) / view.GLYPH_TEXTURE_H)
-        glyph.icon:SetSize(sleep.GLYPH * unit, sleep.GLYPH * unit)
-        glyph.label:SetFont(view.FONT_MEDIUM, sleep.TEXT_SIZE * unit, "")
+        glyph.icon:SetSize(sleep.GLYPH, sleep.GLYPH)
+        glyph.label:SetFont(view.FONT_MEDIUM, sleep.TEXT_SIZE, "")
         glyph.label:SetTextColor(view.TEXT[1], view.TEXT[2], view.TEXT[3])
         glyph.label:SetText(choice.label)
-        widths[index] = (sleep.GLYPH + sleep.LABEL_GAP) * unit + glyph.label:GetStringWidth()
+        widths[index] = sleep.GLYPH + sleep.LABEL_GAP + glyph.label:GetStringWidth()
         total = total + widths[index]
     end
 
     local x = -total / 2
     for index, glyph in ipairs(sleep.glyphs) do
         glyph.icon:ClearAllPoints()
-        glyph.icon:SetPoint("LEFT", prompt, "BOTTOM", x, sleep.PROMPT_Y * unit)
+        glyph.icon:SetPoint("LEFT", prompt, "BOTTOM", x, sleep.PROMPT_Y)
         glyph.label:ClearAllPoints()
-        glyph.label:SetPoint("LEFT", glyph.icon, "RIGHT", sleep.LABEL_GAP * unit, 0)
-        x = x + widths[index] + sleep.CHOICE_GAP * unit
+        glyph.label:SetPoint("LEFT", glyph.icon, "RIGHT", sleep.LABEL_GAP, 0)
+        x = x + widths[index] + sleep.CHOICE_GAP
     end
 end
 

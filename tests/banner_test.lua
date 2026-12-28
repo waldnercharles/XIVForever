@@ -37,6 +37,7 @@ local function newObject(kind, name, parent)
     function o:GetAlpha() return self.alpha end
     function o:SetScale(s) self.scale = s end
     function o:GetEffectiveScale() return self.scale * (self.parent and self.parent:GetEffectiveScale() or 1) end
+    function o:GetParent() return self.parent end
     function o:EnableMouse(v) self.mouse = v end
     function o:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function o:ClearAllPoints() self.points = {} end
@@ -59,6 +60,7 @@ local function newObject(kind, name, parent)
     end
     function o:GetStringHeight() return (self.size or 10) * 0.918 end
     function o:SetTexCoord(...) self.coords = { ... } end
+    function o:SetTexture(file) self.texture = file end
     function o:RegisterEvent() end
     return o
 end
@@ -134,8 +136,11 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 load("Appearance.lua")
+load("Layout.lua")
+GetPhysicalScreenSize = function() return 1638, 921.6 end
 ns.Sounds = ns.Sounds or { tick = function() countdownTicks = (countdownTicks or 0) + 1 end }
 ns.sharedMedia = function() return lsm end
 Enum.StartTimerType = { PlayerCountdown = 3, Pvp = 0 }
@@ -187,6 +192,7 @@ hooksecurefunc = function(name, fn)
     _G[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
 end
 load("TitleGlyphs.lua")
+load("TitleScripts.lua")
 load("Banner.lua")
 load("Countdown.lua")
 load("FlyText.lua")
@@ -572,6 +578,9 @@ local width = glyphWidth("Stranglethorn Vale", cap)
 check("the zone sample has a root of its own", root == title.root and root ~= plate.root)
 check("with the sample zone in drawn letters", drawn(title.place, "Stranglethorn Vale") and title.place.cap == cap)
 check("the continent above", title.region.shown and title.rule.shown and drawn(title.region, "Eastern Kingdoms"))
+local pixels = title.rule.height * title.frame.parent:GetEffectiveScale() * 1.2
+check("its rule and the rule's shadow the same whole number of pixels", pixels > 0.99
+    and math.abs(pixels - math.floor(pixels + 0.5)) < 1e-6 and title.ruleShadow.height == title.rule.height)
 check("and the PvP status under it", title.pvp.shown and title.pvp.text == "Contested Territory"
     and title.pvp.color[1] == banner.PVP_COLORS.contested[1])
 check("no area under the name by default", not title.sub.shown)
@@ -806,6 +815,112 @@ XIVForeverDB.damageNumbers = nil
 dmg.changed()
 DaylightUI = nil
 ns.daylightHolds = {}
+
+XIVForeverDB = { bannerRegion = true, bannerZoneSub = true }
+local function inScript(locale)
+    local client = {}
+    local real = ns
+    GetLocale = function() return locale end
+    ns = client
+    for _, name in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "Layout.lua", "TitleGlyphs.lua", "TitleCyrillic.lua", "TitleScripts.lua", "Banner.lua" }) do
+        load(name)
+    end
+    ns = real
+    client.sharedMedia = function() return lsm end
+    return client
+end
+local function pieces(g)
+    local n = 0
+    for i, t in ipairs(g.art.bodies) do if t.shown and g.art.glows[i].shown then n = n + 1 end end
+    return n
+end
+local function file(texture) return texture.texture:match("([^\\]+\\[^\\]+)$") end
+local function sheetOf(client, locale, letter)
+    local n = 0
+    for each in string.gmatch(client.TITLE_SCRIPTS[locale].letters, client.Banner.UTF8) do
+        n = n + 1
+        if each == letter then return n end
+    end
+end
+
+for _, case in ipairs({
+    { locale = "zhTW", zone = "艾爾文森林", sub = "北郡修道院", region = "東部王國", mixed = "等級 12", quest = "沙普塔隆的爪子" },
+    { locale = "zhCN", zone = "艾尔文森林", sub = "北郡修道院", region = "东部王国", mixed = "等级 12", quest = "沙普塔隆的爪子" },
+    { locale = "koKR", zone = "엘윈 숲", sub = "북녘골 수도원", region = "동부 왕국", mixed = "레벨 12", quest = "뾰족발톱의 발톱" },
+}) do
+    local client = inScript(case.locale)
+    local title = client.Banner
+    local spec = client.TITLE_SCRIPTS[case.locale]
+    local info = C_Map.GetMapInfo
+    C_Map.GetMapInfo = function(id)
+        if id == 37 then return { mapType = 3, name = case.zone, parentMapID = 13 } end
+        return { mapType = 2, name = case.region, parentMapID = 947 }
+    end
+    local function count(text)
+        local n = 0
+        for letter in string.gmatch(text, title.UTF8) do if letter ~= " " then n = n + 1 end end
+        return n
+    end
+
+    title.playZone(case.zone, case.sub, false)
+    local place, sub, region = title.zone.place, title.zone.sub, title.zone.region
+    check(case.locale .. " zone, area and region draw in gold letters", place.art.shown and not place.text.shown
+        and pieces(place) == count(case.zone) and pieces(sub) == count(case.sub) and pieces(region) == count(case.region))
+    check(case.locale .. " art comes from its own folder, large for the zone and small below", file(place.art.bodies[1]):find("^" .. case.locale .. "\\Large%d") ~= nil
+        and file(place.art.glows[1]):find("^" .. case.locale .. "\\LargeGlow%d") ~= nil and file(sub.art.bodies[1]):find("^" .. case.locale .. "\\Small%d") ~= nil)
+
+    local first = string.match(case.zone, title.UTF8)
+    local at = sheetOf(client, case.locale, first) - 1
+    local body = spec.large.body
+    local across = math.floor(2048 / body.cell)
+    local sheet = math.floor(at / (across * across))
+    at = at - sheet * across * across
+    local coord = place.art.bodies[1].coords
+    check(case.locale .. " each letter shows its own cell", file(place.art.bodies[1]) == case.locale .. "\\Large" .. sheet + 1
+        and math.abs(coord[1] * 2048 - at % across * body.cell) < 0.01 and math.abs(coord[3] * body.heights[sheet + 1] - math.floor(at / across) * body.cell) < 0.01)
+
+    title.playZone(case.quest, case.mixed, false)
+    check(case.locale .. " digits come from Jupiter beside its letters", pieces(sub) == count(case.mixed)
+        and sub.art.bodies[count(case.mixed) + 1].texture == title.GLYPH_FILES.small)
+    title.playZone("Elwynn Forest", nil, false)
+    check(case.locale .. " a Latin name still draws in Jupiter", place.art.shown and place.art.bodies[1].texture == title.GLYPH_FILES.large)
+    title.playZone("\240\160\128\128", nil, false)
+    check(case.locale .. " a letter we don't hold falls back to the font", place.text.shown and not place.art.shown and place.text.bands[1].text.font == client.LOCALE_FONT)
+    local rare = nil
+    local n = 0
+    for letter in string.gmatch(spec.letters, title.UTF8) do
+        n = n + 1
+        if n == spec.large.count + 1 then rare = letter end
+    end
+    check(case.locale .. " the table holds as many letters as it says", n == spec.small.count)
+    title.playZone(rare, nil, false)
+    check(case.locale .. " a letter only the small set holds draws from it", place.art.shown and file(place.art.bodies[1]):find("Small") ~= nil)
+    C_Map.GetMapInfo = info
+end
+
+do
+    local client = inScript("ruRU")
+    local title = client.Banner
+    title.playZone("Тернистая долина", "Лагерь Ёж", false)
+    local place, sub = title.zone.place, title.zone.sub
+    check("ruRU zone and area draw in gold letters", place.art.shown and not place.text.shown and pieces(place) == 15 and pieces(sub) == 8)
+    check("ruRU letters come from their own sheet", place.art.bodies[1].texture == ns.MEDIA .. "Textures\\TitleLarge_ruRU"
+        and place.art.glows[1].texture == ns.MEDIA .. "Textures\\TitleLargeGlow_ruRU")
+    title.playZone("Elwynn Forest", nil, false)
+    check("ruRU a Latin name draws in the same letters", place.art.shown and place.art.bodies[1].texture == ns.MEDIA .. "Textures\\TitleLarge_ruRU")
+end
+
+for locale, sheet in pairs({ deDE = "deDE", frFR = "frFR", esES = "esES", esMX = "esES", ptBR = "ptBR", ruRU = "ruRU", koKR = "koKR", zhCN = "zhCN", zhTW = "zhTW" }) do
+    local title = inScript(locale).Banner
+    local whole = title.LETTERS == ns.MEDIA .. "Textures\\Banners_" .. sheet
+    for _, m in ipairs(title.MOMENTS) do
+        local part = m.art and title.ART[m.art]
+        whole = whole and (not part or part[1] + part[3] <= title.ATLAS_WIDTH and part[2] + part[4] <= title.ATLAS_HEIGHT)
+    end
+    check(locale .. " banners use their own words", whole and title.screen.art.texture == title.LETTERS and title.screen.flash.texture == title.LETTERS)
+end
+GetLocale = function() return "enUS" end
+check("English banners keep their sheet", banner.LETTERS == banner.ATLAS and banner.ART.accept[3] == 1258)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

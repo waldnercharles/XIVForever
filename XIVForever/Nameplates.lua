@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local plates = {}
 xiv.Nameplates = plates
 
@@ -7,7 +9,6 @@ local function rgb(r, g, b)
     return { r / 255, g / 255, b / 255 }
 end
 
-plates.SCREEN = 1080
 plates.NAME_SIZE = 16.8
 plates.CAP_HEIGHT = 13
 plates.TIP_OVERLAP = 2.5
@@ -34,20 +35,21 @@ plates.MARK = { size = 22, rise = 6 }
 plates.HIT_PAD = 4
 plates.QUEST = { size = 7.9, sink = 0.42, gap = 3, nudge = 60 }
 plates.QUEST_SPOTS = {
-    { value = "name", label = "Above the name", text = "Over the name, as in XIV." },
-    { value = "nameLeft", label = "Left of the name", text = "Beside the name, before the level and icons." },
-    { value = "nameRight", label = "Right of the name", text = "Beside the name, after the letter and guild." },
-    { value = "barLeft", label = "Left of the HP gauge", text = "Beside the HP gauge, on its left." },
-    { value = "barRight", label = "Right of the HP gauge", text = "Beside the HP gauge, on its right." },
-    { value = "below", label = "Below the HP gauge", text = "Under the HP gauge, or under the title when there is one." },
+    { value = "name", label = tr("Above the name"), text = tr("Over the name, as in XIV.") },
+    { value = "nameLeft", label = tr("Left of the name"), text = tr("Beside the name, before the level and icons.") },
+    { value = "nameRight", label = tr("Right of the name"), text = tr("Beside the name, after the letter and guild.") },
+    { value = "barLeft", label = tr("Left of the HP gauge"), text = tr("Beside the HP gauge, on its left.") },
+    { value = "barRight", label = tr("Right of the HP gauge"), text = tr("Beside the HP gauge, on its right.") },
+    { value = "below", label = tr("Below the HP gauge"), text = tr("Under the HP gauge, or under the title when there is one.") },
 }
 plates.BAR_SPOTS = {
-    { value = "under", label = "Under the name", text = "Under the name, low enough to clear the class icon and the tails of letters such as g and y." },
-    { value = "over", label = "Over the name", text = "Over the name, clear of the class icon." },
+    { value = "under", label = tr("Under the name"), text = tr("Under the name, low enough to clear the class icon and the tails of letters such as g and y.") },
+    { value = "over", label = tr("Over the name"), text = tr("Over the name, clear of the class icon.") },
 }
 plates.QUEST_ART = xiv.MEDIA .. "Textures\\QuestMarks"
 plates.TITLE = { gap = 0.67 }
-plates.EXTRAS = { "title", "quests", "count" }
+plates.EXTRAS = { "title", "quests", "count", "casts" }
+plates.CAST = { gap = 22, nameX = 0, nameY = 2.1, nameH = 10.5, nameGap = 3, labelY = 3.9, labelH = 8.2, side = 7 }
 plates.COLORS = {
     self = { core = rgb(229, 255, 252), edge = rgb(10, 24, 32), frame = rgb(9, 78, 148) },
     party = { core = rgb(229, 255, 252), edge = rgb(10, 24, 32), frame = rgb(9, 78, 148) },
@@ -70,9 +72,9 @@ plates.GROUPS = {
     { key = "friend", bar = "never", job = true, guild = true, colors = { "friend" } },
     { key = "other", bar = "hurt", job = true, guild = true, colors = { "other" } },
     { key = "faction", bar = "never", job = true, guild = true, colors = { "faction" } },
-    { key = "hostile", bar = "always", job = true, guild = true, colors = { "hostile" } },
+    { key = "hostile", bar = "always", job = true, guild = true, casts = true, colors = { "hostile" } },
     { key = "npc", bar = "hurt", title = true, quests = true, colors = { "npc" } },
-    { key = "enemy", bar = "fight", fights = true, quests = true, count = false,
+    { key = "enemy", bar = "fight", fights = true, quests = true, count = false, casts = true,
         colors = { "unengaged", "engaged", "claimed", "defeated" } },
 }
 plates.LISTED = { engaged = true, claimed = true, defeated = true }
@@ -86,18 +88,19 @@ plates.PREDICT_EVENTS = { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", 
 plates.ROSTER_EVENTS = { "GROUP_ROSTER_UPDATE", "FRIENDLIST_UPDATE" }
 
 plates.PANEL = { pad = 16, zoom = 3, most = 2, columns = 2, gap = 20, above = 26, below = 16, caption = 18,
-    heal = 0.2, shield = 0.15, dot = 0.22 }
+    heal = 0.2, shield = 0.15, dot = 0.22, cast = 0.6 }
 plates.CAPTION = { size = 13, color = { 0.78, 0.78, 0.78 } }
 plates.CARDS = {
-    { caption = "Out of combat", fighting = false, targeted = false, hp = 1 },
-    { caption = "In combat", fighting = true, targeted = false, hp = 0.62, letter = 1 },
-    { caption = "In combat, targeted", fighting = true, targeted = true, hp = 0.35, letter = 2 },
+    { caption = tr("Out of combat"), fighting = false, targeted = false, hp = 1 },
+    { caption = tr("In combat"), fighting = true, targeted = false, hp = 0.62, letter = 1, cast = tr("Fireball") },
+    { caption = tr("In combat, targeted"), fighting = true, targeted = true, hp = 0.35, letter = 2 },
 }
 plates.ENEMY_CARDS = {
-    { caption = "Before a fight", category = "unengaged", fighting = false, targeted = false, hp = 1 },
-    { caption = "In a fight", category = "engaged", fighting = true, targeted = false, hp = 0.62, letter = 1 },
-    { caption = "Claimed, targeted", category = "claimed", fighting = true, targeted = true, hp = 0.35, letter = 2 },
-    { caption = "Defeated", category = "defeated", fighting = true, targeted = false, hp = 0, letter = 3 },
+    { caption = tr("Before a fight"), category = "unengaged", fighting = false, targeted = false, hp = 1 },
+    { caption = tr("In a fight"), category = "engaged", fighting = true, targeted = false, hp = 0.62, letter = 1,
+        cast = tr("Shadow Bolt") },
+    { caption = tr("Claimed, targeted"), category = "claimed", fighting = true, targeted = true, hp = 0.35, letter = 2 },
+    { caption = tr("Defeated"), category = "defeated", fighting = true, targeted = false, hp = 0, letter = 3 },
 }
 plates.SAMPLE_UNITS = {
     self = { form = "player", category = "self", name = "Brunhild", class = "PALADIN", guild = "Forever",
@@ -114,9 +117,9 @@ plates.SAMPLE_UNITS = {
         cards = plates.CARDS },
     hostile = { form = "enemy", category = "hostile", name = "Bloodfang", level = 60, class = "ROGUE",
         guild = "Ravenholdt", cards = plates.CARDS },
-    npc = { form = "npc", category = "npc", name = "Innkeeper Farley", title = "Innkeeper", quest = "side",
+    npc = { form = "npc", category = "npc", name = tr("Innkeeper Farley"), title = tr("Innkeeper"), quest = "side",
         state = "offer", cards = plates.CARDS },
-    enemy = { form = "enemy", name = "Defias Bandit", level = 12, rank = plates.RANKS.normal + plates.AGGRESSIVE,
+    enemy = { form = "enemy", name = tr("Defias Bandit"), level = 12, rank = plates.RANKS.normal + plates.AGGRESSIVE,
         quest = "side", state = "target", progress = "4/10", cards = plates.ENEMY_CARDS },
 }
 plates.SIZE_CARDS = {
@@ -197,7 +200,8 @@ for _, group in ipairs(plates.GROUPS) do
         xiv.DEFAULTS[key] = xiv.Appearance.XIV
     end
     plates.rules[group.key] = { name = "always", bar = group.bar, job = group.job == true, guild = group.guild == true,
-        title = group.title == true, quests = group.quests == true, count = group.count == true, titleSize = 1,
+        title = group.title == true, quests = group.quests == true, count = group.count == true,
+        casts = group.casts == true, titleSize = 1,
         titleColor = nil, questSpot = "name", questX = 0, questY = 0, barSpot = "xiv", barY = 0 }
 end
 
@@ -336,7 +340,6 @@ end
 
 local function newOverlay(clip, after, color, alpha)
     local overlay = CreateFrame("StatusBar", nil, clip)
-    overlay:SetSize(plates.BAR.w, plates.BAR.h)
     overlay:SetPoint("TOPLEFT", after, "TOPRIGHT", 0, 0)
     overlay:SetStatusBarTexture(targetBar.WHITE)
     overlay:SetStatusBarColor(color[1], color[2], color[3], alpha)
@@ -345,17 +348,28 @@ local function newOverlay(clip, after, color, alpha)
     return overlay
 end
 
+local function fitBar(bar, p)
+    if bar.p == p then
+        return
+    end
+    bar.p = p
+    local L, B = xiv.Layout, plates.BAR
+    local w, h = L.snap(B.w, p), L.line(B.h, p)
+    bar.frame:SetSize(w, h)
+    targetBar.inset(bar.glow, bar.frame, -L.snap(plates.FRAME.inset * plates.HR, p))
+    bar.shade:SetWidth(w)
+    bar.shield:SetSize(w, h)
+    bar.heal:SetSize(w, h)
+end
+
 local function newBar(root)
     local A, F = plates.ART_SIZE, plates.FRAME
     local frame = CreateFrame("Frame", nil, root)
-    frame:SetSize(plates.BAR.w, plates.BAR.h)
     frame:SetPoint("TOP", root, "CENTER", 0, -plates.BAR.drop)
 
     local glow = frame:CreateTexture(nil, "BACKGROUND")
     glow:SetTexture(plates.ART)
     glow:SetTexCoord(F.x / A.w, (F.x + F.w) / A.w, F.y / A.h, (F.y + F.h) / A.h)
-    glow:SetSize(F.w * plates.HR, F.h * plates.HR)
-    glow:SetPoint("TOPLEFT", frame, "TOPLEFT", -F.inset * plates.HR, F.inset * plates.HR)
 
     local track = frame:CreateTexture(nil, "BORDER")
     track:SetTexture(targetBar.WHITE)
@@ -376,8 +390,10 @@ local function newBar(root)
     local P = xiv.PartyList
     local shield = newOverlay(clip, fill:GetStatusBarTexture(), P.SHIELD, 1)
     local heal = newOverlay(clip, shield:GetStatusBarTexture(), P.HEAL, P.HEAL[4])
-    return { frame = frame, glow = glow, track = track, fill = fill, clip = clip, shade = shade, shield = shield,
-        heal = heal }
+    local bar = { frame = frame, glow = glow, track = track, fill = fill, clip = clip, shade = shade, shield = shield,
+        heal = heal, p = nil }
+    fitBar(bar, 1)
+    return bar
 end
 
 local function tipHeight()
@@ -406,7 +422,7 @@ local function newView(parent)
     local view = { root = root, unit = nil, plate = nil, category = nil, group = nil, form = nil, player = false,
         townsfolk = false, tagShown = false, jobShown = false, titleShown = false, titleSize = 1, questShown = false,
         countShown = false, questCell = nil, questLeft = 0, questRight = 0, questBottom = 0, questCeiling = 0, floor = 0, ceiling = 0, rank = nil, digitCount = 0, letter = nil, labelShown = false, barMode = nil, stale = true,
-        dotKey = nil }
+        dotKey = nil, cast = nil, castTop = 0, castFloor = 0, hang = 0 }
     view.bar = newBar(root)
     view.bar.frame:Hide()
 
@@ -450,7 +466,7 @@ local function newView(parent)
     view.job:Hide()
 
     view.quest = badge:CreateTexture(nil, "ARTWORK")
-    view.quest:SetTexture(plates.QUEST_ART)
+    view.quest:SetTexture(plates.QUEST_ART, nil, nil, "TRILINEAR")
     view.quest:Hide()
 
     view.mark = root:CreateTexture(nil, "OVERLAY")
@@ -790,6 +806,46 @@ local function placeBar(view, drop)
     frame:SetPoint("TOP", view.root, "CENTER", 0, -drop)
 end
 
+local function placeCast(view)
+    if not view.cast then
+        return
+    end
+    local C = plates.CAST
+    local name = C.nameY + xiv.Appearance.scaled(C.nameH) + C.nameGap
+    view.castTop = math.max(view.floor + C.gap, view.castFloor + view.hang + name)
+    local cast, snap = view.cast, targetBar.snap
+    cast.frame:ClearAllPoints()
+    cast.frame:SetPoint("TOPLEFT", view.root, "CENTER", -snap(cast, cast.w / 2), -snap(cast, view.castTop))
+end
+
+local function fitBars(view)
+    local p = xiv.Layout.pixels(view.root)
+    fitBar(view.bar, p)
+    if not view.cast or view.cast.p == p then
+        return
+    end
+    targetBar.fitGauge(view.cast, targetBar.CAST.w, targetBar.CAST.h, p)
+    placeCast(view)
+end
+
+function plates.hang(view, depth)
+    view.hang = depth
+    placeCast(view)
+end
+
+local function castOf(view)
+    if view.cast then
+        return view.cast
+    end
+    local cast = targetBar.newCast(view.root, plates.CAST.nameX, plates.CAST.nameY)
+    cast.label = xiv.CastBar.newLabel(cast.words)
+    cast.label:SetPoint("CENTER", cast.frame, "BOTTOM", 0, -plates.CAST.labelY)
+    view.cast = cast
+    targetBar.fitGauge(cast, targetBar.CAST.w, targetBar.CAST.h, xiv.Layout.pixels(view.root))
+    placeCast(view)
+    return cast
+end
+
 local function bound(view, first, last, below)
     local pad = plates.HIT_PAD
     local bounds = view.bounds
@@ -950,6 +1006,7 @@ local function arrange(view)
         floor = math.max(floor, bar + B.h)
     end
     view.floor = floor
+    view.castFloor = floor
     if quest then
         local rowLeft = (lead - trail) / 2 - nameWidth(view) / 2 - lead
         if job then
@@ -961,8 +1018,11 @@ local function arrange(view)
         placeQuest(view, rule, count, base, bar, rowLeft, rowRight)
         if rule.questSpot == "name" then
             top = view.questCeiling
+        elseif rule.questSpot == "below" then
+            view.castFloor = math.max(floor, -view.questBottom)
         end
     end
+    placeCast(view)
     view.ceiling = math.max(capHeight(), top)
     liftMark(view, top)
     bound(view, first, last, below)
@@ -1035,15 +1095,29 @@ local function show(view)
     arrange(view)
 end
 
+local function readCast(view)
+    if not plates.rules[view.group].casts then
+        if view.cast then
+            targetBar.stopCast(view.cast)
+        end
+        return
+    end
+    if view.cast or targetBar.casting(view.unit) then
+        targetBar.showCast(castOf(view), view.unit)
+    end
+end
+
 local function restyle(view)
     local unit = view.unit
     local category = categoryOf(unit, view.form, view.player)
+    local regrouped = false
     if category ~= view.category then
         paint(view, category)
         local group = plates.GROUP_OF[category]
         if group ~= view.group then
             view.group = group
             view.stale = true
+            regrouped = true
         end
         fade(view)
     end
@@ -1059,6 +1133,9 @@ local function restyle(view)
         end
     end
     show(view)
+    if regrouped then
+        readCast(view)
+    end
 end
 
 local function shade(view)
@@ -1187,7 +1264,7 @@ local function restyleOrRead(view)
 end
 
 local function baseScale()
-    return UIParent:GetEffectiveScale() * UIParent:GetHeight() / plates.SCREEN
+    return UIParent:GetEffectiveScale()
 end
 
 local function scale()
@@ -1200,6 +1277,7 @@ local function placeRoot(view)
     view.root:SetScale(scale())
     view.root:ClearAllPoints()
     view.root:SetPoint("CENTER", view.plate, "CENTER", 0, xiv.setting("plateY") * 100 / xiv.setting("plateScale"))
+    fitBars(view)
 end
 
 local function claimClicks(plate, view)
@@ -1311,7 +1389,7 @@ end
 
 function plates.note()
     if xiv.setting("nameplates") == "ffxiv" and plates.daylight() then
-        return "DaylightUI draws its own nameplates, so these step aside. Turn off DaylightUI Nameplates in the AddOns list to see these."
+        return tr("DaylightUI draws its own nameplates, so these step aside. Turn off DaylightUI Nameplates in the AddOns list to see these.")
     end
     return nil
 end
@@ -1354,6 +1432,7 @@ function plates.changed()
         show(view)
         predict(view)
         shade(view)
+        readCast(view)
     end
 end
 
@@ -1382,7 +1461,11 @@ local function reach(view)
         line = textWidth(view.title, view.titleText, plates.NAME_SIZE * view.titleSize, xiv.Appearance.TEXT)
             + view.open.advance + view.close.advance
     end
-    local half = math.max(gauge, block / 2, line / 2)
+    local cast = 0
+    if view.cast and view.cast.frame:IsShown() then
+        cast = targetBar.CAST.w / 2 + plates.CAST.side
+    end
+    local half = math.max(gauge, block / 2, line / 2, cast)
     local left, right = math.max(half, block / 2 + hang), half
     if view.questShown and plates.rules[view.group].quests then
         left = math.max(left, -view.questLeft)
@@ -1407,7 +1490,26 @@ local function extent(view)
     end
     above = math.max(above, view.ceiling + P.above - capHeight())
     below = math.max(below, view.floor + P.below - plates.BAR.drop - plates.BAR.h)
+    if view.cast and view.cast.frame:IsShown() then
+        local C = plates.CAST
+        below = math.max(below, view.castTop + targetBar.CAST.h + C.labelY + C.labelH / 2 + C.nameGap)
+    end
     return above, below
+end
+
+local function drawCast(view, name)
+    if not name then
+        if view.cast then
+            targetBar.stopCast(view.cast)
+        end
+        return
+    end
+    local cast = castOf(view)
+    cast.fill:SetMinMaxValues(0, 1)
+    cast.fill:SetValue(plates.PANEL.cast)
+    targetBar.setText(cast.text, name)
+    targetBar.tintCast(cast, false, true)
+    cast.frame:Show()
 end
 
 local function drawSample(view, who, card, category)
@@ -1451,6 +1553,7 @@ local function drawSample(view, who, card, category)
     bar.shade:SetValue(enemy and plates.dots and P.dot or 0)
     bar.shield:SetValue(not enemy and plates.shields and P.shield or 0)
     bar.heal:SetValue(not enemy and plates.heals and P.heal or 0)
+    drawCast(view, rule.casts and card.cast or nil)
     local left, right = reach(view)
     local above, below = extent(view)
     return left, right, above, below
@@ -1529,6 +1632,9 @@ local function fit(panel, stage, width, height, span)
     root:SetScale(zoom * scale() / stage:GetEffectiveScale())
     root:ClearAllPoints()
     root:SetPoint("CENTER", stage, "CENTER", 0, 0)
+    for _, view in ipairs(panel.views) do
+        fitBars(view)
+    end
     return root, zoom
 end
 
@@ -1659,6 +1765,13 @@ local function onHealth(_, unit)
     end
 end
 
+local function onCast(_, unit)
+    local view = plates.byUnit[unit]
+    if view then
+        readCast(view)
+    end
+end
+
 local function onPredict(_, unit)
     if not plates.predicting then
         return
@@ -1679,6 +1792,10 @@ end
 
 for _, event in ipairs(plates.HEALTH_EVENTS) do
     xiv.on(event, onHealth)
+end
+
+for event in pairs(targetBar.CAST_EVENTS) do
+    xiv.on(event, onCast)
 end
 
 for _, event in ipairs(plates.PREDICT_EVENTS) do

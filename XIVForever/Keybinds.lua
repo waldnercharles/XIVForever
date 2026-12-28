@@ -23,6 +23,12 @@ keybinds.ACT = "[@target,exists] 1; [@softinteract,exists] 1; [@mouseover,exists
     .. "[@softfriend,help] 0; 1"
 keybinds.ATTACK = "[@softinteract,exists,noharm] 0; [@softinteract,exists,dead] 0; [@target,harm,nodead] 1; 0"
 keybinds.ATTACK_BUTTON = "XIVForeverInteractAttack"
+keybinds.FRESH = "[@target,harm,nodead] 0; [@softinteract,exists,noharm] 0; [@softinteract,exists,dead] 0; "
+    .. "[@softinteract,exists] 1; [@softenemy,harm,nodead] 1; 0"
+keybinds.FRESH_BUTTON = "XIVForeverInteractTarget"
+keybinds.TARGET_FRESH = "/target [@softinteract,harm,nodead][@softenemy,harm,nodead]"
+keybinds.FRESH_ATTACK = "attack"
+keybinds.FRESH_RANGED = "ranged"
 keybinds.OPEN_CLAIM = "bare"
 keybinds.SELECT = "selectTarget"
 keybinds.NATIVE = "native"
@@ -34,14 +40,21 @@ keybinds.hint = nil
 keybinds.layerHeld = false
 keybinds.l1Held = false
 keybinds.flipped = false
+keybinds.resting = false
 keybinds.thirdZoom = keybinds.THIRD_PERSON
+keybinds.freshWatched = false
+keybinds.freshPending = false
 
 local SELECT_APPLY = [[
     self:ClearBindings()
-    local attacks = self:GetAttribute("xiv-nattack")
-    if self:GetAttribute("xiv-attack") and attacks > 0 then
-        local button = self:GetAttribute("xiv-attack-button")
-        for n = 1, attacks do
+    local button = nil
+    if self:GetAttribute("xiv-fresh") and self:GetAttribute("xiv-fresh-on") then
+        button = self:GetAttribute("xiv-fresh-button")
+    elseif self:GetAttribute("xiv-attack") and self:GetAttribute("xiv-hold") then
+        button = self:GetAttribute("xiv-attack-button")
+    end
+    if button then
+        for n = 1, self:GetAttribute("xiv-nattack") do
             self:SetBindingClick(true, self:GetAttribute("xiv-attack-" .. n), button)
         end
     elseif self:GetAttribute("xiv-act") or self:GetAttribute("xiv-object") then
@@ -66,6 +79,11 @@ local SELECT_STATE = [[
 
 local ATTACK_STATE = [[
     self:SetAttribute("xiv-attack", (newstate == 1 or newstate == "1") and 1 or nil)
+    self:RunAttribute("xiv-apply-yield")
+]]
+
+local FRESH_STATE = [[
+    self:SetAttribute("xiv-fresh", (newstate == 1 or newstate == "1") and 1 or nil)
     self:RunAttribute("xiv-apply-yield")
 ]]
 
@@ -158,7 +176,7 @@ end
 
 local function holdZoom(held)
     local zoom = keybinds.zoom
-    if held then
+    if held and not keybinds.resting then
         zoom.stick = cameraStick()
         zoom.speed = tonumber(C_CVar.GetCVar("cameraZoomSpeed")) or keybinds.ZOOM_SPEED
         zoom.y = 0
@@ -171,6 +189,13 @@ local function holdZoom(held)
         letGo(zoom)
     end
     keybinds.unflip()
+end
+
+function keybinds.restZoom(resting)
+    keybinds.resting = resting
+    if resting then
+        holdZoom(false)
+    end
 end
 
 function keybinds.layerChanged()
@@ -206,6 +231,14 @@ function keybinds.firstPerson()
     CameraZoomOut(keybinds.thirdZoom)
 end
 
+local function macroButton(name, text)
+    local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+    button:RegisterForClicks("AnyDown")
+    button:SetAttribute("useOnKeyDown", true)
+    button:SetAttribute("type", "macro")
+    button:SetAttribute("macrotext", text)
+end
+
 local function buildSelect()
     local header = CreateFrame("Frame", "XIVForeverSelect", UIParent, "SecureHandlerStateTemplate")
     header:SetAttribute("xiv-apply", SELECT_APPLY)
@@ -213,17 +246,16 @@ local function buildSelect()
     header:SetAttribute("xiv-nselect", 0)
     header:SetAttribute("xiv-nattack", 0)
     header:SetAttribute("xiv-attack-button", keybinds.ATTACK_BUTTON)
+    header:SetAttribute("xiv-fresh-button", keybinds.FRESH_BUTTON)
     header:SetAttribute("_onstate-act", SELECT_STATE)
     header:SetAttribute("_onstate-attack", ATTACK_STATE)
+    header:SetAttribute("_onstate-fresh", FRESH_STATE)
     RegisterStateDriver(header, "act", keybinds.ACT)
     RegisterStateDriver(header, "attack", keybinds.ATTACK)
     keybinds.select = header
 
-    local attack = CreateFrame("Button", keybinds.ATTACK_BUTTON, UIParent, "SecureActionButtonTemplate")
-    attack:RegisterForClicks("AnyDown")
-    attack:SetAttribute("useOnKeyDown", true)
-    attack:SetAttribute("type", "macro")
-    attack:SetAttribute("macrotext", xiv.Crossbar.START_ATTACK)
+    macroButton(keybinds.ATTACK_BUTTON, xiv.Crossbar.START_ATTACK)
+    macroButton(keybinds.FRESH_BUTTON, keybinds.TARGET_FRESH)
 end
 
 local function hintGlyph(soft)
@@ -313,6 +345,41 @@ local function claimedElsewhere(key)
     return false
 end
 
+local function rangedWeapon()
+    local item = GetInventoryItemID("player", INVSLOT_RANGED)
+    if not item then
+        return false
+    end
+    local _, _, _, _, _, class = C_Item.GetItemInfoInstant(item)
+    return class == Enum.ItemClass.Weapon
+end
+
+function keybinds.freshOn()
+    local mode = xiv.setting("interactNew")
+    if mode == keybinds.FRESH_ATTACK then
+        return nil
+    end
+    if mode == keybinds.FRESH_RANGED and not rangedWeapon() then
+        return nil
+    end
+    return 1
+end
+
+function keybinds.watchFresh(on)
+    local header = keybinds.select
+    header:SetAttribute("xiv-fresh-on", keybinds.freshOn())
+    if on == keybinds.freshWatched then
+        return
+    end
+    keybinds.freshWatched = on
+    if on then
+        RegisterStateDriver(header, "fresh", keybinds.FRESH)
+        return
+    end
+    UnregisterStateDriver(header, "fresh")
+    header:SetAttribute("xiv-fresh", nil)
+end
+
 function keybinds.selectKeys()
     if InCombatLockdown() then
         return
@@ -321,15 +388,17 @@ function keybinds.selectKeys()
     local header = keybinds.select
     local count = 0
     for _, entry in ipairs(xiv.Controls.generic("")) do
-        if entry.action.key == keybinds.SELECT and not xiv.Binds.stepped[entry.key] then
+        if entry.action.key == keybinds.SELECT and not xiv.Binds.stepped[entry.key] and not xiv.Binds.forced[entry.key] then
             count = count + 1
             header:SetAttribute("xiv-select-" .. count, entry.key)
         end
     end
     header:SetAttribute("xiv-nselect", count)
 
+    local hold = xiv.Crossbar.enabled and xiv.setting("xhbAttackHold")
+    local fresh = xiv.setting("interactNew") ~= keybinds.FRESH_ATTACK
     local attacks = 0
-    if xiv.Crossbar.enabled and xiv.setting("xhbAttackHold") then
+    if hold or fresh then
         for n = 1, count do
             attacks = attacks + 1
             header:SetAttribute("xiv-attack-" .. attacks, header:GetAttribute("xiv-select-" .. n))
@@ -342,6 +411,8 @@ function keybinds.selectKeys()
         end
     end
     header:SetAttribute("xiv-nattack", attacks)
+    header:SetAttribute("xiv-hold", hold or nil)
+    keybinds.watchFresh(fresh)
 
     header:SetAttribute("xiv-object", objectAhead())
     header:Execute([[ self:RunAttribute("xiv-apply") ]])
@@ -469,6 +540,21 @@ xiv.on("PLAYER_REGEN_ENABLED", function()
     if keybinds.pending then
         keybinds.claim()
     end
+    if keybinds.freshPending then
+        keybinds.freshPending = false
+        keybinds.selectKeys()
+    end
+end)
+
+xiv.on("PLAYER_EQUIPMENT_CHANGED", function(_, slot)
+    if slot ~= INVSLOT_RANGED or xiv.setting("interactNew") ~= keybinds.FRESH_RANGED then
+        return
+    end
+    if InCombatLockdown() then
+        keybinds.freshPending = true
+        return
+    end
+    keybinds.selectKeys()
 end)
 
 xiv.on("PLAYER_SOFT_INTERACT_CHANGED", softChanged)

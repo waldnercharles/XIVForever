@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local damage = {}
 xiv.Damage = damage
 
@@ -172,35 +174,35 @@ function damage.note()
         return nil
     end
     if mode == "ffxiv" and not platesShown() then
-        return "Enemy nameplates are off, so the usual numbers show over what you hit. Turn on enemy nameplates to see XIV Forever's."
+        return tr("Enemy nameplates are off, so the usual numbers show over what you hit. Turn on enemy nameplates to see XIV Forever's.")
     end
     if not daylightPresent() then
         return nil
     end
     if mode == "ffxiv" and xiv.setting("damageIncoming") and daylightText() then
-        return "You turned DaylightUI's combat text back on, so XIV Forever's text about you steps aside until you change a setting here."
+        return tr("You turned DaylightUI's combat text back on, so XIV Forever's text about you steps aside until you change a setting here.")
     end
     if xiv.daylightHeld("general", damage.DAYLIGHT_TEXT) then
-        return "DaylightUI's damage-number font and spread follow this, and its combat text over you is off while XIV Forever's shows. Your DaylightUI settings stay as they are."
+        return tr("DaylightUI's damage-number font and spread follow this, and its combat text over you is off while XIV Forever's shows. Your DaylightUI settings stay as they are.")
     end
-    return "DaylightUI's damage-number font and spread follow this while it's on. Your DaylightUI settings stay as they are."
+    return tr("DaylightUI's damage-number font and spread follow this while it's on. Your DaylightUI settings stay as they are.")
 end
 
 function damage.loginNote()
     if not damage.blank then
         if damage.hidesXP() then
-            return "The game's XP number hides the next time you log in."
+            return tr("The game's XP number hides the next time you log in.")
         end
         return nil
     end
     if not xiv.setting("damageHideXP") then
-        return "The game's XP number stays hidden until you log out."
+        return tr("The game's XP number stays hidden until you log out.")
     end
     if xiv.setting("damageNumbers") ~= "ffxiv" or xiv.setting("damageGroups") == "game" then
-        return "The game's XP number is hidden until you log out, and the game's numbers over enemies with it, so XIV Forever's numbers stay until then."
+        return tr("The game's XP number is hidden until you log out, and the game's numbers over enemies with it, so XIV Forever's numbers stay until then.")
     end
     if not platesShown() then
-        return "With enemy nameplates off, no numbers show over enemies until you log out, since the game's own are blank until then."
+        return tr("With enemy nameplates off, no numbers show over enemies until you log out, since the game's own are blank until then.")
     end
     return nil
 end

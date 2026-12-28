@@ -16,17 +16,31 @@ TIMER_FONT = "EurostileExtended.ttf"
 LABEL_FONT = "MiedingerMedium.ttf"
 DIGIT = {"y": 0, "w": 50, "h": 48, "size": 20}
 DOT = {"x": 0, "y": 48, "w": 26, "h": 40, "size": 20}
-CASTING = {"x": 32, "y": 48, "w": 208, "h": 40, "size": 12, "text": "CASTING"}
-INTERRUPTED = {"x": 0, "y": 88, "w": 500, "h": 60, "size": 18, "text": "INTERRUPTED"}
+CASTING = {"x": 32, "y": 48, "w": 476, "h": 40, "size": 12}
+INTERRUPTED = {"x": 0, "y": 88, "w": 500, "h": 60, "size": 18}
+PAD = 4
+CASTING_ROOM = 1.03
+ENGLISH = "enUS"
+WORDS = {
+    ENGLISH: (LABEL_FONT, "CASTING", "INTERRUPTED"),
+    "deDE": (LABEL_FONT, "FORTSCHRITT", "ABBRUCH"),
+    "frFR": (LABEL_FONT, "LANCEMENT", "INTERRUPTION"),
+    "esES": (LABEL_FONT, "LANZANDO", "INTERRUMPIDO"),
+    "ptBR": (LABEL_FONT, "LANÇANDO", "INTERROMPIDO"),
+    "ruRU": ("NotoSans-Medium.ttf", "ПРИМЕНЕНИЕ", "ПРЕРВАНО"),
+    "koKR": ("NotoSansKR-Medium.ttf", "시전 중", "취소"),
+    "zhCN": ("NotoSansSC-Medium.ttf", "发动中", "中断"),
+    "zhTW": ("NotoSansTC-Medium.ttf", "發動中", "中斷"),
+}
 
 
 def font(path, size):
     return ImageFont.truetype(path, round(size * SCALE * SS))
 
 
-def piece(face, text, w, h, pad):
+def piece(face, text, w, h, pad, level=None):
     canvas = Image.new("L", (w * SS, h * SS), 0)
-    _, top, _, bottom = face.getbbox("H", anchor="ls")
+    _, top, _, bottom = (level or face).getbbox("H", anchor="ls")
     baseline = h * SS / 2 - (top + bottom) / 2
     ImageDraw.Draw(canvas).text((pad * SS, baseline), text, font=face, fill=255, anchor="ls")
     cover = np.asarray(canvas).astype(np.float64) / 255
@@ -47,30 +61,42 @@ def place(atlas, x, y, pixels):
     atlas[y:y + h, x:x + w] = pixels
 
 
-def bake(fonts, out_path):
+def bake(fonts, out_path, locale):
     atlas = np.zeros((ATLAS[1], ATLAS[0], 4))
     timer = font(fonts + TIMER_FONT, DIGIT["size"])
     advance = timer.getlength("0") / SS
     pad = (DIGIT["w"] - advance) / 2
     for digit in range(10):
         place(atlas, digit * DIGIT["w"], DIGIT["y"], piece(timer, str(digit), DIGIT["w"], DIGIT["h"], pad))
-    print("digit advance", advance / SCALE, "pad", pad)
-
     dot_advance = timer.getlength(".") / SS
     dot_pad = (DOT["w"] - dot_advance) / 2
     place(atlas, DOT["x"], DOT["y"], piece(timer, ".", DOT["w"], DOT["h"], dot_pad))
-    print("dot advance", dot_advance / SCALE, "pad", dot_pad)
 
-    for word in (CASTING, INTERRUPTED):
-        face = font(fonts + LABEL_FONT, word["size"])
-        width = face.getlength(word["text"]) / SS
-        assert width + 8 <= word["w"]
-        place(atlas, word["x"], word["y"], piece(face, word["text"], word["w"], word["h"], 4))
-        print(word["text"], "width", width / SCALE)
+    path, casting, interrupted = WORDS[locale]
+    level = font(fonts + path, CASTING["size"])
+    room = font(fonts + LABEL_FONT, CASTING["size"]).getlength(WORDS[ENGLISH][1]) * CASTING_ROOM
+    small = CASTING["size"]
+    face = level
+    while face.getlength(casting) > room:
+        small -= 0.25
+        face = font(fonts + path, small)
+    place(atlas, CASTING["x"], CASTING["y"], piece(face, casting, CASTING["w"], CASTING["h"], PAD, level))
+
+    middle = font(fonts + LABEL_FONT, INTERRUPTED["size"]).getlength(WORDS[ENGLISH][2]) / SS / 2
+    size = INTERRUPTED["size"]
+    face = font(fonts + path, size)
+    while middle - face.getlength(interrupted) / SS / 2 < 0:
+        size -= 0.5
+        face = font(fonts + path, size)
+    start = PAD + middle - face.getlength(interrupted) / SS / 2
+    place(atlas, INTERRUPTED["x"], INTERRUPTED["y"], piece(face, interrupted, INTERRUPTED["w"], INTERRUPTED["h"], start))
+    print(locale, "label size", small, "shout size", size)
 
     pixels = np.clip(np.round(atlas), 0, 255).astype(np.uint8)
     Image.fromarray(pixels, "RGBA").save(out_path, compression="tga_rle")
 
 
 if __name__ == "__main__":
-    bake(sys.argv[1], sys.argv[2])
+    for locale in WORDS:
+        name = "CastText" if locale == ENGLISH else "CastText_" + locale
+        bake(sys.argv[1], f"{sys.argv[2]}/{name}.tga", locale)

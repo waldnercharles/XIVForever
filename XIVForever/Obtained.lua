@@ -1,9 +1,10 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local obtained = {}
 xiv.Obtained = obtained
 
-obtained.SCREEN = 1080
 obtained.GATHER = 0.3
 obtained.LINES = 6
 obtained.BLOCKS = 4
@@ -45,13 +46,13 @@ obtained.GLOW = {
 }
 obtained.DEFAULT_QUALITY = 1
 obtained.FONT = xiv.wordFont("AxisMedium.ttf")
-obtained.LABEL_FONT = xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf"
 obtained.FRAME = xiv.MEDIA .. "Textures\\Crossbar\\Frame"
 obtained.FRAME_COORDS = { 0, 0.1875, 0, 0.1875 }
 obtained.MASK = xiv.MEDIA .. "Textures\\IconMask"
 obtained.XP_FONTS = { "XIV Jupiter Figures", "XIV Jupiter", "XIV Cinzel" }
 obtained.XP_FALLBACK = xiv.MEDIA .. "Fonts\\Cinzel-Regular.ttf"
-obtained.LABEL = "EXP"
+obtained.LABEL = tr("EXP")
+obtained.LABEL_FONT = xiv.labelFont("MiedingerMedium.ttf", obtained.LABEL)
 obtained.UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 obtained.COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 obtained.INLINE_TEXTURE = "|T[^:|]+"
@@ -83,11 +84,11 @@ obtained.XP_STRINGS = {
 }
 obtained.XP_TAILS = { "", "_GROUP", "_RAID" }
 obtained.SAMPLE_ITEMS = {
-    { "Broken Fang", 2, "Interface\\Icons\\INV_Misc_Bone_08", 0 },
-    { "Linen Cloth", 6, "Interface\\Icons\\INV_Fabric_Linen_01", 1 },
-    { "Lesser Magic Essence", 1, "Interface\\Icons\\INV_Enchant_EssenceMagicSmall", 2 },
-    { "Large Glowing Shard", 1, "Interface\\Icons\\INV_Enchant_ShardGlowingLarge", 3 },
-    { "Nexus Crystal", 1, "Interface\\Icons\\INV_Enchant_ShardNexusLarge", 4 },
+    { tr("Broken Fang"), 2, "Interface\\Icons\\INV_Misc_Bone_08", 0 },
+    { tr("Linen Cloth"), 6, "Interface\\Icons\\INV_Fabric_Linen_01", 1 },
+    { tr("Lesser Magic Essence"), 1, "Interface\\Icons\\INV_Enchant_EssenceMagicSmall", 2 },
+    { tr("Large Glowing Shard"), 1, "Interface\\Icons\\INV_Enchant_ShardGlowingLarge", 3 },
+    { tr("Nexus Crystal"), 1, "Interface\\Icons\\INV_Enchant_ShardNexusLarge", 4 },
 }
 obtained.SAMPLE_MONEY = 12345
 obtained.SAMPLE_XP = 1234
@@ -389,10 +390,10 @@ function obtained.note()
         return nil
     end
     if feedShows(obtained.DAYLIGHT_ITEMS) or feedShows(obtained.DAYLIGHT_MONEY) then
-        return "DaylightUI's loot feed shows your loot, so what it shows (items, money) steps aside here; experience still shows. Change a setting here to take over again, or turn off DaylightUI > QoL > Loot feed."
+        return tr("DaylightUI's loot feed shows your loot, so what it shows (items, money) steps aside here; experience still shows. Change a setting here to take over again, or turn off DaylightUI > QoL > Loot feed.")
     end
     if xiv.daylightHeld("QoL", obtained.DAYLIGHT) then
-        return "DaylightUI's loot feed is off while this shows your items. Your DaylightUI settings stay as they are."
+        return tr("DaylightUI's loot feed is off while this shows your items. Your DaylightUI settings stay as they are.")
     end
     return nil
 end
@@ -504,8 +505,7 @@ local function gilCoords()
 end
 
 local function fill(b, p, xp)
-    local s = xiv.setting("obtainedSize") / 100
-    local u = s * UIParent:GetHeight() / obtained.SCREEN
+    local u = xiv.setting("obtainedSize") / 100
 
     local top = 0
     if xp > 0 then
@@ -540,7 +540,7 @@ local function fill(b, p, xp)
         b.rows[i].frame:Hide()
     end
 
-    b.height = (top + obtained.LINE * rows) * s
+    b.height = (top + obtained.LINE * rows) * u
 end
 
 local function take(now)
@@ -606,8 +606,7 @@ local function step()
         flush(now)
     end
 
-    local k = UIParent:GetHeight() / obtained.SCREEN
-    local x = xiv.setting("obtainedX") * k
+    local x = xiv.setting("obtainedX")
     local top = xiv.setting("obtainedY")
 
     local live = p.open
@@ -619,7 +618,7 @@ local function step()
                 b.frame:Hide()
             else
                 live = true
-                b.frame:SetPoint("TOPLEFT", UIParent, "CENTER", x, (top - age * obtained.SPEED - b.shift) * k)
+                b.frame:SetPoint("TOPLEFT", UIParent, "CENTER", x, top - age * obtained.SPEED - b.shift)
                 b.frame:SetAlpha(math.min(1, age / obtained.FADE_IN, (obtained.LIFE - age) / obtained.FADE_OUT))
             end
         end
@@ -886,11 +885,10 @@ function obtained.sample(stage)
     fill(b, p, xp)
 
     local P = obtained.PANEL
-    local k = UIParent:GetHeight() / obtained.SCREEN
     local unit = holder:GetEffectiveScale() / stage:GetEffectiveScale()
-    local width = blockWidth(b, p, xp, xiv.setting("obtainedSize") / 100 * k)
+    local width = blockWidth(b, p, xp, xiv.setting("obtainedSize") / 100)
     local room = math.min((stage:GetWidth() - 2 * P.pad) / (width * unit),
-        (stage:GetHeight() - 2 * P.pad) / (b.height * k * unit))
+        (stage:GetHeight() - 2 * P.pad) / (b.height * unit))
     local zoom = room
     if room >= 1 then
         zoom = math.min(P.zoom, math.floor(room))

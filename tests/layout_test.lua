@@ -34,6 +34,7 @@ local function load(name)
 end
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Layout.lua")
 ns.Options = { set = function(key, value) XIVForeverDB[key] = math.floor(value + 0.5) end }
 
@@ -69,12 +70,11 @@ low, high = L.span("BOTTOM", 2, 2)
 check("a bottom one reaches up to the top", low == 0 and high == 1080)
 
 screen = { 1280, 800 }
-check("a Steam Deck is 1728 lines wide at 1080 lines tall", near(L.width(), 1728))
 low, high = L.span("LEFT", 1, 10)
-check("so the ranges follow its screen", low == 0 and high == 1720)
+check("the ranges follow a smaller screen", low == 0 and high == 1280)
 XIVForeverDB.paramAt = "BOTTOMRIGHT"
 low, high = L.range("param", 1, 10)()
-check("an element's range follows its anchor", low == -1720 and high == 0)
+check("an element's range follows its anchor", low == -1280 and high == 0)
 XIVForeverDB.paramAt = nil
 
 local frame = newObject()
@@ -83,11 +83,10 @@ XIVForeverDB.paramAt = "RIGHT"
 XIVForeverDB.paramX = -50
 XIVForeverDB.paramY = 20
 local k = L.place(frame, "param")
-local unit = 800 / 1080
-check("placing scales to the screen's height and the element's size", near(k, unit * 1.5) and near(frame.scale, k))
+check("placing scales by the element's size alone, in the game's UI units", near(k, 1.5) and near(frame.scale, k))
 check("and pins the element's own point to the same point of the screen", frame.points.RIGHT.rel == UIParent
-    and frame.points.RIGHT.relPoint == "RIGHT" and near(frame.points.RIGHT.x * k, -50 * unit)
-    and near(frame.points.RIGHT.y * k, 20 * unit))
+    and frame.points.RIGHT.relPoint == "RIGHT" and near(frame.points.RIGHT.x * k, -50)
+    and near(frame.points.RIGHT.y * k, 20))
 
 screen = { 1920, 1080 }
 frame.scale = 1

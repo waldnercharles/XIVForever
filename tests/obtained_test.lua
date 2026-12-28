@@ -154,6 +154,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Money.lua")
 load("Media.lua")
 load("Appearance.lua")
@@ -452,9 +453,9 @@ XIVForeverDB.obtainedQuality = nil
 XIVForeverDB.obtainedSize = 200
 screenHeight = 540
 O.preview()
-check("size and screen height scale the text", newest().rows[1].name.size == O.ITEM_SIZE * 2 * 0.5)
+check("size scales the text, the screen's height doesn't", newest().rows[1].name.size == O.ITEM_SIZE * 2)
 tick(0.05)
-check("the start point scales with the screen", newest().frame.points.TOPLEFT[4] == 140 * 0.5)
+check("the start point is in the game's UI units", newest().frame.points.TOPLEFT[4] == 140)
 settle()
 XIVForeverDB.obtainedSize = nil
 screenHeight = 1080

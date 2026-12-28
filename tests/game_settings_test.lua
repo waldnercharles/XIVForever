@@ -57,6 +57,8 @@ UnitGroupRolesAssigned = function() return groupRole end
 InCombatLockdown = function() return combat end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 GetTime = function() return 0 end
+GetInstanceInfo = function() return "", "none", 0, "", 0, 0, false, 0 end
+C_Map = { GetBestMapForUnit = function() return nil end }
 securecallfunction = function(fn, ...) return fn(...) end
 SetOverrideBinding = function() end
 ClearOverrideBindings = function() end
@@ -100,7 +102,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
-for _, file in ipairs({ "Core.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Music.lua", "Schema.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Music.lua", "MapCommand.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

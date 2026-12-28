@@ -66,13 +66,13 @@ local function inGroup(unit)
     if not UnitExists(unit) then
         return false
     end
-    if xiv.ask(UnitIsUnit, unit, "player") then
+    if xiv.ask(UnitIsUnit, unit, "player") or xiv.ask(UnitIsUnit, unit, "pet") then
         return true
     end
-    if xiv.ask(UnitInParty, unit) then
+    if xiv.ask(UnitPlayerOrPetInParty, unit) then
         return true
     end
-    if xiv.ask(UnitInRaid, unit) then
+    if xiv.ask(UnitPlayerOrPetInRaid, unit) then
         return true
     end
     return false

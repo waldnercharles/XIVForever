@@ -19,6 +19,7 @@ RING_RADIUS = 5
 SS = 8
 BACKS_FROM = (21, 24, 25)
 TINT_FROM = 25
+CHOCOBO_ICON = 62144
 LIGHT_DEGREE = 2
 
 
@@ -97,6 +98,8 @@ def bake(media):
         atlas.alpha_composite(tile(back), cell(JOBS + 1 + i))
     peak = max(back.max() for back in backs)
     atlas.alpha_composite(tile(tint(background(icons[TINT_FROM]), peak)), cell(JOBS + 1 + len(BACKS_FROM)))
+    chocobo = fetch(JOB_ICON.format(CHOCOBO_ICON)).resize((CELL, CELL), Image.LANCZOS)
+    atlas.alpha_composite(chocobo, cell(JOBS + 2 + len(BACKS_FROM)))
     atlas.save(os.path.join(media, "Textures", "Jobs.tga"), compression="tga_rle")
 
 

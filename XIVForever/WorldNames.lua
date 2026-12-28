@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local worldNames = {}
 xiv.WorldNames = worldNames
 
@@ -41,7 +43,7 @@ function worldNames.loginNote()
     if UNIT_NAME_FONT == worldNames.loginFont then
         return nil
     end
-    return "Names the game draws, your own included, change font the next time you log in."
+    return tr("Names the game draws, your own included, change font the next time you log in.")
 end
 
 hooksecurefunc(xiv.Nameplates, "refresh", worldNames.refresh)

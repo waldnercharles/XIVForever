@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local duty = {}
 xiv.DutyList = duty
 
@@ -12,9 +14,9 @@ duty.ATLAS = xiv.MEDIA .. "Textures\\DutyList"
 duty.ATLAS_SIZE = { 256, 64 }
 duty.CHIPS = { next = { 0, 0, 24, 24 }, done = { 32, 0, 24, 24 } }
 duty.RUN = {
-    header = "Duty Information",
-    defeat = "Defeat %s: %d/1",
-    progress = "Duty Progress: %d/%d",
+    header = tr("Duty Information"),
+    defeat = tr("Defeat %s: %d/1"),
+    progress = tr("Duty Progress: %d/%d"),
     hidden = "???",
     kinds = { party = true, raid = true },
     most = 8,
@@ -95,32 +97,34 @@ duty.DUNGEON_CALLS = { "IsEnabled", "Load", "List", "EnemyCapital", "PickupPlan"
 duty.SIDES = { Alliance = "A", Horde = "H" }
 duty.NO_PLAN = {}
 duty.GUIDE_FAILS = {
-    tabs = "Polestar has six guides open, its limit. Close one to open another.",
-    nothing = "Polestar found nothing left to do for that dungeon.",
+    tabs = tr("Polestar has six guides open, its limit. Close one to open another."),
+    nothing = tr("Polestar found nothing left to do for that dungeon."),
 }
-duty.ABANDON = "Abandon \"%s\"?"
-duty.ABANDON_ITEMS = "Abandon \"%s\"? You'll lose %s."
+duty.ABANDON = tr("Abandon \"%s\"?")
+duty.ABANDON_ITEMS = tr("Abandon \"%s\"? You'll lose %s.")
 duty.waypoint = nil
 duty.HAND = 24
 duty.HAND_GAP = 3
 duty.SLIDE = 0.07
 duty.SAMPLE_ITEM = "Interface\\Icons\\INV_Misc_Bag_10"
 duty.SAMPLES = {
-    { title = "Kobold Camp Cleanup", kind = "side", level = 7, zone = "Elwynn Forest", party = 1,
-        steps = { { text = "Kobold Vermin slain 4/10" } } },
-    { title = "Wanted: Hogger", kind = "side", level = 11, zone = "Elwynn Forest", complete = true, tag = "Elite",
-        steps = { { text = "Return to Marshal Dughan in Goldshire." } } },
-    { title = "The Defias Brotherhood", kind = "main", level = 22, zone = "Westfall", tag = "Dungeon",
-        steps = { { text = "Defias Hideout found", done = true }, { text = "Edwin VanCleef slain 0/1" } } },
-    { title = "The Lost Tools", kind = "side", level = 9, zone = "Westfall", item = true,
-        steps = { { text = "Miner's Pick used on the cave wall 1/3" } } },
-    { title = "A Warrior's Training", kind = "feature", level = 10, zone = "Stormwind City",
-        steps = { { text = "Speak with Harry Burlguard in Stormwind." } } },
+    { title = tr("Kobold Camp Cleanup"), kind = "side", level = 7, zone = tr("Elwynn Forest"), party = 1,
+        steps = { { text = tr("Kobold Vermin slain 4/10") } } },
+    { title = tr("Wanted: Hogger"), kind = "side", level = 11, zone = tr("Elwynn Forest"), complete = true, tag = tr("Elite"),
+        steps = { { text = tr("Return to Marshal Dughan in Goldshire.") } } },
+    { title = tr("The Defias Brotherhood"), kind = "main", level = 22, zone = tr("Westfall"), tag = tr("Dungeon"),
+        steps = { { text = tr("Defias Hideout found"), done = true }, { text = tr("Edwin VanCleef slain 0/1") } } },
+    { title = tr("The Lost Tools"), kind = "side", level = 9, zone = tr("Westfall"), item = true,
+        steps = { { text = tr("Miner's Pick used on the cave wall 1/3") } } },
+    { title = tr("A Warrior's Training"), kind = "feature", level = 10, zone = tr("Stormwind City"),
+        steps = { { text = tr("Speak with Harry Burlguard in Stormwind.") } } },
 }
-duty.SAMPLE_GUIDE = { title = "Marshal Dughan", seconds = 150 }
-duty.SAMPLE_RUN = { name = "The Deadmines", defeated = { "Rhahk'Zor", "Sneed's Shredder" }, next = "Gilnid", hidden = 3,
+duty.SAMPLE_GUIDE = { title = tr("Marshal Dughan"), seconds = 150 }
+duty.SAMPLE_RUN = { name = tr("The Deadmines"),
+    defeated = { tr("Rhahk'Zor"), tr("Sneed's Shredder") }, next = tr("Gilnid"), hidden = 3,
     quest = 3, elapsed = 754 }
-duty.SAMPLE_RAID = { name = "Molten Core", defeated = { "Lucifron", "Magmadar", "Gehennas" }, next = "Garr", hidden = 6,
+duty.SAMPLE_RAID = { name = tr("Molten Core"),
+    defeated = { tr("Lucifron"), tr("Magmadar"), tr("Gehennas") }, next = tr("Garr"), hidden = 6,
     elapsed = 2843 }
 
 duty.records = {}
@@ -315,7 +319,7 @@ local function newRow(view)
     tintPill(row.glow, 1, duty.HOVER)
     row.title = G.new(parent, duty.FONT, duty.TITLE.size, duty.RINGS, A.TEXT)
     row.mark = parent:CreateTexture(nil, "OVERLAY")
-    row.mark:SetTexture(duty.MARKS)
+    row.mark:SetTexture(duty.MARKS, nil, nil, "TRILINEAR")
     row.item = parent:CreateTexture(nil, "OVERLAY")
     row.item:SetTexCoord(xiv.ICON_CROP, 1 - xiv.ICON_CROP, xiv.ICON_CROP, 1 - xiv.ICON_CROP)
     if view.live then
@@ -1451,9 +1455,9 @@ end
 
 local function travelText(seconds)
     if seconds < 60 then
-        return "Under a minute away"
+        return tr("Under a minute away")
     end
-    return string.format("%d min away", math.floor(seconds / 60 + 0.5))
+    return tr("%1 min away", math.floor(seconds / 60 + 0.5))
 end
 
 local function readTarget()
@@ -1705,13 +1709,13 @@ end
 
 function duty.note()
     if C_AddOns.IsAddOnLoaded(duty.DAYLIGHT_ADDON) and not C_AddOns.IsAddOnLoaded(duty.QUESTIE) then
-        return "DaylightUI's quest tracker can only be turned off while Questie is loaded, so this one steps aside. Turn off DaylightUI Quests in the AddOns list to use it."
+        return tr("DaylightUI's quest tracker can only be turned off while Questie is loaded, so this one steps aside. Turn off DaylightUI Quests in the AddOns list to use it.")
     end
     if rival() then
-        return "DaylightUI shows its own quest tracker, so this one steps aside. Change a setting here to take over again, or pick Questie's tracker in DaylightUI > Quests."
+        return tr("DaylightUI shows its own quest tracker, so this one steps aside. Change a setting here to take over again, or pick Questie's tracker in DaylightUI > Quests.")
     end
     if xiv.daylightHeld("Quests", duty.DAYLIGHT) then
-        return "DaylightUI's quest tracker is off while this one is on. Your DaylightUI settings stay as they are."
+        return tr("DaylightUI's quest tracker is off while this one is on. Your DaylightUI settings stay as they are.")
     end
     return nil
 end
@@ -1720,7 +1724,7 @@ function duty.polestarNote()
     if nav() then
         return nil
     end
-    return "Needs the Polestar addon, which isn't loaded."
+    return tr("Needs the Polestar addon, which isn't loaded.")
 end
 
 local function starve()
@@ -1853,7 +1857,7 @@ function duty.guideTitle()
     if current and current.title then
         return current.title
     end
-    return "Choose a guide"
+    return tr("Choose a guide")
 end
 
 local function addStop(stops, count, kind, id, step, button)
@@ -2043,7 +2047,7 @@ local function openPlanned(open, key)
         return
     end
     xiv.Sounds.blocked()
-    xiv.say(duty.GUIDE_FAILS[reason] or ("Polestar couldn't make that guide (" .. tostring(reason) .. ")."))
+    xiv.say(duty.GUIDE_FAILS[reason] or tr("Polestar couldn't make that guide (%1).", tostring(reason)))
 end
 
 local function dungeonActions(D, d)
@@ -2059,22 +2063,22 @@ local function dungeonActions(D, d)
 
     local items = {}
     if logged > 0 then
-        items[#items + 1] = { label = finished > 0 and "Hand in the quests" or "No quests to hand in yet",
+        items[#items + 1] = { label = finished > 0 and tr("Hand in the quests") or tr("No quests to hand in yet"),
             disabled = finished == 0, run = function()
                 openPlanned(D.HandIn, key)
             end }
     end
-    items[#items + 1] = { label = take > 0 and "Pick up the quests" or "Nothing to pick up", disabled = take == 0,
+    items[#items + 1] = { label = take > 0 and tr("Pick up the quests") or tr("Nothing to pick up"), disabled = take == 0,
         run = function()
             openPlanned(D.PickUp, key)
         end }
     if d.entrance then
-        items[#items + 1] = { label = "Guide me to the entrance", run = function()
+        items[#items + 1] = { label = tr("Guide me to the entrance"), run = function()
             D.GuideTo(key)
             queue()
         end }
     end
-    items[#items + 1] = { label = "Open in Polestar", run = function()
+    items[#items + 1] = { label = tr("Open in Polestar"), run = function()
         D.Open(key)
     end }
     return items
@@ -2109,11 +2113,11 @@ local function dungeonMenu(D, currentId)
             all[#all + 1] = d
         end
     end
-    items[#items + 1] = { label = "All dungeons", submenu = function()
+    items[#items + 1] = { label = tr("All dungeons"), submenu = function()
         return dungeonList(D, all, currentKey)
     end }
     if #raids > 0 then
-        items[#items + 1] = { label = "Raids", submenu = function()
+        items[#items + 1] = { label = tr("Raids"), submenu = function()
             return dungeonList(D, raids, currentKey)
         end }
     end
@@ -2130,7 +2134,7 @@ function duty.guideMenu()
     local items = {}
     local zone = zoneGuide()
     if zone then
-        items[#items + 1] = { label = "Zone guide: " .. GetRealZoneText(), run = function()
+        items[#items + 1] = { label = tr("Zone guide: %1", GetRealZoneText()), run = function()
             zone.Open()
             queue()
         end }
@@ -2144,12 +2148,12 @@ function duty.guideMenu()
             items[#items + 1] = guideItem(core, g, currentId)
         end
     end
-    items[#items + 1] = { label = "All guides", submenu = function()
+    items[#items + 1] = { label = tr("All guides"), submenu = function()
         return categoryMenu(core, currentId)
     end }
     local dungeons = dungeonsOf(core)
     if dungeons then
-        items[#items + 1] = { label = "Dungeons", submenu = function()
+        items[#items + 1] = { label = tr("Dungeons"), submenu = function()
             return dungeonMenu(dungeons, currentId)
         end }
     end
@@ -2160,28 +2164,29 @@ local function guideActions(items)
     local fight = InCombatLockdown()
     local core = polestarCore()
     if core and not fight then
-        items[#items + 1] = { label = "Choose a guide", submenu = duty.guideMenu }
+        items[#items + 1] = { label = tr("Choose a guide"), submenu = duty.guideMenu }
     end
     local zone = zoneGuide()
     if zone and not fight then
-        items[#items + 1] = { label = "Plan this zone", run = function()
+        items[#items + 1] = { label = tr("Plan this zone"), run = function()
             zone.Open()
             queue()
         end }
     end
     if core and type(core.Engine.Skip) == "function" then
-        items[#items + 1] = { label = "Skip this step", run = function()
+        items[#items + 1] = { label = tr("Skip this step"), run = function()
             core.Engine.Skip()
             queue()
         end }
     end
     local focus = rawget(_G, "PolestarQuestFocus")
     if type(focus) == "table" and type(focus.state) == "table" and focus.state.quest and type(focus.Toggle) == "function" then
-        items[#items + 1] = { label = focus.state.postponed and "Resume the focused quest" or "Postpone the focused quest",
+        items[#items + 1] = { label = focus.state.postponed and tr("Resume the focused quest")
+            or tr("Postpone the focused quest"),
             run = focus.Toggle }
     end
     if core and type(core.Bindings) == "table" and type(core.Bindings.Toggle) == "function" then
-        items[#items + 1] = { label = "Open Polestar", run = core.Bindings.Toggle }
+        items[#items + 1] = { label = tr("Open Polestar"), run = core.Bindings.Toggle }
     end
     return items
 end
@@ -2199,24 +2204,14 @@ local function questPoint(id)
     return C_QuestLog.GetNextWaypoint(id)
 end
 
+duty.questPoint = questPoint
+
 local function waypointItem(items, id)
-    if duty.waypoint == id and C_Map.HasUserWaypoint() then
-        items[#items + 1] = { label = "Remove the waypoint", run = function()
-            C_Map.ClearUserWaypoint()
-            C_SuperTrack.SetSuperTrackedUserWaypoint(false)
-            duty.waypoint = nil
-            queue()
-        end }
+    if not xiv.Route.can(id) then
         return
     end
-    local map, x, y = questPoint(id)
-    if not map or not C_Map.CanSetUserWaypointOnMap(map) then
-        return
-    end
-    items[#items + 1] = { label = "Set a waypoint", run = function()
-        C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, x, y))
-        C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-        duty.waypoint = id
+    items[#items + 1] = { label = xiv.Route.label(id, xiv.Route.LABELS), run = function()
+        xiv.Route.toggle(id)
         queue()
     end }
 end
@@ -2260,48 +2255,48 @@ function duty.menuFor(entry)
     local id = entry.id
     local fight = InCombatLockdown()
     local focused = C_SuperTrack.GetSuperTrackedQuestID() == id
-    items[#items + 1] = { label = focused and "Stop focusing" or "Focus", run = function()
+    items[#items + 1] = { label = focused and tr("Stop focusing") or xiv.sense("Focus", "quest"), run = function()
         duty.focus(id)
     end }
     waypointItem(items, id)
     if not fight then
-        items[#items + 1] = { label = "Open in the quest log", log = true, run = function()
+        items[#items + 1] = { label = tr("Open in the quest log"), log = true, run = function()
             if duty.canOpenLog() then
                 QuestMapFrame_OpenToQuestDetails(id)
             end
         end }
     end
     if watched(id) then
-        items[#items + 1] = { label = "Stop tracking", run = function()
+        items[#items + 1] = { label = tr("Stop tracking"), run = function()
             C_QuestLog.RemoveQuestWatch(id)
             queue()
         end }
     else
-        items[#items + 1] = { label = "Track", run = function()
+        items[#items + 1] = { label = tr("Track"), run = function()
             C_QuestLog.AddQuestWatch(id)
             queue()
         end }
     end
     local voice = xiv.Narrator.questVoice(id)
     if voice == "playing" then
-        items[#items + 1] = { label = "Stop listening", icon = xiv.HudMenu.LISTEN, run = function()
+        items[#items + 1] = { label = tr("Stop listening"), icon = xiv.HudMenu.LISTEN, run = function()
             xiv.Narrator.stopListening(id)
         end }
     elseif voice == "ready" then
-        items[#items + 1] = { label = "Listen again", icon = xiv.HudMenu.LISTEN, run = function()
+        items[#items + 1] = { label = tr("Listen again"), icon = xiv.HudMenu.LISTEN, run = function()
             xiv.Narrator.listen(id)
         end }
     end
-    items[#items + 1] = { label = "Share with your party",
+    items[#items + 1] = { label = tr("Share with your party"),
         disabled = fight or not IsInGroup() or not C_QuestLog.IsPushableQuest(id), run = function()
             C_QuestLog.SetSelectedQuest(id)
             QuestLogPushQuest()
         end }
-    items[#items + 1] = { label = "Link in chat", run = function()
+    items[#items + 1] = { label = tr("Link in chat"), run = function()
         linkInChat(id)
     end }
     if not fight and C_QuestLog.CanAbandonQuest(id) then
-        items[#items + 1] = { label = "Abandon", run = function()
+        items[#items + 1] = { label = tr("Abandon"), run = function()
             duty.abandon(id)
         end }
     end
@@ -2311,18 +2306,12 @@ end
 local hand = CreateFrame("Frame", nil, frame)
 hand:Hide()
 
-local function handSize()
-    local P = xiv.MenuView.PARTS.cursor
-    local height = duty.HAND * scales()
-    return height * (P.rect[2] - P.rect[1]) / (P.rect[4] - P.rect[3]), height
-end
-
 local function pointHand()
     local C = duty.cursor
     local row = C.row
     local menu = xiv.MenuView
     local now = GetTime()
-    local width = handSize()
+    local width = xiv.Window.handWidth(duty.HAND * scales())
     local gap = duty.HAND_GAP + menu.POKE.reach * width * (1 - menu.poke(now))
     local x = row.textRight - math.min(row.width, row.title.fs:GetStringWidth())
     local y = row.capMiddle
@@ -2360,12 +2349,10 @@ function duty.showCursor(entry, part)
         return
     end
     if not C.hand then
-        local P = xiv.MenuView.PARTS.cursor
-        C.hand = frame:CreateTexture(nil, "OVERLAY", nil, 7)
-        C.hand:SetTexture(xiv.MenuView.TEXTURES .. P.file)
-        C.hand:SetTexCoord(P.rect[1] / P.w, P.rect[2] / P.w, P.rect[3] / P.h, P.rect[4] / P.h)
+        C.hand = xiv.Window.hand(frame, duty.HAND, 7)
     end
-    C.hand:SetSize(handSize())
+    local height = duty.HAND * scales()
+    C.hand:SetSize(xiv.Window.handWidth(height), height)
     C.hand:Show()
     C.slideAt = 0
     if moved then
@@ -2380,7 +2367,7 @@ end
 
 function duty.layout()
     xiv.Layout.place(frame, "duty")
-    xiv.Layout.clearOf(frame, "duty", MinimapCluster)
+    xiv.Layout.clearOf(frame, "duty", xiv.Minimap.obstacle())
     frame:SetAlpha(1 - xiv.setting("dutyAlpha") / 100)
 end
 

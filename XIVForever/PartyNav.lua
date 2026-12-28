@@ -1,13 +1,15 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local nav = {}
 xiv.PartyNav = nav
 
 nav.STEPS = {
     { name = "XIVForeverNavUp", dir = "up", key = "NAV_UP" },
     { name = "XIVForeverNavDown", dir = "down", key = "NAV_DOWN" },
-    { name = "XIVForeverNavLeft", dir = "left", key = "NAV_LEFT" },
-    { name = "XIVForeverNavRight", dir = "right", key = "NAV_RIGHT" },
+    { name = "XIVForeverNavLeft", dir = "left", key = "NAV_LEFT", across = true },
+    { name = "XIVForeverNavRight", dir = "right", key = "NAV_RIGHT", across = true },
 }
 nav.FLICKS = {
     { name = "XIVForeverNavNext", dir = "next", key = "NAV_NEXT" },
@@ -21,17 +23,31 @@ nav.SELF_GAP = 40
 nav.CLAIM = "party-nav"
 nav.FILTER = "XIVForeverFilter_"
 nav.FILTERS = {
-    { key = "friends", next = "/targetfriend", prev = "/targetfriend 1", label = "D-pad: friends and NPCs" },
-    { key = "enemies", next = "/targetenemy", prev = "/targetenemy 1", label = "D-pad: enemies" },
-    { key = "party", next = "/targetparty", prev = "/targetparty 1", label = "D-pad: party members" },
-    { key = "players", next = "/targetfriendplayer", prev = "/targetfriendplayer 1", label = "D-pad: players" },
+    { key = "friends", action = "filterFriends", name = tr("Friends"), next = "/targetfriend", prev = "/targetfriend 1",
+        label = tr("D-pad: friends and NPCs") },
+    { key = "enemies", action = "filterEnemies", name = tr("Enemies"), next = "/targetenemy", prev = "/targetenemy 1",
+        label = tr("D-pad: enemies") },
+    { key = "party", action = "filterParty", name = tr("Party"), next = "/targetparty", prev = "/targetparty 1",
+        label = tr("D-pad: party members") },
+    { key = "players", action = "filterPlayers", name = tr("Players"), next = "/targetfriendplayer",
+        prev = "/targetfriendplayer 1", label = tr("D-pad: players") },
+    { key = "all", action = "filterAll", name = tr("All"), next = "/targetenemy", prev = "/targetenemy 1",
+        nextHarm = "/targetenemy\n/targetfriend [noharm]", prevHarm = "/targetenemy 1\n/targetfriend [noharm] 1",
+        nextHelp = "/targetfriend\n/targetenemy [harm]", prevHelp = "/targetfriend 1\n/targetenemy [harm] 1",
+        label = tr("D-pad: everyone") },
 }
+nav.PLATES = 40
 nav.DEFAULT_FILTER = 2
+nav.WAYS = { "next", "prev", "next-harm", "prev-harm", "next-help", "prev-help" }
 
 nav.built = false
 nav.wrapped = false
 nav.pending = false
 nav.crossbarOn = nil
+nav.seen = {}
+nav.at = nil
+nav.back = false
+nav.looped = false
 
 local BIND_PICK = [[
     self:ClearBindings()
@@ -46,6 +62,51 @@ local BIND_PICK = [[
     if cancel then
         self:SetBindingClick(true, cancel, "XIVForeverNavCancel")
     end
+]]
+
+local CYCLE = [[
+        local way = (dir == "right" or dir == "next") and "xiv-target-next" or "xiv-target-prev"
+        local side = SecureCmdOptionParse("[harm] harm; [exists] help; none")
+        if h:GetAttribute(way .. "-" .. side) then
+            way = way .. "-" .. h:RunAttribute("xiv-next-side", side)
+        end
+        self:SetAttribute("macrotext", h:GetAttribute(way))
+]]
+
+local NEXT_SIDE = [[
+    local side = ...
+    local other = side == "harm" and "help" or "harm"
+    local over = self:GetAttribute("xiv-over")
+    if over then
+        self:SetAttribute("xiv-over", nil)
+        return over == 1 and other or side
+    end
+
+    local total = 0
+    for i = 1, 40 do
+        local unit = "nameplate" .. i
+        if UnitExists(unit) and not UnitPlayerOrPetInParty(unit) and (PlayerCanAttack(unit) and "harm" or "help") == side then
+            total = total + 1
+        end
+    end
+    for i = 1, 4 do
+        if side == "help" and UnitExists("party" .. i) then
+            total = total + 1
+        end
+    end
+
+    local run = 1
+    if self:GetAttribute("xiv-side") == side then
+        run = self:GetAttribute("xiv-run")
+    end
+    if run < total then
+        self:SetAttribute("xiv-side", side)
+        self:SetAttribute("xiv-run", run + 1)
+        return side
+    end
+    self:SetAttribute("xiv-side", other)
+    self:SetAttribute("xiv-run", 1)
+    return other
 ]]
 
 local STEP = [[
@@ -69,7 +130,7 @@ local STEP = [[
         list = nil
     elseif across and not healer then
         self:SetAttribute("type", "macro")
-        self:SetAttribute("macrotext", h:GetAttribute(dir == "right" and "xiv-target-next" or "xiv-target-prev"))
+]] .. CYCLE .. [[
         return
     end
 
@@ -258,13 +319,17 @@ local FLICK = [[
     end
     h:SetAttribute("xiv-flick", nil)
     self:SetAttribute("type", "macro")
-    self:SetAttribute("macrotext", h:GetAttribute(dir == "next" and "xiv-target-next" or "xiv-target-prev"))
-]]
+]] .. CYCLE
 
 local FILTER = [[
     owner:SetAttribute("xiv-target-next", self:GetAttribute("xiv-next"))
     owner:SetAttribute("xiv-target-prev", self:GetAttribute("xiv-prev"))
+    owner:SetAttribute("xiv-target-next-harm", self:GetAttribute("xiv-next-harm"))
+    owner:SetAttribute("xiv-target-prev-harm", self:GetAttribute("xiv-prev-harm"))
+    owner:SetAttribute("xiv-target-next-help", self:GetAttribute("xiv-next-help"))
+    owner:SetAttribute("xiv-target-prev-help", self:GetAttribute("xiv-prev-help"))
     owner:SetAttribute("xiv-filter", self:GetAttribute("xiv-index"))
+    owner:SetAttribute("xiv-hand", 1)
     return false
 ]]
 
@@ -282,6 +347,20 @@ local TICK = [[
     self:SetAttribute("xiv-flick", nil)
 ]]
 
+function nav.showFilter()
+    local header = nav.header
+    local filter = nav.FILTERS[header:GetAttribute("xiv-filter")]
+    if not xiv.setting("nav") or not filter then
+        xiv.ParameterBar.setFilter(nil)
+        return
+    end
+    local key = nil
+    if header:GetAttribute("xiv-hand") then
+        key = xiv.Controls.keyOf(xiv.Controls.first(filter.action))
+    end
+    xiv.ParameterBar.setFilter(filter.name, xiv.Weapon.drawn, key)
+end
+
 local function onAttribute(header, name, value)
     if name == "xiv-pick" then
         xiv.Log.add("nav-pick", value and (header:GetAttribute("xiv-u-" .. value) or "sample") or "dropped")
@@ -290,8 +369,86 @@ local function onAttribute(header, name, value)
     elseif name == "xiv-test" then
         xiv.Party.update()
     elseif name == "xiv-filter" then
-        UIErrorsFrame:AddMessage(nav.FILTERS[value].label, 1, 1, 1)
+        nav.showFilter()
+    elseif name == "xiv-hand" and value then
+        nav.showFilter()
+        if not xiv.ParameterBar.showsFilter() then
+            UIErrorsFrame:AddMessage(nav.FILTERS[header:GetAttribute("xiv-filter")].label, 1, 1, 1)
+        end
     end
+end
+
+local function unseen(unit, foe)
+    if not UnitExists(unit) or UnitIsDead(unit) or UnitCanAttack("player", unit) ~= foe then
+        return false
+    end
+    local guid = xiv.ask(UnitGUID, unit)
+    return guid ~= nil and not nav.seen[guid]
+end
+
+local function sideUsedUp()
+    if not C_NamePlate.GetNamePlateForUnit("target") and not UnitInParty("target") then
+        return false
+    end
+    local foe = UnitCanAttack("player", "target")
+    for index = 1, nav.PLATES do
+        if unseen("nameplate" .. index, foe) then
+            return false
+        end
+    end
+    for index = 1, nav.PARTY_SIZE do
+        if UnitIsVisible("party" .. index) and unseen("party" .. index, foe) then
+            return false
+        end
+    end
+    return true
+end
+
+local function acts(button, down)
+    return down == button:GetAttribute("useOnKeyDown") and not InCombatLockdown()
+        and nav.header:GetAttribute("xiv-target-next-harm") ~= nil
+end
+
+local function beforeStep(button, _, down)
+    if not acts(button, down) then
+        return
+    end
+    local guid = xiv.ask(UnitGUID, "target")
+    if not guid then
+        nav.header:SetAttribute("xiv-over", nil)
+        return
+    end
+
+    local dir = button:GetAttribute("xiv-dir")
+    local back = dir == "left" or dir == "prev"
+    if guid ~= nav.at or back ~= nav.back then
+        wipe(nav.seen)
+        nav.seen[guid] = true
+        nav.looped = false
+    end
+    nav.back = back
+
+    local over = nav.looped or sideUsedUp()
+    if over then
+        wipe(nav.seen)
+    end
+    nav.header:SetAttribute("xiv-over", over and 1 or 0)
+end
+
+local function afterStep(button, _, down)
+    if not acts(button, down) then
+        return
+    end
+    nav.at = xiv.ask(UnitGUID, "target")
+    nav.looped = nav.at ~= nil and nav.seen[nav.at] == true
+    if nav.at then
+        nav.seen[nav.at] = true
+    end
+end
+
+local function watchSteps(button)
+    button:SetScript("PreClick", beforeStep)
+    button:SetScript("PostClick", afterStep)
 end
 
 local function makeButton(name, snippet, both)
@@ -315,16 +472,21 @@ function nav.build()
     local header = CreateFrame("Frame", "XIVForeverPartyNav", UIParent, "SecureHandlerStateTemplate")
     header:SetAttribute("_onstate-xivnavtick", TICK)
     header:SetAttribute("xiv-bind-pick", BIND_PICK)
+    header:SetAttribute("xiv-next-side", NEXT_SIDE)
     nav.header = header
     for _, step in ipairs(nav.STEPS) do
         local button = makeButton(step.name, STEP)
         button:SetAttribute("xiv-dir", step.dir)
         button:SetAttribute("useOnKeyDown", true)
+        if step.across then
+            watchSteps(button)
+        end
     end
     for _, flick in ipairs(nav.FLICKS) do
         local button = makeButton(flick.name, FLICK, true)
         button:SetAttribute("xiv-dir", flick.dir)
         button:SetAttribute("useOnKeyDown", false)
+        watchSteps(button)
     end
     for index, filter in ipairs(nav.FILTERS) do
         local button = makeButton(nav.FILTER .. filter.key, FILTER)
@@ -366,6 +528,45 @@ local function keyOrNil(key)
     return key
 end
 
+local function weaponFilter()
+    local wanted = xiv.setting(xiv.Weapon.drawn and "filterDrawn" or "filterSheathed")
+    for index, filter in ipairs(nav.FILTERS) do
+        if filter.key == wanted then
+            return index
+        end
+    end
+    return nil
+end
+
+local function applyFilter()
+    local header = nav.header
+    local current = header:GetAttribute("xiv-filter") or nav.DEFAULT_FILTER
+    local index = current
+    if not header:GetAttribute("xiv-hand") then
+        index = weaponFilter() or current
+    end
+    local button = _G[nav.FILTER .. nav.FILTERS[index].key]
+    for _, way in ipairs(nav.WAYS) do
+        header:SetAttribute("xiv-target-" .. way, button:GetAttribute("xiv-" .. way))
+    end
+    header:SetAttribute("xiv-over", nil)
+    header:SetAttribute("xiv-filter", index)
+end
+
+function nav.weaponChanged()
+    if not nav.built or not xiv.setting("nav") then
+        return
+    end
+    if InCombatLockdown() then
+        nav.showFilter()
+        return
+    end
+    if weaponFilter() then
+        nav.header:SetAttribute("xiv-hand", nil)
+    end
+    applyFilter()
+end
+
 function nav.configure()
     local header = nav.header
     local pad = xiv.Pad
@@ -373,7 +574,7 @@ function nav.configure()
     header:SetAttribute("xiv-mode", nav.healer() and "healer" or "target")
     header:SetAttribute("xiv-soft", (not xiv.setting("navTargetSelect") and xiv.Crossbar.enabled) and 1 or 0)
     header:SetAttribute("xiv-keep", xiv.setting("navKeep") and 1 or 0)
-    header:SetAttribute("xiv-pets", xiv.setting("navPets") and 1 or 0)
+    header:SetAttribute("xiv-pets", (xiv.setting("navPets") and not xiv.PartyList.skipsPets()) and 1 or 0)
     header:SetAttribute("xiv-raid", xiv.setting("navRaid") and 1 or 0)
     header:SetAttribute("xiv-mod-index", pad.index(pad.NAV_MOD) or 0)
     header:SetAttribute("xiv-confirm", keyOrNil(pad.NAV_CONFIRM))
@@ -381,12 +582,19 @@ function nav.configure()
     header:SetAttribute("xiv-flick-window", nav.FLICK_TICKS)
     for index, filter in ipairs(nav.FILTERS) do
         local button = _G[nav.FILTER .. filter.key]
-        button:SetAttribute("xiv-next", xiv.Keybinds.cycle(filter.next))
-        button:SetAttribute("xiv-prev", xiv.Keybinds.cycle(filter.prev))
+        local nextText, prevText = xiv.Keybinds.cycle(filter.next), xiv.Keybinds.cycle(filter.prev)
+        if filter.nextHarm then
+            nextText = nextText .. "\n/targetfriend [noharm]"
+            prevText = prevText .. "\n/targetfriend [noharm] 1"
+        end
+        button:SetAttribute("xiv-next-harm", filter.nextHarm)
+        button:SetAttribute("xiv-prev-harm", filter.prevHarm)
+        button:SetAttribute("xiv-next-help", filter.nextHelp)
+        button:SetAttribute("xiv-prev-help", filter.prevHelp)
+        button:SetAttribute("xiv-next", nextText)
+        button:SetAttribute("xiv-prev", prevText)
     end
-    local chosen = _G[nav.FILTER .. nav.FILTERS[header:GetAttribute("xiv-filter") or nav.DEFAULT_FILTER].key]
-    header:SetAttribute("xiv-target-next", chosen:GetAttribute("xiv-next"))
-    header:SetAttribute("xiv-target-prev", chosen:GetAttribute("xiv-prev"))
+    applyFilter()
 end
 
 function nav.roster()
@@ -553,8 +761,9 @@ function nav.layout()
         entries[#entries + 1] = { unit = unit }
         index[unit] = #entries
     end
+    local skip = xiv.PartyList.skipsPets()
     for _, unit in ipairs(pets) do
-        entries[#entries + 1] = { unit = unit, pet = true }
+        entries[#entries + 1] = { unit = unit, pet = skip or not xiv.PartyList.lists(unit) }
         index[unit] = #entries
     end
 
@@ -720,6 +929,7 @@ function nav.refresh()
     drop(nav.header)
     if not xiv.setting("nav") then
         xiv.Binds.release(nav.CLAIM)
+        nav.showFilter()
         return true
     end
     nav.configure()
@@ -808,6 +1018,8 @@ end
 hooksecurefunc(xiv.Party, "scan", relayout)
 
 xiv.Crossbar.onChange(crossbarChanged)
+
+xiv.Weapon.watch(nav.weaponChanged)
 
 xiv.on("PLAYER_LOGIN", function()
     nav.refresh()

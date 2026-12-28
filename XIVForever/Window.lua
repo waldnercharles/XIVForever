@@ -40,6 +40,19 @@ window.GLOW_OUT = 12
 window.SECTION = 80
 window.SECTION_COLUMNS = 3
 window.SECTIONS_W = 256
+window.INNER = 8
+window.FONT = xiv.wordFont("AxisRegular.ttf")
+window.FONT_TITLE = xiv.wordFont("TrumpGothicMedium.ttf")
+window.DESCENT = { body = 0.08, title = 0.17 }
+window.TITLE = { size = 23, x = 6.5, base = 24.6, face = "title", color = { 0.8, 0.8, 0.8 } }
+window.HEAD = {
+    cap = 10, height = 28, disc = { x = 12.3, y = 13.8 },
+    title = { size = 14, x = 23.2, base = 18.5, color = { 216 / 255, 216 / 255, 216 / 255 } },
+    count = { size = 23, x = -13.7, base = 21, point = "BOTTOMRIGHT", face = "title", color = { 168 / 255, 151 / 255, 126 / 255 } },
+}
+window.BAND = { left = { 0.5, 32, 44.5, 87.5 }, rest = { 32, 127.5, 44.5, 87.5 }, cap = 16 }
+window.THUMB = 40
+window.MENU_ROWS = 7
 
 local P = window.PARTS
 
@@ -113,6 +126,22 @@ function window.layoutFrame(frame, parent, x, y, width, height, unit)
     frame.left:SetTexCoord(0, 1, 0, down)
     frame.right:SetTexCoord(0, 1, 0, down)
     frame.fill:SetTexCoord(0, across, 0, down)
+end
+
+function window.panel(parent, layer, sublevel)
+    return {
+        top = tiled(parent, layer, "WindowTop", "REPEAT", "CLAMP", sublevel),
+        fill = tiled(parent, layer, "WindowFill", "REPEAT", "REPEAT", sublevel),
+    }
+end
+
+function window.layoutPanel(panel, parent, x, y, width, height, unit)
+    local step = window.REPEAT * unit
+    local top = (window.TOP - window.INNER) * unit
+    sized(panel.top, parent, x, y, width, top)
+    sized(panel.fill, parent, x, y + top, width, height - top)
+    panel.top:SetTexCoord(0, width / step, window.INNER / window.TOP, 1)
+    panel.fill:SetTexCoord(0, width / step, 0, (height - top) / step)
 end
 
 function window.showFrame(frame, shown)
@@ -234,4 +263,110 @@ function window.layoutTile(tile, parent, x, y, unit)
     sized(tile.frame, parent, x, y, window.TILE * unit, window.TILE * unit)
     local out = window.GLOW_OUT * unit
     sized(tile.glow, parent, x - out, y - out, window.GLOW * unit, window.GLOW * unit)
+end
+
+function window.font(text, size, path)
+    path = path or window.FONT
+    if not xiv.loadFont(path) then
+        path = STANDARD_TEXT_FONT
+    end
+    text:SetFont(path, size, "")
+end
+
+function window.base(text, parent, x, base, size, point, face)
+    text:ClearAllPoints()
+    text:SetPoint(point or "BOTTOMLEFT", parent, "TOPLEFT", x, -(base + window.DESCENT[face or "body"] * size))
+end
+
+function window.label(parent, justify)
+    local label = parent:CreateFontString(nil, "OVERLAY")
+    label:SetJustifyH(justify or "LEFT")
+    label:SetWordWrap(false)
+    label:SetShadowColor(0, 0, 0, 0.85)
+    label:SetShadowOffset(1, -1)
+    return label
+end
+
+function window.write(label, parent, spec, text, x, y)
+    local color = spec.color
+    window.font(label, spec.size, spec.face == "title" and window.FONT_TITLE or window.FONT)
+    label:SetText(text)
+    label:SetTextColor(color[1], color[2], color[3])
+    window.base(label, parent, (x or 0) + spec.x, (y or 0) + spec.base, spec.size, spec.point, spec.face)
+end
+
+local function mapArt(parent, layer, part)
+    local texture = parent:CreateTexture(nil, layer)
+    xiv.PaperMap.art(texture, part)
+    crisp(texture)
+    return texture
+end
+
+function window.head(parent)
+    return {
+        left = mapArt(parent, "BORDER", "groupLeft"),
+        middle = mapArt(parent, "BORDER", "groupMiddle"),
+        right = mapArt(parent, "BORDER", "groupRight"),
+        disc = mapArt(parent, "ARTWORK", "disc"),
+        title = window.label(parent),
+        count = window.label(parent, "RIGHT"),
+    }
+end
+
+function window.layoutHead(head, parent, x, y, width, title, count)
+    local H = window.HEAD
+    sized(head.left, parent, x, y, H.cap, H.height)
+    sized(head.middle, parent, x + H.cap, y, width - 2 * H.cap, H.height)
+    sized(head.right, parent, x + width - H.cap, y, H.cap, H.height)
+
+    xiv.PaperMap.fit(head.disc, "disc")
+    head.disc:ClearAllPoints()
+    head.disc:SetPoint("CENTER", parent, "TOPLEFT", x + H.disc.x, -(y + H.disc.y))
+
+    window.write(head.title, parent, H.title, title, x, y)
+    window.write(head.count, parent, H.count, count, x + width, y)
+end
+
+local function menuArt(parent, layer, part, rect, sublevel)
+    return xiv.MenuView.draw.image(parent, layer, part, rect, sublevel)
+end
+
+function window.band(parent, alpha)
+    local list, B = xiv.MenuView.PARTS.list, window.BAND
+    local band = { left = menuArt(parent, "BORDER", list, B.left), rest = menuArt(parent, "BORDER", list, B.rest) }
+    band.left:SetAlpha(alpha)
+    band.rest:SetAlpha(alpha)
+    return band
+end
+
+function window.layoutBand(band, parent, x, y, width, height)
+    local cap = window.BAND.cap
+    sized(band.left, parent, x, y, cap, height)
+    sized(band.rest, parent, x + cap, y, width - cap, height)
+end
+
+function window.handWidth(height)
+    local rect = xiv.MenuView.PARTS.cursor.rect
+    return height * (rect[2] - rect[1]) / (rect[4] - rect[3])
+end
+
+function window.hand(parent, height, sublevel)
+    local part = xiv.MenuView.PARTS.cursor
+    local hand = menuArt(parent, "OVERLAY", part, part.rect, sublevel)
+    hand:SetSize(window.handWidth(height), height)
+    return hand
+end
+
+function window.thumb(parent)
+    local part = xiv.MenuView.PARTS.scroll
+    return xiv.MenuView.draw.verticalThree(parent, "OVERLAY", part, part.rect, part.cap)
+end
+
+function window.layoutThumb(thumb, parent, x, y, width, room, part, at, least)
+    local draw = xiv.MenuView.draw
+    draw.showVertical(thumb, part < 1)
+    if part < 1 then
+        local size = math.max(least or window.THUMB, room * part)
+        draw.layoutVertical(thumb, parent, x, y + (room - size) * at, width, size)
+    end
 end

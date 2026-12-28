@@ -106,6 +106,7 @@ local function load(name)
 end
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 load("Appearance.lua")
 ns.SOUND_BY_KEY = { logOut = { key = "logOut" } }

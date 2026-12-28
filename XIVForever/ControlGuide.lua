@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local guide = {}
 xiv.ControlGuide = guide
 
@@ -42,23 +44,23 @@ guide.STYLES = {
     pills = { pills = true, core = { 1, 1, 1 }, glow = { 1, 1, 1 }, shadow = true },
     duty = { cloud = 0.45, fade = 0.55, core = rgb(205, 230, 240), glow = rgb(22, 86, 114) },
 }
-guide.CLICKS = { { key = "PADLSTICK", game = "Auto-Run" }, { key = "PADRSTICK", game = "Ping" } }
+guide.CLICKS = { { key = "PADLSTICK", game = tr("Auto-Run") }, { key = "PADRSTICK", game = tr("Ping") } }
 guide.KEY_ORDER = {
     PAD4 = 1, PAD2 = 2, PAD3 = 3, PAD1 = 4, PADDUP = 5, PADDRIGHT = 6, PADDDOWN = 7, PADDLEFT = 8,
     PADLSTICK = 9, PADRSTICK = 10, PADFORWARD = 11, PADBACK = 12, PADRSTICKVERTICAL = 13,
 }
 guide.GAME_SHORTCUTS = {
-    { key = "PADDUP", label = "Quest Tracker" },
-    { key = "PADDDOWN", label = "Chat" },
-    { key = "PADDLEFT", label = "Previous Action Page" },
-    { key = "PADDRIGHT", label = "Next Action Page" },
-    { key = "PAD4", label = "Buffs" },
-    { key = "PAD1", label = "Focus Target" },
-    { key = "PAD3", label = "Draw or Sheathe" },
-    { key = "PAD2", label = "Bags" },
-    { key = "PADRSTICK", label = "Flip Camera" },
-    { key = "PADLSTICK", label = "Center Camera" },
-    { key = "PADRSTICKVERTICAL", label = "Zoom" },
+    { key = "PADDUP", label = tr("Quest Tracker") },
+    { key = "PADDDOWN", label = tr("Chat") },
+    { key = "PADDLEFT", label = tr("Previous Action Page") },
+    { key = "PADDRIGHT", label = tr("Next Action Page") },
+    { key = "PAD4", label = tr("Buffs") },
+    { key = "PAD1", label = tr("Focus Target") },
+    { key = "PAD3", label = tr("Draw or Sheathe") },
+    { key = "PAD2", label = tr("Bags") },
+    { key = "PADRSTICK", label = tr("Flip Camera") },
+    { key = "PADLSTICK", label = tr("Center Camera") },
+    { key = "PADRSTICKVERTICAL", label = tr("Zoom") },
 }
 guide.FACE = { up = "PAD4", down = "PAD1", left = "PAD3", right = "PAD2" }
 guide.FACE_ORDER = { "PAD4", "PAD2", "PAD3", "PAD1" }
@@ -68,7 +70,7 @@ guide.SET_KEYS = {}
 guide.SET_LABELS = {}
 for slot, set in ipairs(xiv.Crossbar.PICK) do
     guide.SET_KEYS[set] = xiv.Pad.SLOT_KEYS[slot]
-    guide.SET_LABELS[set] = "Set " .. set
+    guide.SET_LABELS[set] = tr("Set %1", set)
 end
 
 guide.list = {}
@@ -167,9 +169,9 @@ end
 
 local function shortcuts()
     if layerKeys() then
-        one("(Hold) Shortcuts", xiv.Pad.SET_KEY)
+        one(tr("(Hold) Shortcuts"), xiv.Pad.SET_KEY)
     elseif not setKeys() then
-        one("(Hold) Shortcuts", "PADRSHOULDER")
+        one(tr("(Hold) Shortcuts"), "PADRSHOULDER")
     end
 end
 
@@ -177,32 +179,32 @@ local function navRows()
     local P = xiv.Pad
     if healer() then
         if P.NAV_UP == "PADDUP" and P.NAV_DOWN == "PADDDOWN" and P.NAV_LEFT == "PADDLEFT" and P.NAV_RIGHT == "PADDRIGHT" then
-            add("Party List Cursor", "DIRPAD")
+            add(tr("Party List Cursor"), "DIRPAD")
         else
-            upDown("Party List Cursor", P.NAV_UP, P.NAV_DOWN)
-            leftRight("Party List Cursor", P.NAV_LEFT, P.NAV_RIGHT)
+            upDown(tr("Party List Cursor"), P.NAV_UP, P.NAV_DOWN)
+            leftRight(tr("Party List Cursor"), P.NAV_LEFT, P.NAV_RIGHT)
         end
         if P.NAV_PREV == "PADRSTICKLEFT" and P.NAV_NEXT == "PADRSTICKRIGHT" then
-            add("(Flick) Cycle Enemies", "PADRSTICKHORIZONTAL")
+            add(tr("(Flick) Cycle Enemies"), "PADRSTICKHORIZONTAL")
         else
-            two("(Flick) Cycle Enemies", P.NAV_PREV, P.NAV_NEXT)
+            two(tr("(Flick) Cycle Enemies"), P.NAV_PREV, P.NAV_NEXT)
         end
         return
     end
-    upDown(xiv.setting("navTargetSelect") and "Target Party Members" or "Cycle Party List", P.NAV_UP, P.NAV_DOWN)
-    leftRight("Cycle Enemies", P.NAV_LEFT, P.NAV_RIGHT)
+    upDown(xiv.setting("navTargetSelect") and tr("Target Party Members") or tr("Cycle Party List"), P.NAV_UP, P.NAV_DOWN)
+    leftRight(tr("Cycle Enemies"), P.NAV_LEFT, P.NAV_RIGHT)
 end
 
 local function l1Label()
     local run = xiv.AutoRun
     if run.on and run.hold then
-        return xiv.Actions.get("autoRun").label .. ", (Hold) Shortcuts"
+        return tr("%1, (Hold) Shortcuts", xiv.Actions.get("autoRun").label)
     end
     if run.on then
         return xiv.Actions.get("autoRun").label
     end
     if run.hold then
-        return "(Hold) Shortcuts"
+        return tr("(Hold) Shortcuts")
     end
     return nil
 end
@@ -220,22 +222,22 @@ local function playRows()
     local P = xiv.Pad
     if setKeys() then
         local tap = xiv.Controls.tapOf(P.SET_KEY)
-        one((tap and tap.label or "Next Enemy") .. ", (Hold) Choose Set", P.SET_KEY)
+        one(tr("%1, (Hold) Choose Set", tap and tap.label or tr("Next Enemy")), P.SET_KEY)
     else
-        one("(Tap/Hold) Enemy Targeting", "PADRSHOULDER")
+        one(tr("(Tap/Hold) Enemy Targeting"), "PADRSHOULDER")
     end
     local l1 = l1Label()
     if l1 then
         one(l1, "PADLSHOULDER")
     elseif raidNav() then
-        one("(Hold) Alliance List", P.NAV_MOD)
+        one(tr("(Hold) Alliance List"), P.NAV_MOD)
     else
-        one("(Tap/Hold) Friendly Targeting", "PADLSHOULDER")
+        one(tr("(Tap/Hold) Friendly Targeting"), "PADLSHOULDER")
     end
     if layerKeys() then
-        two("(Hold) Shortcuts", xiv.Keybinds.LAYER_MOD, P.SET_KEY)
+        two(tr("(Hold) Shortcuts"), xiv.Keybinds.LAYER_MOD, P.SET_KEY)
     elseif not setKeys() then
-        two("(Hold) Shortcuts", "PADLSHOULDER", "PADRSHOULDER")
+        two(tr("(Hold) Shortcuts"), "PADLSHOULDER", "PADRSHOULDER")
     end
     if xiv.setting("nav") then
         navRows()
@@ -246,10 +248,10 @@ local function playRows()
         one(owner and owner.label or click.game, click.key)
     end
     if xiv.setting("mainMenu") == "ffxiv" and not InCombatLockdown() then
-        chord("Main Menu", xiv.Controls.first("mainMenu"))
+        chord(tr("Main Menu"), xiv.Controls.first("mainMenu"))
     end
     if xiv.setting("dutyNav") and xiv.DutyList.shows() and P.HUD ~= "" then
-        chord("Duty List Cursor", P.HUD)
+        chord(tr("Duty List Cursor"), P.HUD)
     end
 end
 
@@ -257,24 +259,24 @@ local function friendlyRows()
     local swap = GetCVarBool("GamepadSwapFriendlyTargetActions")
     local face = swap and guide.DPAD or guide.FACE
     if IsInGroup() and not swap then
-        add("Target Party Members", "DIRPAD")
+        add(tr("Target Party Members"), "DIRPAD")
     end
-    one("Mark Target", face.up)
-    one("Target Yourself", face.down)
+    one(tr("Mark Target"), face.up)
+    one(tr("Target Yourself"), face.down)
     if UnitExists("pet") then
-        one("Target Pet", face.left)
+        one(tr("Target Pet"), face.left)
     end
-    one("Assist", face.right)
+    one(tr("Assist"), face.right)
     shortcuts()
 end
 
 local function hostileRows()
     local face = GetCVarBool("GamepadSwapHostileTargetActions") and guide.DPAD or guide.FACE
-    one("Mark Target", face.up)
-    one("Last Enemy", face.down)
-    one("Ranged Attack", face.left)
-    one("Assist", face.right)
-    one("(Hold) Shortcuts", "PADLSHOULDER")
+    one(tr("Mark Target"), face.up)
+    one(tr("Last Enemy"), face.down)
+    one(tr("Ranged Attack"), face.left)
+    one(tr("Assist"), face.right)
+    one(tr("(Hold) Shortcuts"), "PADLSHOULDER")
 end
 
 local function sortedRows(list)
@@ -322,7 +324,7 @@ local function l1Rows()
     end
     sortedRows(list)
     if raidNav() and xiv.Pad.NAV_MOD == "PADLSHOULDER" then
-        leftRight("Alliance List", xiv.Pad.NAV_LEFT, xiv.Pad.NAV_RIGHT)
+        leftRight(tr("Alliance List"), xiv.Pad.NAV_LEFT, xiv.Pad.NAV_RIGHT)
     end
 end
 
@@ -331,51 +333,51 @@ local function pickRows()
         one(guide.SET_LABELS[set], guide.SET_KEYS[set])
     end
     if layerKeys() then
-        one("(Hold) Shortcuts", xiv.Keybinds.LAYER_MOD)
+        one(tr("(Hold) Shortcuts"), xiv.Keybinds.LAYER_MOD)
     end
 end
 
 local function windowRows()
-    one("Window Cursor", xiv.Binds.FOCUS_KEY)
-    one("Previous Window", "PADLTRIGGER")
-    one("Next Window", "PADRTRIGGER")
+    one(tr("Window Cursor"), xiv.Binds.FOCUS_KEY)
+    one(tr("Previous Window"), "PADLTRIGGER")
+    one(tr("Next Window"), "PADRTRIGGER")
 end
 
 local function dutyRows()
     local header = xiv.DutyNav.header
-    upDown("Move Cursor", header:GetAttribute("xiv-key-up"), header:GetAttribute("xiv-key-down"))
-    leftRight("Key Item", header:GetAttribute("xiv-key-left"), header:GetAttribute("xiv-key-right"))
-    one("Select", header:GetAttribute("xiv-key-confirm"))
-    one("Quest Menu", header:GetAttribute("xiv-key-sub"))
-    one("Leave", header:GetAttribute("xiv-key-cancel"))
+    upDown(tr("Move Cursor"), header:GetAttribute("xiv-key-up"), header:GetAttribute("xiv-key-down"))
+    leftRight(tr("Key Item"), header:GetAttribute("xiv-key-left"), header:GetAttribute("xiv-key-right"))
+    one(tr("Select"), header:GetAttribute("xiv-key-confirm"))
+    one(tr("Quest Menu"), header:GetAttribute("xiv-key-sub"))
+    one(tr("Leave"), header:GetAttribute("xiv-key-cancel"))
 end
 
 local function voiceRows(pause, replay)
     local voicing = xiv.Talk.voicing()
     if voicing then
-        one(voicing == "paused" and "Resume" or "Pause", pause)
-        one("Replay", replay)
+        one(voicing == "paused" and tr("Resume") or tr("Pause"), pause)
+        one(tr("Replay"), replay)
     end
 end
 
 local function boxRows()
     local header = xiv.DutyNav.header
     voiceRows(header:GetAttribute("xiv-key-pause"), header:GetAttribute("xiv-key-replay"))
-    one("Stop", header:GetAttribute("xiv-key-cancel"))
-    one("Switch", header:GetAttribute("xiv-key-hud"))
+    one(tr("Stop"), header:GetAttribute("xiv-key-cancel"))
+    one(tr("Switch"), header:GetAttribute("xiv-key-hud"))
 end
 
 local function talkRows()
-    one("Next", "PAD1")
+    one(xiv.sense("Next", "talk"), "PAD1")
     voiceRows("PAD3", "PAD4")
-    one("Leave", "PAD2")
+    one(tr("Leave"), "PAD2")
 end
 
 local function dutyMenuRows()
     local header = xiv.DutyNav.header
-    upDown("Move Cursor", header:GetAttribute("xiv-key-up"), header:GetAttribute("xiv-key-down"))
-    one("Confirm", header:GetAttribute("xiv-key-confirm"))
-    one("Back", header:GetAttribute("xiv-key-cancel"))
+    upDown(tr("Move Cursor"), header:GetAttribute("xiv-key-up"), header:GetAttribute("xiv-key-down"))
+    one(tr("Confirm"), header:GetAttribute("xiv-key-confirm"))
+    one(tr("Back"), header:GetAttribute("xiv-key-cancel"))
 end
 
 guide.ROWS = {

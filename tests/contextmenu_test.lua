@@ -426,6 +426,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 ns.watchFonts = function(fn) ns.fontWatcher = fn end
 ns.MenuView = {
     TEXTURES = "Interface\\AddOns\\XIVForever_Media\\Textures\\Menu\\",
@@ -449,6 +450,7 @@ ns.MenuView = {
         end,
     },
 }
+load("Window.lua")
 load("HudMenu.lua")
 load("ContextMenu.lua")
 

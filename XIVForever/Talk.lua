@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local talk = {}
 xiv.Talk = talk
 
@@ -16,10 +18,12 @@ talk.TEXT_X = 55
 talk.BASELINE = 40.5
 talk.TEXT_W = 553
 talk.NAME_BASELINE = 11.2
-talk.BOTTOM = 27
 talk.OPEN = 0.1
 talk.OPEN_SCALE = 0.94
 talk.VEIL = 0.3
+talk.PREVIEW = 3
+talk.SAMPLE = { name = tr("Innkeeper"), style = "normal",
+    text = tr("Welcome, traveler! Rest your feet by the fire. Tell me, what brings you to our little town?") }
 talk.SPEEDS = { instant = 100000, xiv = 700, fast = 90, normal = 45, slow = 25 }
 talk.FADES = { none = 0, xiv = 30 / 700, soft = 0.3 }
 talk.WAITS = { fast = 0.03, normal = 0.05, slow = 0.08 }
@@ -60,6 +64,7 @@ talk.H = 231 * talk.TEXEL
 
 talk.frame = nil
 talk.speech = nil
+talk.previewUntil = 0
 
 function talk.clean(text)
     text = string.gsub(text, "\r", "")
@@ -304,13 +309,8 @@ local function fadeVeil(frame, now)
     end
 end
 
-local function handSize()
-    local P = xiv.MenuView.PARTS.cursor
-    return talk.HAND * (P.rect[2] - P.rect[1]) / (P.rect[4] - P.rect[3]), talk.HAND
-end
-
 local function pointHand(frame, now)
-    local width = handSize()
+    local width = xiv.Window.handWidth(talk.HAND)
     local gap = talk.HAND_GAP + xiv.MenuView.POKE.reach * width * (1 - xiv.MenuView.poke(now))
     local half = frame.speaker:GetWidth() / 2
     frame.hand:ClearAllPoints()
@@ -401,11 +401,7 @@ local function build()
     frame.again = roundButton(frame, talk.REPLAY, talk.REPLAY_X, function()
         xiv.Narrator.replayVoice()
     end)
-    local P = xiv.MenuView.PARTS.cursor
-    frame.hand = frame.speaker:CreateTexture(nil, "OVERLAY")
-    frame.hand:SetTexture(xiv.MenuView.TEXTURES .. P.file)
-    frame.hand:SetTexCoord(P.rect[1] / P.w, P.rect[2] / P.w, P.rect[3] / P.h, P.rect[4] / P.h)
-    frame.hand:SetSize(handSize())
+    frame.hand = xiv.Window.hand(frame.speaker, talk.HAND)
     frame.hand:Hide()
 
     local shelf = CreateFrame("Frame", nil, UIParent)
@@ -421,16 +417,14 @@ local function build()
     frame:Hide()
     talk.frame = frame
     xiv.loadFont(talk.FONT)
+    xiv.Layout.add("talk", frame)
     return frame
 end
 
 function talk.layout()
     local frame = talk.frame or build()
-    local k = xiv.Layout.scale("talk")
-    frame:SetScale(k)
+    local k = xiv.Layout.place(frame, "talk")
     frame.shelf:SetScale(k)
-    frame:ClearAllPoints()
-    frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, talk.BOTTOM * xiv.Layout.unit() / k)
 end
 
 local function dress(frame, speech)
@@ -728,3 +722,26 @@ function talk.close()
     unveil(talk.frame)
     talk.speech = nil
 end
+
+local function endPreview()
+    local speech = talk.speech
+    if speech and speech.sample and GetTime() >= talk.previewUntil then
+        talk.close()
+    end
+end
+
+function talk.preview()
+    talk.layout()
+    local speech = talk.speech
+    if speech and not speech.sample then
+        return
+    end
+    talk.previewUntil = GetTime() + talk.PREVIEW
+    if not speech then
+        local S = talk.SAMPLE
+        talk.open({ sample = true, name = S.name, style = S.style, text = S.text })
+    end
+    C_Timer.After(talk.PREVIEW, endPreview)
+end
+
+xiv.on("PLAYER_LOGIN", talk.layout)

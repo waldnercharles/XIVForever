@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local castBar = {}
 xiv.CastBar = castBar
 
@@ -38,13 +40,15 @@ castBar.GLOW = {
 }
 castBar.FORMAT = "%05.2f"
 
-castBar.TEXT_ATLAS = xiv.MEDIA .. "Textures\\CastText"
+castBar.TEXT_ATLASES = { deDE = "CastText_deDE", frFR = "CastText_frFR", esES = "CastText_esES", esMX = "CastText_esES",
+    ptBR = "CastText_ptBR", ruRU = "CastText_ruRU", koKR = "CastText_koKR", zhCN = "CastText_zhCN", zhTW = "CastText_zhTW" }
+castBar.TEXT_ATLAS = xiv.MEDIA .. "Textures\\" .. (castBar.TEXT_ATLASES[GetLocale()] or "CastText")
 castBar.TEXT_WIDTH = 512
 castBar.TEXT_HEIGHT = 256
 castBar.TEXT_SCALE = 2.4
 castBar.DIGIT = { x = 0, y = 0, w = 50, h = 48, pad = 4.84, advance = 16.8 }
 castBar.DOT = { x = 0, y = 48, w = 26, h = 40, pad = 3.95, advance = 7.54 }
-castBar.CASTING = { x = 32, y = 48, w = 208, h = 40, pad = 4 }
+castBar.CASTING = { x = 32, y = 48, w = 476, h = 40, pad = 4 }
 castBar.INTERRUPTED = { x = 0, y = 88, w = 500, h = 60, pad = 4 }
 castBar.TIME_MAX = 9999
 
@@ -59,7 +63,7 @@ castBar.HIDE = 0.13
 castBar.BLINKS = 3
 
 castBar.SAMPLE_SPELL = 133
-castBar.SAMPLE_NAME = "Fireball"
+castBar.SAMPLE_NAME = tr("Fireball")
 castBar.SAMPLE_ICON = "Interface\\Icons\\Spell_Fire_FlameBolt"
 castBar.SAMPLE_TIME = 2.5
 castBar.SAMPLE_CUT = 0.56
@@ -124,34 +128,6 @@ local function textCrop(texture, x, y, w, h)
         y / castBar.TEXT_HEIGHT, (y + h) / castBar.TEXT_HEIGHT)
 end
 
-local function slice(holder, owner, layer, piece)
-    local cap, middle = piece.cap, piece.w - 2 * piece.cap
-    local top = -piece.cellY * T
-    local height = piece.h * T
-
-    local left = owner:CreateTexture(nil, layer)
-    crop(left, piece.x, piece.y, cap, piece.h)
-    left:SetPoint("TOPLEFT", holder, "TOPLEFT", piece.cellX * T, top)
-    left:SetSize(cap * T, height)
-
-    local center = owner:CreateTexture(nil, layer)
-    crop(center, piece.x + cap, piece.y, middle, piece.h)
-    center:SetPoint("TOPLEFT", holder, "TOPLEFT", (piece.cellX + cap) * T, top)
-
-    local right = owner:CreateTexture(nil, layer)
-    crop(right, piece.x + cap + middle, piece.y, cap, piece.h)
-    right:SetSize(cap * T, height)
-
-    return { piece = piece, center = center, right = right }
-end
-
-local function stretchSlice(holder, part, stretch)
-    local piece = part.piece
-    local middle = piece.w - 2 * piece.cap
-    part.center:SetSize(middle * T + stretch, piece.h * T)
-    part.right:SetPoint("TOPLEFT", holder, "TOPLEFT", (piece.cellX + piece.cap + middle) * T + stretch, -piece.cellY * T)
-end
-
 local function text(owner, layer, path, size, color, alpha, role)
     local fs = owner:CreateFontString(nil, layer)
     A.face(fs, path, size, role)
@@ -173,6 +149,10 @@ local function placeWord(holder, texture, piece, x, y)
     texture:SetPoint("LEFT", holder, "TOPLEFT", x - piece.pad / S, -y)
 end
 
+function castBar.newLabel(owner)
+    return word(owner, castBar.CASTING)
+end
+
 local function paintGlows(bar)
     local c = castBar.EDGE_COLOR
     for i, o in ipairs(castBar.GLOW) do
@@ -180,13 +160,30 @@ local function paintGlows(bar)
     end
 end
 
-local function stretchBar(bar, stretch)
-    local holder = bar.holder
-    bar.fillWidth = castBar.FILL.w * T + stretch
-    holder:SetWidth(castBar.WIDTH + stretch)
-    stretchSlice(holder, bar.track, stretch)
-    stretchSlice(holder, bar.frame, stretch)
-    bar.meter:SetWidth(bar.fillWidth)
+local function fitIcon(bar, p)
+    local L, F, B, at = xiv.Layout, castBar.ICON_FRAME, castBar.ICON_BOX, castBar.ICON_AT
+    local frame, side = bar.iconFrame, L.snap(B.x * T, p)
+    frame:SetPoint("TOPLEFT", bar.holder, "TOPLEFT", L.snap(at.x, p), -L.snap(at.y, p))
+    frame:SetSize(L.snap(F.w * T, p), L.snap(F.h * T, p))
+    bar.icon:SetPoint("TOPLEFT", frame, "TOPLEFT", side, -L.snap(B.y * T, p))
+    bar.icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -side, L.snap((F.h - B.y - B.size) * T, p))
+end
+
+local function fitBar(bar, length, p)
+    local L, F, holder = xiv.Layout, castBar.FILL, bar.holder
+    local width, side = L.snap(length, p), L.snap(F.cellX * T, p)
+    local top, tall = L.snap(F.cellY * T, p), L.snap(F.h * T, p)
+    local stretch = width - castBar.WIDTH
+    holder:SetWidth(width)
+    L.fitStrip(bar.track, holder, p)
+    L.fitStrip(bar.frame, holder, p)
+    fitIcon(bar, p)
+
+    bar.fillWidth = width - 2 * side
+    bar.meter:SetPoint("TOPLEFT", holder, "TOPLEFT", side, -top)
+    bar.meter:SetSize(bar.fillWidth, tall)
+    bar.fill:SetPoint("TOPLEFT", holder, "TOPLEFT", side, -top)
+    bar.fill:SetHeight(tall)
 
     bar.title:SetWidth(castBar.NAME.width + stretch)
     for _, glow in ipairs(bar.titleGlows) do
@@ -218,8 +215,6 @@ local function newBar(parent, name)
 
     local meter = CreateFrame("StatusBar", nil, body)
     meter:SetFrameLevel(body:GetFrameLevel() + 1)
-    meter:SetPoint("TOPLEFT", holder, "TOPLEFT", castBar.FILL.cellX * T, -castBar.FILL.cellY * T)
-    meter:SetSize(castBar.FILL.w * T, castBar.FILL.h * T)
     meter:SetStatusBarTexture(castBar.WHITE)
     meter:SetMinMaxValues(0, 1)
     meter:Hide()
@@ -235,26 +230,20 @@ local function newBar(parent, name)
     alert:Hide()
     bar.alert = alert
 
-    bar.track = slice(holder, body, "BACKGROUND", castBar.TRACK)
-    bar.frame = slice(holder, rim, "BORDER", castBar.FRAME)
+    bar.track = xiv.Layout.newStrip(body, "BACKGROUND", castBar.TRACK, crop)
+    bar.frame = xiv.Layout.newStrip(rim, "BORDER", castBar.FRAME, crop)
 
     local fill = body:CreateTexture(nil, "ARTWORK")
-    fill:SetPoint("TOPLEFT", holder, "TOPLEFT", castBar.FILL.cellX * T, -castBar.FILL.cellY * T)
-    fill:SetSize(castBar.FILL_MIN, castBar.FILL.h * T)
+    fill:SetWidth(castBar.FILL_MIN)
     bar.fill = fill
 
     local C = castBar.ICON_CROP
     local icon = body:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", castBar.ICON_AT.x + castBar.ICON_BOX.x * T,
-        -(castBar.ICON_AT.y + castBar.ICON_BOX.y * T))
-    icon:SetSize(castBar.ICON_BOX.size * T, castBar.ICON_BOX.size * T)
     icon:SetTexCoord(C, 1 - C, C, 1 - C)
     bar.icon = icon
 
     local iconFrame = body:CreateTexture(nil, "OVERLAY")
     crop(iconFrame, castBar.ICON_FRAME.x, castBar.ICON_FRAME.y, castBar.ICON_FRAME.w, castBar.ICON_FRAME.h)
-    iconFrame:SetPoint("TOPLEFT", holder, "TOPLEFT", castBar.ICON_AT.x, -castBar.ICON_AT.y)
-    iconFrame:SetSize(castBar.ICON_FRAME.w * T, castBar.ICON_FRAME.h * T)
     bar.iconFrame = iconFrame
 
     local mask = body:CreateMaskTexture()
@@ -297,12 +286,12 @@ local function newBar(parent, name)
 
     bar.shout = word(alert, castBar.INTERRUPTED)
 
-    stretchBar(bar, 0)
+    fitBar(bar, castBar.WIDTH, 1)
     return bar
 end
 
-local function stretchFor()
-    return castBar.WIDTH * (xiv.setting("castBarLength") / 100 - 1)
+local function length()
+    return castBar.WIDTH * xiv.setting("castBarLength") / 100
 end
 
 local function fillColor()
@@ -346,7 +335,6 @@ local function parts(bar)
 end
 
 local function shape(bar)
-    stretchBar(bar, stretchFor())
     paintFill(bar, fillColor())
     paintGlows(bar)
     parts(bar)
@@ -403,10 +391,10 @@ end
 
 function castBar.note()
     if rival() then
-        return "DaylightUI shows its own player cast bar, so this one steps aside. Change a setting here to take over again, or turn DaylightUI's off in DaylightUI > Unit Frames > Player cast bar."
+        return tr("DaylightUI shows its own player cast bar, so this one steps aside. Change a setting here to take over again, or turn DaylightUI's off in DaylightUI > Unit Frames > Player cast bar.")
     end
     if xiv.daylightHeld("UnitFrames", castBar.DAYLIGHT) then
-        return "DaylightUI's player cast bar is off while this one is on. Your DaylightUI settings stay as they are."
+        return tr("DaylightUI's player cast bar is off while this one is on. Your DaylightUI settings stay as they are.")
     end
     return nil
 end
@@ -472,6 +460,8 @@ end
 
 function castBar.layout()
     xiv.Layout.place(holder, "castBar")
+    fitBar(live, length(), xiv.Layout.pixels(holder))
+    xiv.Layout.align(holder, "LEFT")
 
     castBar.opacity = (100 - xiv.setting("castBarAlpha")) / 100
     if castBar.state == "cast" or castBar.state == "interrupted" then
@@ -815,14 +805,16 @@ local function newPanel(stage)
     return panel
 end
 
-local function drawPanelBar(panel, bar, y, p)
+local function drawPanelBar(panel, bar, y, filled)
+    local L, holder = xiv.Layout, bar.holder
+    local p = L.pixels(holder)
+    fitBar(bar, length(), p)
     shape(bar)
-    bar.holder:ClearAllPoints()
-    bar.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", castBar.PANEL.left, -y)
+    holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", L.snap(castBar.PANEL.left, p), -L.snap(y, p))
     setTitle(bar, panel.name)
     bar.icon:SetTexture(panel.texture)
-    setFill(bar, p)
-    setTime(bar, castBar.SAMPLE_TIME * (1 - p))
+    setFill(bar, filled)
+    setTime(bar, castBar.SAMPLE_TIME * (1 - filled))
 end
 
 function castBar.sample(stage)
@@ -837,7 +829,7 @@ function castBar.sample(stage)
 
     local P = castBar.PANEL
     local interrupts = xiv.setting("castBarInterrupt")
-    local width = P.left + castBar.WIDTH + stretchFor() + P.right
+    local width = P.left + length() + P.right
     local height = P.h
     if interrupts then
         height = 2 * P.h + P.gap
@@ -855,7 +847,7 @@ function castBar.sample(stage)
     root:SetScale(k)
     root:ClearAllPoints()
     root:SetPoint("TOPLEFT", stage, "TOPLEFT", P.pad / k, -P.pad / k)
-    xiv.TargetBar.align(root, "LEFT")
+    xiv.Layout.align(root, "LEFT")
 
     panel.name, panel.texture = sampleSpell()
     drawPanelBar(panel, panel.casting, P.top, P.fill)

@@ -80,8 +80,9 @@ def read(path, widths=None, strings=()):
             values = []
             for f, (offset_bits, size_bits, extra, kind, a, b, c) in enumerate(storage):
                 if kind == NONE and f in strings:
-                    virtual = (first + r) * record_size + offset_bits // 8 + bits(record, offset_bits, 32)
-                    values.append(text_at(table, virtual - total))
+                    ahead = bits(record, offset_bits, 32)
+                    virtual = (first + r) * record_size + offset_bits // 8 + ahead
+                    values.append(text_at(table, virtual - total) if ahead else "")
                 elif kind == NONE:
                     width = (widths or {}).get(f, min(size_bits, 32))
                     n = size_bits // width

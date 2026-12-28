@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local edit = {}
 xiv.CrossbarEdit = edit
 
@@ -32,9 +34,9 @@ edit.BAND_MASK = xiv.MenuView.TEXTURES .. "BandMask"
 edit.FADE = 1.6
 edit.TEXT = { 1, 1, 1 }
 edit.SOFT = { 0.85, 0.92, 1 }
-edit.STAGE_ONE = "Select a slot to edit\nby pressing its button combination."
-edit.STAGE_TWO = "Select a new slot for this command.\nSelect the same slot to delete the command."
-edit.STAGE_PLACE = "Select a slot for this command\nby pressing its button combination."
+edit.STAGE_ONE = tr("Select a slot to edit\nby pressing its button combination.")
+edit.STAGE_TWO = tr("Select a new slot for this command.\nSelect the same slot to delete the command.")
+edit.STAGE_PLACE = tr("Select a slot for this command\nby pressing its button combination.")
 edit.active = false
 edit.source = nil
 edit.outside = nil
@@ -108,7 +110,7 @@ function edit.start()
         return false
     end
     if xiv.setting("xhbLock") then
-        xiv.say("the cross hotbar is locked. Unlock it to edit.")
+        xiv.say(tr("the cross hotbar is locked. Unlock it to edit."))
         return false
     end
     edit.active = true
@@ -417,7 +419,7 @@ local function build()
     window:SetFrameLevel(90)
     window.band = band(window)
     window.title = label(window, 18, edit.TEXT)
-    window.title:SetText("Edit Hotbar")
+    window.title:SetText(tr("Edit Hotbar"))
     window.prompt = label(window, 14, edit.SOFT)
     window.prompt:SetJustifyH("CENTER")
     window.prompt:SetSpacing(2)
@@ -440,9 +442,9 @@ local function build()
     local parts = menuView.PARTS
     dialog.frame = menuView.draw.nineSlice(dialog, "BACKGROUND", parts.frame, 16)
     dialog.text = label(dialog, 15, edit.TEXT)
-    dialog.text:SetText("Delete from hotbar?")
+    dialog.text:SetText(tr("Delete from hotbar?"))
     dialog.buttons = {}
-    for index, word in ipairs({ "Yes", "No" }) do
+    for index, word in ipairs({ tr("Yes"), tr("No") }) do
         local choice = {}
         choice.art = menuView.draw.threeSlice(dialog, "ARTWORK", parts.button, parts.button.rect, parts.button.cap)
         choice.text = label(dialog, 14, edit.TEXT)
@@ -459,7 +461,7 @@ local function build()
     menuView.draw.tintNine(prompt.box, unpack(edit.EDIT_BOX))
     prompt.glyph = menuView.draw.makeGlyph(prompt)
     prompt.text = label(prompt, 11, edit.TEXT)
-    prompt.text:SetText("Edit")
+    prompt.text:SetText(tr("Edit"))
     prompt:Hide()
     edit.prompt = prompt
 end
@@ -467,9 +469,9 @@ end
 local function layoutFoot(window, s, width, height)
     local list = {}
     if (edit.source or edit.outside) and not held() then
-        list[#list + 1] = { key = "PAD2", word = "Cancel" }
+        list[#list + 1] = { key = "PAD2", word = tr("Cancel") }
     end
-    list[#list + 1] = { key = xiv.Pad.EDIT_KEY, word = "Exit" }
+    list[#list + 1] = { key = xiv.Pad.EDIT_KEY, word = tr("Exit") }
     local glyph = s * edit.GLYPH
     local total = 0
     for index, item in ipairs(window.items) do

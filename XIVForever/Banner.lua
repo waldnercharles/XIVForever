@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local banner = {}
 xiv.Banner = banner
 
@@ -14,6 +16,25 @@ banner.ART = {
     dutyFailed = { 0, 804, 1258, 198, 1, 0.74 },
     levelUp = { 1262, 0, 556, 104, 1.5, 0.75 },
 }
+banner.LETTERS = banner.ATLAS
+banner.LETTER_ROWS = {
+    accept = { 0, 182, 1, 0.68 },
+    complete = { 182, 182, 1, 0.68 },
+    commenced = { 364, 182, 1, 0.68 },
+    dutyComplete = { 546, 182, 1, 0.68 },
+    dutyFailed = { 728, 182, 1, 0.68 },
+    levelUp = { 910, 114, 1.5, 0.75 },
+}
+banner.LETTER_WIDTHS = {
+    deDE = { accept = 1497, complete = 1576, commenced = 1350, dutyComplete = 1355, dutyFailed = 1741, levelUp = 1076 },
+    frFR = { accept = 1156, complete = 1157, commenced = 1355, dutyComplete = 1263, dutyFailed = 1346, levelUp = 1130 },
+    esES = { accept = 1156, complete = 1323, commenced = 1303, dutyComplete = 1531, dutyFailed = 1242, levelUp = 930 },
+    ptBR = { accept = 1156, complete = 1168, commenced = 1248, dutyComplete = 1394, dutyFailed = 1432, levelUp = 1112 },
+    ruRU = { accept = 1156, complete = 1219, commenced = 1156, dutyComplete = 1285, dutyFailed = 1331, levelUp = 962 },
+    koKR = { accept = 1156, complete = 1156, commenced = 1156, dutyComplete = 1156, dutyFailed = 1156, levelUp = 434 },
+    zhCN = { accept = 1156, complete = 1156, commenced = 1156, dutyComplete = 1156, dutyFailed = 1156, levelUp = 364 },
+    zhTW = { accept = 1156, complete = 1156, commenced = 1156, dutyComplete = 1156, dutyFailed = 1156, levelUp = 360 },
+}
 banner.DIAMOND = { 1262, 110, 36, 50 }
 banner.HIGH_RES = 2
 banner.SCREEN = 1080
@@ -22,9 +43,14 @@ banner.JUPITER_FILE = xiv.MEDIA .. "Fonts\\Jupiter Pro Regular.otf"
 banner.CINZEL_FILE = xiv.MEDIA .. "Fonts\\Cinzel-Regular.ttf"
 banner.TEXT_FONT = xiv.wordFont("AxisMedium.ttf")
 banner.UTF8 = "[%z\1-\127\194-\244][\128-\191]*"
-banner.GLYPH_FILES = { large = xiv.MEDIA .. "Textures\\TitleLarge", small = xiv.MEDIA .. "Textures\\TitleSmall" }
-banner.GLOW_FILES = { large = xiv.MEDIA .. "Textures\\TitleLargeGlow", small = xiv.MEDIA .. "Textures\\TitleSmallGlow" }
+banner.GLYPH_FILES = { large = xiv.MEDIA .. "Textures\\TitleLarge" .. xiv.TITLE_GLYPHS.ending,
+    small = xiv.MEDIA .. "Textures\\TitleSmall" .. xiv.TITLE_GLYPHS.ending }
+banner.GLOW_FILES = { large = xiv.MEDIA .. "Textures\\TitleLargeGlow" .. xiv.TITLE_GLYPHS.ending,
+    small = xiv.MEDIA .. "Textures\\TitleSmallGlow" .. xiv.TITLE_GLYPHS.ending }
 banner.GLOW_KEYS = { large = "largeGlow", small = "smallGlow" }
+banner.SCRIPT_FILES = xiv.MEDIA .. "Textures\\Titles\\"
+banner.SCRIPT_SHEET = 2048
+banner.SCRIPT_SPREAD = "\226\128\130"
 banner.SMALL_GLYPHS = 40
 banner.GLYPH_DESCENT = 0.3
 banner.GLYPHS_MAX = 96
@@ -145,12 +171,12 @@ banner.PVP_COLORS = {
     arena = { 0.93, 0.36, 0.3 },
     combat = { 0.93, 0.36, 0.3 },
 }
-banner.SAMPLE = { quest = "A Threat Within", level = 2, zone = "Stranglethorn Vale", area = "Booty Bay",
-    region = "Eastern Kingdoms", pvp = "contested" }
+banner.SAMPLE = { quest = tr("A Threat Within"), level = 2, zone = tr("Stranglethorn Vale"), area = tr("Booty Bay"),
+    region = tr("Eastern Kingdoms"), pvp = "contested" }
 banner.PANEL = { pad = 16, zoom = 1, slack = 1.03 }
 banner.MAP_DEPTH = 8
 banner.DAYLIGHT_PATHS = { "zoneTitle", "levelUp" }
-banner.DAYLIGHT_NAMES = { zoneTitle = "zone title", levelUp = "level-up banner" }
+banner.DAYLIGHT_NAMES = { zoneTitle = tr("zone title"), levelUp = tr("level-up banner") }
 
 banner.MOMENTS = {
     { key = "questAccept", setting = "bannerQuestAccept", art = "accept", rank = 5,
@@ -435,29 +461,74 @@ local function setLayers(g, words, path, cap, colors, tint)
     g.art:Hide()
 end
 
+local scriptCells = {}
+local scriptGaps = {}
+local scriptLarge = 0
+
+local function readSheets(sheets, folder)
+    sheets.across = math.floor(banner.SCRIPT_SHEET / sheets.cell)
+    sheets.files = {}
+    for i = 1, #sheets.heights do
+        sheets.files[i] = folder .. sheets.file .. i
+    end
+end
+
+local function readScript(locale)
+    local script = xiv.TITLE_SCRIPTS[locale]
+    if not script then
+        return nil
+    end
+
+    local n = 0
+    for letter in string.gmatch(script.letters, banner.UTF8) do
+        n = n + 1
+        scriptCells[letter] = n
+    end
+    scriptGaps[banner.SCRIPT_SPREAD] = { advance = script.spread }
+    scriptLarge = script.large.count
+
+    local folder = banner.SCRIPT_FILES .. locale .. "\\"
+    readSheets(script.large.body, folder)
+    readSheets(script.large.glow, folder)
+    readSheets(script.small.body, folder)
+    readSheets(script.small.glow, folder)
+    return script
+end
+
+local script = readScript(GetLocale())
+
 local glyphRun = {}
 local glyphX = {}
+local cellRun = {}
 
 local function layGlyphs(words)
     local data = xiv.TITLE_GLYPHS
     local n = 0
     local x = 0
+    local last = 0
     local previous = nil
     for letter in string.gmatch(words, banner.UTF8) do
-        local glyph = data.glyphs[letter]
-        if not glyph or n >= banner.GLYPHS_MAX then
-            return nil, 0
+        local cell = scriptCells[letter] or 0
+        local glyph = data.glyphs[letter] or scriptGaps[letter]
+        if (cell == 0 and not glyph) or n >= banner.GLYPHS_MAX then
+            return nil, 0, 0
         end
         if previous then
             x = x + (data.kern[previous .. letter] or 0)
         end
         n = n + 1
         glyphRun[n] = glyph
+        cellRun[n] = cell
         glyphX[n] = x
-        x = x + glyph.advance
+        if cell > 0 then
+            x = x + script.advance
+            last = math.max(last, cell)
+        else
+            x = x + glyph.advance
+        end
         previous = letter
     end
-    return n, x
+    return n, x, last
 end
 
 local function piece(art, pool, index, drawLayer)
@@ -470,16 +541,12 @@ local function piece(art, pool, index, drawLayer)
     return texture
 end
 
-local function placePiece(art, texture, rect, file, width, height, grow, k, x, ascent, tint)
-    if not rect then
-        texture:Hide()
-        return
-    end
+local function placePart(art, texture, file, left, top, w, h, width, height, grow, x, y, tint)
     texture:SetTexture(file)
-    texture:SetTexCoord(rect[1] / width, (rect[1] + rect[3]) / width, rect[2] / height, (rect[2] + rect[4]) / height)
-    texture:SetSize(rect[3] * grow, rect[4] * grow)
+    texture:SetTexCoord(left / width, (left + w) / width, top / height, (top + h) / height)
+    texture:SetSize(w * grow, h * grow)
     texture:ClearAllPoints()
-    texture:SetPoint("TOPLEFT", art, "TOPLEFT", x + rect[5] * k, rect[6] * k - ascent)
+    texture:SetPoint("TOPLEFT", art, "TOPLEFT", x, y)
     texture:SetDesaturated(tint ~= nil)
     if tint then
         texture:SetVertexColor(tint[1], tint[2], tint[3])
@@ -489,14 +556,32 @@ local function placePiece(art, texture, rect, file, width, height, grow, k, x, a
     texture:Show()
 end
 
+local function placePiece(art, texture, rect, file, width, height, grow, k, x, ascent, tint)
+    if not rect then
+        texture:Hide()
+        return
+    end
+    placePart(art, texture, file, rect[1], rect[2], rect[3], rect[4], width, height, grow, x + rect[5] * k,
+        rect[6] * k - ascent, tint)
+end
+
+local function placeCell(art, texture, sheets, cell, k, x, ascent, tint)
+    local side = sheets.cell
+    local across = sheets.across
+    local sheet = math.floor((cell - 1) / (across * across))
+    local at = cell - 1 - sheet * across * across
+    placePart(art, texture, sheets.files[sheet + 1], at % across * side, math.floor(at / across) * side, side, side,
+        banner.SCRIPT_SHEET, sheets.heights[sheet + 1], sheets.scale * k, x + sheets.x * k, sheets.y * k - ascent, tint)
+end
+
 local function setGlyphs(g, words, cap, tint)
-    local n, width = layGlyphs(words)
+    local n, width, last = layGlyphs(words)
     if not n then
         return false
     end
     local data = xiv.TITLE_GLYPHS
     local name = "large"
-    if cap <= banner.SMALL_GLYPHS then
+    if cap <= banner.SMALL_GLYPHS or last > scriptLarge then
         name = "small"
     end
     local size = data.sizes[name]
@@ -506,11 +591,19 @@ local function setGlyphs(g, words, cap, tint)
 
     for i = 1, n do
         local glyph = glyphRun[i]
+        local cell = cellRun[i]
         local x = glyphX[i] * cap
-        placePiece(art, piece(art, art.glows, i, "BACKGROUND"), glyph[glowKey], banner.GLOW_FILES[name],
-            size.glowWidth, size.glowHeight, data.glowScale * k, k, x, cap, nil)
-        placePiece(art, piece(art, art.bodies, i, "ARTWORK"), glyph[name], banner.GLYPH_FILES[name],
-            size.width, size.height, k, k, x, cap, tint)
+        local glow = piece(art, art.glows, i, "BACKGROUND")
+        local body = piece(art, art.bodies, i, "ARTWORK")
+        if cell > 0 then
+            local sheets = script[name]
+            placeCell(art, glow, sheets.glow, cell, cap / sheets.cap, x, cap, nil)
+            placeCell(art, body, sheets.body, cell, cap / sheets.cap, x, cap, tint)
+        else
+            placePiece(art, glow, glyph[glowKey], banner.GLOW_FILES[name], size.glowWidth, size.glowHeight,
+                data.glowScale * k, k, x, cap, nil)
+            placePiece(art, body, glyph[name], banner.GLYPH_FILES[name], size.width, size.height, k, k, x, cap, tint)
+        end
     end
     for i = n + 1, #art.bodies do
         art.bodies[i]:Hide()
@@ -534,14 +627,18 @@ end
 
 local function spaced(text)
     local letters = {}
+    local gap = " "
     for letter in string.gmatch(text, banner.UTF8) do
+        if scriptCells[letter] then
+            gap = banner.SCRIPT_SPREAD
+        end
         if letter == " " then
             letters[#letters + 1] = "  "
         else
             letters[#letters + 1] = letter
         end
     end
-    return table.concat(letters, " ")
+    return table.concat(letters, gap)
 end
 
 local function baselineOf(g)
@@ -639,7 +736,7 @@ local function dressScreen(view)
     local frame = view.frame
     view.art = frame:CreateTexture(nil, "ARTWORK")
     view.art:SetAllPoints(frame)
-    view.art:SetTexture(banner.ATLAS)
+    view.art:SetTexture(banner.LETTERS)
     view.detail = newGilt(frame)
 end
 
@@ -647,6 +744,7 @@ local function dressZone(view)
     local frame = view.frame
     view.place = newGilt(frame)
     view.region = newGilt(frame)
+    view.thick = 0
     view.rule = frame:CreateTexture(nil, "ARTWORK")
     view.ruleShadow = frame:CreateTexture(nil, "BORDER")
     view.ruleShadow:SetPoint("TOPLEFT", view.rule, "BOTTOMLEFT")
@@ -658,12 +756,27 @@ local function dressZone(view)
     view.pvp:SetShadowOffset(1, -1)
 end
 
+local function pickLetters()
+    local locale = GetLocale()
+    locale = locale == "esMX" and "esES" or locale
+    local widths = banner.LETTER_WIDTHS[locale]
+    if not widths then
+        return
+    end
+    banner.LETTERS = xiv.MEDIA .. "Textures\\Banners_" .. locale
+    for key, row in pairs(banner.LETTER_ROWS) do
+        banner.ART[key] = { 0, row[1], widths[key], row[2], row[3], row[4] }
+    end
+end
+
+pickLetters()
+
 local screen = newChannel("XIVForeverBanner", banner.ENTER, banner.ENTER_SCALE, banner.LEAVE)
 banner.screen = screen
 dressScreen(screen)
 screen.flash = screen.frame:CreateTexture(nil, "OVERLAY")
 screen.flash:SetAllPoints(screen.frame)
-screen.flash:SetTexture(banner.ATLAS)
+screen.flash:SetTexture(banner.LETTERS)
 screen.flash:SetBlendMode("ADD")
 screen.flash:SetAlpha(0)
 
@@ -767,7 +880,7 @@ end
 
 local function drawScreen(view, m, detail)
     local part = banner.ART[m.art]
-    local scale = UIParent:GetHeight() * xiv.setting("bannerSize") / 100
+    local scale = banner.SCREEN * xiv.setting("bannerSize") / 100
     local k = scale / banner.SCREEN / (banner.HIGH_RES * part[6]) * part[5]
     local width, height = part[3] * k, part[4] * k
     view.frame:SetSize(width, height)
@@ -873,14 +986,15 @@ function banner.note(key)
     local m = banner.byKey[key]
     local rival = banner.rival(m)
     if rival == "DaylightUI" then
-        return "DaylightUI shows its own " .. banner.DAYLIGHT_NAMES[m.daylight]
-            .. ", so this one steps aside. Change a setting here to take over again, or turn DaylightUI's off in DaylightUI > QoL."
+        return tr("DaylightUI shows its own %1, so this one steps aside. Change a setting here to take over again, or turn"
+            .. " DaylightUI's off in DaylightUI > QoL.", banner.DAYLIGHT_NAMES[m.daylight])
     end
     if rival == "Horizon Suite" then
-        return "Horizon Suite's Presence shows its own banner here, so this one steps aside. Turn that banner off in Horizon Suite > Presence to see this one."
+        return tr("Horizon Suite's Presence shows its own banner here, so this one steps aside. Turn that banner off in Horizon Suite > Presence to see this one.")
     end
     if m.daylight and xiv.daylightHeld("QoL", m.daylight) then
-        return "DaylightUI's " .. banner.DAYLIGHT_NAMES[m.daylight] .. " is hidden while this isn't set to Default. Your DaylightUI settings stay as they are."
+        return tr("DaylightUI's %1 is hidden while this isn't set to Default. Your DaylightUI settings stay as they are.",
+            banner.DAYLIGHT_NAMES[m.daylight])
     end
     return nil
 end
@@ -937,6 +1051,12 @@ local function capTopOf(g)
     return g.ascent - g.cap
 end
 
+local function fitRule(view)
+    local thick = xiv.Layout.line(view.thick, xiv.Layout.pixels(view.frame:GetParent()))
+    view.rule:SetHeight(thick)
+    view.ruleShadow:SetHeight(thick)
+end
+
 local function layoutRegion(view, region, path, scale, colors, tint, gap)
     view.region:SetShown(region ~= nil)
     view.rule:SetShown(region ~= nil)
@@ -952,14 +1072,14 @@ local function layoutRegion(view, region, path, scale, colors, tint, gap)
     view.region:ClearAllPoints()
     view.region:SetPoint("TOP", view.frame, "CENTER", 0, view.top)
 
-    local thickness = math.max(1, banner.RULE * scale)
     local width = view.region:GetWidth() + 2 * cap
     local color = colors[2]
     view.rule:SetColorTexture(color[1], color[2], color[3], 1)
-    view.rule:SetSize(width, thickness)
+    view.rule:SetWidth(width)
+    view.thick = banner.RULE * scale
+    fitRule(view)
     view.rule:ClearAllPoints()
     view.rule:SetPoint("CENTER", view.frame, "CENTER", 0, rule)
-    view.ruleShadow:SetHeight(thickness)
     view.width = math.max(view.width, width)
 end
 
@@ -994,7 +1114,7 @@ local function layoutPvP(view, text, kind, baseline, scale, gap)
 end
 
 local function layoutZone(view, zoneText, sub, area, region, pvpText, kind, pvpSub)
-    local scale = UIParent:GetHeight() * xiv.setting("bannerZoneSize") / 100
+    local scale = banner.SCREEN * xiv.setting("bannerZoneSize") / 100
     local path = titleFont()
     local gap = banner.GAP * scale
 
@@ -1160,7 +1280,9 @@ local function drawPanelZone(view)
     end
     layoutZone(view, S.zone, S.area, area, region, pvpName(S.pvp, nil), S.pvp, false)
     view.measured = zoneMeasure(view)
-    return fitPanel(view, zone.holder)
+    local zoom = fitPanel(view, zone.holder)
+    fitRule(view)
+    return zoom
 end
 
 local function settleScreen(view)

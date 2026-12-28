@@ -90,6 +90,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 ns.TargetBar = { WHITE = "white" }
 load("DotSpells.lua")
 load("Dots.lua")

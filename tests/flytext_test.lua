@@ -163,6 +163,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Media.lua")
 load("Appearance.lua")
 local FIGURES = ns.MEDIA .. "Fonts\\Jupiter Pro Figures.otf"
@@ -462,8 +463,8 @@ check("and gives the game's text over you back", cvars.enableFloatingCombatText 
 XIVForeverDB.damageIncoming = nil
 dmg.changed()
 
-check("Size names the original's three sizes", fly.sizeText(100) == "Standard (100%)" and fly.sizeText(115) == "Large (115%)"
-    and fly.sizeText(135) == "Maximum (135%)" and fly.sizeText(90) == "90%")
+check("Size names the original's three sizes", fly.sizeText(100) == "Standard" and fly.sizeText(115) == "Large"
+    and fly.sizeText(135) == "Maximum" and fly.sizeText(90) == "90%")
 XIVForeverDB.damageSize = 135
 dmg.changed()
 unitCombat("nameplate1", "WOUND", "", 5, 1)

@@ -85,6 +85,7 @@ end
 
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 local poking = 1
 ns.MenuView = {
     TEXTURES = "Interface\\AddOns\\XIVForever_Media\\Textures\\Menu\\",

@@ -90,6 +90,7 @@ local function load(name)
 end
 GetLocale = function() return "enUS" end
 load("Core.lua")
+load("Words.lua")
 load("Layout.lua")
 ns.SOUND_BY_KEY = { gaugeChime = { key = "gaugeChime" }, lbCharged = { key = "lbCharged" } }
 ns.soundPath = function(sound) return sound.key end
@@ -97,13 +98,23 @@ ns.soundPath = function(sound) return sound.key end
 local barHolder, barGauge = newObject(), newObject()
 barGauge:SetSize(434, 7)
 local function rgb(r, g, b) return { r / 255, g / 255, b / 255 } end
+GetPhysicalScreenSize = function() return 1365, 768 end
 ns.TargetBar = { SLOT = { y = 12 }, BAR = { h = 7 }, shows = function() return targetOn end,
     SHADE = { { 1, 0.35 }, { 2, 0.18 } },
     KINDS = { passive = { fill = rgb(255, 238, 150), track = rgb(64, 52, 12), outline = rgb(236, 214, 118),
         shade = rgb(60, 46, 10) } },
-    edges = function(frame, layer)
+    snap = function(fit, units) return math.floor(units * fit.p + 0.5) / fit.p end,
+    inset = function(region, frame, by)
+        region:SetPoint("TOPLEFT", frame, "TOPLEFT", by, -by)
+        region:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -by, by)
+    end,
+    newEdges = function(frame, layer)
         return { top = frame:CreateTexture(nil, layer), bottom = frame:CreateTexture(nil, layer),
             left = frame:CreateTexture(nil, layer), right = frame:CreateTexture(nil, layer) }
+    end,
+    fitEdges = function(edges, _, line)
+        edges.top:SetHeight(line)
+        edges.left:SetWidth(line)
     end,
     layout = function() layouts = layouts + 1 end,
     target = { holder = barHolder, gauge = { frame = barGauge }, drop = 0 } }
@@ -113,7 +124,8 @@ ns.ParameterBar = { live = { gauges = { tp = tp } }, shows = function() return p
 local plate = newObject()
 local view = { unit = "nameplate1", root = newObject(), bar = { frame = newObject() } }
 view.bar.frame:SetSize(120, 6)
-ns.Nameplates = { on = true, views = { [plate] = view }, ART = "NamePlate", ART_SIZE = { w = 512, h = 256 }, HR = 0.5,
+local hung, hangs = {}, 0
+ns.Nameplates = { on = true, hang = function(v, depth) hung[v], hangs = depth, hangs + 1 end, views = { [plate] = view }, ART = "NamePlate", ART_SIZE = { w = 512, h = 256 }, HR = 0.5,
     FRAME = { x = 3, y = 1, w = 258, h = 30, inset = 9 }, TRACK = { 0.2, 0.2, 0.2, 0.75 }, BAR = { w = 120, h = 6 },
     COLORS = { unengaged = { core = rgb(255, 247, 175), frame = rgb(150, 120, 14) } } }
 load("JobGauge.lua")
@@ -387,9 +399,12 @@ check("XIV+ pips under the target's HP gauge, fading and hiding with it", rows.p
     and rows.plate.frame.parent == view.bar.frame
     and rows.plate.frame.points.TOP.rel == view.bar.frame and rows.plate.frame.points.TOP.relPoint == "BOTTOM"
     and near(rows.plate.frame.scale, 0.5))
+local seen = (54 - 11) / 2
+check("the plate's cast bar moves down past the pips and their gap", near(hung[view], J.GAP + seen * 0.5))
 XIVForeverDB.comboPlateSize = 80
 ns.JobGauge.changed()
 check("the plate row at its own Pip size", near(rows.plate.frame.scale, 0.8))
+check("and the cast bar drops with bigger pips", near(hung[view], J.GAP + seen * 0.8))
 XIVForeverDB.comboPlateSize = nil
 ns.JobGauge.changed()
 check("centered on the diamonds' drawn edges, not their cells", near(rows.plate.frame.points.TOP.x, (5.5 - 6) / 2))
@@ -407,42 +422,87 @@ XIVForeverDB.comboPlateAlign = nil
 targetPlate = nil
 fire("PLAYER_TARGET_CHANGED")
 check("gone with the target", not rows.plate.frame.shown)
+check("and the cast bar goes back up", hung[view] == 0)
 targetPlate = plate
 for _, hook in ipairs(NamePlateDriverFrame.hooks) do
     hook.fn(NamePlateDriverFrame, "NAME_PLATE_UNIT_ADDED", "nameplate1")
 end
 check("back when the target's plate comes into view", rows.plate.frame.shown)
+local otherPlate = newObject()
+local other = { unit = "nameplate1", root = newObject(), bar = { frame = newObject() } }
+other.bar.frame:SetSize(120, 6)
+ns.Nameplates.views[otherPlate] = other
+targetPlate = otherPlate
+fire("PLAYER_TARGET_CHANGED")
+check("a new target's cast bar drops and the last one's goes back up", hung[other] > 0 and hung[view] == 0)
+targetPlate = plate
+fire("PLAYER_TARGET_CHANGED")
+check("and back again", hung[other] == 0 and hung[view] > 0)
 ns.Nameplates.on = false
 fire("PLAYER_TARGET_CHANGED")
 check("not with our nameplates off", not rows.plate.frame.shown)
+check("nor a lowered cast bar", hung[view] == 0)
 ns.Nameplates.on = true
 XIVForeverDB.comboPlate = nil
 ns.JobGauge.changed()
 check("and off again", not rows.plate.frame.shown)
+hangs = 0
+fire("PLAYER_TARGET_CHANGED")
+check("with no pips on plates, cast bars are left alone", hangs == 0)
 
 points = 2
 XIVForeverDB.comboTarget, XIVForeverDB.comboTargetLook = true, "limit"
 ns.JobGauge.changed()
 local bar = J.bars.target
 local B = J.BAR
-local top = -J.GAP / 0.6 + B.seen[1] / 2
+local function px(units, p) return math.floor(units * p + 0.5) / p end
+local top = -px(J.GAP / 0.6 - B.seen[1] / 2, 0.6)
 check("XIV+ Limit Break bar in place of the target bar's pips", bar.frame.shown and not rows.target.frame.shown
     and bar.frame.parent == barHolder and near(bar.frame.scale, 0.6))
 check("as wide as the HP gauge, under it", bar.frame.points.TOPLEFT.rel == barGauge
     and bar.frame.points.TOPLEFT.relPoint == "BOTTOMLEFT" and bar.frame.points.TOPRIGHT.relPoint == "BOTTOMRIGHT"
     and near(bar.frame.points.TOPLEFT.y, top) and near(bar.frame.height, 20))
 local width = 434 / 0.6
-local cell = (width - 36 - 4 * 3) / 5
-check("the frame's ends kept, its middle stretched", near(bar.rim[1].width, 28) and near(bar.rim[3].points.TOPLEFT.x, width - 28)
-    and near(bar.rim[2].width, width - 56) and partAt(bar.rim[2], "lbMiddle"))
-check("five cells in the frame's window, split by seams", near(bar.cells[1].track.points.TOPLEFT.x, 18)
-    and near(bar.cells[1].track.points.TOPLEFT.y, -5) and near(bar.cells[1].track.width, cell)
-    and near(bar.cells[2].full.points.TOPLEFT.x, 18 + cell + 3) and near(bar.seams[1].points.TOPLEFT.x, 18 + cell)
-    and near(bar.cells[5].track.points.TOPLEFT.x + cell, width - 18))
+local function rimmed(b, p)
+    local left, right, art = b.rim.left, b.rim.right, J.PARTS.lbFrame
+    return near(left.width, px(28, p)) and near(right.width, left.width) and left.points.TOPLEFT.x == 0
+        and right.points.TOPRIGHT.rel == b.frame and right.points.TOPRIGHT.x == 0
+        and b.rim.center.points.TOPLEFT.rel == left and b.rim.center.points.BOTTOMRIGHT.rel == right
+        and near(left.coords[1], art.x / J.ATLAS_WIDTH) and near(right.coords[2], (art.x + art.w) / J.ATLAS_WIDTH)
+        and near((left.coords[4] - left.coords[3]) * J.ATLAS_HEIGHT / 2, left.height)
+end
+local function celled(b, p, wide)
+    local side, at, fits, least, most = px(18, p), px(18, p), true, math.huge, 0
+    local seam = math.max(1, math.floor(3 * p + 0.5)) / p
+    for i, c in ipairs(b.cells) do
+        local w = c.track.width
+        fits = fits and near(c.track.points.TOPLEFT.x, at) and near(c.track.points.TOPLEFT.y, -px(5, p))
+            and near(c.full.width, w) and near(px(w, p), w)
+        least, most, at = math.min(least, w), math.max(most, w), at + w
+        if b.seams[i] then
+            fits = fits and near(b.seams[i].points.TOPLEFT.x, at) and near(b.seams[i].width, seam)
+            at = at + seam
+        end
+    end
+    return fits and near(at, wide - side) and most - least < 1 / p + 1e-6
+end
+check("the frame's ends kept, its middle stretched", rimmed(bar, 0.6))
+check("five cells in the frame's window, split by seams, all on whole pixels", celled(bar, 0.6, width))
+for _, high in ipairs({ 800, 921.6, 1080, 1440 }) do
+    GetPhysicalScreenSize = function() return 1365, high end
+    local wide = px(434, high / 768)
+    barGauge:SetSize(wide, 7)
+    ns.JobGauge.changed()
+    local p = 0.6 * high / 768
+    check(("also at %.2f pixels to a unit"):format(p), rimmed(bar, p) and celled(bar, p, wide / 0.6) and near(bar.p, p))
+end
+GetPhysicalScreenSize = function() return 1365, 768 end
+barGauge:SetSize(434, 7)
+ns.JobGauge.changed()
 check("the statuses move down past the bar", near(ns.TargetBar.target.drop, 2 * J.GAP + 31 / 2 * 0.6 - 5))
 XIVForeverDB.comboTargetGap = 10
 ns.JobGauge.changed()
-check("Gap moves the bar and the statuses", near(bar.frame.points.TOPLEFT.y, -10 / 0.6 + B.seen[1] / 2)
+check("Gap moves the bar and the statuses", near(bar.frame.points.TOPLEFT.y, -px(10 / 0.6 - B.seen[1] / 2, 0.6))
     and near(ns.TargetBar.target.drop, 10 + J.GAP + 31 / 2 * 0.6 - 5))
 XIVForeverDB.comboTargetGap = nil
 ns.JobGauge.changed()
@@ -461,14 +521,14 @@ driverStep()
 check("rests, then rises again each second", near(bar.cells[1].glow.alpha, 0.08))
 points = 3
 power("COMBO_POINTS")
-check("a new point joins the loop without a flash", bar.cells[3].full.shown and not bar.shine[1].shown)
+check("a new point joins the loop without a flash", bar.cells[3].full.shown and not bar.shine.left.shown)
 points = 0
 power("COMBO_POINTS")
-check("spending flashes the whole bar white", bar.shine[1].shown and bar.shine[2].blend == "ADD" and bar.window.shown
+check("spending flashes the whole bar white", bar.shine.left.shown and bar.shine.center.blend == "ADD" and bar.window.shown
     and not bar.cells[1].full.shown)
 now = now + 0.22
 driverStep()
-check("and fades back", near(bar.window.alpha, 0.5) and near(bar.shine[3].alpha, 0.5))
+check("and fades back", near(bar.window.alpha, 0.5) and near(bar.shine.right.alpha, 0.5))
 now = now + 0.15
 driverStep()
 check("then goes, with the pulse", not bar.window.shown and J.effects[bar.pulsing] == nil and J.effects[bar.spending] == nil)
@@ -489,7 +549,8 @@ local plateBar = J.bars.plate
 check("on the nameplate too, as wide as its HP gauge, and fading and hiding with it", plateBar.frame.shown
     and not rows.plate.frame.shown and plateBar.frame.parent == view.bar.frame
     and plateBar.frame.points.TOPLEFT.rel == view.bar.frame
-    and near(plateBar.frame.scale, 0.5) and near(plateBar.rim[3].points.TOPLEFT.x, 240 - 28))
+    and near(plateBar.frame.scale, 0.5) and rimmed(plateBar, 0.5))
+check("with the cast bar below it", near(hung[view], J.GAP + (J.BAR.seen[2] - J.BAR.seen[1]) / 2 * 0.5))
 XIVForeverDB.comboTarget, XIVForeverDB.comboTargetLook = true, "circle"
 ns.JobGauge.changed()
 check("each spot takes its own Look: circles on the target bar, a Limit Break bar on the nameplate",
@@ -503,18 +564,35 @@ check("Same as Pips: the pips come back", rows.plate.frame.shown and not plateBa
 XIVForeverDB.comboTargetLook = "plain"
 ns.JobGauge.changed()
 local plain = J.plains.target
-local inner = (434 - 2 - 4) / 5
 check("XIV+ Plain bar under the target bar, in place of its pips", plain.frame.shown and not rows.target.frame.shown
     and not J.bars.target.frame.shown and plain.frame.parent == barHolder and plain.frame.scale == 1)
 check("as wide as the HP gauge, Size setting its thickness", plain.frame.points.TOPLEFT.rel == barGauge
     and plain.frame.points.TOPLEFT.relPoint == "BOTTOMLEFT" and near(plain.frame.width, 434)
-    and near(plain.frame.points.TOPLEFT.y, -J.GAP) and near(plain.frame.height, 7 * 0.6))
+    and near(plain.frame.points.TOPLEFT.y, -J.GAP) and near(plain.frame.height, 4))
 check("drawn like the HP gauge: shades, a track and a 1-unit outline", #plain.shades == 2
     and plain.shades[2].sublevel == -2 and plain.track.points.TOPLEFT.x == 1 and plain.edges.top.layer == "ARTWORK")
-check("five cells inside the outline, split by 1-unit seams", near(plain.cells[1].full.points.TOPLEFT.x, 1)
-    and near(plain.cells[1].full.width, inner) and near(plain.cells[1].full.height, 7 * 0.6 - 2)
-    and near(plain.seams[1].points.TOPLEFT.x, 1 + inner) and near(plain.seams[1].width, 1)
-    and near(plain.cells[5].full.points.TOPLEFT.x + inner, 434 - 1))
+local function plainCells(bar, inset, line, wide)
+    local at, fits, least, most = inset, true, math.huge, 0
+    for i, cell in ipairs(bar.cells) do
+        local full, seam = cell.full, bar.seams[i]
+        fits = fits and near(full.points.TOPLEFT.x, at) and near(cell.glow.width, full.width)
+        at = at + full.width
+        least, most = math.min(least, full.width), math.max(most, full.width)
+        if seam then
+            fits = fits and near(seam.points.TOPLEFT.x, at) and near(seam.width, line)
+            at = at + line
+        end
+    end
+    return fits and near(at, wide - inset) and most - least < line + 1e-6
+end
+check("five cells inside the outline, split by 1-unit seams", plainCells(plain, 1, 1, 434)
+    and near(plain.cells[1].full.height, 4 - 2))
+GetPhysicalScreenSize = function() return 1638, 768 * 1.2 end
+ns.JobGauge.changed()
+check("on whole pixels at any scale", plainCells(plain, 1 / 1.2, 1 / 1.2, plain.frame.width) and near(plain.edges.left.width, 1 / 1.2)
+    and near(plain.frame.width * 1.2, 521) and near(plain.shades[2].points.TOPLEFT.x, -2 / 1.2))
+GetPhysicalScreenSize = function() return 1365, 768 end
+ns.JobGauge.changed()
 check("in Ninja's lilac, the seams in a deep purple that shows on lit and empty cells",
     near(plain.cells[1].full.color[1], 226 / 255) and near(plain.seams[1].color[2], 30 / 255)
     and near(plain.edges.left.color[3], 236 / 255))
@@ -538,10 +616,8 @@ check("a thin bar with no gap doesn't pull the statuses up", ns.TargetBar.target
 XIVForeverDB.comboTargetSize, XIVForeverDB.comboTargetGap = nil, nil
 XIVForeverDB.comboTargetWidth = 50
 ns.JobGauge.changed()
-local half = (217 - 2 - 4) / 5
 check("XIV+ Width narrows it from the gauge's left end, its cells with it", near(plain.frame.width, 217)
-    and plain.frame.points.TOPLEFT.relPoint == "BOTTOMLEFT" and near(plain.cells[1].full.width, half)
-    and near(plain.cells[5].full.points.TOPLEFT.x + half, 217 - 1))
+    and plain.frame.points.TOPLEFT.relPoint == "BOTTOMLEFT" and plainCells(plain, 1, 1, 217))
 local function resizeGauge(width)
     barGauge:SetSize(width, 7)
     for _, hook in ipairs(barGauge.hooks) do
@@ -559,28 +635,27 @@ XIVForeverDB.comboTarget, XIVForeverDB.comboTargetLook = nil, nil
 XIVForeverDB.comboPlateLook = "plain"
 ns.JobGauge.changed()
 local platePlain = J.plains.plate
-local cell = (120 - 4) / 5
 check("and on the nameplate, fading and hiding with its HP gauge", platePlain.frame.shown and not rows.plate.frame.shown
     and platePlain.frame.parent == view.bar.frame and platePlain.frame.points.TOP.rel == view.bar.frame
     and platePlain.frame.points.TOP.relPoint == "BOTTOM" and near(platePlain.frame.width, 120)
     and near(platePlain.frame.points.TOP.y, -J.GAP) and near(platePlain.frame.height, 3))
+check("with the cast bar below it too", near(hung[view], J.GAP + 3))
 check("the nameplate's glow, its ends kept and its middle stretched", platePlain.rims[1].texture == "NamePlate"
     and near(platePlain.rims[1].coords[1], 3 / 512) and near(platePlain.rims[1].width, 8)
-    and near(platePlain.rims[1].points.TOPLEFT.x, -4.5) and near(platePlain.rims[1].points.TOPLEFT.y, 2.25)
-    and near(platePlain.rims[2].width, 120 + 9 - 16) and near(platePlain.rims[3].points.TOPLEFT.x, 120 + 4.5 - 8)
-    and near(platePlain.rims[2].height, 7.5))
-check("cells edge to edge over the track, split by seams", near(platePlain.cells[1].full.points.TOPLEFT.x, 0)
-    and near(platePlain.cells[1].full.width, cell) and near(platePlain.seams[4].points.TOPLEFT.x, 4 * cell + 3)
+    and near(platePlain.rims[1].points.TOPLEFT.x, -5) and near(platePlain.rims[1].points.TOPLEFT.y, 2)
+    and near(platePlain.rims[2].width, 120 + 10 - 16) and near(platePlain.rims[3].points.TOPLEFT.x, 120 + 5 - 8)
+    and near(platePlain.rims[2].height, 3 + 2 * 2))
+check("cells edge to edge over the track, split by seams", plainCells(platePlain, 0, 1, 120)
     and platePlain.track.points.TOPLEFT.x == 0 and near(platePlain.track.color[1], 0.2))
 check("glow and seams in a deep purple", near(platePlain.rims[2].color[1], 140 / 255)
     and near(platePlain.seams[2].color[2], 30 / 255))
 XIVForeverDB.comboPlateGap = 6
 ns.JobGauge.changed()
-check("Gap on the nameplate too", near(platePlain.frame.points.TOP.y, -6))
+check("Gap on the nameplate too", near(platePlain.frame.points.TOP.y, -6) and near(hung[view], 6 + 3))
 XIVForeverDB.comboPlateWidth = 60
 ns.JobGauge.changed()
 check("XIV+ Width on the nameplate, centered by default", near(platePlain.frame.width, 72)
-    and platePlain.frame.points.TOP.relPoint == "BOTTOM" and near(platePlain.rims[2].width, 72 + 9 - 16))
+    and platePlain.frame.points.TOP.relPoint == "BOTTOM" and near(platePlain.rims[2].width, 72 + 10 - 16))
 XIVForeverDB.comboPlateAlign = "right"
 ns.JobGauge.changed()
 check("Alignment moves it to the gauge's right end", platePlain.frame.points.TOPRIGHT.rel == view.bar.frame

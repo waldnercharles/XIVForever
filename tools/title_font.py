@@ -148,10 +148,10 @@ def slopes(mask, size):
     return -gx / norm, gy / norm
 
 
-def shade(mask, size, baseline):
+def shade(mask, size, cap, baseline):
     nx, ny = slopes(mask, size)
     rows = np.arange(mask.shape[0], dtype=np.float64)[:, None]
-    above = (baseline - rows) / (CAP * size)
+    above = (baseline - rows) / cap
     t = HEIGHT * above + FACE_UP * ny - FACE_LEFT * nx
     return np.stack(ramp_color(t), axis=-1)
 
@@ -172,6 +172,14 @@ def place_diamond(body, alpha, diamond, kind, size, center_x, baseline):
     alpha[y0:y0 + h, x0:x0 + w] = alpha[y0:y0 + h, x0:x0 + w] * (1 - a[:, :, 0]) + a[:, :, 0]
 
 
+def halo(alpha, cap):
+    outside = ndimage.distance_transform_edt(alpha < 0.5) / cap
+    stops = [g[0] for g in GLOW]
+    glow = np.interp(outside, stops, [g[1] for g in GLOW])
+    glow_rgb = np.stack([np.interp(outside, stops, [g[2][i] for g in GLOW]) / 255.0 for i in range(3)], axis=-1)
+    return glow, glow_rgb
+
+
 def render(font_path, cap_px, shown, kind, diamond):
     size = cap_px / CAP * SUPERSAMPLE
     font = ImageFont.truetype(font_path, size, layout_engine=ImageFont.Layout.BASIC)
@@ -185,16 +193,13 @@ def render(font_path, cap_px, shown, kind, diamond):
     ImageDraw.Draw(mask_image).text((origin_x, baseline), shown, font=font, fill=255, anchor="ls")
     mask = embolden(np.array(mask_image).astype(np.float64) / 255.0, BOLD * size)
 
-    body = shade(mask, size, baseline)
+    body = shade(mask, size, CAP * size, baseline)
     alpha = mask.copy()
     if kind:
         advance = font.getlength(shown)
         place_diamond(body, alpha, diamond, kind, size, origin_x + advance / 2, baseline)
 
-    outside = ndimage.distance_transform_edt(alpha < 0.5) / (CAP * size)
-    stops = [g[0] for g in GLOW]
-    glow = np.interp(outside, stops, [g[1] for g in GLOW])
-    glow_rgb = np.stack([np.interp(outside, stops, [g[2][i] for g in GLOW]) / 255.0 for i in range(3)], axis=-1)
+    glow, glow_rgb = halo(alpha, CAP * size)
     return body, alpha, glow, glow_rgb, origin_x, baseline, font.getlength(shown)
 
 
@@ -235,8 +240,7 @@ def pack(width, pieces):
     return image, spots
 
 
-def bake(font_path, out_dir):
-    table = glyph_table(font_path)
+def bake(font_path, table, out_dir, ending=""):
     diamond = load_diamond()
     glyphs = {}
     atlases = {}
@@ -262,7 +266,7 @@ def bake(font_path, out_dir):
                 glyphs.setdefault(ch, {})[name + suffix] = [x, y, w, h, round(x0 * scale - ox, 2),
                                                             round(base - y0 * scale, 2)]
             pixels = (np.clip(image, 0, 1) * 255 + 0.5).astype(np.uint8)
-            Image.fromarray(pixels, "RGBA").save(f"{out_dir}/Title{name.capitalize()}{suffix}.tga",
+            Image.fromarray(pixels, "RGBA").save(f"{out_dir}/Title{name.capitalize()}{suffix}{ending}.tga",
                                                  compression="tga_rle")
             atlases[name + suffix] = (width, image.shape[0])
 
@@ -285,8 +289,11 @@ def lua_string(text):
     return '"' + "".join("\\%d" % byte for byte in text.encode("utf-8")) + '"'
 
 
-def write_lua(path, glyphs, advances, kern, atlases):
-    lines = ["local _, xiv = ...", "", "xiv.TITLE_GLYPHS = {"]
+def write_lua(path, glyphs, advances, kern, atlases, ending="", locale=None):
+    lines = ["local _, xiv = ...", ""]
+    if locale:
+        lines += [f'if GetLocale() ~= "{locale}" then', "    return", "end", ""]
+    lines += ["xiv.TITLE_GLYPHS = {", f'    ending = "{ending}",']
     lines.append(f"    glowScale = {GLOW_SCALE},")
     lines.append("    sizes = {")
     for name, cap_px in SIZES.items():
@@ -315,6 +322,6 @@ def write_lua(path, glyphs, advances, kern, atlases):
 
 if __name__ == "__main__":
     font_path, texture_dir, lua_path = sys.argv[1], sys.argv[2], sys.argv[3]
-    glyphs, advances, kern, atlases = bake(font_path, texture_dir)
+    glyphs, advances, kern, atlases = bake(font_path, glyph_table(font_path), texture_dir)
     write_lua(lua_path, glyphs, advances, kern, atlases)
     print(len(advances), "glyphs,", len(kern), "kerning pairs")
