@@ -192,7 +192,7 @@ local function called(name, a)
     return false
 end
 
-local npc = { exists = true, name = "Ruuj Skogur", guid = "Creature-0-1-2-3-4-5", kind = "Humanoid" }
+local npc = { exists = true, name = "Ruuj Skogur", guid = "Creature-0-1-2-3-4-5", kind = "Humanoid", secrets = {} }
 UnitExists = function() return npc.exists end
 UnitName = function() return npc.name end
 UnitGUID = function() return npc.guid end
@@ -322,7 +322,14 @@ local ns = {
         table.insert(handlers[event], fn)
         return true
     end,
-    isSecret = function() return false end,
+    isSecret = function(value) return value ~= nil and npc.secrets[value] or false end,
+    ask = function(fn, ...)
+        local value = fn(...)
+        if value ~= nil and npc.secrets[value] then
+            return nil
+        end
+        return value
+    end,
     loadFont = function() return true end,
     Log = { add = noop },
     Layout = { unit = function() return 1 end, width = function() return 1920 end, scale = function() return 1 end,
@@ -647,7 +654,35 @@ settings.dialogueStyles = false
 fire("GOSSIP_SHOW")
 check("with box styles off every speaker gets the plain box", talk.speech.style == "normal")
 settings.dialogueStyles = true
-npc.guid, npc.name, npc.kind = "Creature-0-1-2-3-4-5", "Ruuj Skogur", "Humanoid"
+
+do
+    local function sealed(text)
+        local value = setmetatable({}, { __tostring = function() return text end })
+        npc.secrets[value] = true
+        return value
+    end
+    local typesOf, widthOf = getmetatable(dialogue.types), methods.GetStringWidth
+    setmetatable(dialogue.types, { __index = function(_, key)
+        assert(not npc.secrets[key], "indexed with a secret key")
+    end })
+    npc.guid, npc.name, npc.kind = sealed("Creature-0-1-2-3-4-5"), sealed("Deathstalker Vincent"), sealed("Humanoid")
+    local sealedWidth = sealed("width")
+    methods.GetStringWidth = function(self)
+        if self == talk.frame.name then
+            return sealedWidth
+        end
+        return widthOf(self)
+    end
+    fire("GOSSIP_SHOW")
+    check("in a dungeon, where the game hides who speaks, the plain box opens with the name", talk.isOpen()
+        and talk.speech.style == "normal" and talk.frame.name:IsShown() and talk.frame.name:GetText() == npc.name)
+    npc.guid, npc.name, npc.kind = "Creature-0-1-2-3-4-5", "Ruuj Skogur", "Humanoid"
+    fire("GOSSIP_SHOW")
+    check("and the box still opens afterwards, though the game keeps the name's width hidden", talk.isOpen()
+        and talk.frame.name:GetText() == "Ruuj Skogur" and talk.frame.smudge._.width == talk.SMUDGE.w)
+    methods.GetStringWidth = widthOf
+    setmetatable(dialogue.types, typesOf)
+end
 XIVForeverDialogueBack._.scripts.OnClick()
 
 local function focused()

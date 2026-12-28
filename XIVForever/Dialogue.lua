@@ -167,11 +167,7 @@ local function speaker()
     if not UnitExists("npc") then
         return nil
     end
-    local name = UnitName("npc")
-    if xiv.isSecret(name) then
-        return nil
-    end
-    return name
+    return (UnitName("npc"))
 end
 
 local function nameHas(name, list)
@@ -195,14 +191,17 @@ function dialogue.styleFor(name)
     if not xiv.isSecret(guid) and string.find(guid, "^GameObject") then
         return "dark"
     end
-    local style = dialogue.types[UnitCreatureType("npc") or ""]
+    local style = dialogue.types[xiv.ask(UnitCreatureType, "npc") or ""]
     if style then
         return style
     end
-    if name and nameHas(name, xiv.powers) then
+    if xiv.isSecret(name) or not name then
+        return "normal"
+    end
+    if nameHas(name, xiv.powers) then
         return "unknown"
     end
-    if name and nameHas(name, xiv.spirits) then
+    if nameHas(name, xiv.spirits) then
         return "ghostly"
     end
     return "normal"

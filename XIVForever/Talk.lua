@@ -439,13 +439,15 @@ local function dress(frame, speech)
     local mark = style.pale and talk.MARK_PALE or talk.MARK
     frame.lit.text:SetTextColor(mark[1], mark[2], mark[3])
 
-    local named = not style.nameless and speech.name ~= nil and speech.name ~= ""
-    frame.name:SetText(named and speech.name or "")
+    local named = not style.nameless and (xiv.isSecret(speech.name) or speech.name ~= nil and speech.name ~= "")
     frame.name:SetShown(named)
     frame.smudge:SetShown(named)
     if named then
+        frame.name:SetText(speech.name)
+        local width = xiv.ask(frame.name.GetStringWidth, frame.name) or 0
+
         local S = talk.SMUDGE
-        frame.smudge:SetSize(math.max(S.w, frame.name:GetStringWidth() + talk.TEXT_X - S.x + S.pad), S.h)
+        frame.smudge:SetSize(math.max(S.w, width + talk.TEXT_X - S.x + S.pad), S.h)
         frame.smudge:ClearAllPoints()
         frame.smudge:SetPoint("LEFT", frame, "TOPLEFT", S.x, -S.cy)
     end
