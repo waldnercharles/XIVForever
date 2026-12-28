@@ -9,6 +9,7 @@ local function newObject()
     function methods:Show() self.shown = true end
     function methods:Hide() self.shown = false end
     function methods:SetShown(v) self.shown = v and true or false end
+    function methods:SetIsFrameBuffer(v) self.whole = v and not self.shown end
     function methods:IsShown() return self.shown end
     function methods:SetSize(w, h) self.width, self.height = w, h end
     function methods:SetWidth(w) self.width = w end
@@ -1372,18 +1373,31 @@ press.PADDUP.scripts.OnClick(press.PADDUP)
 check("up and down step through them, not the quests", window.TOOLS[window.tool].key == "names" and window.picked == window.pins[2].id)
 press.PAD1.scripts.OnClick(press.PAD1)
 check("A turns place names off, and the button loses its ring", XIVForeverDB.mapNames == false
-    and not window.toolButtons[6].on.shown and window.toolButtons[4].on.shown)
+    and not window.toolButtons[7].on.shown and window.toolButtons[4].on.shown)
 press.PAD1.scripts.OnClick(press.PAD1)
-check("and on again", XIVForeverDB.mapNames == nil and window.toolButtons[6].on.shown)
-window.press(5)
+check("and on again", XIVForeverDB.mapNames == nil and window.toolButtons[7].on.shown)
+window.press(6)
 check("the eye hides the quests and their areas", XIVForeverDB.mapIcons == false and #ns.shaded(window.shades, ns.QuestAreas.LIGHT) == 0
     and window.pinCount == 0 and not window.pins[1].shown)
-window.press(5)
+window.press(6)
 check("and shows them again", XIVForeverDB.mapIcons == nil and window.pinCount == 2 and window.pins[1].shown)
 window.press(4)
 check("the starburst turns fading off, then back to its usual strength", XIVForeverDB.mapMoveFade == 0)
 window.press(4)
 check("as it was", XIVForeverDB.mapMoveFade == nil)
+do
+    local toolWas, button = window.tool, window.toolNamed.journal
+    check("the Journal's button has no ring while the Journal is hidden", window.TOOLS[5].key == "journal" and not button.on.shown)
+    press.PADDUP.scripts.OnClick(press.PADDUP)
+    press.PADDUP.scripts.OnClick(press.PADDUP)
+    press.PAD1.scripts.OnClick(press.PAD1)
+    check("A on it opens the Journal beside the map, and the hand stays", XIVForeverDB.mapLog == nil and ns.MapLog.dock.shown
+        and button.on.shown and map.width == 1018 + window.LOG_WIDTH and window.tool == 5 and window.hand.shown)
+    button.scripts.OnClick(button)
+    check("a click on it closes the Journal again", XIVForeverDB.mapLog == false and not ns.MapLog.dock.shown
+        and not button.on.shown and map.width == 1018)
+    window.tool = toolWas
+end
 window.home()
 for _ = 1, 200 do
     map.scripts.OnUpdate(map, 0.016)
@@ -1407,7 +1421,7 @@ window.home()
 window.picked = 101
 press.PAD3.scripts.OnClick(press.PAD3)
 check("X opens the picked quest's menu", menus[#menus][1].id == 101 and menus.options.pad)
-window.press(7)
+window.press(8)
 check("the padlock keeps Escape from closing the map", XIVForeverDB.mapLock and overrides.ESCAPE == nil)
 press.PAD2.scripts.OnClick(press.PAD2)
 map.scripts.OnUpdate(map, 1)
@@ -1415,7 +1429,7 @@ check("and B then only gives the controller back", map.shown and not window.acti
 window.toggle()
 map.scripts.OnUpdate(map, 1)
 check("opening the map again takes it", map.shown and window.active)
-window.press(7)
+window.press(8)
 ns.Binds.inFight = true
 fire("PLAYER_REGEN_DISABLED")
 map.scripts.OnUpdate(map, 1)
@@ -1481,6 +1495,45 @@ check("standing still doesn't take the map back at once", not window.active)
 now = now + 1
 map.scripts.OnUpdate(map, 0.1)
 check("but does a moment later", window.active and claims.paperMap ~= nil and window.tools.shown and window.lines[1].shown)
+do
+    local function free()
+        return map.shown and not window.active and not window.sticks.shown and claims.paperMap == nil
+            and claims["paperMap-back"] == nil
+    end
+    fire("GLOBAL_REGION_MOUSE_DOWN", nil, "LeftButton")
+    check("a click on the world gives the sticks and the buttons back at once", free())
+    speed = 7
+    for _ = 1, 30 do
+        map.scripts.OnUpdate(map, 0.05)
+    end
+    check("the map fades as one picture, set up before it first shows", map.whole)
+    check("so you can run, and the map fades as you do", free() and math.abs(map.alpha - 0.5) < 0.02)
+    speed = 0
+    map.scripts.OnUpdate(map, 1)
+    now = now + 5
+    map.scripts.OnUpdate(map, 1)
+    check("and it doesn't take them back when you stop", free() and map.alpha > 0.98)
+    fire("GLOBAL_REGION_MOUSE_DOWN", CreateFrame("Frame", nil, CreateFrame("Frame", nil, UIParent)), "LeftButton")
+    map.scripts.OnUpdate(map, 1)
+    check("nor when you click another window", free())
+    fire("GLOBAL_REGION_MOUSE_DOWN", window.view, "LeftButton")
+    map.scripts.OnUpdate(map, 1)
+    check("a click on the map does", window.active and window.sticks.shown and claims.paperMap ~= nil)
+    fire("GLOBAL_REGION_MOUSE_DOWN", window.view, "LeftButton")
+    map.scripts.OnUpdate(map, 1)
+    check("and another on the map keeps it", window.active)
+    local isOpen, beside = ns.HudMenu.isOpen, CreateFrame("Frame", nil, UIParent)
+    ns.HudMenu.isOpen = function() return true end
+    fire("GLOBAL_REGION_MOUSE_DOWN", beside, "LeftButton")
+    map.scripts.OnUpdate(map, 1)
+    check("so does one in a menu it opened", window.active)
+    ns.HudMenu.isOpen = isOpen
+    fire("GLOBAL_REGION_MOUSE_DOWN", beside, "LeftButton")
+    check("a click on the HUD beside the map lets go too", free())
+    window.toggle()
+    map.scripts.OnUpdate(map, 1)
+    check("and the map's button takes it again", window.active)
+end
 window.padButtons.PAD2.scripts.OnClick(window.padButtons.PAD2)
 map.scripts.OnHide(map)
 check("B closes it and lets everything go", not map.shown and claims.paperMap == nil and not window.sticks.shown)
@@ -1502,8 +1555,8 @@ cursorY = window.TRACK.height
 window.track.scripts.OnMouseDown(window.track)
 map.scripts.OnUpdate(map, 0.016)
 check("dragging the slider to the top zooms all the way in", near(window.zoom, zone.span / 2048 / window.CLOSEST))
-check("where plus dims, with nothing left to do", window.toolButtons[8].face.vertex[1] == window.TOOL_DIM
-    and window.toolButtons[9].face.vertex[1] == 1)
+check("where plus dims, with nothing left to do", window.toolButtons[9].face.vertex[1] == window.TOOL_DIM
+    and window.toolButtons[10].face.vertex[1] == 1)
 cursorY = 0
 map.scripts.OnUpdate(map, 0.016)
 window.track.scripts.OnMouseUp(window.track)

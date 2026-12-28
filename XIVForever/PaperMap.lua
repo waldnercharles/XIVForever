@@ -40,6 +40,7 @@ paper.PARTS = {
     toolWhole = { 204, 252, 408, 456 },
     toolHome = { 256, 304, 408, 456 },
     toolFade = { 308, 356, 408, 456 },
+    toolJournal = { 464, 512, 462, 510 },
     toolIcons = { 360, 408, 408, 456 },
     toolNames = { 412, 460, 408, 456 },
     toolOpen = { 464, 512, 408, 456 },

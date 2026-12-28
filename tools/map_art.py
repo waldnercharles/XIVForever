@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage, special
+from scipy import interpolate, ndimage, special
 
 SOURCE = "https://v2.xivapi.com/api/asset?path=%s&format=png"
 ULD = "ui/uld/%s.tex"
@@ -15,6 +15,16 @@ COMMANDS = (7, 10, 47, 70, 29)
 COMMAND_AT = (48, 466)
 COMMAND_SIZE = 44
 COMMAND_STEP = 48
+JOURNAL = 5
+JOURNAL_AT = (464, 462)
+JOURNAL_HEIGHT = 23
+JOURNAL_GOLD = (0.42, 0.2)
+TOOL_SIZE = 48
+TOOL_TILES = [(292, 4), (292, 60), (292, 116), (292, 228), (348, 4), (348, 60), (588, 172), (588, 116), (644, 116)]
+TOOL_GLYPH = {"dark": 55, "rim": 3, "grow": 2}
+TOOL_SHEEN = {"same": 3, "smooth": 0.05, "off": 2.5, "passes": 3}
+ENGRAVED = {(1, 0): 2.02, (0, 1): 1.3, (0, -1): 0.82, (-1, 0): 0.7}
+INK = (13, 2, 11)
 FLOOR = {"size": 256, "disc": 224, "dim": (107, 148, 166), "reach": 110}
 SIZE = (1024, 512)
 PIECES = [
@@ -187,6 +197,64 @@ def text_shade():
     return Image.fromarray(out.astype(np.uint8), "RGBA")
 
 
+def smooth_gold(colors, votes, wanted):
+    seen = votes > 0
+    at, trusted = np.argwhere(seen), votes[seen] > 1
+    for _ in range(TOOL_SHEEN["passes"]):
+        surface = interpolate.RBFInterpolator(at[trusted], colors[seen][trusted], smoothing=TOOL_SHEEN["smooth"])
+        trusted = np.abs(surface(at) - colors[seen]).max(axis=-1) < TOOL_SHEEN["off"]
+    out = np.zeros(colors.shape)
+    out[wanted] = surface(np.argwhere(wanted))
+    return out
+
+
+def plain_tool(sheet):
+    tiles = np.stack([np.asarray(sheet.crop((x, y, x + TOOL_SIZE, y + TOOL_SIZE))).astype(np.float64) for x, y in TOOL_TILES])
+    colors, alpha = tiles[..., :3], tiles[-1, ..., 3]
+    solid = alpha == 255
+    square = np.ones((3, 3))
+    core = ndimage.binary_erosion(solid, square, iterations=TOOL_GLYPH["rim"])
+    glyphs = (colors.mean(axis=-1) < TOOL_GLYPH["dark"]) & core
+    clear = np.stack([~ndimage.binary_dilation(glyph, square, iterations=TOOL_GLYPH["grow"]) for glyph in glyphs]) & core
+
+    turned = np.concatenate([colors, colors[:, ::-1, ::-1]])
+    clear = np.concatenate([clear, clear[:, ::-1, ::-1]])
+    same = np.abs(turned[:, None] - turned[None]).max(axis=-1) <= TOOL_SHEEN["same"]
+    votes = (same & clear[None] & clear[:, None]).sum(axis=1)
+    agreed = np.take_along_axis(turned, votes.argmax(axis=0)[None, ..., None], axis=0)[0]
+    gold = smooth_gold(agreed, votes.max(axis=0), solid)
+
+    rim = TOOL_GLYPH["rim"]
+    inner = np.clip(ndimage.distance_transform_edt(solid) - rim, 0, rim)[..., None] / rim
+    return np.dstack([np.median(colors, axis=0) * (1 - inner) + gold * inner, alpha])
+
+
+def journal_mark(icon):
+    pixels = np.asarray(icon).astype(np.float64)
+    first, width = JOURNAL_GOLD
+    gold = np.clip((pixels[..., 1] / np.maximum(pixels[..., 0], 1) - first) / width, 0, 1)
+    parts, count = ndimage.label(gold > 0.5)
+    largest = np.argsort(ndimage.sum(gold > 0.5, parts, range(1, count + 1)))[-2:] + 1
+    gold *= ndimage.binary_dilation(np.isin(parts, largest), iterations=2)
+
+    mark = Image.fromarray(np.round(gold * 255).astype(np.uint8))
+    mark = mark.crop(mark.point(lambda value: 255 if value > 127 else 0).getbbox())
+    mark = mark.resize((round(mark.width * JOURNAL_HEIGHT / mark.height), JOURNAL_HEIGHT), Image.LANCZOS)
+    cell = Image.new("L", (TOOL_SIZE, TOOL_SIZE))
+    cell.paste(mark, ((TOOL_SIZE - mark.width) // 2, (TOOL_SIZE - mark.height) // 2))
+    return np.asarray(cell).astype(np.float64) / 255
+
+
+def engraved(tile, mark):
+    face = tile[..., :3].copy()
+    for shift, gain in ENGRAVED.items():
+        face *= (gain ** np.roll(mark, shift, (0, 1)))[..., None]
+    deepest, fall, edge = INK
+    ink = np.clip(deepest - fall * ndimage.distance_transform_edt(mark > 0.5), 0, edge)[..., None]
+    face = face * (1 - mark[..., None]) + ink * mark[..., None]
+    return Image.fromarray(np.round(np.clip(np.dstack([face, tile[..., 3]]), 0, 255)).astype(np.uint8), "RGBA")
+
+
 def bake(out_path):
     sheets = {}
     atlas = Image.new("RGBA", SIZE, (0, 0, 0, 0))
@@ -205,6 +273,7 @@ def bake(out_path):
     for index, number in enumerate(COMMANDS):
         icon = download(COMMAND % number).resize((COMMAND_SIZE, COMMAND_SIZE), Image.LANCZOS)
         atlas.paste(icon, (COMMAND_AT[0] + index * COMMAND_STEP, COMMAND_AT[1]))
+    atlas.paste(engraved(plain_tool(sheets["AreaMap_hr1"]), journal_mark(download(COMMAND % JOURNAL))), JOURNAL_AT)
     band = Image.new("RGBA", (BAND_BOX[2] - BAND_BOX[0], BAND_BOX[3] - BAND_BOX[1]), BAND_COLOR)
     band.putalpha(atlas.crop(BAND_BOX).getchannel("A"))
     atlas.paste(band, BAND_BOX)

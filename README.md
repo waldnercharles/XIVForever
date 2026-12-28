@@ -106,6 +106,7 @@ Press Start or type `/xiv`, then go to System > XIV Forever Settings. HUD Layout
 /xiv                 open the main menu
 /xiv options         open the settings in WoW's Options window
 /xiv map             open the map
+/xiv map journal     show or hide the Journal beside the map
 /xiv crossbar        turn the cross hotbar on or off
 /xiv test party      show a sample party list
 /xiv banner level    show a sample banner

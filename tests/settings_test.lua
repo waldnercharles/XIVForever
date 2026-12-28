@@ -248,6 +248,21 @@ check("/xiv reset asks to be typed again", reloads == 1 and said[#said]:find("ty
 SlashCmdList.XIVFOREVER("reset")
 check("and resets the second time", reloads == 2)
 
+do
+    local laidOut, toggled = 0, 0
+    local windowWas = ns.MapWindow
+    ns.MapWindow = { relayout = function() laidOut = laidOut + 1 end, toggle = function() toggled = toggled + 1 end }
+    SlashCmdList.XIVFOREVER("map journal")
+    check("/xiv map journal hides the Journal beside the map", XIVForeverDB.mapLog == false and laidOut == 1 and toggled == 0
+        and said[#said]:find("Journal beside the map: off.", 1, true) ~= nil)
+    SlashCmdList.XIVFOREVER("map Journal")
+    check("and shows it again, back at the default", XIVForeverDB.mapLog == nil and laidOut == 2
+        and said[#said]:find("Journal beside the map: on.", 1, true) ~= nil)
+    SlashCmdList.XIVFOREVER("map")
+    check("/xiv map alone still opens the map", toggled == 1 and laidOut == 2)
+    ns.MapWindow = windowWas
+end
+
 local lent = { GossipFrequency = 2, StopOnAccept = true }
 ns.borrow(lent, "GossipFrequency", 1)
 ns.borrow(lent, "GossipFrequency", 4)

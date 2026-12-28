@@ -63,13 +63,14 @@ mapWindow.TOOLS = {
     { key = "rise", part = "toolWhole", y = 35.9, label = tr("Up One Level") },
     { key = "home", part = "toolHome", y = 57.9, label = tr("Center on You") },
     { key = "fade", part = "toolFade", y = 82.1, label = tr("Fade While Moving"), setting = "mapMoveFade", off = 0 },
-    { key = "icons", part = "toolIcons", y = 106.3, label = tr("Map Icons"), setting = "mapIcons" },
-    { key = "names", part = "toolNames", y = 130.5, label = tr("Place Names"), setting = "mapNames" },
-    { key = "lock", part = "toolOpen", lit = "toolLocked", y = 153.9, label = tr("Keep the Map Open"), setting = "mapLock" },
-    { key = "closer", part = "zoomIn", y = 178.1, label = tr("Zoom In"), shaded = true },
-    { key = "farther", part = "zoomOut", y = 280, label = tr("Zoom Out"), shaded = true },
+    { key = "journal", part = "toolJournal", y = 106.3, label = tr("Journal"), setting = "mapLog" },
+    { key = "icons", part = "toolIcons", y = 130.5, label = tr("Map Icons"), setting = "mapIcons" },
+    { key = "names", part = "toolNames", y = 154.7, label = tr("Place Names"), setting = "mapNames" },
+    { key = "lock", part = "toolOpen", lit = "toolLocked", y = 178.1, label = tr("Keep the Map Open"), setting = "mapLock" },
+    { key = "closer", part = "zoomIn", y = 202.3, label = tr("Zoom In"), shaded = true },
+    { key = "farther", part = "zoomOut", y = 304.2, label = tr("Zoom Out"), shaded = true },
 }
-mapWindow.TRACK = { top = 187.8, height = 84, inset = 6 }
+mapWindow.TRACK = { top = 212, height = 84, inset = 6 }
 mapWindow.HAND = 24
 mapWindow.HAND_X = 3
 mapWindow.CURSOR_COLOR = { 199 / 255, 197 / 255, 197 / 255 }
@@ -223,6 +224,7 @@ local root = CreateFrame("Frame", "XIVForeverMapWindow", UIParent)
 root:SetFrameStrata("HIGH")
 root:SetToplevel(true)
 root:Hide()
+root:SetIsFrameBuffer(true)
 mapWindow.root = root
 
 local body = CreateFrame("Frame", nil, root)
@@ -2811,7 +2813,11 @@ local function flip(spec)
         value = spec.off
     end
     xiv.store(spec.setting, value)
-    mapWindow.applyTools()
+    if spec.key == "journal" then
+        mapWindow.relayout()
+    else
+        mapWindow.applyTools()
+    end
 end
 
 function mapWindow.press(index)
@@ -3038,6 +3044,32 @@ function mapWindow.focus()
     xiv.DutyNav.leave()
     mapWindow.released = false
     xiv.Sounds.switch()
+end
+
+function mapWindow.holds(region)
+    while region and not region:IsForbidden() do
+        if region == root then
+            return true
+        end
+        region = region:GetParent()
+    end
+    return false
+end
+
+function mapWindow.clicked(region)
+    if not root:IsShown() or not xiv.GameSettings.gamepad() or xiv.Binds.inFight or xiv.HudMenu.isOpen() then
+        return
+    end
+    if mapWindow.holds(region) then
+        if mapWindow.released then
+            mapWindow.focus()
+        end
+        return
+    end
+    if mapWindow.active then
+        mapWindow.release()
+    end
+    mapWindow.released = true
 end
 
 function mapWindow.back()
@@ -3404,6 +3436,10 @@ xiv.on("USER_WAYPOINT_UPDATED", function()
     if root:IsShown() then
         placeFlag()
     end
+end)
+
+xiv.on("GLOBAL_REGION_MOUSE_DOWN", function(_, region)
+    mapWindow.clicked(region)
 end)
 
 xiv.on("PLAYER_REGEN_DISABLED", function()

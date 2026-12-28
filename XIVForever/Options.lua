@@ -325,6 +325,11 @@ SlashCmdList.XIVFOREVER = function(message)
         xiv.Countdown.preview()
         return
     end
+    if command == "map" and string.lower(rest) == "journal" then
+        options.set("mapLog", not xiv.setting("mapLog"))
+        xiv.say(tr("Journal beside the map: %1.", onOff(xiv.setting("mapLog"))))
+        return
+    end
     if command == "map" then
         xiv.MapWindow.toggle()
         return
@@ -397,6 +402,7 @@ SlashCmdList.XIVFOREVER = function(message)
     end
     if command == "help" then
         xiv.say(tr("/xiv opens the main menu. /xiv options opens these settings in the Options window. /xiv arrow toggles the target arrow, /xiv mute toggles sounds, /xiv sounds lists each moment's sound and /xiv play <sound> plays one."))
+        xiv.say(tr("/xiv map opens or closes the map. /xiv map journal shows or hides the Journal beside it."))
         xiv.say(tr("Samples: /xiv banner quest, complete, level, zone, area, duty, cleared or failed. /xiv countdown, /xiv obtained, /xiv cast (or /xiv cast interrupt), /xiv damage, and /xiv test party (again to stop)."))
         xiv.say(tr("/xiv reset, twice within 5 seconds, puts every XIV Forever setting back to its default; your cross hotbar slots stay."))
         xiv.say(tr("/xiv mark <note> marks the event log the moment something goes wrong. /xiv log [count] shows the latest entries, /xiv log clear empties it."))
