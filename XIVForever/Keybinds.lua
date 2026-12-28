@@ -26,16 +26,20 @@ keybinds.ATTACK_BUTTON = "XIVForeverInteractAttack"
 keybinds.FRESH = "[@target,harm,nodead] 0; [@softinteract,exists,noharm] 0; [@softinteract,exists,dead] 0; "
     .. "[@softinteract,exists] 1; [@softenemy,harm,nodead] 1; 0"
 keybinds.FRESH_BUTTON = "XIVForeverInteractTarget"
+keybinds.LOOT = "[@softinteract,exists,dead] 1; 0"
 keybinds.TARGET_FRESH = "/target [@softinteract,harm,nodead][@softenemy,harm,nodead]"
 keybinds.FRESH_ATTACK = "attack"
 keybinds.FRESH_RANGED = "ranged"
 keybinds.OPEN_CLAIM = "bare"
 keybinds.SELECT = "selectTarget"
+keybinds.INTERACT = "interact"
 keybinds.NATIVE = "native"
+keybinds.AUTO_LOOT = "autoLootDefault"
 keybinds.THIRD_PERSON = 15
 keybinds.pending = false
 keybinds.zoom = nil
 keybinds.select = nil
+keybinds.reach = nil
 keybinds.hint = nil
 keybinds.layerHeld = false
 keybinds.l1Held = false
@@ -56,6 +60,11 @@ local SELECT_APPLY = [[
     if button then
         for n = 1, self:GetAttribute("xiv-nattack") do
             self:SetBindingClick(true, self:GetAttribute("xiv-attack-" .. n), button)
+        end
+    elseif self:GetAttribute("xiv-loot-button") and not self:GetAttribute("xiv-far")
+        and (self:GetAttribute("xiv-loot") or self:GetAttribute("xiv-object")) then
+        for n = 1, self:GetAttribute("xiv-nloot") do
+            self:SetBindingClick(true, self:GetAttribute("xiv-loot-" .. n), self:GetAttribute("xiv-loot-button"))
         end
     elseif self:GetAttribute("xiv-act") or self:GetAttribute("xiv-object") then
         for n = 1, self:GetAttribute("xiv-nselect") do
@@ -84,6 +93,11 @@ local ATTACK_STATE = [[
 
 local FRESH_STATE = [[
     self:SetAttribute("xiv-fresh", (newstate == 1 or newstate == "1") and 1 or nil)
+    self:RunAttribute("xiv-apply-yield")
+]]
+
+local LOOT_STATE = [[
+    self:SetAttribute("xiv-loot", (newstate == 1 or newstate == "1") and 1 or nil)
     self:RunAttribute("xiv-apply-yield")
 ]]
 
@@ -245,13 +259,16 @@ local function buildSelect()
     header:SetAttribute("xiv-apply-yield", SELECT_YIELD)
     header:SetAttribute("xiv-nselect", 0)
     header:SetAttribute("xiv-nattack", 0)
+    header:SetAttribute("xiv-nloot", 0)
     header:SetAttribute("xiv-attack-button", keybinds.ATTACK_BUTTON)
     header:SetAttribute("xiv-fresh-button", keybinds.FRESH_BUTTON)
     header:SetAttribute("_onstate-act", SELECT_STATE)
     header:SetAttribute("_onstate-attack", ATTACK_STATE)
     header:SetAttribute("_onstate-fresh", FRESH_STATE)
+    header:SetAttribute("_onstate-loot", LOOT_STATE)
     RegisterStateDriver(header, "act", keybinds.ACT)
     RegisterStateDriver(header, "attack", keybinds.ATTACK)
+    RegisterStateDriver(header, "loot", keybinds.LOOT)
     keybinds.select = header
 
     macroButton(keybinds.ATTACK_BUTTON, xiv.Crossbar.START_ATTACK)
@@ -326,14 +343,40 @@ local function objectAhead()
     return not xiv.Binds.inFight and UnitIsGameObject("softinteract") or nil
 end
 
-local function softChanged()
+local function usableAhead()
+    return UnitIsGameObject("softinteract") or UnitIsDead("softinteract")
+end
+
+local function farAhead()
+    return not xiv.Binds.inFight and usableAhead() and not UnitIsInInteractRange("softinteract") or nil
+end
+
+local function lookAhead()
     local header = keybinds.select
     local object = objectAhead()
-    if InCombatLockdown() or header:GetAttribute("xiv-object") == object then
+    local far = farAhead()
+    if InCombatLockdown() or (header:GetAttribute("xiv-object") == object and header:GetAttribute("xiv-far") == far) then
         return
     end
     header:SetAttribute("xiv-object", object)
+    header:SetAttribute("xiv-far", far)
     header:Execute([[ self:RunAttribute("xiv-apply-yield") ]])
+end
+
+local function buildReach()
+    local reach = CreateFrame("Frame")
+    reach:Hide()
+    reach:SetScript("OnUpdate", lookAhead)
+    keybinds.reach = reach
+end
+
+local function softChanged()
+    keybinds.reach:SetShown(usableAhead())
+    lookAhead()
+end
+
+local function matchAutoLoot()
+    C_AutoLoot.SetUseAutoLootToggle(C_CVar.GetCVarBool(keybinds.AUTO_LOOT))
 end
 
 local function claimedElsewhere(key)
@@ -387,13 +430,22 @@ function keybinds.selectKeys()
 
     local header = keybinds.select
     local count = 0
+    local loots = 0
     for _, entry in ipairs(xiv.Controls.generic("")) do
-        if entry.action.key == keybinds.SELECT and not xiv.Binds.stepped[entry.key] and not xiv.Binds.forced[entry.key] then
-            count = count + 1
-            header:SetAttribute("xiv-select-" .. count, entry.key)
+        local select = entry.action.key == keybinds.SELECT
+        if (select or entry.action.key == keybinds.INTERACT) and not xiv.Binds.stepped[entry.key]
+            and not xiv.Binds.forced[entry.key] then
+            loots = loots + 1
+            header:SetAttribute("xiv-loot-" .. loots, entry.key)
+            if select then
+                count = count + 1
+                header:SetAttribute("xiv-select-" .. count, entry.key)
+            end
         end
     end
     header:SetAttribute("xiv-nselect", count)
+    header:SetAttribute("xiv-nloot", loots)
+    header:SetAttribute("xiv-loot-button", xiv.Crossbar.interactButton())
 
     local hold = xiv.Crossbar.enabled and xiv.setting("xhbAttackHold")
     local fresh = xiv.setting("interactNew") ~= keybinds.FRESH_ATTACK
@@ -415,6 +467,7 @@ function keybinds.selectKeys()
     keybinds.watchFresh(fresh)
 
     header:SetAttribute("xiv-object", objectAhead())
+    header:SetAttribute("xiv-far", farAhead())
     header:Execute([[ self:RunAttribute("xiv-apply") ]])
 
     keybinds.hints()
@@ -528,6 +581,7 @@ end
 xiv.on("PLAYER_LOGIN", function()
     buildCamera()
     buildSelect()
+    buildReach()
     hooksecurefunc(NamePlateDriverFrame, "UpdateSoftTargetIconInternal", function(_, plate)
         hintPlate(plate)
     end)
@@ -558,3 +612,11 @@ xiv.on("PLAYER_EQUIPMENT_CHANGED", function(_, slot)
 end)
 
 xiv.on("PLAYER_SOFT_INTERACT_CHANGED", softChanged)
+
+xiv.on("PLAYER_ENTERING_WORLD", matchAutoLoot)
+xiv.on("LOOT_CLOSED", matchAutoLoot)
+xiv.on("CVAR_UPDATE", function(_, name)
+    if name == keybinds.AUTO_LOOT then
+        matchAutoLoot()
+    end
+end)

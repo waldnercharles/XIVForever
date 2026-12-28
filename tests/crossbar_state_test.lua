@@ -810,6 +810,30 @@ select.attrs["xiv-hold"] = true
 select:RunAttribute("xiv-apply")
 check("and with it, both start the attack", select.bindings.PAD1 == "XIVForeverInteractAttack"
     and select.bindings.PAD3 == "XIVForeverInteractAttack")
+select.attrs["xiv-attack"] = nil
+select.attrs["xiv-loot"] = 1
+select.attrs["xiv-nloot"], select.attrs["xiv-loot-1"], select.attrs["xiv-loot-2"] = 2, "PAD1", "PAD4"
+select:RunAttribute("xiv-apply")
+check("a corpse without the game's bar: A interacts", select.bindings.PAD1 == "INTERACTTARGET" and select.bindings.PAD4 == nil)
+select.attrs["xiv-loot-button"] = "GameTopBarInteract"
+select:RunAttribute("xiv-apply")
+check("a corpse: A and a bound Interact press the game's own button, so holding them reverses Auto Loot",
+    select.bindings.PAD1 == "GameTopBarInteract" and select.bindings.PAD4 == "GameTopBarInteract"
+    and select.bindings.PAD3 == nil)
+press("R")
+select:RunAttribute("xiv-apply-yield")
+check("a corpse with R2 held: A stays on the cross hotbar", winner("PAD1", header, select) == "XIVForeverPress8")
+release("R")
+select.attrs["xiv-loot"] = nil
+select:RunAttribute("xiv-apply")
+check("someone to talk to: A interacts at once", select.bindings.PAD1 == "INTERACTTARGET" and select.bindings.PAD4 == nil)
+select.attrs["xiv-act"] = nil
+select.attrs["xiv-object"] = true
+select:RunAttribute("xiv-apply")
+check("a chest: holding reverses it too", select.bindings.PAD1 == "GameTopBarInteract")
+select.attrs["xiv-attack"] = 1
+select:RunAttribute("xiv-apply")
+check("an enemy target still comes first", select.bindings.PAD1 == "XIVForeverInteractAttack")
 header.ClearBindings, header.SetBindingClick, header.SetBinding = plainClear, plainClick, plainBind
 
 print(failed and "SOME FAILED" or "ALL PASSED")

@@ -1434,6 +1434,11 @@ local function gameTopBar()
     return unit and unit.actionBars and unit.actionBars.topBar
 end
 
+function crossbar.interactButton()
+    local bar = gameTopBar()
+    return bar and bar.Right.ActionButton1:GetName()
+end
+
 function crossbar.interactKeys()
     local bar = gameTopBar()
     if not bar then

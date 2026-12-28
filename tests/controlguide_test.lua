@@ -42,6 +42,7 @@ RegisterStateDriver = function() end
 NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
 C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
 UnitIsGameObject = function() return false end
+UnitIsDead = function() return false end
 hooksecurefunc = function() end
 CreateFrame = function(kind, name, parent)
     local o = newObject(kind, name)
@@ -169,7 +170,7 @@ local C = ns.ControlGuide
 local live = C.frame
 local driver
 for _, f in ipairs(frames) do
-    if f.scripts.OnUpdate and f ~= ns.Keybinds.zoom then
+    if f.scripts.OnUpdate and f ~= ns.Keybinds.zoom and f ~= ns.Keybinds.reach then
         driver = f
     end
 end

@@ -131,6 +131,9 @@ NamePlateDriverFrame = { UpdateSoftTargetIconInternal = function() end }
 C_NamePlate = C_NamePlate or { GetNamePlates = function() return {} end }
 softObject = false
 UnitIsGameObject = function(unit) return unit == "softinteract" and softObject end
+UnitIsDead = UnitIsDead or function() return false end
+softReach = true
+UnitIsInInteractRange = function(unit) return unit == "softinteract" and softReach end
 SitStandOrDescendStart = function() sits = sits + 1 end
 characterToggles = {}
 ToggleCharacter = function(tab) characterToggles[#characterToggles + 1] = tab end
@@ -911,6 +914,21 @@ check("while a window of ours holds A, the select key leaves it alone", ns.Binds
     and select:GetAttribute("xiv-nselect") == 0)
 ns.Binds.release("held-window")
 check("and takes it back once the window lets go", ns.Binds.forced.PAD1 == nil and select:GetAttribute("xiv-nselect") == 1)
+do
+    check("A alone loots, and without the game's bar there is no button to hold", select:GetAttribute("xiv-nloot") == 1
+        and select:GetAttribute("xiv-loot-1") == "PAD1" and select:GetAttribute("xiv-loot-button") == nil
+        and rawget(select, "drivers").loot == ns.Keybinds.LOOT)
+    local bar = GamepadMainActionBarFrame
+    local interact = { GetName = function() return "GameTopBarInteract" end }
+    GamepadMainActionBarFrame = { PageUnit = { actionBars = { topBar = { Right = { ActionButton1 = interact },
+        GetActionButtonByIndex = function() return interact end } } } }
+    XIVForeverDB.bind_interact = "PAD6"
+    ns.Keybinds.selectKeys()
+    check("a bound Interact loots with it, on the game's own button", select:GetAttribute("xiv-nloot") == 2
+        and select:GetAttribute("xiv-loot-button") == "GameTopBarInteract" and select:GetAttribute("xiv-nselect") == 1)
+    GamepadMainActionBarFrame = bar
+    XIVForeverDB.bind_interact = nil
+end
 local crossbarOn = ns.Crossbar.enabled
 ns.Crossbar.enabled = true
 ns.Keybinds.selectKeys()
@@ -960,14 +978,36 @@ check("the game's interact glyph over the thing in front gives way to A, the key
     softIcon.alpha == 0 and soft.xivHint.shown and soft.xivHint.texture:find("ButtonsXbox") ~= nil)
 softObject = true
 fire("PLAYER_SOFT_INTERACT_CHANGED")
-check("a mailbox or herb in front makes A use it, since the driver can't see objects", select:GetAttribute("xiv-object") == true)
+check("a mailbox or herb in front makes A use it, since the driver can't see objects", select:GetAttribute("xiv-object") == true
+    and select:GetAttribute("xiv-far") == nil and ns.Keybinds.reach:IsShown())
+softReach = false
+ns.Keybinds.reach.scripts.OnUpdate(ns.Keybinds.reach, 0.02)
+check("one out of reach is marked, so A gives the game's own answer", select:GetAttribute("xiv-far") == true)
+softReach = true
+ns.Keybinds.reach.scripts.OnUpdate(ns.Keybinds.reach, 0.02)
+check("and stepping up to it clears the mark", select:GetAttribute("xiv-far") == nil)
 fire("PLAYER_REGEN_DISABLED")
 check("but not in a fight, where the flag would go stale", select:GetAttribute("xiv-object") == nil)
 fire("PLAYER_REGEN_ENABLED")
 check("and it comes back after", select:GetAttribute("xiv-object") == true)
 softObject = false
 fire("PLAYER_SOFT_INTERACT_CHANGED")
-check("and goes when the object does", select:GetAttribute("xiv-object") == nil)
+check("and goes when the object does", select:GetAttribute("xiv-object") == nil and not ns.Keybinds.reach:IsShown())
+do
+    local flag, saved = nil, true
+    C_AutoLoot = { SetUseAutoLootToggle = function(on) flag = on end }
+    C_CVar.GetCVarBool = function(name) return name == "autoLootDefault" and saved end
+    fire("CVAR_UPDATE", "autoLootDefault", "1")
+    check("A loots by the game's Auto Loot setting", flag == true)
+    saved = false
+    fire("CVAR_UPDATE", "autoSelfCast", "1")
+    check("which other settings leave alone", flag == true)
+    fire("CVAR_UPDATE", "autoLootDefault", "0")
+    check("and follows it when it changes", flag == false)
+    saved = true
+    fire("LOOT_CLOSED")
+    check("a closing loot window puts it back after the bags turned it off", flag == true)
+end
 XIVForeverDB.buttonHints = "native"
 ns.Keybinds.hints()
 check("Auto (Native) leaves the game's own icon", softIcon.alpha == 1 and not soft.xivHint.shown)
