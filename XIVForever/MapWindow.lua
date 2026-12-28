@@ -29,7 +29,7 @@ mapWindow.CITY = { from = 0.8, to = 1 }
 mapWindow.NEAR = { zoom = 1.6, own = 1.2, shades = 6 }
 mapWindow.WHEEL = { rate = 14, done = 0.002 }
 mapWindow.PAGES = 3
-mapWindow.LEVELS = { ground = 2, focus = 10, city = 16, areas = 18, route = 21, names = 22, offers = 23, pins = 24, marks = 27, ribbon = 28, top = 32, hints = 33, tools = 34, corners = 35 }
+mapWindow.LEVELS = { ground = 2, focus = 10, city = 16, areas = 18, route = 21, names = 22, offers = 23, pins = 24, party = 27, marks = 28, ribbon = 29, top = 32, hints = 33, tools = 34, corners = 35 }
 mapWindow.CLICK = 4
 mapWindow.DETAIL_AT = 0.75
 mapWindow.RIM = {
@@ -3269,6 +3269,7 @@ local function update(_, elapsed)
         point()
     end
     blendPages(elapsed)
+    xiv.MapParty.place()
 
     local want = 1
     if moving then

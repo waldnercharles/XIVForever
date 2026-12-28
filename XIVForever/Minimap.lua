@@ -42,6 +42,7 @@ minimap.COVER = 110
 minimap.YARDS = { wild = 1.15, town = 0.6, cave = 0.6, room = 0.3 }
 minimap.EASE = 5
 minimap.LEVELS = { ground = 2, city = 10, areas = 12, route = 14, decor = 16 }
+minimap.LAYERS = { marks = -4, party = -2 }
 minimap.GAME = { radii = { 150, 120, 90, 60, 40, 25 }, radius = 70, grain = 0.42, rock = { 160 / 255, 138 / 255, 80 / 255 },
     tone = xiv.MEDIA .. "Textures\\MapFloor", plain = -1, cols = 8, rows = 8, plug = { size = 13, y = 0, color = { 229 / 255, 224 / 255, 186 / 255 } } }
 minimap.AREA_EDGE = 0.75
@@ -382,20 +383,29 @@ local function placeCity(px, py, scale)
     end
 end
 
-local function newMark()
-    local mark = { icon = decor:CreateTexture(nil, "ARTWORK", nil, -2), arrow = decor:CreateTexture(nil, "ARTWORK", nil, -1) }
+function minimap.dress(texture, part)
+    paper.art(texture, part)
+    fit(texture, part)
+end
+
+function minimap.newMark(chevron, sublevel)
+    local mark = { icon = decor:CreateTexture(nil, "ARTWORK", nil, sublevel), arrow = decor:CreateTexture(nil, "ARTWORK", nil, sublevel + 1) }
     paper.loose(mark.icon)
     paper.loose(mark.arrow)
-    paper.art(mark.arrow, "chevron")
-    fit(mark.arrow, "chevron")
+    minimap.dress(mark.arrow, chevron)
     return mark
+end
+
+function minimap.hideMark(mark)
+    mark.icon:Hide()
+    mark.arrow:Hide()
 end
 
 local function takeMark(tracked, x, y)
     minimap.markCount = minimap.markCount + 1
     local mark = minimap.marks[minimap.markCount]
     if mark == nil then
-        mark = newMark()
+        mark = minimap.newMark("chevron", minimap.LAYERS.marks)
         minimap.marks[minimap.markCount] = mark
     end
     mark.tracked, mark.x, mark.y = tracked, x, y
@@ -440,8 +450,7 @@ local function markFlag(ui, zone)
     local at = C_Map.GetUserWaypointPositionForMap(ui)
     if at then
         local mark = takeMark(true, paper.texel(zone, at:GetXY()))
-        paper.art(mark.icon, "flag")
-        fit(mark.icon, "flag")
+        minimap.dress(mark.icon, "flag")
     end
 end
 
@@ -468,29 +477,31 @@ local function readQuests(ui, zone)
     shadeQuests(ui)
     markFlag(ui, zone)
     for index = minimap.markCount + 1, #minimap.marks do
-        minimap.marks[index].icon:Hide()
-        minimap.marks[index].arrow:Hide()
+        minimap.hideMark(minimap.marks[index])
     end
 end
 
-local function placeMarks(px, py, scale)
+function minimap.placeMark(mark, px, py, scale)
     local M = minimap.MARK
+    local dx, dy = (mark.x - px) * scale, (mark.y - py) * scale
+    local distance = math.sqrt(dx * dx + dy * dy)
+    local away = distance > M.reach
+    mark.icon:SetShown(mark.tracked or not away)
+    mark.arrow:SetShown(mark.tracked and away)
+    if away and mark.tracked then
+        dx, dy = dx / distance, dy / distance
+        mark.arrow:SetRotation(math.atan2(-dx, -dy))
+        mark.arrow:ClearAllPoints()
+        mark.arrow:SetPoint("CENTER", root, "CENTER", dx * M.arrow, -dy * M.arrow)
+        dx, dy = dx * M.reach, dy * M.reach
+    end
+    mark.icon:ClearAllPoints()
+    mark.icon:SetPoint("CENTER", root, "CENTER", dx, -dy)
+end
+
+local function placeMarks(px, py, scale)
     for index = 1, minimap.markCount do
-        local mark = minimap.marks[index]
-        local dx, dy = (mark.x - px) * scale, (mark.y - py) * scale
-        local distance = math.sqrt(dx * dx + dy * dy)
-        local away = distance > M.reach
-        mark.icon:SetShown(mark.tracked or not away)
-        mark.arrow:SetShown(mark.tracked and away)
-        if away and mark.tracked then
-            dx, dy = dx / distance, dy / distance
-            mark.arrow:SetRotation(math.atan2(-dx, -dy))
-            mark.arrow:ClearAllPoints()
-            mark.arrow:SetPoint("CENTER", root, "CENTER", dx * M.arrow, -dy * M.arrow)
-            dx, dy = dx * M.reach, dy * M.reach
-        end
-        mark.icon:ClearAllPoints()
-        mark.icon:SetPoint("CENTER", root, "CENTER", dx, -dy)
+        minimap.placeMark(minimap.marks[index], px, py, scale)
     end
 end
 
@@ -622,9 +633,9 @@ local function showPaper(on)
     if not on then
         minimap.city.frame:Hide()
         for index = 1, minimap.markCount do
-            minimap.marks[index].icon:Hide()
-            minimap.marks[index].arrow:Hide()
+            minimap.hideMark(minimap.marks[index])
         end
+        xiv.MapParty.leave()
         minimap.ui, minimap.yards = nil, nil
     end
 end
@@ -724,6 +735,7 @@ local function update()
     xiv.QuestAreas.place(minimap.shades, -px * scale, py * scale, scale, disc:GetWidth(), disc:GetHeight())
     xiv.MapRoute.follow(zone, px, py, scale)
     placeMarks(px, py, scale)
+    xiv.MapParty.follow(zone, px, py, scale)
 
     placeMarker(GetPlayerFacing() or 0)
     paper.showReadout(coords, paper.coords(zone, x, y))

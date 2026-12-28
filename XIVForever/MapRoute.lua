@@ -4,7 +4,6 @@ local mapRoute = {}
 xiv.MapRoute = mapRoute
 
 local mapWindow = xiv.MapWindow
-local paper = xiv.PaperMap
 
 mapRoute.GAP = 5
 mapRoute.MOST = 240
@@ -47,24 +46,13 @@ local function lineAt(index)
     return line
 end
 
-local function texel(zone, map, x, y)
-    if zone == nil then
-        return xiv.WorldMap.point(map, x, y)
-    end
-    if map ~= zone.map then
-        return nil
-    end
-    local u, v = paper.uv(zone, x, y)
-    return u * paper.ZONE_PX, v * paper.ZONE_PX
-end
-
 local function traceEvery(legs, runs, zone, gap)
     local count = 0
     for _, leg in ipairs(legs) do
         local lastX, lastY = nil, nil
         local points, ride = leg.points, leg.kind == "ride"
         for at = 1, #points do
-            local x, y = texel(zone, leg.map, points[at].x, points[at].y)
+            local x, y = xiv.WorldMap.spot(zone, leg.map, points[at].x, points[at].y)
             if x == nil then
                 break
             end

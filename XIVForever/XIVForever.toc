@@ -103,6 +103,7 @@ MapFocus.lua
 MapWindow.lua
 MapMarks.lua
 MapRoute.lua
+MapParty.lua
 MapLog.lua
 QuestPage.lua
 ServerInfo.lua

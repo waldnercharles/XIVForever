@@ -27,6 +27,17 @@ function worldMap.point(instance, x, y)
     return u * paper.ZONE_PX, v * paper.ZONE_PX
 end
 
+function worldMap.spot(zone, instance, x, y)
+    if zone == nil then
+        return worldMap.point(instance, x, y)
+    end
+    if instance ~= zone.map then
+        return nil
+    end
+    local u, v = paper.uv(zone, x, y)
+    return u * paper.ZONE_PX, v * paper.ZONE_PX
+end
+
 function worldMap.link(zone)
     local sheet = worldMap.sheet()
     local part = sheet and sheet.parts[zone.map]

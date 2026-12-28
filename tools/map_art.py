@@ -64,7 +64,17 @@ PIECES = [
     ("060447", (0, 0, 64, 64), (924, 304)),
     ("CircleButtons_hr1", (168, 56, 224, 112), (640, 200)),
     ("NaviMap_hr1", (708, 200, 748, 232), (712, 252)),
+    ("NaviMap_hr1", (804, 200, 844, 232), (756, 252)),
+    ("060421", (16, 16, 48, 48), (964, 104)),
+    ("060403", (16, 16, 48, 48), (964, 144)),
+    ("NaviMap_hr1", (852, 248, 892, 280), (804, 252)),
 ]
+PALE = [
+    ((964, 104, 996, 136), (860, 252)),
+    ((964, 144, 996, 176), (640, 257)),
+]
+PALE_WEIGHTS = (0.299, 0.587, 0.114)
+PALE_GAIN = 1.28
 RING_BOX = (0, 0, 344, 347)
 RING_BACK = ("NaviMap_hr1", (356, 0, 700, 347))
 RING_SHIFT = (1.45, -0.6)
@@ -158,6 +168,12 @@ def north(letter):
     return Image.fromarray(np.round(pixels).astype(np.uint8), "RGBA")
 
 
+def pale(icon):
+    pixels = np.asarray(icon).astype(np.float64)
+    light = np.clip(pixels[..., :3] @ np.array(PALE_WEIGHTS) * PALE_GAIN, 0, 255)
+    return Image.fromarray(np.round(np.dstack([light, light, light, pixels[..., 3]])).astype(np.uint8), "RGBA")
+
+
 def text_shade():
     width, height = SHADE_SIZE
     x = np.abs((np.arange(width) + 0.5) * SHADE_WIDE / width - SHADE_WIDE / 2)
@@ -184,6 +200,8 @@ def bake(out_path):
     atlas.paste(rim_corner(atlas.crop(RIM_BOX)), RIM_CORNER_AT)
     atlas.paste(north(atlas.crop(NORTH_BOX)), NORTH_BOX)
     atlas.paste(text_shade(), SHADE_AT)
+    for box, at in PALE:
+        atlas.paste(pale(atlas.crop(box)), at)
     for index, number in enumerate(COMMANDS):
         icon = download(COMMAND % number).resize((COMMAND_SIZE, COMMAND_SIZE), Image.LANCZOS)
         atlas.paste(icon, (COMMAND_AT[0] + index * COMMAND_STEP, COMMAND_AT[1]))

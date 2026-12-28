@@ -157,7 +157,22 @@ local called = nil
 AddonCompartmentFrame = { registeredAddons = { { text = "|cffe6b85cOpen|rMap", func = function(_, mouse) called = mouse.buttonName end } } }
 local icon = { dataObject = { OnClick = function(_, button) called = "Hekili " .. button end } }
 LibStub = function() return { GetButtonList = function() return { "Hekili", "OpenMap" } end, GetMinimapButton = function() return icon end } end
-UnitPosition = function() return position[1], position[2], position[3], position[4] end
+group = { raid = false, spots = {}, sub = {}, me = nil, offline = nil, class = {} }
+MAX_PARTY_MEMBERS, MAX_RAID_MEMBERS = 4, 40
+IsInRaid = function() return group.raid end
+IsInGroup = function() return next(group.spots) ~= nil end
+UnitExists = function(unit) return group.spots[unit] ~= nil end
+UnitIsUnit = function(unit, other) return unit == group.me and other == "player" end
+UnitIsConnected = function(unit) return unit ~= group.offline end
+UnitClass = function(unit) return "", group.class[unit] end
+RAID_CLASS_COLORS = RAID_CLASS_COLORS or {}
+RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
+UnitInSubgroup = function(unit) return group.sub[unit] == true end
+NameUtil = { FormatUnitNameForDisplay = function(unit) return "Name of " .. unit end }
+UnitPosition = function(unit)
+    local at = unit ~= "player" and unit ~= group.me and assert(group.spots[unit], unit) or position
+    return at[1], at[2], at[3], at[4]
+end
 GetPlayerFacing = function() return facing end
 IsPlayerMoving = function() return speed > 0 end
 GetSubZoneText = function() return "Kharanos" end
@@ -328,6 +343,7 @@ load("MapWindow.lua")
 load("MapCommand.lua")
 load("MapMarks.lua")
 load("MapRoute.lua")
+load("MapParty.lua")
 load("MapLog.lua")
 load("QuestPage.lua")
 load("ServerInfo.lua")
@@ -2465,6 +2481,136 @@ end)()
     GetMinimapZoneText, GetSubZoneText = spotWas, subWas
     ns.instance, position[1], window.regions = 0, position1, nil
     fire("PLAYER_ENTERING_WORLD")
+end)()
+
+;(function()
+    local party, window, map = ns.MapParty, ns.MapWindow, _G.XIVForeverMapWindow
+    local px, py = position[1], position[2]
+    local yard = 1 / 1.15
+    local lines, tipOwner, tint, tipWas = {}, nil, nil, GameTooltip
+    GameTooltip = { SetOwner = function(_, owner) tipOwner, lines = owner, {} end, AddLine = function(_, text, r, g, b) lines[#lines + 1], tint = text, { r, g, b } end,
+        Show = function() end, Hide = function() tipOwner = nil end, IsOwned = function(_, owner) return tipOwner == owner end }
+
+    minimap.refresh()
+    frame(0.3)
+    minimap.yards = 1.15
+    frame(0.016)
+    check("alone, no one is marked", party.count == 0 and #party.mates == 0)
+
+    group.spots = { party1 = { px + 20, py - 30, 0, 0 }, party2 = { px - 900, py, 0, 0 }, party3 = { px, py, 0, 1 }, party4 = {} }
+    fire("GROUP_ROSTER_UPDATE")
+    frame(0.016)
+    local beside, afar, abroad, unknown = unpack(party.mates)
+    local function at(mark) return mark.icon.points.CENTER.x, mark.icon.points.CENTER.y end
+    local x, y = at(beside.mark)
+    check("a party member near you is marked on the minimap where they stand", party.count == 4 and beside.mark.icon.shown
+        and not beside.mark.arrow.shown and near(x, 30 * yard) and near(y, 20 * yard))
+    x, y = at(afar.mark)
+    check("one farther away waits at the rim, a blue chevron pointing their way", afar.mark.icon.shown and afar.mark.arrow.shown
+        and near(x, 0) and near(y, -80) and near(afar.mark.arrow.points.CENTER.y, -98) and near(math.abs(afar.mark.arrow.rotation), math.pi))
+    check("on another continent they're nowhere", not abroad.mark.icon.shown and not abroad.mark.arrow.shown)
+    check("nor where the game keeps their place to itself", not unknown.mark.icon.shown and not unknown.mark.arrow.shown)
+
+    window.show(1426)
+    map:Show()
+    for _ = 1, 30 do frame(0.016) end
+    local function mapSpot(spot)
+        local mu, mv = ns.PaperMap.uv(XIVForeverMaps[1426], spot[1], spot[2])
+        return window.WIDTH / 2 + (mu * 2048 - window.cx) * window.zoom, -(window.HEIGHT / 2 + (mv * 2048 - window.cy) * window.zoom)
+    end
+    local function pinned(mate, spot)
+        local sx, sy = mapSpot(spot)
+        return mate.pin.shown and near(mate.pin.points.CENTER.x, sx) and near(mate.pin.points.CENTER.y, sy)
+    end
+    check("the map marks them near and far", pinned(beside, group.spots.party1) and pinned(afar, group.spots.party2))
+    check("but not on another continent, or where their place is unknown", not abroad.pin.shown and not unknown.pin.shown)
+    group.spots.party1[1] = px + 60
+    frame(0.016)
+    check("and follows them as they walk", pinned(beside, group.spots.party1))
+    beside.pin.scripts.OnEnter(beside.pin)
+    check("pointing at one names them", tipOwner == beside.pin and #lines == 1 and lines[1] == "Name of party1")
+    beside.pin.scripts.OnLeave(beside.pin)
+    check("and leaving them doesn't", tipOwner == nil)
+
+    group.spots.party2 = { px + 60, py - 30, 0, 0 }
+    frame(0.016)
+    afar.pin.scripts.OnEnter(afar.pin)
+    check("two in one spot are both named", #lines == 2)
+    afar.pin.scripts.OnLeave(afar.pin)
+
+    local function crosshair(spot)
+        local mu, mv = ns.PaperMap.uv(XIVForeverMaps[1426], spot[1], spot[2])
+        window.cx, window.cy = mu * 2048, mv * 2048
+        party.place()
+    end
+    window.active, window.aimed, window.flight = true, nil, nil
+    crosshair(group.spots.party1)
+    check("the controller's crosshair names the one under it", tipOwner == beside.pin)
+    window.aimed = { id = 101 }
+    crosshair(group.spots.party1)
+    check("but not over a quest it's on", tipOwner == nil)
+    window.aimed = nil
+    crosshair(position)
+    check("nor on you", tipOwner == nil and party.aimed == nil)
+    crosshair(group.spots.party1)
+    group.spots.party1, group.spots.party2 = nil, nil
+    group.spots.party3 = { px + 60, py - 30, 0, 0 }
+    fire("GROUP_ROSTER_UPDATE")
+    check("someone leaving takes the name along", tipOwner == nil and party.aimed == nil and party.count == 2 and not abroad.pin.shown
+        and not unknown.mark.icon.shown)
+    window.active = false
+
+    group.offline = "party3"
+    fire("UNIT_CONNECTION", "party3", false)
+    frame(0.016)
+    check("someone offline isn't marked where they left", party.count == 1 and party.mates[1].unit == "party4")
+    group.offline = nil
+    fire("UNIT_CONNECTION", "party3", true)
+    check("until they're back", party.count == 2)
+
+    group.raid, group.me = true, "raid2"
+    group.spots = { raid1 = { px + 20, py, 0, 0 }, raid2 = { px, py, 0, 0 }, raid3 = { px, py + 20, 0, 0 }, raid4 = { px, py + 900, 0, 0 } }
+    group.sub = { raid1 = true, raid2 = true }
+    fire("GROUP_ROSTER_UPDATE")
+    frame(0.016)
+    local function wears(texture, part) return near(texture.coords[3], ns.PaperMap.PARTS[part][3] / ns.PaperMap.ART_H) end
+    check("in a raid, you aren't one of the marks", party.count == 3)
+    check("your own group keeps the diamond, the others get the alliance's dot", wears(party.mates[1].mark.icon, "mate")
+        and wears(party.mates[1].pin.icon, "mate") and wears(party.mates[2].mark.icon, "ally") and wears(party.mates[2].pin.icon, "ally"))
+    check("and only your own group waits at the rim", party.mates[2].mark.icon.shown and not party.mates[3].mark.icon.shown
+        and not party.mates[3].mark.arrow.shown and party.mates[3].pin.shown)
+
+    check("in XIV's own colors", near(party.mates[1].mark.icon.vertex[1], 1) and near(party.mates[1].mark.icon.vertex[2], 1))
+    group.class = { raid1 = "MAGE", raid3 = "MAGE" }
+    ns.store("mapPartyClass", true)
+    party.gather()
+    frame(0.016)
+    local function tinted(texture, part) return wears(texture, part) and near(texture.vertex[1], 0.25) and near(texture.vertex[3], 0.92) end
+    check("class colors tint the marks, the chevron and the other group's dot", tinted(party.mates[1].mark.icon, "paleMate")
+        and tinted(party.mates[1].pin.icon, "paleMate") and tinted(party.mates[1].mark.arrow, "paleChevron")
+        and tinted(party.mates[2].mark.icon, "paleAlly"))
+    party.mates[1].pin.scripts.OnEnter(party.mates[1].pin)
+    check("and the name", near(tint[1], 0.25) and near(tint[3], 0.92))
+    party.mates[1].pin.scripts.OnLeave(party.mates[1].pin)
+    check("a class the game doesn't tell keeps XIV's color", wears(party.mates[3].mark.icon, "ally") and near(party.mates[3].mark.icon.vertex[1], 1))
+    ns.store("mapPartyClass", false)
+    party.gather()
+    frame(0.016)
+    check("and off brings XIV's colors back", wears(party.mates[1].mark.icon, "mate") and wears(party.mates[1].mark.arrow, "mateChevron")
+        and near(party.mates[1].mark.icon.vertex[1], 1))
+
+    local secretWas = ns.isSecret
+    ns.isSecret = function(value) return value == px + 20 or secretWas(value) end
+    frame(0.016)
+    check("a place the game hides isn't used", not party.mates[1].pin.shown and not party.mates[1].mark.icon.shown)
+    ns.isSecret = secretWas
+
+    group.raid, group.me, group.spots, group.sub = false, nil, {}, {}
+    fire("GROUP_ROSTER_UPDATE")
+    frame(0.016)
+    check("alone again, all marks go", party.count == 0 and not party.mates[1].pin.shown and not party.mates[2].mark.icon.shown)
+    map:Hide()
+    GameTooltip = tipWas
 end)()
 
 if failed then

@@ -266,6 +266,7 @@ xiv.DEFAULTS = {
     mapRooms = true,
     mapOffers = true,
     mapServices = true,
+    mapPartyClass = false,
     mapRoute = true,
     mapRouteButtons = false,
     mapFly = true,

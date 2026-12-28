@@ -3745,6 +3745,20 @@ Settings:
   With QuestieDB, Map Settings > New quests on the minimap (on by default)
   marks people near you with a quest you can take, smaller than your own
   quests and without a chevron to the far ones.
+- **Your party on the maps.** Both maps mark your party with FFXIV's blue
+  diamond (icon 060421), measured from a four-player dungeon at the same scale
+  as your own marker. On the minimap, one who's out of range waits at the ring
+  with FFXIV's blue chevron pointing their way, from another zone of the same
+  continent too. In a raid, your own group keeps the diamond; the other groups
+  get the green dot (060403, taken from the same set of icons as FFXIV's
+  alliance marker, not checked against footage) and no chevron. Point at a
+  mark on the map, or put the controller's crosshair on it, for the names of
+  everyone standing there; a quest or a service next to them takes the
+  crosshair first, until you zoom in. Someone offline isn't marked. Map
+  Settings > Party in class colors (XIV+, off by default) gives each mark, its
+  chevron and its name WoW's color for that member's class, on a pale copy of
+  the same art. In dungeons the game tells addons no one's position, so the
+  map marks no one there, and the minimap shows the game's own dots.
 - **Minimap menu.** The cog on the ring's lower right drops a menu for what
   the game's minimap held: Map, Tracking, Calendar, Clock and Addons
   (the addon compartment and LibDBIcon buttons). With a controller, open it

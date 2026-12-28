@@ -2946,6 +2946,9 @@ add({ key = "mapServices", tab = "appearance", section = "Map Settings", kind = 
         return nil
     end,
     text = tr("Marks flight masters, inns, banks, auctioneers, battlemasters and repairs on the zone's map. Where they stand too close together, one stands for the rest until you zoom in, and its tip names them all.") })
+add({ key = "mapPartyClass", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Party in class colors"),
+    apply = function() xiv.MapParty.gather() end,
+    text = tr("XIV+: marks each party member on the map and the minimap in their class color. Off keeps XIV's colors.") })
 add({ key = "mapRoute", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("PathLab's route"),
     apply = function() xiv.MapRoute.redraw() end,
     needs = function()
