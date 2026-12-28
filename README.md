@@ -66,6 +66,12 @@ WeakAuras:
   W cross hotbar on a double tap, expanded hold, R1 set change, Set Selection
   and a set per form, kept in the game's own action slots. Its settings
   mirror FFXIV's. On by default; `/xiv crossbar` turns it off and on.
+- **Map and minimap.** FFXIV-style maps of every zone, city, dungeon and
+  raid, in place of the game's map and minimap. The map is continuous across
+  each continent and zooms out to a world map, with the Journal, quest areas
+  and quest details on it (see [Map and minimap](#map-and-minimap)).<br>
+  ![The map zooming from the world map to Elwynn Forest and back](docs/map-zoom.webp)<br>
+  ![Picking quests in the Journal beside the map of Ashenvale](docs/map-quests.webp)
 - **Languages.** Everything XIV Forever shows, the gold banners included,
   is in the game's language: English, German, French, Spanish, Brazilian
   Portuguese, Russian, Korean, and Simplified and Traditional Chinese (see

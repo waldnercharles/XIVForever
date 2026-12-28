@@ -10,6 +10,10 @@ fonts, sounds and art are a separate addon, XIV Forever Media, kept in its
 own repository. They belong to Square Enix and the fonts' foundries, and
 that addon's `NOTICE.md` credits each.
 
+The pictures in `docs` show World of Warcraft and Final Fantasy XIV art,
+© Blizzard Entertainment and © SQUARE ENIX. The MIT License doesn't cover
+them.
+
 ## Libraries
 
 `XIVForever/Libs` holds LibStub, CallbackHandler-1.0 and
