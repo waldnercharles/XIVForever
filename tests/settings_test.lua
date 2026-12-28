@@ -187,6 +187,12 @@ XIVForeverDB = { soundAccept = "decide", plateEnemyBar = "hurt", settingsVersion
 ns.dropDefaults()
 check("version 3 drops the enemies' old HP gauge default, When hurt, and keeps the version 2 pick",
     XIVForeverDB.plateEnemyBar == nil and XIVForeverDB.soundAccept == "decide")
+XIVForeverDB = { partyPets = "none", settingsVersion = 5 }
+ns.dropDefaults()
+check("version 6 lists your pet unless None is picked after it", XIVForeverDB.partyPets == nil and ns.setting("partyPets") == "mine")
+ns.store("partyPets", "none")
+ns.dropDefaults()
+check("and that pick stays", XIVForeverDB.partyPets == "none")
 
 XIVForeverDB = { menu = { section = "UI Settings" }, settingsVersion = ns.SETTINGS_VERSION }
 XIVForeverCharDB = { crossbar = { sets = { [1] = { "slot" } } } }

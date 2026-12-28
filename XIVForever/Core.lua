@@ -496,7 +496,7 @@ xiv.DEFAULTS = {
     partySpacing = 40,
     partyGrow = "down",
     partyHideSolo = true,
-    partyPets = "none",
+    partyPets = "mine",
     partyPetIcon = "portrait",
     partyPetPower = true,
     partyPetCasts = true,
@@ -548,7 +548,7 @@ xiv.DEFAULTS = {
     expGains = false,
     expRepFlash = false,
 }
-xiv.SETTINGS_VERSION = 5
+xiv.SETTINGS_VERSION = 6
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -609,6 +609,9 @@ xiv.FORMER_DEFAULTS = {
         statusDebuffsY = -62,
         statusOtherX = -270,
         statusOtherY = -112,
+    },
+    {
+        partyPets = "none",
     },
 }
 xiv.QUIET_AFTER_LOGIN = 3

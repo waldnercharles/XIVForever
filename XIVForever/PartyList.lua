@@ -64,6 +64,7 @@ partyList.BESIDE = { x = -8, y = -1, size = 14 }
 partyList.LINE = { box = 0.2, boxDrop = 0.6, lvGap = 2.1, digitGap = 1.4, glyphDrop = 0.5, nameGap = 3.8, slack = 0.35, digits = 3 }
 partyList.CAST = { x = 3, y = -20.6, w = 189, h = 5.6, textRight = 189, textBase = -2.5 }
 partyList.STATUS = { x = 203, y = -27.5, gap = 2, max = 5, slots = 3 }
+partyList.MOOD = { template = "PetFrameHappinessTemplate", class = "HUNTER", ratio = 23 / 24, y = -1.95 }
 partyList.TIMER = { size = xiv.TargetBar.FIT_TIMER_SIZE, top = 26.4, x = 0 }
 partyList.SHADE = { { 1, 0.3 }, { 2, 0.15 } }
 partyList.STATE_TIME = 4
@@ -426,6 +427,12 @@ local function placeMarks(row, shift)
     end
     row.center:SetSize(partyList.CENTER_SIZE, partyList.CENTER_SIZE)
     place(row.center, "CENTER", row, I.x + I.size / 2, I.y + I.size / 2)
+end
+
+local function newMood(shelf)
+    local mood = CreateFrame("Frame", nil, shelf, partyList.MOOD.template)
+    mood:SetMouseClickEnabled(false)
+    return mood
 end
 
 local function newRow(holder, index, name, fit)
@@ -843,6 +850,9 @@ local function readUnit(row)
     readCast(row)
     readCenter(row)
     readLeader(row)
+    if row.mood then
+        row.mood:UpdateHappiness()
+    end
 end
 
 local function readPortrait(row)
@@ -1072,11 +1082,20 @@ local function placeRows(rows, parent, grid)
     dressRows(rows, shift, grid)
 end
 
-local function placeShelf(row, grid, scale)
+local function placeShelf(row, grid, scale, lead)
     local S, O, snap = partyList.STATUS, partyList.ORIGIN, xiv.TargetBar.snap
     row.shelf:SetScale(scale)
     row.shelf:ClearAllPoints()
-    row.shelf:SetPoint("TOPLEFT", row, "TOPLEFT", snap(grid, O.x + S.x) / scale, -snap(grid, O.y + S.y) / scale)
+    row.shelf:SetPoint("TOPLEFT", row, "TOPLEFT", snap(grid, O.x + S.x) / scale + lead, -snap(grid, O.y + S.y) / scale)
+end
+
+local function placeMood(row, fit, grid, scale)
+    local M, gap = partyList.MOOD, statusGap(fit)
+    row.mood:SetSize(fit.w, fit.w * M.ratio)
+    row.mood:ClearAllPoints()
+    row.mood:SetPoint("TOPRIGHT", row.shelf, "TOPLEFT", -gap, M.y)
+    local _, class = UnitClass("player")
+    placeShelf(row, grid, scale, class == M.class and fit.w + gap or 0)
 end
 
 local function filterStatuses(auras, fit)
@@ -1097,7 +1116,7 @@ local function fitStatuses()
     local fit, rows = partyList.fit, partyList.rows
     local scale = xiv.setting("partyStatusSize") / 100
     for _, row in ipairs(rows) do
-        placeShelf(row, partyList.grid, scale)
+        placeShelf(row, partyList.grid, scale, 0)
     end
     if xiv.TargetBar.fitTo(fit, rows[1].shelf) then
         for _, row in ipairs(rows) do
@@ -1106,6 +1125,7 @@ local function fitStatuses()
         end
         xiv.TargetBar.restyleStatuses()
     end
+    placeMood(rows[partyList.ROWS + 1], fit, partyList.grid, scale)
     for _, row in ipairs(rows) do
         filterStatuses(row.statuses, fit)
     end
@@ -1159,6 +1179,9 @@ for index = 1, partyList.ROWS + #partyList.PET_UNITS do
     row.pet = index > partyList.ROWS
     if row.pet then
         row:Hide()
+    end
+    if index == partyList.ROWS + 1 then
+        row.mood = newMood(row.shelf)
     end
     row.body:SetScript("OnEvent", onRowEvent)
     partyList.rows[index] = row
@@ -1429,6 +1452,7 @@ local function applyTest(on)
         xiv.Party.samples = nil
         partyList.live = false
         applyLive()
+        xiv.ParameterBar.placePet()
     end
     xiv.PartyNav.refresh()
     xiv.Party.update()
@@ -1561,7 +1585,7 @@ function partyList.sample(stage)
     placeRows(panel.rows, root, panel.grid)
     local scale = xiv.setting("partyStatusSize") / 100
     for _, row in ipairs(panel.rows) do
-        placeShelf(row, panel.grid, scale)
+        placeShelf(row, panel.grid, scale, 0)
     end
     if TB.fitTo(panel.fit, panel.rows[1].shelf) then
         TB.restyleStatuses()

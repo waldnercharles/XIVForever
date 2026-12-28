@@ -139,6 +139,10 @@ CreateFrame = function(kind, name, parent, template)
         end
         function o:SetDesaturation(v) self.desaturation = v end
     end
+    if template == "PetFrameHappinessTemplate" then
+        o.updates = 0
+        function o:UpdateHappiness() self.updates = self.updates + 1 end
+    end
     if kind == "AuraContainer" then
         o.groups = {}
         o.enabled = false
@@ -382,8 +386,8 @@ check("the edge ring sits half a pixel out, the halo a pixel", mine.name.rings[2
     and mine.name.rings[1].copies[1].points.CENTER[3] == 1.055)
 
 local samples = ns.Party.samples
-check("the party tiles get you and four samples", #samples == 5 and samples[1].unit == "player" and samples[1].sample == nil
-    and samples[2].sample == 2 and samples[5].sample == 5 and samples[3].frame == rows[3].tile)
+check("the party tiles get you, four samples and a pet", #samples == 6 and samples[1].unit == "player" and samples[1].sample == nil
+    and samples[2].sample == 2 and samples[5].sample == 5 and samples[3].frame == rows[3].tile and samples[6].frame == rows[6].tile)
 
 check("sample rows have no unit to click", rows[2].attrs.unit == nil and rows[2].sample == list.SAMPLES[1])
 check("samples get XIV job icons and your level", rows[2].job.coords[1] == 4 / 8 and rows[2].job.coords[3] == 2 / 8
@@ -608,8 +612,12 @@ XIVForeverDB.partyColors = nil
 list.changed()
 check("XIV goes back to the fitted colors", same(rows[1].name.fs.color, list.TEXT.core) and same(rows[1].hp.fill.color, list.GAUGE.fill))
 
-check("pets stay out of the list by default", ns.DEFAULTS.partyPets == "none" and not rows[6].shown and not list.takesPet())
-XIVForeverDB.partyPets = "mine"
+check("your pet joins the list by default", ns.DEFAULTS.partyPets == "mine" and rows[6].attrs.unit == "pet" and list.takesPet()
+    and rows[7].attrs.unit == nil)
+XIVForeverDB.partyPets = "none"
+list.changed()
+check("None keeps pets out", not rows[6].shown and rows[6].attrs.unit == nil and not list.takesPet())
+XIVForeverDB.partyPets = nil
 XIVForeverDB.partyHideSolo = true
 XIVForeverDB.partyColors = "plus"
 members.pet = true
@@ -627,6 +635,23 @@ check("the pet keeps the XIV colors and shows its portrait in the class ring", r
 check("like a chocobo it has no party number, and by default it shows its MP", not rows[6].box.core.shown
     and rows[2].box.core.shown and ns.DEFAULTS.partyPetPower and rows[6].mp.frame.shown and rows[6].power.fs.shown
     and rows[6].body.events.UNIT_POWER_UPDATE == "pet")
+do
+    local face, shelf = rows[6].mood, rows[6].shelf
+    check("your pet's row alone carries the game's happiness face", face.parent == shelf and rows[1].mood == nil
+        and rows[7].mood == nil)
+    check("it's read with the rest of the row", face.updates > 0)
+    local plain, was = shelf.points.TOPLEFT[3], me.class
+    check("without a hunter the statuses start where every row's do", plain == rows[2].shelf.points.TOPLEFT[3])
+    me.class = "HUNTER"
+    list.changed()
+    local slot = face.width - face.points.TOPRIGHT[3]
+    check("a hunter's pet shows it in the first status place", face.points.TOPRIGHT[1] == shelf and face.width == list.fit.w
+        and math.abs(shelf.points.TOPLEFT[3] - plain - slot) < 1e-9
+        and rows[2].shelf.points.TOPLEFT[3] == plain)
+    me.class = was
+    list.changed()
+    check("and the statuses move back without one", shelf.points.TOPLEFT[3] == plain)
+end
 me.cast = "Firebolt"
 rows[6].body.scripts.OnEvent(rows[6].body, "UNIT_SPELLCAST_START", "pet")
 check("and its casts, as a chocobo does", ns.DEFAULTS.partyPetCasts and rows[6].casting
@@ -693,7 +718,7 @@ rows[7].statuses.refreshed = 0
 fire("UNIT_PET", "party1")
 check("a party member's new pet is read too", rows[7].statuses.refreshed == 1)
 members.partypet1 = nil
-XIVForeverDB.partyPets = nil
+XIVForeverDB.partyPets = "none"
 list.changed()
 check("None lets them go and gives the pet frame back", not rows[6].shown and rows[6].attrs.unit == nil
     and not rows[6].unitWatch and not rows[10].unitWatch and not list.takesPet() and not list.lists("pet"))
@@ -703,17 +728,31 @@ XIVForeverDB.partyHideSolo, XIVForeverDB.partyColors = false, nil
 list.changed()
 local wasGrouped = grouped
 grouped = false
-XIVForeverDB.partyPets = "mine"
+XIVForeverDB.partyPets = nil
 list.preview()
 check("solo, the sample party gets a sample pet under it", list.testing and rows[6].sample == list.SAMPLE_PET
     and rows[6].shown and rows[6].job.art.texture == list.SAMPLE_PET.icon and not rows[6].box.core.shown
     and rows[6].points.TOPLEFT[4] == -200 and ns.Party.samples[6].frame == rows[6].tile)
-XIVForeverDB.partyPets = nil
+XIVForeverDB.partyPets = "none"
 list.preview()
 check("and drops it as soon as pets go off", not rows[6].shown and #ns.Party.samples == 5)
 now = now + list.PREVIEW
 timers[#timers]()
 check("then your own list again", not list.testing and list.live and not rows[6].shown)
+do
+    XIVForeverDB.partyPets = nil
+    list.changed()
+    list.preview()
+    XIVForeverDB.partyList = "game"
+    list.changed()
+    local placed = petPlacements
+    now = now + list.PREVIEW
+    timers[#timers]()
+    check("turning the list off while the sample shows still gives the pet frame back", not list.testing and not list.live
+        and not list.takesPet() and petPlacements == placed + 1)
+    XIVForeverDB.partyList, XIVForeverDB.partyPets = nil, "none"
+    list.changed()
+end
 grouped = wasGrouped
 
 XIVForeverDB.partyHealth = "percent"

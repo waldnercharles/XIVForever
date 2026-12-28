@@ -25,7 +25,10 @@ local function newObject(kind, name, parent)
     function o:SetAlpha(a) self.alpha = a end
     function o:GetAlpha() return self.alpha end
     function o:SetScale(s) self.scale = s end
+    function o:GetScale() return self.scale end
     function o:GetEffectiveScale() return self.scale end
+    function o:SetFrameStrata(s) self.strata = s end
+    function o:GetFrameStrata() return self.strata or "MEDIUM" end
     function o:GetLeft() return self.left or 0 end
     function o:GetTop() return self.top or 0 end
     function o:GetPoint()
@@ -184,8 +187,12 @@ FACTION_BAR_COLORS = { [5] = { r = 0, g = 0.6, b = 0.1 }, [8] = { r = 0, g = 0.6
 
 local player = newObject("Button", "PlayerFrame", UIParent)
 PlayerFrame = player
+player.scale, player.strata = 1.2, "LOW"
+local tray = newObject("Frame", "PlayerBottomManagedFrameContainer", player)
+PlayerBottomManagedFrameContainer = tray
 local pet = newObject("Button", "PetFrame", player)
 PetFrame = pet
+TotemFrame = newObject("Frame", "TotemFrame", player)
 local statusParent = newObject("Frame", "StatusTrackingBarManager", UIParent)
 StatusTrackingBarManager = statusParent
 MainStatusTrackingBarContainer = newObject("Frame", "MainStatusTrackingBarContainer", statusParent)
@@ -275,13 +282,15 @@ check("shields and heals stay off", hp.shield.value == 0 and hp.heal.value == 0 
 
 local hidden = ns.hiddenParent
 check("the default player frame goes under a hidden parent", player.parent == hidden and not hidden.shown)
-check("and your pet's frame stays out", pet.parent == UIParent)
+check("your pet's and totems' frames stay out, in the game's tray under the player frame", pet.parent == tray
+    and TotemFrame.parent == tray and tray.parent == UIParent)
+check("at the player frame's size and strata", tray.scale == 1.2 and tray.strata == "LOW")
 listedPet = true
 ns.ParameterBar.placePet()
 check("until the party list lists your pet, which hides its frame", pet.parent == ns.hiddenParent)
 listedPet = false
 ns.ParameterBar.placePet()
-check("and it comes back out when the list lets the pet go", pet.parent == UIParent)
+check("and it comes back out when the list lets the pet go", pet.parent == tray)
 check("DaylightUI's player frame stands aside", standIns.player == 1)
 
 health = secret(2500)
@@ -782,18 +791,20 @@ check("Default hides the bar at once", not holder.shown and next(holder.events) 
 check("but the player frame waits for the fight to end", player.parent == hidden)
 combat = false
 fire("PLAYER_REGEN_ENABLED")
-check("then comes back with your pet's frame", player.parent == UIParent and pet.parent == player)
+check("then comes back with the tray and your pet's frame", player.parent == UIParent and tray.parent == player
+    and tray.scale == 1 and pet.parent == tray)
 listedPet = true
 ns.ParameterBar.placePet()
 check("a listed pet hides its frame with the player frame up too", pet.parent == ns.hiddenParent)
 listedPet = false
 ns.ParameterBar.placePet()
-check("and gives it back to the player frame", pet.parent == player)
+check("and gives it back to the tray", pet.parent == tray)
 check("and DaylightUI gets its frame back", released.player == 1)
 check("nothing to preview while it's Default", param.sample(stage) == nil)
 XIVForeverDB.paramBar = nil
 param.changed()
-check("switching back parks it again", holder.shown and player.parent == hidden and standIns.player == 2)
+check("switching back parks it again", holder.shown and player.parent == hidden and tray.parent == UIParent
+    and standIns.player == 2)
 
 local exp = ns.ExpBar
 local bar = exp.live

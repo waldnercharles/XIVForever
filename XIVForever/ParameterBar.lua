@@ -81,6 +81,8 @@ paramBar.CAST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SP
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED" }
 paramBar.GAME_FRAME = "PlayerFrame"
 paramBar.PET_FRAME = "PetFrame"
+paramBar.TOTEM_FRAME = "TotemFrame"
+paramBar.TRAY = "PlayerBottomManagedFrameContainer"
 paramBar.STAND_IN = "player"
 
 paramBar.kinds = paramBar.HP_MP
@@ -742,20 +744,21 @@ local function castSucceeded(unit, castGUID, spellID)
     end
 end
 
-function paramBar.placePet()
-    local pet = rawget(_G, paramBar.PET_FRAME)
-    if type(pet) ~= "table" then
-        return
+local function intoTray(name)
+    local frame = _G[name]
+    if frame:GetParent() == _G[paramBar.GAME_FRAME] then
+        frame:SetParent(_G[paramBar.TRAY])
     end
-    local player = rawget(_G, paramBar.GAME_FRAME)
-    local home = xiv.homes[pet] or pet:GetParent()
+end
+
+function paramBar.placePet()
+    intoTray(paramBar.PET_FRAME)
+    local pet = _G[paramBar.PET_FRAME]
     if xiv.PartyList.takesPet() then
         xiv.park(pet, xiv.hiddenParent)
-    elseif paramBar.parked and home == player then
-        xiv.park(pet, UIParent)
-    else
-        xiv.unpark(pet)
+        return
     end
+    xiv.unpark(pet)
 end
 
 local function park(on)
@@ -770,15 +773,18 @@ local function park(on)
     end
     paramBar.parked = on
 
-    local player = rawget(_G, paramBar.GAME_FRAME)
+    local player, tray = _G[paramBar.GAME_FRAME], _G[paramBar.TRAY]
     paramBar.placePet()
-    if type(player) ~= "table" then
-        return
-    end
+    intoTray(paramBar.TOTEM_FRAME)
     if on then
+        tray:SetScale(player:GetScale())
+        tray:SetFrameStrata(player:GetFrameStrata())
+        xiv.park(tray, UIParent)
         xiv.park(player, xiv.hiddenParent)
         return
     end
+    tray:SetScale(1)
+    xiv.unpark(tray)
     xiv.unpark(player)
 end
 
