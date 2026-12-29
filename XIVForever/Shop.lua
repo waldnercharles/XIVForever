@@ -41,18 +41,6 @@ local rows = {}
 local tools = {}
 local tabs = {}
 local arrows = {}
-local narrowed = false
-
-local function ink(label, color, alpha)
-    label:SetTextColor(color[1], color[2], color[3], alpha or 1)
-end
-
-local function newText(parent, justify, size, color)
-    local label = W.label(parent, justify)
-    W.font(label, size)
-    ink(label, color)
-    return label
-end
 
 local function hidePart(part)
     xiv.park(part, xiv.hiddenParent)
@@ -97,10 +85,10 @@ local function dressRow(index)
         icon = S.newRowIcon(button, button.icon),
         tokens = dressCost(name),
         band = W.band(button, R.band.alpha, W.GOLD_BAND),
-        name = newText(button, "LEFT", R.size, shop.TEXT),
-        count = newText(button, "CENTER", R.size, shop.TEXT),
-        price = newText(button, "RIGHT", R.size, shop.TEXT),
-        bag = newText(button, "RIGHT", R.size, shop.TEXT),
+        name = W.text(button, "LEFT", R.size, shop.TEXT),
+        count = W.text(button, "CENTER", R.size, shop.TEXT),
+        price = W.text(button, "RIGHT", R.size, shop.TEXT),
+        bag = W.text(button, "RIGHT", R.size, shop.TEXT),
     }
     row.name:SetWidth(R.room)
     row.name:SetPoint("LEFT", button, "TOPLEFT", R.name, -R.middle)
@@ -167,7 +155,7 @@ local function layoutCost(row, color, alpha)
         local token = row.tokens[index]
         if token:IsVisible() then
             local icon = token:GetNormalTexture()
-            ink(token.Text, color, alpha)
+            W.ink(token.Text, color, alpha)
             token.Text:ClearAllPoints()
             token.Text:SetPoint("LEFT", token, "LEFT", 0, 0)
             icon:ClearAllPoints()
@@ -203,14 +191,14 @@ local function paintRow(row)
 
     local name = row.item.Name:GetText() or ""
     row.name:SetText(stock > 0 and name .. " (" .. stock .. ")" or name)
-    ink(row.name, nameColor(ware.link), alpha)
+    W.ink(row.name, nameColor(ware.link), alpha)
     row.count:SetText(row.button.count)
-    ink(row.count, shop.TEXT, alpha)
+    W.ink(row.count, shop.TEXT, alpha)
     row.bag:SetText(ware.owned or "")
-    ink(row.bag, shop.TEXT, alpha)
+    W.ink(row.bag, shop.TEXT, alpha)
 
     row.price:SetText(ware.bare and "" or xiv.Money.signed(ware.price, R.size, cost))
-    ink(row.price, cost, alpha)
+    W.ink(row.price, cost, alpha)
     row.price:ClearAllPoints()
     row.price:SetPoint("RIGHT", row.button, "TOPLEFT", layoutCost(row, cost, alpha), -R.middle)
 end
@@ -221,7 +209,7 @@ local function layoutTokens(x)
         local token = _G["MerchantToken" .. index]
         if token and token:IsShown() then
             W.font(token.Count, T.size)
-            ink(token.Count, shop.TEXT)
+            W.ink(token.Count, shop.TEXT)
             token.Icon:ClearAllPoints()
             token.Icon:SetPoint("RIGHT", token, "RIGHT", 0, 0)
             token.Icon:SetSize(T.icon, T.icon)
@@ -257,17 +245,7 @@ local function paintRepairs()
     if shown then
         local color = cost > GetMoney() and shop.SHORT or shop.SOFT
         skin.repairs:SetText(xiv.Money.signed(cost, shop.TOOLS.cost, color))
-        ink(skin.repairs, color)
-    end
-end
-
-local function paintPages()
-    local shown = buying() and MerchantPageText:IsShown()
-    for _, arrow in ipairs(arrows) do
-        if arrow.button:IsShown() then
-            arrow.button:SetShown(shown)
-            arrow.button:SetAlpha(arrow.turns:IsEnabled() and 1 or shop.PAGE.off)
-        end
+        W.ink(skin.repairs, color)
     end
 end
 
@@ -329,32 +307,6 @@ local function layoutTools()
     return open
 end
 
-local function narrowRows()
-    if narrowed or InCombatLockdown() then
-        return
-    end
-    narrowed = true
-    for _, row in ipairs(rows) do
-        SmartNavigation_SetDirectionBufferThreshold(row.button, SMART_NAV_INPUT_DIRECTION.LEFT, 0)
-        SmartNavigation_SetDirectionBufferThreshold(row.button, SMART_NAV_INPUT_DIRECTION.RIGHT, 0)
-    end
-end
-
-local function linkCursor(list, below)
-    local D = SMART_NAV_INPUT_DIRECTION
-    narrowRows()
-    for index, button in ipairs(list) do
-        G.steerCursor(button, D.UP, list[index - 1] or true)
-        G.steerCursor(button, D.DOWN, list[index + 1] or below[1] or true)
-    end
-    for index, button in ipairs(below) do
-        G.steerCursor(button, D.UP, list[#list] or true)
-        G.steerCursor(button, D.DOWN, true)
-        G.steerCursor(button, D.LEFT, below[index - 1] or true)
-        G.steerCursor(button, D.RIGHT, below[index + 1] or true)
-    end
-end
-
 local function layoutTabs()
     for index, tab in ipairs(tabs) do
         G.paintTab(tab, index == frame.selectedTab, true)
@@ -363,13 +315,7 @@ local function layoutTabs()
 end
 
 function shop.showShoulders()
-    local shown = frame.TabIndicators:IsShown() and not xiv.Repairs.shown()
-    skin.left.frame:SetShown(shown)
-    skin.right.frame:SetShown(shown)
-    if shown then
-        G.layoutShoulder(skin.left, "LEFT")
-        G.layoutShoulder(skin.right, "RIGHT")
-    end
+    G.showShoulders(skin, frame.TabIndicators:IsShown() and not xiv.Repairs.shown())
 end
 
 local function same(entries)
@@ -406,71 +352,22 @@ local function arrange()
     end
     layoutHeads()
     paint()
-    paintPages()
+    G.paintPages(arrows, shop.PAGE, buying() and MerchantPageText:IsShown())
     layoutTabs()
     shop.showShoulders()
     dressPrompts()
 
     local open = openRows()
     skin.empty:SetShown(#open == 0)
-    linkCursor(open, layoutTools())
-end
-
-local function dressTab(button, text)
-    for _, region in ipairs({ button:GetRegions() }) do
-        hidePart(region)
-    end
-    local tab = G.newTab(button)
-    tab.label:SetText(text)
-    button:HookScript("OnShow", layoutTabs)
-    return tab
-end
-
-local function placeArrow(button, side)
-    local P = shop.PAGE
-    button:SetSize(P.key, P.key)
-    button:ClearAllPoints()
-    button:SetPoint("CENTER", skin.face, "TOPLEFT", P.x + side * P.reach, -P.y)
-end
-
-local function dressArrow(button, side)
-    local size, part = shop.PAGE.arrow, xiv.MenuView.PARTS.drop
-    for _, region in ipairs({ button:GetRegions() }) do
-        region:SetAlpha(0)
-    end
-    local art = xiv.MenuView.draw.image(button, "ARTWORK", part, part.arrow)
-    art:SetSize(size, size)
-    art:SetPoint("CENTER")
-    art:SetRotation(side * math.pi / 2)
-    button:HookScript("OnEnter", function()
-        art:SetVertexColor(1.25, 1.25, 1.25)
-    end)
-    button:HookScript("OnLeave", function()
-        art:SetVertexColor(1, 1, 1)
-    end)
-    placeArrow(button, side)
-    return { button = button, turns = button }
-end
-
-local function dressArrowKey(button, turns, side, key)
-    G.fitKey(G.newKey(button, key), shop.PAGE.key)
-    hooksecurefunc(button, "SetEnabled", function()
-        button:GetNormalTexture():SetAlpha(0)
-    end)
-    placeArrow(button, side)
-    return { button = button, turns = turns }
+    G.chainRows(open, layoutTools())
 end
 
 local function dressPages()
     local P = shop.PAGE
-    arrows = {
-        dressArrow(MerchantPrevPageButton, -1),
-        dressArrow(MerchantNextPageButton, 1),
-        dressArrowKey(MerchantPageTurnIndicatorLeft, MerchantPrevPageButton, -1, "PADDLEFT"),
-        dressArrowKey(MerchantPageTurnIndicatorRight, MerchantNextPageButton, 1, "PADDRIGHT"),
-    }
+    arrows = G.dressPages(skin.face, P, { prev = MerchantPrevPageButton, next = MerchantNextPageButton,
+        prevKey = MerchantPageTurnIndicatorLeft, nextKey = MerchantPageTurnIndicatorRight })
     W.font(MerchantPageText, P.size)
-    ink(MerchantPageText, shop.SOFT)
+    W.ink(MerchantPageText, shop.SOFT)
     MerchantPageText:ClearAllPoints()
     MerchantPageText:SetPoint("CENTER", skin.face, "TOPLEFT", P.x, -P.y)
 end
@@ -479,20 +376,14 @@ local function dressHeads()
     local H = shop.HEADS
     skin.heads = {}
     for index, text in ipairs({ tr("Item"), tr("Quantity"), tr("Price"), tr("Bag") }) do
-        skin.heads[index] = newText(skin.face, H[index][1], H.size, shop.SOFT)
+        skin.heads[index] = W.text(skin.face, H[index][1], H.size, shop.SOFT)
         skin.heads[index]:SetText(text)
     end
 end
 
 local function gameArt()
-    local hidden = {}
-    for _, region in ipairs({ frame:GetRegions() }) do
-        if region ~= MerchantPageText then
-            hidden[#hidden + 1] = region
-        end
-    end
-    for _, part in ipairs({ frame.NineSlice, frame.PortraitContainer, frame.TitleContainer, frame.FrameGlow, frame.Inset,
-        MerchantMoneyInset, MerchantMoneyBg, MerchantExtraCurrencyInset, MerchantExtraCurrencyBg, frame.TabIndicators }) do
+    local hidden = G.frameArt(frame, MerchantPageText)
+    for _, part in ipairs({ MerchantMoneyInset, MerchantMoneyBg, MerchantExtraCurrencyInset, MerchantExtraCurrencyBg }) do
         hidden[#hidden + 1] = part
     end
     return hidden
@@ -586,19 +477,13 @@ local function dress()
         rows[index] = dressRow(index)
     end
 
-    skin.empty = newText(skin.face, "CENTER", shop.ROW.size, shop.FAINT)
+    skin.empty = W.text(skin.face, "CENTER", shop.ROW.size, shop.FAINT)
     skin.empty:SetText(tr("There are no items to display."))
     skin.empty:SetPoint("CENTER", skin.face, "TOPLEFT", shop.BOX.width / 2, -T.empty)
-    skin.repairs = newText(skin.face, "LEFT", shop.TOOLS.cost, shop.SOFT)
+    skin.repairs = W.text(skin.face, "LEFT", shop.TOOLS.cost, shop.SOFT)
 
-    tabs = { dressTab(MerchantFrameTab1, MERCHANT), dressTab(MerchantFrameTab2, BUYBACK) }
-    skin.left = G.newShoulder(skin.face, "PADLSHOULDER")
-    skin.right = G.newShoulder(skin.face, "PADRSHOULDER")
-    for _, shoulder in ipairs({ skin.left, skin.right }) do
-        shoulder.frame:SetFrameLevel(frame:GetFrameLevel() + 20)
-    end
-    frame.TabIndicators.LeftTabButton:EnableMouse(false)
-    frame.TabIndicators.RightTabButton:EnableMouse(false)
+    tabs = { G.dressTab(MerchantFrameTab1, MERCHANT, layoutTabs), G.dressTab(MerchantFrameTab2, BUYBACK, layoutTabs) }
+    G.dressShoulders(skin, shop.showShoulders)
     G.layoutPanel(skin, shop.BOX.width, shop.BOX.height)
 end
 
@@ -651,8 +536,6 @@ function shop.setup()
     hooksecurefunc("MerchantItemButton_OnEnter", dockTip)
     hooksecurefunc(StackSplitFrame, "OpenStackSplitFrame", placeAmount)
     frame:HookScript("OnHide", xiv.Repairs.close)
-    frame.TabIndicators:HookScript("OnShow", shop.showShoulders)
-    frame.TabIndicators:HookScript("OnHide", shop.showShoulders)
     xiv.on("PLAYER_MONEY", repaint)
     xiv.on("UPDATE_INVENTORY_DURABILITY", repaint)
 end

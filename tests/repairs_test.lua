@@ -137,6 +137,11 @@ local steps, prompts, shoulders, thumb = {}, nil, 0, nil
 local any = {}
 setmetatable(any, { __index = function() return any end, __call = function() return any end })
 local settings = { money = "gil", merchantRepairs = "window", repairAsk = "never" }
+local function newText(parent)
+    texts[#texts + 1] = newObject("FontString", parent)
+    return texts[#texts]
+end
+local function ink(label, color) label:SetTextColor(color[1], color[2], color[3]) end
 local ns = {
     text = function(text, first, second) return (text:gsub("%%1", tostring(first)):gsub("%%2", tostring(second))) end,
     Options = { set = function(key, value) settings[key] = value end },
@@ -153,10 +158,11 @@ local ns = {
     MenuView = { PARTS = { drop = {}, check = {} }, draw = { threeSlice = function(parent)
         return { left = newObject("Texture", parent), middle = newObject("Texture", parent), right = newObject("Texture", parent) }
     end, layoutThree = noop, placeCenter = noop, image = function(parent) return newObject("Texture", parent) end } },
-    Window = setmetatable({ font = noop, label = function(parent)
-        texts[#texts + 1] = newObject("FontString", parent)
-        return texts[#texts]
-    end, band = function() return {} end, showBand = function(band, shown) band.shown = shown end, layoutBand = noop, line = noop, layoutLine = noop,
+    Window = setmetatable({ font = noop, label = newText, text = function(parent, _, _, color)
+        local label = newText(parent)
+        ink(label, color)
+        return label
+    end, ink = ink, band = function() return {} end, showBand = function(band, shown) band.shown = shown end, layoutBand = noop, line = noop, layoutLine = noop,
         item = function(parent) return newObject("Texture", parent) end, thumb = noop,
         layoutThumb = function(_, _, _, _, _, _, part, along) thumb = { part = part, along = along } end }, { __index = any }),
     GameWindow = { BUTTON = { lit = 0.2, h = 28, on = { 1, 1, 1 } }, SCREEN_GAP = 60, layoutPanel = noop, dressPanel = function(panel) return { frame = panel, face = panel } end,

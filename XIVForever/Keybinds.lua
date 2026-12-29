@@ -31,6 +31,7 @@ keybinds.TARGET_FRESH = "/target [@softinteract,harm,nodead][@softenemy,harm,nod
 keybinds.FRESH_ATTACK = "attack"
 keybinds.FRESH_RANGED = "ranged"
 keybinds.OPEN_CLAIM = "bare"
+keybinds.CLAIMS = { bare = true, chords = true, ["chords-cmd"] = true }
 keybinds.SELECT = "selectTarget"
 keybinds.INTERACT = "interact"
 keybinds.NATIVE = "native"
@@ -388,6 +389,11 @@ local function claimedElsewhere(key)
     return false
 end
 
+local function free(key)
+    local holder = xiv.Binds.holders[key]
+    return not xiv.Binds.stepped[key] and (holder == nil or keybinds.CLAIMS[holder] == true)
+end
+
 local function rangedWeapon()
     local item = GetInventoryItemID("player", INVSLOT_RANGED)
     if not item then
@@ -433,8 +439,7 @@ function keybinds.selectKeys()
     local loots = 0
     for _, entry in ipairs(xiv.Controls.generic("")) do
         local select = entry.action.key == keybinds.SELECT
-        if (select or entry.action.key == keybinds.INTERACT) and not xiv.Binds.stepped[entry.key]
-            and not xiv.Binds.forced[entry.key] then
+        if (select or entry.action.key == keybinds.INTERACT) and free(entry.key) then
             loots = loots + 1
             header:SetAttribute("xiv-loot-" .. loots, entry.key)
             if select then

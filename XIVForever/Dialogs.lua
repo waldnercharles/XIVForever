@@ -15,13 +15,12 @@ dialogs.GAP = { text = 8, piece = 12, buttons = 24, line = 12, bar = 18 }
 dialogs.BUTTON = { width = 140, many = 120, gap = 32, tight = 12, pad = 16 }
 dialogs.GLYPH = { size = 19, gap = 5, row = 24, done = 0.3 }
 dialogs.ENTRY = { width = 240, height = 28, pad = 8 }
-dialogs.COINS = { height = 20, pad = 6, coin = 18 }
 dialogs.ITEM = { gap = 10, width = 230 }
 
 dialogs.skins = {}
 dialogs.labels = {}
 
-local W, G, S = xiv.Window, xiv.GameWindow, xiv.ItemSlot
+local W, G, S, M = xiv.Window, xiv.GameWindow, xiv.ItemSlot, xiv.MoneyField
 
 local function alignLabel(label)
     local shift = label.key and label.key.frame:IsShown() and (label.wide + dialogs.GLYPH.gap) / 2 or 0
@@ -57,20 +56,6 @@ local function dressButton(dialog, button)
     local label = { dialog = dialog, button = button, skin = G.dressButton(button), key = nil, wide = 0, want = 0 }
     dialogs.labels[button] = label
     return label
-end
-
-local function dressCoins(frame)
-    local fields = {}
-    for _, box in ipairs({ frame.gold, frame.silver, frame.copper }) do
-        for _, region in ipairs({ box:GetRegions() }) do
-            if region:GetObjectType() == "Texture" and region ~= box.texture then
-                region:SetAlpha(0)
-            end
-        end
-        box:SetTextInsets(dialogs.COINS.pad, dialogs.COINS.coin, 0, 0)
-        fields[#fields + 1] = { box = box, field = G.dressField(box) }
-    end
-    return fields
 end
 
 local function paintSequence(sequence, keys)
@@ -110,7 +95,7 @@ local function dress(dialog)
     dialog.EditBox:SetTextInsets(dialogs.ENTRY.pad, dialogs.ENTRY.pad, 0, 0)
     G.dressHint(dialog.EditBox, dialogs.ENTRY.pad, dialogs.ENTRY.pad)
     skin.entry = G.dressField(dialog.EditBox)
-    skin.coins = dressCoins(dialog.MoneyInputFrame)
+    skin.coins = M.dress(dialog.MoneyInputFrame)
     skin.keys = dressSequence(dialog.GamepadSequence)
 
     skin.money = W.label(skin.face, "CENTER")
@@ -180,11 +165,8 @@ local function putMoney(box, skin)
 end
 
 local function putCoins(box, skin)
-    local frame, C = box.dialog.MoneyInputFrame, dialogs.COINS
-    put(box, frame, dialogs.GAP.piece, C.height)
-    for _, entry in ipairs(skin.coins) do
-        G.layoutField(entry.field, entry.box, entry.box:GetWidth(), C.height)
-    end
+    put(box, box.dialog.MoneyInputFrame, dialogs.GAP.piece, M.HEIGHT)
+    M.layout(skin.coins, "TOP", M.HEIGHT)
 end
 
 local function putEntry(box, skin)

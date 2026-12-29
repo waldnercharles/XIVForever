@@ -140,10 +140,15 @@ function SmartNavigation_SetDirectionBufferThreshold(button, direction, degrees)
     buffers[button] = buffers[button] or {}
     buffers[button][direction.dirKey] = degrees
 end
+function SmartNavigation_GetDirectionBufferThreshold(button, direction)
+    return buffers[button] and buffers[button][direction.dirKey]
+end
 function SmartNavigation_MarkFrameIgnored(frame) ignored[frame] = true end
 function InCombatLockdown() return false end
 function UnitName() return "Lorelae Wintersong", "" end
 function issecretvalue() return false end
+local pad = true
+InputUtil = { IsGamepadUIEnabled = function() return pad end }
 
 local money, repairs = 500, 0
 function GetMoney() return money end
@@ -276,6 +281,12 @@ local mending = { window = false, shown = false, opened = nil, closed = 0 }
 local arted = {}
 local handlers, homes, labels, slices, bands, dressed, docked = {}, {}, {}, {}, {}, {}, 0
 local art = function(parent) return newObject("Texture", parent) end
+local function newLabel(parent)
+    local label = newObject("FontString", parent)
+    labels[#labels + 1] = label
+    return label
+end
+local function ink(label, color, alpha) label:SetTextColor(color[1], color[2], color[3], alpha) end
 local ns = {
     MEDIA = "",
     hiddenParent = newObject("Frame"),
@@ -309,11 +320,11 @@ local ns = {
     ItemSlot = { hideGameArt = noop, newRowIcon = function(_, icon) return { icon = icon } end, placeRowIcon = noop,
         paintRowIcon = function(art, texture) art.icon:SetTexture(texture) end, parkKeys = noop, dressTool = function(button) dressed[button] = true end,
         qualityColor = function(quality) return settings.itemQuality and quality > 1 and { 0, 0, 1 } or nil end },
-    Window = setmetatable({ CLOSE = 28, GOLD_BAND = {}, label = function(parent)
-        local label = newObject("FontString", parent)
-        labels[#labels + 1] = label
+    Window = setmetatable({ CLOSE = 28, GOLD_BAND = {}, label = newLabel, text = function(parent, _, _, color)
+        local label = newLabel(parent)
+        ink(label, color)
         return label
-    end, font = noop, close = art, line = function() return {} end, layoutLine = noop,
+    end, ink = ink, font = noop, close = art, line = function() return {} end, layoutLine = noop,
         showSlices = function(slice, shown) slices[slice] = shown end,
         band = function(button)
             bands[button] = {}

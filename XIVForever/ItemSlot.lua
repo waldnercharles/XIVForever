@@ -101,10 +101,10 @@ function slot.hideGameArt(button)
     end
 end
 
-local function fitRegions(button, mask)
-    button.icon:ClearAllPoints()
-    button.icon:SetAllPoints(button)
-    button.icon:AddMaskTexture(mask)
+local function fitRegions(button, icon, mask)
+    icon:ClearAllPoints()
+    icon:SetAllPoints(button)
+    icon:AddMaskTexture(mask)
 
     for _, key in ipairs({ "searchOverlay", "ItemContextOverlay" }) do
         local overlay = button[key]
@@ -159,11 +159,11 @@ function slot.newRowIcon(button, icon)
     return art
 end
 
-function slot.placeRowIcon(art, button, y, size)
+function slot.placeRowIcon(art, button, y, size, x)
     local R, p = slot.ROW, xiv.Layout.pixels(button)
     local edge, top = xiv.Layout.snap(size, p), xiv.Layout.snap(y, p)
     art.icon:ClearAllPoints()
-    art.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 0, -top)
+    art.icon:SetPoint("TOPLEFT", button, "TOPLEFT", xiv.Layout.snap(x or 0, p), -top)
     art.icon:SetSize(edge, edge)
     art.shift = (1 - 2 * slot.CROP) / (4 * edge * p)
     for _, part in ipairs({ art.mask, art.frame }) do
@@ -185,7 +185,7 @@ function slot.paintRowIcon(art, texture)
     end
 end
 
-function slot.dress(button, face, place)
+function slot.dress(button, face, place, icon)
     local skin = slot.skins[button]
     if skin then
         return skin
@@ -202,6 +202,7 @@ function slot.dress(button, face, place)
         id = nil,
         item = nil,
         count = nil,
+        icon = icon or button.icon,
         mask = parts.mask,
         empty = W.item(button, "BACKGROUND", "empty"),
         frame = parts.frame,
@@ -219,7 +220,7 @@ function slot.dress(button, face, place)
     skin.fresh:Hide()
     skin.mark:Hide()
 
-    fitRegions(button, skin.mask)
+    fitRegions(button, skin.icon, skin.mask)
     slot.skins[button] = skin
     return skin
 end
@@ -325,7 +326,7 @@ local function paintCount(button, skin, item)
     writeCount(button, skin, count, count > 1 or item == nil and count > 0)
 end
 
-local function paintFrame(button, skin, filled, color)
+local function paintFrame(skin, filled, color)
     skin.empty:SetShown(not filled)
     skin.frame:SetShown(filled)
     skin.lit:SetShown(filled)
@@ -334,24 +335,30 @@ local function paintFrame(button, skin, filled, color)
         skin.ring:SetVertexColor(color[1], color[2], color[3])
     end
 
-    button.icon:SetAlpha(filled and 1 or 0)
+    skin.icon:SetAlpha(filled and 1 or 0)
     if filled then
         local c = slot.CROP
-        button.icon:SetTexCoord(c, 1 - c, c, 1 - c)
+        skin.icon:SetTexCoord(c, 1 - c, c, 1 - c)
     end
 end
 
 function slot.paintLoose(button, quality, count)
     local skin = slot.skins[button]
-    paintFrame(button, skin, true, slot.qualityColor(quality))
+    paintFrame(skin, true, slot.qualityColor(quality))
     writeCount(button, skin, count, count > 1)
+end
+
+function slot.paintEmpty(button)
+    local skin = slot.skins[button]
+    paintFrame(skin, false, nil)
+    writeCount(button, skin, 0, false)
 end
 
 function slot.paint(button)
     local skin, item = slot.skins[button], slot.item(button)
     local filled = item ~= nil
     skin.item = item and item.itemID
-    paintFrame(button, skin, filled, filled and edge(skin, item) or nil)
+    paintFrame(skin, filled, filled and edge(skin, item) or nil)
     slot.paintNew(button)
     paintCount(button, skin, item)
 

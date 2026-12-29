@@ -1316,7 +1316,7 @@ add({ key = "colorBrightness", tab = "appearance", section = "Appearance", kind 
     min = 40, max = 100, step = 5, format = percent, apply = appearanceChanged,
     text = tr("How bright XIV+ colors are. 100% is full brightness.") })
 add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Money"),
-    text = tr("How amounts of money read in your bags and bank, at a merchant, in item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
+    text = tr("How amounts of money read in your bags, bank and mail, at a merchant, in item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
     values = {
         { value = "coins", label = tr("Gold, silver, copper"), text = tr("The game's own: 1g 23s 45c.") },
         { value = "gil", label = tr("Gil"), text = tr("XIV's gil, one for each copper: 12,345 gil.") },
@@ -1324,6 +1324,7 @@ add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice"
         xiv.Inventory.apply()
         xiv.Bank.apply()
         xiv.Shop.apply()
+        xiv.Mail.apply()
     end })
 
 schema.SIZES = { "xhbScale", "xhbWXLScale", "xhbWXRScale", "paramScale", "expScale", "restedSize", "castBarScale",
@@ -3436,6 +3437,24 @@ add({ key = "merchantRepairs", tab = "appearance", section = "Windows", kind = "
 add({ key = "repairAsk", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant: Ask before repairs"),
     needs = function() return xiv.Repairs.needs() end, values = function() return xiv.Repairs.asks() end,
     text = tr("Whether the repair window shows the cost and asks Yes or No first.") })
+add({ key = "mail", tab = "appearance", section = "Windows", kind = "choice", label = tr("Mail"),
+    text = tr("The mailbox, an open letter and the page where you write one. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("XIV's letter list, letter paper and letter editor.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own mailbox.") },
+    } })
+add({ key = "mailScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Mail: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Mail.needs() end,
+    apply = function() xiv.Mail.apply() end,
+    text = tr("How big the mail windows are. A window too tall for your screen shrinks to fit.") })
+add({ key = "mailIcons", tab = "appearance", section = "Windows", kind = "choice", label = tr("Mail: Icons"),
+    needs = function() return xiv.Mail.needs() end,
+    apply = function() xiv.Mail.apply() end,
+    text = tr("The picture beside each letter in the list."),
+    values = {
+        { value = "xiv", label = tr("XIV"), text = tr("XIV's envelope, gift or coin purse. It turns gray once you've read the letter.") },
+        { value = "wow", label = tr("WoW"), text = tr("The icon of the item in the letter, or the game's envelope.") },
+    } })
 add({ key = "dialogs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Pop-ups"),
     text = tr("The boxes that ask you something, such as before an item is deleted, and the one that splits a stack. A change shows after /reload."),
     values = {
@@ -3447,7 +3466,7 @@ add({ key = "dialogsScale", tab = "appearance", section = "Windows", kind = "ran
     apply = function() xiv.Dialogs.apply() end,
     text = tr("How big the pop-ups are.") })
 for _, row in ipairs({
-    { "itemQuality", tr("Show item quality colors."), tr("XIV+: a ring in the quality color around uncommon and better items in your bags and bank, and their names in that color at a merchant. Color softness and Color brightness under Appearance quiet it.") },
+    { "itemQuality", tr("Show item quality colors."), tr("XIV+: a ring in the quality color around uncommon and better items in your bags, bank and mail, and their names in that color at a merchant. Color softness and Color brightness under Appearance quiet it.") },
     { "itemQuest", tr("Show a ring on quest items."), tr("XIV+: a gold ring around quest items in your bags and bank. It wins over the quality color.") },
     { "itemNew", tr("Show a glow on new items."), tr("XIV+: an item you just got glows in your bags until you look at it.") },
     { "itemStacks", tr("Combine stacks."), tr("XIV+: several stacks of the same item take one slot in your bags and bank, with the whole amount on it. Two bags and One bag combine within each bag.") },
@@ -3776,7 +3795,7 @@ schema.SOUND_SECTIONS = {
         levelUp = true, spell = true, achievement = true } },
     { tab = "moments", section = "Items and sets", events = { loot = true, gearSet = true, hotbarSet = true } },
     { tab = "moments", section = "Chat and other", events = { chat = true, whisper = true, screenshot = true, camp = true } },
-    { tab = "windows", section = "Windows and buttons", events = { open = true, close = true, click = true } },
+    { tab = "windows", section = "Windows and buttons", events = { open = true, close = true, click = true, mailbox = true } },
 }
 
 function schema.addSounds()

@@ -100,7 +100,7 @@ local function place(region, parent, x, y)
     region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
 end
 
-local function sheet(parent, layer, name, w, h, rect, sublevel)
+function window.cut(parent, layer, name, w, h, rect, sublevel)
     local texture = parent:CreateTexture(nil, layer, nil, sublevel or 0)
     texture:SetTexture(window.TEXTURES .. name)
     texture:SetTexCoord(rect[1] / w, rect[2] / w, rect[3] / h, rect[4] / h)
@@ -109,11 +109,11 @@ local function sheet(parent, layer, name, w, h, rect, sublevel)
 end
 
 local function atlas(parent, layer, rect, sublevel)
-    return sheet(parent, layer, "Parts", window.ATLAS_W, window.ATLAS_H, rect, sublevel)
+    return window.cut(parent, layer, "Parts", window.ATLAS_W, window.ATLAS_H, rect, sublevel)
 end
 
 local function items(parent, layer, rect, sublevel)
-    return sheet(parent, layer, "Items", window.ITEMS_SIZE, window.ITEMS_SIZE, rect, sublevel)
+    return window.cut(parent, layer, "Items", window.ITEMS_SIZE, window.ITEMS_SIZE, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -127,6 +127,8 @@ local function sized(region, parent, x, y, width, height)
     place(region, parent, x, y)
     region:SetSize(math.max(0.01, width), math.max(0.01, height))
 end
+window.put = sized
+window.tiled = tiled
 
 function window.frame(parent, layer, sublevel)
     return {
@@ -373,6 +375,17 @@ function window.label(parent, justify)
     label:SetWordWrap(false)
     label:SetShadowColor(0, 0, 0, 0.85)
     label:SetShadowOffset(1, -1)
+    return label
+end
+
+function window.ink(label, color, alpha)
+    label:SetTextColor(color[1], color[2], color[3], alpha or 1)
+end
+
+function window.text(parent, justify, size, color, path)
+    local label = window.label(parent, justify)
+    window.font(label, size, path)
+    window.ink(label, color)
     return label
 end
 

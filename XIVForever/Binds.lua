@@ -6,7 +6,7 @@ xiv.Binds = binds
 binds.claims = {}
 binds.focusYields = {}
 binds.stepped = {}
-binds.forced = {}
+binds.holders = {}
 binds.listeners = {}
 binds.pending = false
 binds.inFight = false
@@ -151,7 +151,7 @@ function binds.commit()
     local game = binds.gameKeys()
     local focus = binds.uiFocused()
     binds.stepped = {}
-    binds.forced = {}
+    binds.holders = {}
     for _, name in ipairs(sortedNames()) do
         local claim = binds.claims[name]
         local keys = claim.keys
@@ -160,9 +160,6 @@ function binds.commit()
         end
         local yields = focus and binds.focusYields[name]
         for key, target in pairs(keys) do
-            if claim.force then
-                binds.forced[key] = true
-            end
             local owner = game[xiv.Pad.baseKey(key)]
             if owner == nil and yields and key == binds.FOCUS_KEY then
                 owner = binds.FOCUS
@@ -171,9 +168,11 @@ function binds.commit()
                 binds.stepped[key] = owner
             elseif claim.command then
                 binds.stepped[key] = nil
+                binds.holders[key] = name
                 SetOverrideBinding(binds.owner, true, key, target)
             else
                 binds.stepped[key] = nil
+                binds.holders[key] = name
                 SetOverrideBindingClick(binds.owner, true, key, target, "LeftButton")
             end
         end

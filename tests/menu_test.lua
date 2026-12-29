@@ -268,6 +268,20 @@ GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Words.lua")
 load("Media.lua")
+do
+    local moogle, takes = ns.SOUND_BY_KEY.moogle, {}
+    for _ = 1, 200 do
+        takes[ns.soundPath(moogle)] = true
+    end
+    for take = 1, moogle.takes do
+        local path = ns.soundPath(moogle, take)
+        assert(string.find(path, "Sounds\\FFXIV_Moogle_" .. take .. ".ogg", 1, true), path)
+        assert(takes[path], "the moogle never makes sound " .. take)
+        takes[path] = nil
+    end
+    assert(next(takes) == nil, "the moogle makes a sound that isn't there")
+    assert(string.find(ns.soundPath(ns.SOUND_BY_KEY.confirm), "FFXIV_Confirm.mp3", 1, true))
+end
 CLASS_ICON_TCOORDS = {}
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
     "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER" }) do
@@ -910,10 +924,15 @@ check("A acts on a target in the XIV preset: the select keys follow the row, and
     select:GetAttribute("xiv-nselect") == 1 and select:GetAttribute("xiv-select-1") == "PAD1"
     and rawget(select, "drivers").act == ns.Keybinds.ACT and owner()["PAD1"] ~= nil)
 ns.Binds.claim("held-window", { PAD1 = "XIVForeverMapAct" }, false, false, false, true)
-check("while a window of ours holds A, the select key leaves it alone", ns.Binds.forced.PAD1
+check("while a window of ours holds A, the select key leaves it alone", ns.Binds.holders.PAD1 == "held-window"
     and select:GetAttribute("xiv-nselect") == 0)
 ns.Binds.release("held-window")
-check("and takes it back once the window lets go", ns.Binds.forced.PAD1 == nil and select:GetAttribute("xiv-nselect") == 1)
+check("and takes it back once the window lets go", ns.Binds.holders.PAD1 == "chords" and select:GetAttribute("xiv-nselect") == 1)
+ns.Binds.claim("popup-confirm", { PAD1 = "StaticPopup1Button1" }, false)
+check("while Release Spirit is up, A presses it and the select key leaves it alone", owner()["PAD1"] == "StaticPopup1Button1"
+    and select:GetAttribute("xiv-nselect") == 0 and select:GetAttribute("xiv-nloot") == 0)
+ns.Binds.release("popup-confirm")
+check("and A selects again once you've released", select:GetAttribute("xiv-nselect") == 1 and owner()["PAD1"] ~= "StaticPopup1Button1")
 do
     check("A alone loots, and without the game's bar there is no button to hold", select:GetAttribute("xiv-nloot") == 1
         and select:GetAttribute("xiv-loot-1") == "PAD1" and select:GetAttribute("xiv-loot-button") == nil

@@ -38,6 +38,7 @@ sounds.EVENTS = {
     { key = "click", label = tr("Menu buttons and tabs"), sound = "confirm", pool = "short", daylight = "clicks",
         files = { 567481, 567422 },
         kits = { 852, 853, 854, 855, 825, 841, 207760 } },
+    { key = "mailbox", label = tr("Mailbox opens"), sound = "moogle", pool = "short", gap = 1 },
     { key = "chat", label = tr("Chat opens"), sound = "game", pool = "short", gap = 0.5 },
     { key = "whisper", label = tr("Whisper received"), sound = "notification", pool = "short", files = { 567421 }, daylight = "chat", gap = 1 },
     { key = "invite", label = tr("Group invite"), sound = "tell1", pool = "short", files = { 567451 }, channel = "Master" },
@@ -719,6 +720,10 @@ end)
 
 xiv.on("UI_ERROR_MESSAGE", function()
     fireKey("error")
+end)
+
+xiv.on("MAIL_SHOW", function()
+    fireKey("mailbox")
 end)
 
 xiv.on("LOOT_OPENED", function()

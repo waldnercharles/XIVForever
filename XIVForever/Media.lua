@@ -56,6 +56,7 @@ xiv.SOUNDS = {
     { key = "linkshell", label = tr("Linkshell Transmission"), file = "FFXIV_Linkshell_Transmission.mp3", pool = "short" },
     { key = "gaugeFull", label = tr("Gauge Full"), file = "FFXIV_Gauge_Full.ogg", pool = "short" },
     { key = "gaugeChime", label = tr("Gauge Chime"), file = "FFXIV_UI_153.ogg", pool = "short" },
+    { key = "moogle", label = tr("Moogle"), file = "FFXIV_Moogle_%d.ogg", takes = 4, pool = "short" },
     { key = "lbUnlocked", label = tr("Limit Break Unlocked"), file = "FFXIV_Limit_Break_Unlocked.mp3", pool = "short" },
     { key = "questAccepted", label = tr("Quest Accepted"), file = "FFXIV_Quest_Accepted.ogg", pool = "accept" },
     { key = "questAcceptedHW", label = tr("Quest Accepted (Heavensward)"), file = "FFXIV_Quest_Accepted_HW.ogg", pool = "accept" },
@@ -113,8 +114,12 @@ function xiv.fontPath(font)
     return xiv.MEDIA .. "Fonts\\" .. font.file
 end
 
-function xiv.soundPath(sound)
-    return xiv.MEDIA .. "Sounds\\" .. sound.file
+function xiv.soundPath(sound, take)
+    local file = sound.file
+    if sound.takes then
+        file = string.format(file, take or math.random(sound.takes))
+    end
+    return xiv.MEDIA .. "Sounds\\" .. file
 end
 
 function xiv.sharedMedia()
@@ -137,7 +142,7 @@ function xiv.registerMedia()
         pcall(lsm.Register, lsm, "font", font.name, xiv.fontPath(font), mask)
     end
     for _, sound in ipairs(xiv.SOUNDS) do
-        pcall(lsm.Register, lsm, "sound", "XIV " .. sound.label, xiv.soundPath(sound))
+        pcall(lsm.Register, lsm, "sound", "XIV " .. sound.label, xiv.soundPath(sound, 1))
     end
 end
 

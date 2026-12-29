@@ -72,7 +72,7 @@ journal.BANNER = { top = 11.3, h = 114.7, head = 19.7 }
 journal.HINT = { key = "PADRSTICKAXIS", label = tr("Scroll"), h = 18.7, below = 16.7, left = 8.5, glyph = 18, gap = 5,
     right = 7.7, size = 12, alpha = 0.8, color = { 0.92, 0.92, 0.92 } }
 journal.FOOT = { text = 14, panel = 26.2, tight = 0.3, button = 23.5, bottom = 43.7 }
-journal.BUTTON = { w = 140, h = 28, gap = 38, mid = 12, size = 12, inset = 3, pill = 20, text = { 0.84, 0.83, 0.83 },
+journal.BUTTON = { w = 140, h = 28, gap = 38, mid = 12, size = 12, inset = 3, pill = 20, text = { 1, 1, 1 },
     off = { 0.475, 0.7 }, offText = { 0.5, 0.5, 0.5 } }
 journal.ENTRY = { x = 15.2, icon = 36, gap = 2, mid = 26.9, right = 77.5, base = 39, pitch = 85.3, size = 23, barH = 7,
     barDrop = 1.3, fill = { 0.99, 0.99, 0.99 }, edge = { 0.1, 0.1, 0.1 }, halo = { { r = 0.6, a = 0.5 }, { r = 1.2, a = 0.25 }, { r = 2, a = 0.1 } } }

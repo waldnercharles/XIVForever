@@ -144,9 +144,13 @@ ItemGroups.lua
 SlotCursor.lua
 Inventory.lua
 Bank.lua
+MoneyField.lua
 Dialogs.lua
 StackSplit.lua
 Ask.lua
 Repairs.lua
 Shop.lua
+Letter.lua
+LetterEditor.lua
+Mail.lua
 ControlGuide.lua

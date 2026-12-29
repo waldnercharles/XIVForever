@@ -13,21 +13,23 @@ gameWindow.LEVEL = 0.5
 gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, icon = 22, color = { 1, 1, 1 }, off = 0.4,
     pouch = { 0, 13 }, crystal = { 1.5, 14.5 }, symbol = 16, gap = 2 }
 gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
-gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85 }
-gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, color = { 0.93, 0.92, 0.88 },
+gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85, level = 20 }
+gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, color = { 1, 1, 1 },
     hint = { 0.6, 0.59, 0.55 } }
 gameWindow.SEARCH = { width = 150, height = 20, right = 57, y = 10, title = 92, key = 18, narrow = 14, gap = 5 }
 gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 }, { r = 1.7, key = "glow", a = 0.13 } },
     palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
 gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
-gameWindow.BUTTON = { h = 28, size = 12, lift = 1.5, lit = 0.22, on = { 0.84, 0.83, 0.83 }, off = { 0.5, 0.5, 0.5 }, shade = 0.475, fade = 0.7 }
+gameWindow.BUTTON = { h = 28, size = 12, lift = 1.5, lit = 0.22, on = { 1, 1, 1 }, off = { 0.5, 0.5, 0.5 }, shade = 0.475, fade = 0.7 }
 gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, level = 5, pad = 12, gap = 5, between = 12, dim = 0.5,
     rings = { { key = "glow", r = 0.5, a = 0.1 }, { key = "glow", r = 1.2, a = 0.5 } },
     palette = { core = { 240 / 255, 233 / 255, 218 / 255 }, glow = { 100 / 255, 82 / 255, 50 / 255 } } }
 
+gameWindow.SCROLL = { width = 6, glyph = 26, key = "PADRSTICKAXIS" }
 gameWindow.JUMPS = { size = 26, names = { "LeftJumpHint", "RightJumpHint", "FocusJumpHint" } }
 
 gameWindow.skins = {}
+gameWindow.thumbs = {}
 
 local W = xiv.Window
 
@@ -96,6 +98,19 @@ function gameWindow.dressClose(skin, button)
     dressCross(skin, button)
 end
 
+function gameWindow.frameArt(frame, kept)
+    local hidden = {}
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region ~= kept then
+            hidden[#hidden + 1] = region
+        end
+    end
+    for _, key in ipairs({ "NineSlice", "PortraitContainer", "TitleContainer", "FrameGlow", "Inset", "TabIndicators" }) do
+        hidden[#hidden + 1] = frame[key]
+    end
+    return hidden
+end
+
 function gameWindow.dress(frame, hidden)
     local skin = gameWindow.dressPanel(frame, frame, hidden)
     skin.title = W.label(skin.face)
@@ -157,6 +172,22 @@ end
 function gameWindow.steerCursor(button, direction, target)
     if not InCombatLockdown() then
         SmartNavigation_AddJumpNavigationOverride(button, direction, target)
+    end
+end
+
+function gameWindow.chainRows(rows, below)
+    local D = SMART_NAV_INPUT_DIRECTION
+    for index, button in ipairs(rows) do
+        gameWindow.aimCursor(button, D.LEFT, 0)
+        gameWindow.aimCursor(button, D.RIGHT, 0)
+        gameWindow.steerCursor(button, D.UP, rows[index - 1] or true)
+        gameWindow.steerCursor(button, D.DOWN, rows[index + 1] or below[1] or true)
+    end
+    for index, button in ipairs(below) do
+        gameWindow.steerCursor(button, D.UP, rows[#rows] or true)
+        gameWindow.steerCursor(button, D.DOWN, true)
+        gameWindow.steerCursor(button, D.LEFT, below[index - 1] or true)
+        gameWindow.steerCursor(button, D.RIGHT, below[index + 1] or true)
     end
 end
 
@@ -343,12 +374,138 @@ function gameWindow.layoutShoulder(shoulder, side)
     shoulder.frame:SetPoint("CENTER", shoulder.frame:GetParent(), "TOP" .. side, x, -S.y)
 end
 
-function gameWindow.dressField(box)
+function gameWindow.showShoulders(skin, shown)
+    for side, shoulder in pairs(skin.shoulders) do
+        shoulder.frame:SetShown(shown)
+        if shown then
+            gameWindow.layoutShoulder(shoulder, side)
+        end
+    end
+end
+
+function gameWindow.dressShoulders(skin, relay)
+    local indicators = skin.frame.TabIndicators
+    skin.shoulders = { LEFT = gameWindow.newShoulder(skin.face, "PADLSHOULDER"), RIGHT = gameWindow.newShoulder(skin.face, "PADRSHOULDER") }
+    for _, shoulder in pairs(skin.shoulders) do
+        shoulder.frame:SetFrameLevel(skin.frame:GetFrameLevel() + gameWindow.SHOULDER.level)
+    end
+    indicators.LeftTabButton:EnableMouse(false)
+    indicators.RightTabButton:EnableMouse(false)
+    indicators:HookScript("OnShow", relay)
+    indicators:HookScript("OnHide", relay)
+end
+
+function gameWindow.dressTab(button, text, relay)
+    for _, region in ipairs({ button:GetRegions() }) do
+        xiv.park(region, xiv.hiddenParent)
+    end
+    local tab = gameWindow.newTab(button)
+    tab.label:SetText(text)
+    button:HookScript("OnShow", relay)
+    return tab
+end
+
+local function placeArrow(button, face, P, side)
+    button:SetSize(P.key, P.key)
+    button:ClearAllPoints()
+    button:SetPoint("CENTER", face, "TOPLEFT", P.x + side * P.reach, -P.y)
+end
+
+local function dressArrow(button, face, P, side)
+    local part = xiv.MenuView.PARTS.drop
+    for _, region in ipairs({ button:GetRegions() }) do
+        region:SetAlpha(0)
+    end
+    local art = xiv.MenuView.draw.image(button, "ARTWORK", part, part.arrow)
+    art:SetSize(P.arrow, P.arrow)
+    art:SetPoint("CENTER")
+    art:SetRotation(side * math.pi / 2)
+    button:HookScript("OnEnter", function()
+        art:SetVertexColor(1.25, 1.25, 1.25)
+    end)
+    button:HookScript("OnLeave", function()
+        art:SetVertexColor(1, 1, 1)
+    end)
+    placeArrow(button, face, P, side)
+    return { button = button, turns = button }
+end
+
+local function dressArrowKey(button, face, P, side, key, turns)
+    gameWindow.fitKey(gameWindow.newKey(button, key), P.key)
+    hooksecurefunc(button, "SetEnabled", function()
+        button:GetNormalTexture():SetAlpha(0)
+    end)
+    placeArrow(button, face, P, side)
+    return { button = button, turns = turns }
+end
+
+function gameWindow.dressPages(face, P, parts)
+    return {
+        dressArrow(parts.prev, face, P, -1),
+        dressArrow(parts.next, face, P, 1),
+        dressArrowKey(parts.prevKey, face, P, -1, "PADDLEFT", parts.prev),
+        dressArrowKey(parts.nextKey, face, P, 1, "PADDRIGHT", parts.next),
+    }
+end
+
+function gameWindow.paintPages(arrows, P, shown)
+    local pad = InputUtil.IsGamepadUIEnabled()
+    for _, arrow in ipairs(arrows) do
+        arrow.button:SetShown(shown and (arrow.turns ~= arrow.button) == pad)
+        arrow.button:SetAlpha(arrow.turns:IsEnabled() and 1 or P.off)
+    end
+end
+
+function gameWindow.dressScroll(bar)
+    local track, thumb, scroll = bar.Track, bar.Track.Thumb, gameWindow.SCROLL
+    for _, part in ipairs({ bar.Back, bar.Forward, track.Begin, track.Middle, track.End, thumb.Begin, thumb.Middle, thumb.End }) do
+        part:SetAlpha(0)
+    end
+    bar.Back:EnableMouse(false)
+    bar.Forward:EnableMouse(false)
+    track:ClearAllPoints()
+    track:SetPoint("TOP", bar, "TOP", 0, 0)
+    track:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
+
+    local art = W.thumb(thumb)
+    local function fit()
+        xiv.MenuView.draw.layoutVertical(art, thumb, (thumb:GetWidth() - scroll.width) / 2, 0, scroll.width, thumb:GetHeight())
+    end
+    thumb:HookScript("OnSizeChanged", fit)
+    thumb:HookScript("OnShow", fit)
+    fit()
+    gameWindow.thumbs[thumb] = true
+end
+
+local function paintScrollHint(hint, owner)
+    local key, ours = gameWindow.scrollKey, gameWindow.thumbs[owner] == true
+    if ours and not key then
+        key = { frame = CreateFrame("Frame", nil, hint), name = gameWindow.SCROLL.key }
+        key.glyph = xiv.MenuView.draw.makeGlyph(key.frame)
+        key.frame:SetPoint("CENTER", hint, "CENTER")
+        gameWindow.scrollKey = key
+    end
+    hint.Texture:SetAlpha(ours and 0 or 1)
+    if key then
+        key.frame:SetShown(ours)
+        gameWindow.fitKey(key, gameWindow.SCROLL.glyph)
+    end
+end
+
+function gameWindow.watchScrollHint()
+    if not gameWindow.watching then
+        gameWindow.watching = true
+        hooksecurefunc(GamepadScrollBarHint, "SetOwner", paintScrollHint)
+    end
+end
+
+function gameWindow.dressField(box, holder)
     local F = gameWindow.FIELD
+    holder = holder or box
     W.font(box, F.text)
     box:SetTextColor(F.color[1], F.color[2], F.color[3])
 
-    local field = { back = W.field(box, "BACKGROUND", "field"), ring = W.field(box, "BORDER", "fieldFocus") }
+    local field = { back = W.field(holder, "BACKGROUND", "field"), ring = W.field(holder, "BORDER", "fieldFocus") }
     local function focus(on)
         for _, piece in ipairs(field.ring) do
             piece:SetShown(on)
@@ -397,6 +554,13 @@ function gameWindow.layoutField(field, box, width, height)
     box:SetSize(width, height)
     W.layoutInset(field.back, box, -pad, -pad, width + 2 * pad, height + 2 * pad, 1)
     W.layoutInset(field.ring, box, -pad, -pad, width + 2 * pad, height + 2 * pad, 1)
+end
+
+function gameWindow.putField(field, box, parent, x, y, width, height)
+    local pad = W.FIELD_PAD
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x + pad, -(y + pad))
+    gameWindow.layoutField(field, box, width - 2 * pad, height - 2 * pad)
 end
 
 function gameWindow.newFont(name, size, color)
@@ -517,16 +681,21 @@ function gameWindow.dressRound(button, face, name)
     end)
 end
 
+function gameWindow.pile(parent, size)
+    local journal = xiv.Journal
+    local rect, pile = journal.PARTS.gil, parent:CreateTexture(nil, "ARTWORK")
+    pile:SetTexture(journal.ART)
+    pile:SetTexCoord(rect[1] / journal.ATLAS_W, rect[2] / journal.ATLAS_W, rect[3] / journal.ATLAS_H, rect[4] / journal.ATLAS_H)
+    pile:SetSize(size, size)
+    return pile
+end
+
 function gameWindow.newPurse(skin, P)
-    local journal, color = xiv.Journal, gameWindow.MONEY.color
-    local rect = journal.PARTS.gil
+    local color = gameWindow.MONEY.color
     skin.money = W.label(skin.face, "RIGHT")
     W.font(skin.money, P.size)
     skin.money:SetTextColor(color[1], color[2], color[3])
-    skin.pile = skin.face:CreateTexture(nil, "ARTWORK")
-    skin.pile:SetTexture(journal.ART)
-    skin.pile:SetTexCoord(rect[1] / journal.ATLAS_W, rect[2] / journal.ATLAS_W, rect[3] / journal.ATLAS_H, rect[4] / journal.ATLAS_H)
-    skin.pile:SetSize(P.pile, P.pile)
+    skin.pile = gameWindow.pile(skin.face, P.pile)
     skin.pile:SetPoint("TOPLEFT", skin.face, "TOPLEFT", P.x, -P.top)
 end
 
@@ -540,16 +709,16 @@ function gameWindow.paintPurse(skin, P)
     return right - skin.money:GetStringWidth()
 end
 
+function gameWindow.newCount(face)
+    local C = gameWindow.COUNT
+    local count = xiv.GlowText.new(face, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf", C.size, C.rings, xiv.Appearance.NUMBER)
+    xiv.GlowText.paint(count, C.palette)
+    return count
+end
+
 function gameWindow.newFooter(face)
-    local C, M = gameWindow.COUNT, gameWindow.MONEY
-    local footer = {
-        count = xiv.GlowText.new(face, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf", C.size, C.rings, xiv.Appearance.NUMBER),
-        money = W.label(face, "RIGHT"),
-    }
-    xiv.GlowText.paint(footer.count, C.palette)
-    W.font(footer.money, M.size)
-    footer.money:SetTextColor(M.color[1], M.color[2], M.color[3])
-    return footer
+    local M = gameWindow.MONEY
+    return { count = gameWindow.newCount(face), money = W.text(face, "RIGHT", M.size, M.color) }
 end
 
 function gameWindow.layoutFooter(footer, face, L, bottom)

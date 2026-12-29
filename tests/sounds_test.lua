@@ -59,7 +59,7 @@ ns.watchFonts = function() end
 load("Appearance.lua")
 ns.SOUND_BY_KEY = { logOut = { key = "logOut" }, featureUnlocked = { key = "featureUnlocked" }, winLot = { key = "winLot" }, openWindow = { key = "openWindow" }, closeWindow = { key = "closeWindow" },
     decide = { key = "decide" }, cancel = { key = "cancel" }, error = { key = "error" }, cursor101 = { key = "cursor101" },
-    confirm = { key = "confirm" }, leave = { key = "leave" } }
+    confirm = { key = "confirm" }, moogle = { key = "moogle" }, leave = { key = "leave" } }
 ns.soundPath = function(s) return s.key end
 load("Sounds.lua")
 local function fire(e, ...) frame.scripts.OnEvent(frame, e, ...) end
@@ -269,6 +269,15 @@ changed("general", "soundKinds.windows", "none")
 ns.Sounds.applyMutes()
 check("a choice made in DaylightUI's options wins", daylight.general["soundKinds.windows"] == "none")
 DaylightUI = nil
+now = now + 5
+before = #played
+fire("MAIL_SHOW")
+check("a moogle squeaks as the mailbox opens", #played == before + 1 and played[#played] == "moogle")
+now = now + 5
+XIVForeverDB.sound_mailbox = "game"
+fire("MAIL_SHOW")
+check("unless the mailbox's sound is off", #played == before + 1)
+XIVForeverDB.sound_mailbox = nil
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then
     os.exit(1)

@@ -20,8 +20,9 @@ end
 
 local function current()
     local button = SmartNavigation.currentButton
-    if button and S.skins[button] and button:IsVisible() then
-        return button, S.skins[button], S.item(button)
+    local skin = S.skins[button]
+    if skin and skin.bag and button:IsVisible() then
+        return button, skin, S.item(button)
     end
     return nil
 end

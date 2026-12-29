@@ -42,17 +42,6 @@ local items = {}
 local list = 1
 local offset = 0
 
-local function ink(label, color)
-    label:SetTextColor(color[1], color[2], color[3])
-end
-
-local function newText(parent, justify, size, color, font)
-    local label = W.label(parent, justify)
-    W.font(label, size, font)
-    ink(label, color)
-    return label
-end
-
 local function describe(link, now, most, tip)
     local slot = select(4, C_Item.GetItemInfoInstant(link))
     return {
@@ -224,12 +213,12 @@ local function paintRow(row, item)
     local color = item.cost > GetMoney() and repairs.SHORT or repairs.TEXT
     S.paintRowIcon(row.icon, item.icon)
     row.name:SetText(item.name)
-    ink(row.name, item.color)
+    W.ink(row.name, item.color)
     fillGauge(row.gauge, row.button, item.condition)
     row.percent:SetText(math.floor(item.condition * 100) .. "%")
     row.slot:SetText(item.slot)
     row.cost:SetText(xiv.Money.signed(item.cost, R.size, color))
-    ink(row.cost, color)
+    W.ink(row.cost, color)
     row.cost:ClearAllPoints()
     row.cost:SetPoint("RIGHT", row.button, "TOPLEFT", costEnd(), -R.middle)
     if GameTooltip:IsOwned(row.button) then
@@ -273,7 +262,7 @@ local function paintTotal()
     local T, total = repairs.TOTAL, sum(items)
     local color = total > GetMoney() and repairs.SHORT or repairs.SOFT
     skin.total:SetText(tr("Total: %1", xiv.Money.signed(total, T.size, color)))
-    ink(skin.total, color)
+    W.ink(skin.total, color)
 end
 
 local function keepCursor()
@@ -351,10 +340,10 @@ local function newRow(index)
         band = W.band(button, R.band.alpha, W.GOLD_BAND),
         icon = S.newRowIcon(button, button:CreateTexture(nil, "BORDER")),
         gauge = newGauge(button),
-        name = newText(button, "LEFT", R.size, repairs.WHITE),
-        percent = newText(button, "RIGHT", R.small, repairs.SOFT),
-        slot = newText(button, "LEFT", R.size, repairs.TEXT),
-        cost = newText(button, "RIGHT", R.size, repairs.TEXT),
+        name = W.text(button, "LEFT", R.size, repairs.WHITE),
+        percent = W.text(button, "RIGHT", R.small, repairs.SOFT),
+        slot = W.text(button, "LEFT", R.size, repairs.TEXT),
+        cost = W.text(button, "RIGHT", R.size, repairs.TEXT),
     }
     row.name:SetWidth(R.room)
     row.name:SetPoint("LEFT", button, "TOPLEFT", R.name, -R.middle)
@@ -408,7 +397,7 @@ local function newDrop()
     local arrow = draw.image(drop, "OVERLAY", part, part.arrow)
     arrow:SetSize(D.arrow, D.arrow)
     draw.placeCenter(arrow, drop, D.arrowX, D.arrowY)
-    skin.label = newText(drop, "LEFT", D.size, G.BUTTON.on)
+    skin.label = W.text(drop, "LEFT", D.size, G.BUTTON.on)
     skin.label:SetPoint("LEFT", drop, "TOPLEFT", D.label, -D.middle)
 
     drop:SetScript("OnClick", openPick)
@@ -423,7 +412,7 @@ local function newPickRow(box, index, width)
     G.steerCursor(row, D.LEFT, true)
     G.steerCursor(row, D.RIGHT, true)
 
-    local label = newText(row, "LEFT", K.size, repairs.TEXT)
+    local label = W.text(row, "LEFT", K.size, repairs.TEXT)
     label:SetPoint("LEFT", row, "TOPLEFT", K.text, -K.middle)
     label:SetText(repairs.LISTS[index].name)
     local band = W.band(row, K.lit, W.GOLD_BAND)
@@ -502,18 +491,18 @@ end
 local function dressWords()
     local H, T, E, C = repairs.HEADS, repairs.TOTAL, repairs.EMPTY, repairs.GEAR
     for index, text in ipairs({ tr("Item"), tr("Condition"), tr("Slot"), tr("Cost") }) do
-        local head = newText(skin.face, H[index][1], H.size, repairs.SOFT)
+        local head = W.text(skin.face, H[index][1], H.size, repairs.SOFT)
         head:SetText(text)
         head:SetPoint(H[index][1], skin.face, "TOPLEFT", H[index][2], -H.y)
     end
 
-    local gear = newText(skin.face, "LEFT", C.size, repairs.TEXT, xiv.wordFont("MiedingerMedium.ttf"))
+    local gear = W.text(skin.face, "LEFT", C.size, repairs.TEXT, xiv.wordFont("MiedingerMedium.ttf"))
     gear:SetText(tr("Gear"))
     gear:SetPoint("LEFT", skin.face, "TOPLEFT", C.x, -C.y)
-    skin.empty = newText(skin.face, "CENTER", E.size, repairs.FAINT)
+    skin.empty = W.text(skin.face, "CENTER", E.size, repairs.FAINT)
     skin.empty:SetText(tr("You do not have any items that can be repaired."))
     skin.empty:SetPoint("CENTER", skin.face, "TOPLEFT", E.x, -E.y)
-    skin.total = newText(skin.face, "RIGHT", T.size, repairs.SOFT)
+    skin.total = W.text(skin.face, "RIGHT", T.size, repairs.SOFT)
     skin.total:SetPoint("RIGHT", skin.face, "TOPLEFT", T.x, -T.y)
 end
 

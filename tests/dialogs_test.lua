@@ -199,8 +199,10 @@ setmetatable(any, { __index = function(_, key) return type(key) == "string" and 
 local settings = { dialogs = "ffxiv", dialogsScale = 100 }
 local login, labels, loose = {}, {}, {}
 local art = function(parent) return newObject("Texture", parent) end
+local moneyAt = nil
 local ns = {
     MEDIA = "",
+    MoneyField = { HEIGHT = 20, dress = function(coins) return coins end, layout = function(coins, point) moneyAt = coins:GetParent().which .. " " .. point end },
     text = function(text) return text end,
     setting = function(key) return settings[key] end,
     on = function(_, fn) login[#login + 1] = fn end,
@@ -296,6 +298,12 @@ eq("a new price follows", paid:GetText(), "90 signed")
 dialog.MoneyFrame:Hide()
 dialog:Layout()
 check("and leaves with the question", not paid:IsShown())
+
+dialog.MoneyInputFrame:Show()
+show("DEPOSIT", {}, "How much?", { "Yes", "No" })
+eq("a question about an amount places its money box", moneyAt, "DEPOSIT TOP")
+eq("and makes room for it", dialog:GetHeight(), 22 + 16 + 12 + 20 + 24 + 28 + 22)
+dialog.MoneyInputFrame:Hide()
 
 dialog.ItemFrame:Show()
 dialog.ItemFrame.Text:SetText("Sword")

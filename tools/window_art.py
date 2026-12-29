@@ -78,6 +78,18 @@ TOOLS = [106, 1621, 64210, 64207]
 TOOL = 64
 TOOL_SHARPEN = 1.0
 ROW_SHEET = 128
+PAPER = (976, 512)
+PAPER_CAPS = (88, 88, 48, 56)
+PAPER_SHEET = (1024, 512)
+STAMP = 96
+STAMP_PITCH = 100
+STAMPS = [(0, 0), (96, 0), (192, 0), (0, 96), (192, 96)]
+LETTER = 64
+LETTER_PITCH = 66
+LETTERS = [(0, 0), (64, 0), (128, 0), (192, 0), (64, 64), (128, 64), (192, 64)]
+MAIL_SHEET = (512, 256)
+DASH = (0, 14, 12, 16)
+DASH_SIZE = 16
 
 
 def fetch(url):
@@ -201,12 +213,55 @@ def rows(out):
     write_blp(os.path.join(out, "RowMask.blp"), halved(cover))
 
 
+def tile(sheet, piece, box):
+    x, y, width, height = box
+    for down in range(0, height, piece.height):
+        for across in range(0, width, piece.width):
+            sheet.paste(piece.crop((0, 0, min(piece.width, width - across), min(piece.height, height - down))), (x + across, y + down))
+
+
+def paper(out):
+    sheet = Image.new("RGBA", PAPER_SHEET, (0, 0, 0, 0))
+    left, right, top, bottom = PAPER_CAPS
+    columns = [("L", 0, left), ("C", left, PAPER[0] - left - right), ("R", PAPER[0] - right, right)]
+    rows = [("T", 0, top), ("C", top, PAPER[1] - top - bottom), ("B", PAPER[1] - bottom, bottom)]
+    names = {"TC": "CT"}
+    for down, y, height in rows:
+        for across, x, width in columns:
+            name = names.get(down + across, down + across)
+            tile(sheet, fetch(ULD % ("LetterViewer_BgTiling_" + name)), (x, y, width, height))
+    sheet.save(os.path.join(out, "Paper.tga"), compression="tga_rle")
+
+
+def mail(out):
+    sheet = Image.new("RGBA", MAIL_SHEET, (0, 0, 0, 0))
+    stamps, letters = fetch(ULD % "LetterViewer"), fetch(ULD % "LetterList3")
+    for index, at in enumerate(STAMPS):
+        sheet.alpha_composite(crop(stamps, at + (STAMP, STAMP)), (index * STAMP_PITCH, 0))
+    for index, at in enumerate(LETTERS):
+        sheet.alpha_composite(crop(letters, at + (LETTER, LETTER)), (index * LETTER_PITCH, STAMP_PITCH))
+    sheet.save(os.path.join(out, "Mail.tga"), compression="tga_rle")
+
+
+def dashes(out):
+    x, y, width, height = DASH
+    dash = np.asarray(crop(fetch(ULD % "Lines"), (x, y, width, height))).astype(np.float32)
+    dash[..., :3] *= dash[..., 3:] / 255
+    row = np.concatenate([dash, dash, dash], axis=1)
+    layers = [Image.fromarray(row[..., index]).resize((3 * DASH_SIZE, DASH_SIZE), Image.BICUBIC) for index in range(4)]
+    wide = np.clip(np.stack([np.asarray(layer) for layer in layers], axis=-1), 0, 255)
+    Image.fromarray(straight(wide[:, DASH_SIZE:2 * DASH_SIZE])).save(os.path.join(out, "Dashes.tga"))
+
+
 def bake(media):
     out = os.path.join(media, "Textures", "Window")
     os.makedirs(out, exist_ok=True)
     items(out)
     tools(out)
     rows(out)
+    paper(out)
+    mail(out)
+    dashes(out)
     window = {}
     for piece in PIECES:
         normal = fetch(ULD % ("WindowA_BgNormal_" + piece))
