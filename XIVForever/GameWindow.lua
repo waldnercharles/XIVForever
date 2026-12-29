@@ -364,21 +364,21 @@ function gameWindow.newShoulder(face, key)
     return { frame = holder, key = key, glyph = xiv.MenuView.draw.makeGlyph(holder) }
 end
 
-function gameWindow.layoutShoulder(shoulder, side)
+function gameWindow.layoutShoulder(shoulder, side, y)
     local S, draw = gameWindow.SHOULDER, xiv.MenuView.draw
     local width = draw.setGlyph(shoulder.glyph, shoulder.key, S.glyph)
     draw.placeGlyph(shoulder.glyph, shoulder.frame, (S.w - width) / 2, S.h / 2)
 
     local x = side == "RIGHT" and -S.x or S.x
     shoulder.frame:ClearAllPoints()
-    shoulder.frame:SetPoint("CENTER", shoulder.frame:GetParent(), "TOP" .. side, x, -S.y)
+    shoulder.frame:SetPoint("CENTER", shoulder.frame:GetParent(), "TOP" .. side, x, -(y or S.y))
 end
 
-function gameWindow.showShoulders(skin, shown)
+function gameWindow.showShoulders(skin, shown, y)
     for side, shoulder in pairs(skin.shoulders) do
         shoulder.frame:SetShown(shown)
         if shown then
-            gameWindow.layoutShoulder(shoulder, side)
+            gameWindow.layoutShoulder(shoulder, side, y)
         end
     end
 end
@@ -667,11 +667,7 @@ function gameWindow.placeRound(button, face, place)
     button:SetPoint("CENTER", face, "TOPRIGHT", -R.x - (place - 1) * R.pitch, -R.y)
 end
 
-function gameWindow.dressRound(button, face, name)
-    gameWindow.placeRound(button, face, 1)
-    quiet(button)
-
-    local art = W.item(button, "ARTWORK", name)
+function gameWindow.lightRound(button, art)
     art:SetAllPoints(button)
     button:HookScript("OnEnter", function()
         art:SetVertexColor(1.25, 1.25, 1.25)
@@ -679,6 +675,12 @@ function gameWindow.dressRound(button, face, name)
     button:HookScript("OnLeave", function()
         art:SetVertexColor(1, 1, 1)
     end)
+end
+
+function gameWindow.dressRound(button, face, name)
+    gameWindow.placeRound(button, face, 1)
+    quiet(button)
+    gameWindow.lightRound(button, W.item(button, "ARTWORK", name))
 end
 
 function gameWindow.pile(parent, size)

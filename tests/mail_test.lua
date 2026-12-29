@@ -61,7 +61,13 @@ function methods:GetWidth() return self.width end
 function methods:SetChecked(on) self.checked = on end
 function methods:GetChecked() return self.checked end
 function methods:GetStringWidth() return self.text and #self.text * 7 or 0 end
+function methods:GetHeight() return 24 end
 function methods:GetFrameLevel() return 1 end
+function methods:SetAttribute(key, value) self[key] = value end
+function methods:SetAlpha(alpha) self.alpha = alpha end
+function methods:SetPoint(_, _, _, _, y) self.y = y end
+function methods:SetParent(parent) self.parent = parent end
+function methods:GetParent() return self.parent end
 function methods:GetID() return self.id end
 function methods:GetName() return self.name end
 function methods:GetFontString() return self.Label end
@@ -69,8 +75,15 @@ function methods:GetNormalTexture() return self.Normal end
 function methods:GetRegions() end
 function methods:GetObjectType() return "Frame" end
 function methods:CreateTexture() return newObject("texture") end
-function methods:HookScript(script, fn) self.scripts[script] = fn end
+function methods:HookScript(script, fn)
+    local before = self.scripts[script]
+    self.scripts[script] = before and function(...)
+        before(...)
+        fn(...)
+    end or fn
+end
 function methods:SetScript(script, fn) self.scripts[script] = fn end
+function methods:Click(key) self.scripts.OnClick(self, key or "LeftButton") end
 
 setmetatable(_G, { __index = function(_, name)
     if type(name) == "string" and (string.find(name, "Mail") or string.find(name, "^Inbox") or string.find(name, "Stationery")) then
@@ -80,7 +93,38 @@ setmetatable(_G, { __index = function(_, name)
     end
 end })
 
-function CreateFrame() return newObject("made") end
+local named, made = {}, {}
+function CreateFrame(kind, name, parent)
+    local frame = newObject(name or "made")
+    frame.parent = parent
+    if kind == "Button" then
+        made[#made + 1] = frame
+    end
+    if name then
+        named[name] = frame
+    end
+    return frame
+end
+local fighting, padded = true, false
+function InCombatLockdown() return fighting end
+InputUtil = { IsGamepadUIEnabled = function() return padded end }
+SmartNavigation = { name = "SmartNavigation", active = nil, currentButton = nil }
+function SmartNavigation:GetActiveFrame() return self.active end
+function SmartNavigation:SetTargetButtonForFrame(_, button) self.currentButton = button end
+function SmartNavigation:RefreshButtonGroups() end
+function SmartNavigation_ClearIgnoreStatus() end
+function UnitName() return "Xivtest" end
+function PlaySound() end
+function FormatShortDate(day, month, year) return month .. "/" .. day .. "/" .. year end
+function tDeleteItem(list, item)
+    for index = #list, 1, -1 do
+        if list[index] == item then
+            table.remove(list, index)
+        end
+    end
+end
+time, date = os.time, os.date
+MAIL_MULTIPLE_ITEMS, OPEN_ALL_MAIL_BUTTON, DELETE, ATTACHMENTS_MAX_SEND = "Several items", "Open All", "Delete", 12
 GameTooltip = newObject("tooltip")
 SMART_NAV_INPUT_DIRECTION = { UP = "UP", DOWN = "DOWN", LEFT = "LEFT", RIGHT = "RIGHT" }
 SOUNDKIT = {}
@@ -101,12 +145,16 @@ function GetMoney() return wallet end
 function GetInboxNumItems() return #letters, #letters end
 function GetInboxHeaderInfo(index)
     local l = letters[index]
-    return l.package, "paper", l.sender, l.subject, l.money or 0, l.cod or 0, l.days or 20, l.items, l.read, false, false, true, l.official
+    return l.package, "paper", l.sender, l.subject, l.money or 0, l.cod or 0, l.days or 20, l.items, l.read, false, false, not l.npc,
+        l.official
 end
 function GetInboxText() return "", nil, nil, false, invoice ~= nil end
 function GetInboxInvoiceInfo() return unpack(invoice, 1, 12) end
 function GetInboxItem() return "Thing", 1, 1, 3, 1 end
 function GetSendMailItem() return "Thing", 1, 1, 3, 1 end
+function GetSendMailItemLink(index) return "link" .. index end
+function GetSendMailMoney() return sending.money or 0 end
+function GetSendMailCOD() return sending.cod or 0 end
 function GetSendMailPrice() return 30 end
 function HasSendMailItem(index) return sending[index] end
 
@@ -132,23 +180,33 @@ local settings = { mail = "ffxiv", mailIcons = "xiv", money = "coins" }
 local sums = { newObject("gold"), newObject("silver"), newObject("copper") }
 local handlers = {}
 
+local claims, asked, saved = {}, nil, {}
 local ns = {
-    text = function(words) return words end,
+    MEDIA = "", text = function(words) return words end, sense = function(words) return words end,
+    charDB = function() return saved end,
     setting = function(key) return settings[key] end,
-    park = function(region) region.parked = true end,
+    park = function(region) region.parked = true end, unpark = function(region) region.parked = false end,
+    Binds = { claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end },
+    Ask = { open = function(question) asked = question end, shown = function() return asked ~= nil end, cancel = function() asked = nil end },
+    Layout = { pixels = function() return 1 end, snap = function(units) return units end, align = noop },
     loadFont = noop, watchFonts = noop,
     on = function(event, fn) handlers[#handlers + 1] = { event, fn } end,
     Window = quiet({ FIELD_PAD = 4, text = text, ink = function(label, color) label.color = color end,
         cut = function() return newObject("cut") end, tiled = function() return newObject("tile") end, line = function() return newObject("line") end,
-        item = function() return newObject("cell") end }),
+        item = function() return newObject("cell") end, label = text, band = function() return {} end,
+        thumb = function() return newObject("thumb") end, put = function(region, _, _, y) region.y = y end }),
     GameWindow = quiet({ MONEY = { color = { 1, 1, 1 } }, BUTTON = { off = { 0, 0, 0 } }, TAB = { middle = 12 },
         dress = function(frame) return { face = newObject("face"), title = newObject("title"), frame = frame } end,
         dressButton = function(button) return { button = button } end,
         dressTab = function(button) return { button = button, parent = button } end,
         dressField = function() return { back = {}, ring = {} } end,
         dressPages = function() return {} end,
+        dressPanel = function(panel) return { face = newObject("face"), frame = panel } end,
+        newTab = function(parent) return { parent = parent, label = text() } end,
+        paintTab = function(tab, on) tab.on = on end,
+        watchEnabled = function(_, paint) paint(true) end,
         pile = function() return newObject("pile") end,
-        newCount = function() return { fs = newObject("count") } end,
+        newCount = function() return { fs = text() } end,
         layout = function(skin, width, height, title) laid[skin.frame] = { width = width, height = height, title = title } end,
         chainRows = function(rows) chained = rows end,
         steerCursor = function(button, way, target) links[button] = links[button] or {}; links[button][way] = target end }),
@@ -157,7 +215,7 @@ local ns = {
     MoneyField = quiet({ HEIGHT = 20, boxes = function() return { unpack(sums) } end, dress = function() return {} end }),
     SlotCursor = quiet({}),
     Money = { GIL = "%s gil", text = tostring, signed = tostring, count = function(copper) return copper .. " counted" end },
-    MenuView = { PARTS = { radio = {} }, draw = { image = function() return newObject("image") end } },
+    MenuView = { PARTS = { radio = {} }, draw = { image = function() return newObject("image") end, placeCenter = noop } },
     GlowText = { set = function(label, words) label.fs.text = words; texts[#texts + 1] = label.fs end },
 }
 
@@ -175,10 +233,10 @@ end
 MailFrame.activeSubFrame = InboxFrame
 SendMailFrame:Hide()
 
-for _, file in ipairs({ "Letter", "LetterEditor", "Mail" }) do
+for _, file in ipairs({ "ListView", "Letter", "LetterEditor", "MailRow", "MailList", "SentMail", "Mail" }) do
     assert(loadfile(dir .. "/" .. file .. ".lua"))("XIVForever", ns)
 end
-local letter, editor, mail = ns.Letter, ns.LetterEditor, ns.Mail
+local letter, editor, mail, mailRow, list, sent = ns.Letter, ns.LetterEditor, ns.Mail, ns.MailRow, ns.MailList, ns.SentMail
 mail.setup()
 
 local function written(words)
@@ -211,11 +269,11 @@ eq("the cursor's rows", #chained, 3)
 check("a letter without a sender says so", written("Unknown") ~= nil)
 check("the days left", written("20 Days") ~= nil)
 eq("the last day is red", written("12 Hr").color[1] > written("12 Hr").color[2], true)
-eq("a read letter is dim", written("No sender").color[1], mail.READ)
-eq("C.O.D. beyond the purse is red", written("C.O.D. 5000").color, mail.SHORT)
+eq("a read letter is dim", written("No sender").color[1], mailRow.READ)
+eq("C.O.D. beyond the purse is red", written("C.O.D. 5000").color, mailRow.SHORT)
 wallet = 9000
 hooks["InboxFrame.Update"]()
-eq("C.O.D. within the purse is not", written("C.O.D. 5000").color, mail.CREAM)
+eq("C.O.D. within the purse is not", written("C.O.D. 5000").color, mailRow.CREAM)
 
 local function open(index, count)
     InboxFrame.openMailID = index
@@ -310,6 +368,178 @@ check("postage", written("Postage: 30") ~= nil)
 wallet = 10
 hooks.SendMailFrame_Update()
 eq("postage beyond the purse is red", written("Postage: 30").color, editor.SHORT)
+
+local function fire(event)
+    for _, handler in ipairs(handlers) do
+        if handler[1] == event then
+            handler[2]()
+        end
+    end
+end
+
+local function shownRows()
+    local found = {}
+    for _, button in ipairs(made) do
+        if button.type == "macro" and button.shown then
+            found[#found + 1] = button
+        end
+    end
+    return found
+end
+
+local function shownWords(words)
+    local found = 0
+    for _, label in ipairs(texts) do
+        found = found + (label.text == words and label.shown and 1 or 0)
+    end
+    return found
+end
+
+letters = {
+    { sender = "Lorelae", subject = "First", read = true, items = 1 },
+    { sender = "Auction House", subject = "Sold", npc = true, read = true },
+    { sender = "Thalendris", subject = "Second" },
+    { sender = "Customer Support", subject = "Hello", official = true },
+    { sender = "Xivtest", subject = "Came back", npc = true, read = true },
+    { sender = "Lorelae", subject = "Third", read = true },
+    { sender = "Lorelae", subject = "Fourth", read = true },
+    { sender = "Lorelae", subject = "Fifth", read = true },
+    { sender = "Lorelae", subject = "Sixth" },
+}
+eq("your own letter came back from a player", letter.from(letter.describe(5)), "player")
+eq("the auction house is no player", letter.from(letter.describe(2)), "world")
+eq("customer support is staff", letter.from(letter.describe(4)), "staff")
+
+InboxFrame.openMailID = 0
+MailFrame.activeSubFrame = InboxFrame
+InboxFrame:Show()
+OpenMailFrame:Hide()
+fighting, padded, links = false, true, {}
+SmartNavigation.active = MailFrame
+MailFrame.scripts.OnShow()
+fire("PLAYER_REGEN_ENABLED")
+fire("MAIL_INBOX_UPDATE")
+local rows = shownRows()
+eq("the whole list's height", laid[MailFrame].height, list.BOX.height)
+check("the game's rows step aside", MailItem1.parked and MailItem7.parked)
+eq("every player letter in one list", #rows, 7)
+eq("unopened first", rows[1].macrotext, "/click MailItem3Button")
+eq("a letter two pages away turns the page", rows[2].macrotext, "/click XIVMailF\n/click MailItem2Button")
+eq("then the opened ones", rows[3].macrotext, "/click MailItem1Button")
+check("under their headers", shownWords("Unopened") == 1 and shownWords("Opened") == 1)
+eq("the header and two rows above it", rows[3].y, 2 * list.HEAD.height + 2 * mailRow.BOX.height)
+eq("the cursor starts on the first letter", SmartNavigation.currentButton, rows[1])
+eq("up from it is New", links[rows[1]].UP, named[list.LETTER])
+eq("down is the next letter", links[rows[1]].DOWN, rows[2])
+eq("the last row is the end", links[rows[7]].DOWN, true)
+eq("LB is the tab before", claims[list.CLAIM].PADLSHOULDER, list.BEFORE)
+eq("Y writes a letter", claims[list.CLAIM].PAD4, list.LETTER)
+check("the letters and the room for them", shownWords("9/100") > 0)
+MailFrame.activeSubFrame = SendMailFrame
+named[list.INBOX].shown = true
+local holder = named[list.LETTER].parent
+holder:Hide()
+MailFrame.TabIndicators:Show()
+list.keys()
+eq("while you write, LB goes back to the letters", claims[list.CLAIM].PADLSHOULDER, list.INBOX)
+eq("and Y is left alone", claims[list.CLAIM].PAD4, nil)
+holder:Show()
+MailFrame.activeSubFrame = InboxFrame
+
+InboxFrame.pageNum = 2
+hooks["InboxFrame.Update"]()
+eq("and back from the second page", rows[1].macrotext, "/click XIVMailB\n/click MailItem3Button")
+
+InboxFrame.openMailID = 9
+OpenMailFrame:Show()
+letters[9].read = true
+rows[2].scripts.PostClick()
+hooks["InboxFrame.Update"]()
+eq("an open letter keeps its place", rows[2].macrotext, "/click MailItem2Button")
+SmartNavigation.currentButton = named[list.LETTER]
+InboxFrame.openMailID = 0
+OpenMailFrame:Hide()
+hooks["InboxFrame.Update"]()
+eq("closed, it is with the opened ones", rows[7].macrotext, "/click MailItem2Button")
+eq("and the cursor stays where it was, on the next letter", SmartNavigation.currentButton, rows[2])
+SmartNavigation.currentButton = rows[7]
+
+letters[9] = nil
+hooks["InboxFrame.Update"]()
+eq("a deleted letter's row leads to the last one", SmartNavigation.currentButton, rows[6])
+
+named[list.AFTER]:Click()
+rows = shownRows()
+eq("the next tab", #rows, 1)
+eq("holds the auction house", rows[1].macrotext, "/click XIVMailB\n/click MailItem2Button")
+eq("the cursor is on its first letter", SmartNavigation.currentButton, rows[1])
+named[list.AFTER]:Click()
+named[list.AFTER]:Click()
+eq("past the last tab is the first", #shownRows(), 6)
+
+local filter = nil
+for _, button in ipairs(made) do
+    if links[button] and links[button].RIGHT == true and links[button].LEFT ~= true then
+        filter = button
+    end
+end
+filter:Click()
+eq("the filter keeps unopened letters and parcels", #shownRows(), 2)
+filter:Click()
+
+letters = {}
+for index = 1, mail.ROOM do
+    letters[index] = { sender = "Lorelae", subject = "Letter " .. index }
+end
+InboxFrame.pageNum = 1
+hooks["InboxFrame.Update"]()
+rows = shownRows()
+eq("a hundred letters", #rows, mail.ROOM)
+check("the last one's macro fits", #rows[mail.ROOM].macrotext <= 255)
+letters = {}
+hooks["InboxFrame.Update"]()
+eq("no letters", #shownRows(), 0)
+check("say so", shownWords("You have no letters.") > 0)
+
+sending = { true, true, money = 250 }
+hooks.SendMail("Lorelae", "Potions")
+fire("MAIL_FAILED")
+eq("a letter that failed isn't kept", saved.sentMail, nil)
+for index = 1, sent.MOST + 1 do
+    hooks.SendMail("Lorelae " .. index, "Potions")
+    fire("MAIL_SEND_SUCCESS")
+end
+eq("the last twenty letters", #saved.sentMail, sent.MOST)
+eq("the newest first", saved.sentMail[1].to, "Lorelae 21")
+eq("with what was in it", #saved.sentMail[1].items, 2)
+
+sent.toggle(named[list.LETTER])
+check("the history opens", sent.shown() and laid[named[sent.CLOSE].parent].title == "Sent Letter History")
+check("B closes it, and the list lets its keys go", claims[sent.CLAIM].PAD2 == sent.CLOSE and claims[list.CLAIM] == nil)
+eq("one row a letter", #chained, sent.MOST)
+chained[1]:Click()
+eq("and its two items and money", #chained, sent.MOST + 3)
+check("an item with its count", shownWords("Thing ×3") == 2)
+chained[1]:Click()
+eq("closed again", #chained, sent.MOST)
+chained[2]:Click("RightButton")
+eq("a right-click asks first", asked.text, "Delete this entry?")
+local yes = asked.yes
+asked = nil
+yes()
+eq("then the letter is gone", #saved.sentMail, sent.MOST - 1)
+eq("that one", saved.sentMail[2].to, "Lorelae 19")
+named[sent.CLOSE]:Click()
+check("B leaves the history", not sent.shown() and claims[sent.CLAIM] == nil and claims[list.CLAIM] ~= nil)
+
+for index = 1, 7 do
+    _G["MailItem" .. index].Button:Hide()
+end
+fire("PLAYER_REGEN_DISABLED")
+fighting = true
+eq("in a fight it is a page again", laid[MailFrame].height, mail.BOX.height)
+check("with the game's rows", not MailItem1.parked and not MailItem7.parked)
+eq("and the game's keys", claims[list.CLAIM], nil)
 
 settings.mail = "default"
 check("the settings say when it is off", mail.needs() ~= nil)

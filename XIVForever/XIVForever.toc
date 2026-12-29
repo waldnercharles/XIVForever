@@ -150,7 +150,11 @@ StackSplit.lua
 Ask.lua
 Repairs.lua
 Shop.lua
+ListView.lua
 Letter.lua
 LetterEditor.lua
+MailRow.lua
+MailList.lua
+SentMail.lua
 Mail.lua
 ControlGuide.lua

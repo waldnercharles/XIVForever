@@ -8,53 +8,30 @@ xiv.Mail = mail
 mail.PREFIX = "mail"
 mail.ROOM = 100
 mail.INBOX, mail.EDITOR = 1, 2
-mail.CREAM = { 238 / 255, 225 / 255, 197 / 255 }
-mail.WHITE = { 1, 1, 1 }
 mail.SOFT = { 0.8, 0.8, 0.8 }
 mail.FAINT = { 160 / 255, 160 / 255, 160 / 255 }
 mail.SHORT = { 1, 0.35, 0.3 }
-mail.WASH = { 193 / 255, 134 / 255, 66 / 255 }
-mail.READ = 0.7
-mail.LIT = { one = 22 / 255, both = 30 / 255 }
 mail.BOX = { width = 348, height = 449 }
 mail.TABS = { left = 12, right = 14, overlap = 10, top = 37 }
 mail.LINE = { x = 10, top = 59, foot = 389 }
 mail.LIST = { x = 12, y = 65, empty = 220 }
-mail.ROW = { width = 312, height = 46, band = 40, left = 46, right = 304, top = 11.5, bottom = 30, small = 12, size = 14, room = 256, gap = 8,
-    icon = { x = 11, y = 4, size = 32 }, dash = { y = 38, height = 8, period = 6 } }
 mail.PAGE = { size = 12, x = 174, y = 418, reach = 34, key = 22, arrow = 10, off = 0.35 }
 mail.TAKE = { x = 14, y = 404, width = 112 }
 mail.COUNT = { x = 324, y = 418 }
 mail.FULL = { x = -44, y = 20, size = 12 }
 
-local W, G, S, cursor = xiv.Window, xiv.GameWindow, xiv.ItemSlot, xiv.SlotCursor
-local letter, editor = xiv.Letter, xiv.LetterEditor
+local W, G = xiv.Window, xiv.GameWindow
+local letter, editor, mailRow, list, sent = xiv.Letter, xiv.LetterEditor, xiv.MailRow, xiv.MailList, xiv.SentMail
 local frame, inbox = nil, nil
 local skin, page = nil, nil
+local foot = nil
+local reprompt = nil
 local rows = {}
 local tabs = {}
 local arrows = {}
 
-local function newWash(button)
-    local wash = button:CreateTexture(nil, "BACKGROUND")
-    wash:SetColorTexture(mail.WASH[1], mail.WASH[2], mail.WASH[3])
-    W.put(wash, button, 0, 0, mail.ROW.width, mail.ROW.band)
-    wash:SetAlpha(0)
-    return wash
-end
-
-local function paintWash(row)
-    local alpha = 0
-    if row.open and row.over then
-        alpha = mail.LIT.both
-    elseif row.open or row.over then
-        alpha = mail.LIT.one
-    end
-    row.wash:SetAlpha(alpha)
-end
-
 local function dressRow(index)
-    local R, name = mail.ROW, "MailItem" .. index
+    local name = "MailItem" .. index
     local item = _G[name]
     local button = item.Button
     for _, region in ipairs({ item:GetRegions() }) do
@@ -67,96 +44,15 @@ local function dressRow(index)
         end
     end
 
-    local row = {
-        item = item,
-        button = button,
-        icon = letter.newIcon(button, "ARTWORK"),
-        game = S.newRowIcon(button, button.Icon),
-        wash = newWash(button),
-        open = false,
-        over = false,
-        sender = W.text(button, "LEFT", R.small, mail.CREAM),
-        left = W.text(button, "RIGHT", R.small, mail.WHITE),
-        subject = W.text(button, "LEFT", R.size, mail.WHITE),
-        owed = W.text(button, "RIGHT", R.small, mail.WHITE),
-        dash = W.tiled(button, "ARTWORK", "Dashes", "REPEAT", "CLAMP"),
-    }
-    W.put(row.icon, button, R.icon.x, R.icon.y, R.icon.size, R.icon.size)
-    W.put(row.dash, button, 0, R.dash.y, R.width, R.dash.height)
-    row.dash:SetTexCoord(0, R.width / R.dash.period, 0, 1)
-    row.sender:SetPoint("LEFT", button, "TOPLEFT", R.left, -R.top)
-    row.left:SetPoint("RIGHT", button, "TOPLEFT", R.right, -R.top)
-    row.subject:SetPoint("LEFT", button, "TOPLEFT", R.left, -R.bottom)
-    row.owed:SetPoint("RIGHT", button, "TOPLEFT", R.right, -R.bottom)
-
-    button:HookScript("OnEnter", function()
-        row.over = true
-        paintWash(row)
-    end)
-    for _, script in ipairs({ "OnLeave", "OnHide" }) do
-        button:HookScript(script, function()
-            row.over = false
-            paintWash(row)
-        end)
-    end
+    local row = mailRow.new(button, button.Icon)
+    row.item = item
     return row
 end
 
 local function placeRow(row, index)
-    local L, R = mail.LIST, mail.ROW
+    local L, R = mail.LIST, mailRow.BOX
     W.put(row.item, page, L.x, L.y + (index - 1) * R.height, R.width, R.height)
-    W.put(row.button, row.item, 0, 0, R.width, R.height)
-    S.placeRowIcon(row.game, row.button, R.icon.y, R.icon.size, R.icon.x)
-end
-
-local function timeLeft(days)
-    if days >= 1 then
-        return string.format(DAYS_ABBR, math.floor(days))
-    end
-    return SecondsToTime(math.floor(days * 24 * 60 * 60))
-end
-
-local function dimmed(color, read)
-    local shade = read and mail.READ or 1
-    return { color[1] * shade, color[2] * shade, color[3] * shade }
-end
-
-local function paintIcon(row, entry)
-    local game = xiv.setting("mailIcons") == "wow"
-    row.icon:SetShown(not game)
-    for _, layer in ipairs(row.game.layers) do
-        layer:SetShown(game)
-    end
-    row.game.frame:SetShown(game)
-    if game then
-        S.paintRowIcon(row.game, entry.icon)
-    else
-        letter.setIcon(row.icon, entry)
-    end
-end
-
-local function paintRow(row)
-    if not row.button:IsShown() then
-        return
-    end
-
-    local R, entry = mail.ROW, letter.describe(row.button.index)
-    paintIcon(row, entry)
-    row.open = inbox.openMailID == row.button.index
-    paintWash(row)
-    row.sender:SetText(entry.sender)
-    W.ink(row.sender, dimmed(mail.CREAM, entry.read))
-    row.left:SetText(timeLeft(entry.days))
-    W.ink(row.left, dimmed(entry.days < 1 and mail.SHORT or mail.WHITE, entry.read))
-    row.sender:SetWidth(R.right - R.left - R.gap - row.left:GetStringWidth())
-
-    local color = entry.cod > GetMoney() and mail.SHORT or mail.CREAM
-    row.owed:SetText(entry.cod > 0 and COD .. " " .. xiv.Money.signed(entry.cod, R.small, color) or "")
-    W.ink(row.owed, color)
-    local owed = entry.cod > 0 and row.owed:GetStringWidth() + R.gap or 0
-    row.subject:SetText(entry.subject)
-    W.ink(row.subject, dimmed(mail.WHITE, entry.read))
-    row.subject:SetWidth(R.right - R.left - owed)
+    mailRow.place(row, row.item, 0, 0)
 end
 
 local function openRows()
@@ -179,28 +75,61 @@ local function paintFoot()
     page.empty:SetShown(count == 0)
 end
 
+local function arrangePage()
+    for index, row in ipairs(rows) do
+        placeRow(row, index)
+        if row.button:IsShown() then
+            mailRow.paint(row, letter.describe(row.button.index), inbox.openMailID == row.button.index)
+        end
+    end
+    paintFoot()
+    G.chainRows(openRows(), {})
+end
+
+local function showOpenAll(listed)
+    local button, visible = inbox.OpenAllMail, not listed and not InputUtil.IsGamepadUIEnabled()
+    button:Show()
+    button:SetAlpha(visible and 1 or 0)
+    button:EnableMouse(visible)
+    if not InCombatLockdown() then
+        if visible then
+            SmartNavigation_ClearIgnoreStatus(button)
+        else
+            G.keepFromCursor(button)
+        end
+    end
+end
+
 local function arrangeInbox()
     if not inbox:IsVisible() then
         return
     end
-    for index, row in ipairs(rows) do
-        placeRow(row, index)
-        paintRow(row)
+    page:SetShown(not list.shown())
+    showOpenAll(list.shown())
+    if list.shown() then
+        G.paintPages(arrows, mail.PAGE, false)
+        list.update()
+    else
+        arrangePage()
     end
-    paintFoot()
-    G.chainRows(openRows(), {})
 end
 
 local function writing()
     return frame.activeSubFrame == SendMailFrame
 end
 
+local function listing()
+    return list.shown() and not writing()
+end
+
 local function layoutTabs()
-    local shown, T = {}, mail.TABS
+    local shown, T, hidden = {}, mail.TABS, listing()
     for index, tab in ipairs(tabs) do
         if tab.parent:IsShown() then
             shown[#shown + 1] = tab
         end
+        tab.parent:SetAlpha(hidden and 0 or 1)
+        tab.parent:EnableMouse(not hidden)
         G.paintTab(tab, index == (writing() and mail.EDITOR or mail.INBOX), true)
     end
     local right = frame:GetWidth() - T.right
@@ -208,19 +137,56 @@ local function layoutTabs()
 end
 
 local function showShoulders()
-    G.showShoulders(skin, frame.TabIndicators:IsShown())
+    G.showShoulders(skin, frame.TabIndicators:IsShown() and not sent.shown(), listing() and list.TABS.keys or nil)
+    list.keys()
 end
 
 local function same(entries)
     return entries
 end
 
-local function dressPrompts()
-    if not skin.prompted and inbox.gamepadFooter and SendMailFrame.gamepadFooter then
-        skin.prompted = true
-        G.dressPrompts({ face = skin.face }, inbox.gamepadFooter.inputLegend, same)
-        G.dressPrompts({ face = skin.face }, SendMailFrame.gamepadFooter.inputLegend, same)
+local function inboxPrompts(entries)
+    if sent.shown() then
+        return sent.prompts()
+    elseif list.shown() and MailFrameTab2:IsShown() then
+        table.insert(entries, #entries, { keys = { list.WRITE }, text = tr("New Letter") })
     end
+    return entries
+end
+
+local function dressPrompts()
+    if not foot and inbox.gamepadFooter and SendMailFrame.gamepadFooter then
+        foot = { face = skin.face }
+        reprompt = G.dressPrompts(foot, inbox.gamepadFooter.inputLegend, inboxPrompts)
+        G.dressPrompts({ face = skin.face }, SendMailFrame.gamepadFooter.inputLegend, same)
+    elseif foot then
+        reprompt()
+    end
+end
+
+local function placeWarnings()
+    local T, F = list.TRIAL, mail.FULL
+    frame.trialError:ClearAllPoints()
+    if listing() then
+        frame.trialError:SetPoint("LEFT", skin.face, "TOPLEFT", T.x, -T.y)
+        frame.trialError:SetWidth(T.width)
+    else
+        frame.trialError:SetPoint("CENTER", skin.face, "TOP", mail.BOX.width / 4, -(mail.TABS.top + G.TAB.middle))
+        frame.trialError:SetWidth(mail.BOX.width / 2)
+    end
+    InboxTooMuchMailText:ClearAllPoints()
+    InboxTooMuchMailText:SetPoint("RIGHT", InboxTooMuchMail, "RIGHT", 0, 0)
+    InboxTooMuchMail:SetSize(InboxTooMuchMailText:GetStringWidth(), F.size)
+    InboxTooMuchMail:ClearAllPoints()
+    InboxTooMuchMail:SetPoint("RIGHT", skin.face, "TOPRIGHT", F.x, -F.y)
+end
+
+local function size()
+    if writing() then
+        return editor.size()
+    end
+    local box = list.shown() and list.BOX or mail.BOX
+    return box.width, box.height
 end
 
 local function arrange()
@@ -228,14 +194,12 @@ local function arrange()
         return
     end
 
-    local width, height = mail.BOX.width, mail.BOX.height
-    if writing() then
-        width, height = editor.size()
-    end
+    local width, height = size()
     G.layout(skin, width, height, tr("Moogle Delivery Service"))
     G.rescale(frame, mail.PREFIX)
-    W.layoutLine(skin.line, skin.face, mail.LINE.x, mail.LINE.top, width - 2 * mail.LINE.x, 1)
+    W.layoutLine(skin.line, skin.face, mail.LINE.x, listing() and list.LINE.top or mail.LINE.top, width - 2 * mail.LINE.x, 1)
     layoutTabs()
+    placeWarnings()
     showShoulders()
     dressPrompts()
     arrangeInbox()
@@ -260,7 +224,7 @@ local function dressInbox()
     page.at:SetPoint("CENTER", page, "TOPLEFT", P.x, -P.y)
     page.count = G.newCount(page)
     page.count.fs:SetPoint("RIGHT", page, "TOPLEFT", C.x, -C.y)
-    page.empty = W.text(page, "CENTER", mail.ROW.size, mail.FAINT)
+    page.empty = W.text(page, "CENTER", mailRow.BOX.size, mail.FAINT)
     page.empty:SetText(tr("You have no letters."))
     page.empty:SetPoint("CENTER", page, "TOPLEFT", mail.BOX.width / 2, -mail.LIST.empty)
 
@@ -270,22 +234,13 @@ local function dressInbox()
 end
 
 local function dressWarning()
-    local F = mail.FULL
     for _, region in ipairs({ InboxTooMuchMail:GetRegions() }) do
         if region ~= InboxTooMuchMailText then
             region:SetAlpha(0)
         end
     end
-    W.font(InboxTooMuchMailText, F.size)
+    W.font(InboxTooMuchMailText, mail.FULL.size)
     W.ink(InboxTooMuchMailText, mail.SHORT)
-    InboxTooMuchMailText:ClearAllPoints()
-    InboxTooMuchMailText:SetPoint("RIGHT", InboxTooMuchMail, "RIGHT", 0, 0)
-    InboxTooMuchMail:SetSize(InboxTooMuchMailText:GetStringWidth(), F.size)
-    InboxTooMuchMail:ClearAllPoints()
-    InboxTooMuchMail:SetPoint("RIGHT", skin.face, "TOPRIGHT", F.x, -F.y)
-    frame.trialError:ClearAllPoints()
-    frame.trialError:SetPoint("CENTER", skin.face, "TOP", mail.BOX.width / 4, -(mail.TABS.top + G.TAB.middle))
-    frame.trialError:SetWidth(mail.BOX.width / 2)
 end
 
 local function dress()
@@ -301,26 +256,35 @@ local function dress()
 end
 
 local function tipLetter(button)
-    local entry = letter.describe(button.index)
-    if xiv.setting("money") == "gil" and (entry.money > 0 or entry.cod > 0) then
-        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        if entry.items == 1 then
-            GameTooltip:SetInboxItem(button.index)
-        elseif entry.items > 1 then
-            GameTooltip:AddLine(MAIL_MULTIPLE_ITEMS .. " (" .. entry.items .. ")")
-        end
-        if entry.money > 0 then
-            letter.tipMoney(ENCLOSED_MONEY, entry.money)
-        else
-            letter.tipMoney(COD_AMOUNT, entry.cod, true)
-        end
-    elseif entry.items == 0 and entry.money == 0 then
-        GameTooltip:AddLine(entry.subject, 1, 1, 1, true)
+    mailRow.tip(button, button.index, skin.face, false)
+end
+
+local function turnTo()
+    arrange()
+    list.focus()
+end
+
+local function toPages()
+    list.detach()
+    arrange()
+end
+
+local function toList()
+    list.attach()
+    arrange()
+    list.focus()
+end
+
+function mail.face()
+    return skin.face
+end
+
+function mail.refocus()
+    showShoulders()
+    dressPrompts()
+    if foot then
+        G.movePrompts(foot.prompts, sent.shown() and sent.face() or skin.face)
     end
-    GameTooltip:AddDoubleLine(InboxItemCanDelete(button.index) and TIME_UNTIL_DELETED or TIME_UNTIL_RETURNED, timeLeft(entry.days),
-        nil, nil, nil, 1, 1, 1)
-    GameTooltip:Show()
-    cursor.dockBeside(skin.face, button, GameTooltip)
 end
 
 function mail.apply()
@@ -344,12 +308,21 @@ function mail.setup()
     frame, inbox = MailFrame, InboxFrame
     dress()
     letter.setup()
+    sent.setup()
+    list.setup(skin)
+    if not InCombatLockdown() then
+        list.attach()
+    end
 
-    hooksecurefunc("MailFrameTab_OnClick", arrange)
+    frame:HookScript("OnShow", list.open)
+    hooksecurefunc("MailFrameTab_OnClick", turnTo)
     hooksecurefunc("SendMailFrame_Update", arrange)
     hooksecurefunc("InboxFrameItem_OnEnter", tipLetter)
     hooksecurefunc(inbox, "Update", arrangeInbox)
     xiv.on("PLAYER_MONEY", arrangeInbox)
+    xiv.on("MAIL_INBOX_UPDATE", list.arrive)
+    xiv.on("PLAYER_REGEN_DISABLED", toPages)
+    xiv.on("PLAYER_REGEN_ENABLED", toList)
 end
 
 xiv.on("PLAYER_LOGIN", mail.setup)

@@ -42,7 +42,7 @@ end
 
 local function pull(money)
     local copper = MoneyInputFrame_GetCopper(money.coins)
-    if not money.pushing and copper ~= amount(money) then
+    if not money.pushing and not money.box:HasFocus() and copper ~= amount(money) then
         money.box:SetText(copper > 0 and BreakUpLargeNumbers(copper) or "")
     end
 end
@@ -97,6 +97,9 @@ local function newGil(money)
             group(box)
             push(money)
         end
+    end)
+    box:HookScript("OnEditFocusLost", function()
+        pull(money)
     end)
     box:SetScript("OnEscapePressed", box.ClearFocus)
     for _, script in ipairs({ "OnEnterPressed", "OnTabPressed" }) do

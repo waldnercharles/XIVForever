@@ -88,6 +88,22 @@ LETTER = 64
 LETTER_PITCH = 66
 LETTERS = [(0, 0), (64, 0), (128, 0), (192, 0), (64, 64), (128, 64), (192, 64)]
 MAIL_SHEET = (512, 256)
+POST_SHEET = (512, 128)
+POST_BAND = ("Journal_Separator", 48, 384, 32)
+POST_PARTS = [
+    ("CircleButtons", (0, 56, 56, 56), (0, 50)),
+    ("CircleButtons", (56, 112, 56, 56), (58, 50)),
+    ("CircleButtons", (56, 0, 56, 56), (116, 50)),
+    ("CircleButtons", (56, 168, 56, 56), (174, 50)),
+    ("LetterList2", (16, 0, 32, 32), (232, 50)),
+    ("LetterList2", (48, 0, 32, 32), (266, 50)),
+    ("LetterList2", (80, 0, 32, 32), (300, 50)),
+    ("LetterList2", (16, 32, 40, 40), (334, 50)),
+    ("LetterHistory", (0, 0, 56, 40), (376, 50)),
+    ("LetterHistory", (56, 0, 56, 40), (434, 50)),
+    ("LetterHistory", (112, 0, 40, 40), (232, 86)),
+    ("LetterHistory", (152, 0, 40, 40), (274, 86)),
+]
 DASH = (0, 14, 12, 16)
 DASH_SIZE = 16
 
@@ -243,6 +259,19 @@ def mail(out):
     sheet.save(os.path.join(out, "Mail.tga"), compression="tga_rle")
 
 
+def post(out):
+    sheet = Image.new("RGBA", POST_SHEET, (0, 0, 0, 0))
+    name, left, middle, right = POST_BAND
+    band = fetch(ULD % name)
+    room = band.width - left - right
+    sheet.paste(crop(band, (0, 0, left, band.height)), (0, 0))
+    sheet.paste(crop(band, (left, 0, room, band.height)).resize((middle, band.height), Image.BOX), (left, 0))
+    sheet.paste(crop(band, (band.width - right, 0, right, band.height)), (left + middle, 0))
+    for source, box, at in POST_PARTS:
+        sheet.alpha_composite(crop(fetch(ULD % source), box), at)
+    sheet.save(os.path.join(out, "MailList.tga"), compression="tga_rle")
+
+
 def dashes(out):
     x, y, width, height = DASH
     dash = np.asarray(crop(fetch(ULD % "Lines"), (x, y, width, height))).astype(np.float32)
@@ -261,6 +290,7 @@ def bake(media):
     rows(out)
     paper(out)
     mail(out)
+    post(out)
     dashes(out)
     window = {}
     for piece in PIECES:

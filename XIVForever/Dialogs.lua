@@ -321,6 +321,9 @@ local function answersUnfocused(label)
 end
 
 local function onIcon(icon)
+    if icon:IsForbidden() then
+        return
+    end
     local label = dialogs.labels[icon:GetParent()]
     if not label or not label.key then
         return

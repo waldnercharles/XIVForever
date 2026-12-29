@@ -57,7 +57,11 @@ methods.GetNormalTexture, methods.GetPushedTexture = region, region
 methods.GetHighlightTexture, methods.GetDisabledTexture = region, region
 function methods:GetObjectType() return self._.kind end
 function methods:GetFrameLevel() return 1 end
-function methods:GetParent() return self._.parent end
+function methods:GetParent()
+    assert(not self.forbidden)
+    return self._.parent
+end
+function methods:IsForbidden() return self.forbidden == true end
 function methods:GetName() return self._.name end
 function methods:GetRegions() return unpack(self._.regions or {}) end
 function methods:Show() self._.shown = true end
@@ -118,7 +122,9 @@ local padStyle = false
 InputUtil = { IsGamepadUIEnabled = function() return padStyle end }
 GamepadMode = {}
 function GamepadMode.UpdateGamepadIconAnchor(icon)
-    icon:SetShown(icon:GetParent():IsEnabled() and icon.gamepadShown)
+    if not icon.forbidden then
+        icon:SetShown(icon:GetParent():IsEnabled() and icon.gamepadShown)
+    end
 end
 C_Item = { GetItemQualityByID = function() return 2 end }
 function MoneyFrame_Update(frame, money) assign(frame, "staticMoney", money) end
@@ -339,6 +345,12 @@ eq("the word makes room for its button", at(dialog.Button1:GetFontString(), "CEN
 dialog.Button1:Disable()
 GamepadMode.UpdateGamepadIconAnchor(icons.PAD1)
 eq("a button that's off has none", at(dialog.Button1:GetFontString(), "CENTER"), "0 1.5")
+
+guard.open = true
+local protected = newObject("Frame", dialog:GetButtons()[1])
+guard.open = false
+assign(protected, "forbidden", true)
+eq("the game's protected question is left alone", pcall(GamepadMode.UpdateGamepadIconAnchor, protected), true)
 
 local function unfocus()
     dialog:SetAlpha(0.5)

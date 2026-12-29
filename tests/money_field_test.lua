@@ -66,8 +66,10 @@ end
 function methods:ClearFocus()
     if focus == self then
         focus = nil
+        run(self, "OnEditFocusLost")
     end
 end
+function methods:HasFocus() return focus == self end
 
 local shift = false
 function CreateFrame(kind, _, parent) return newObject(kind, parent) end
@@ -139,6 +141,21 @@ for _, one in ipairs({ coins.gold, coins.silver, coins.copper }) do
     one:SetText("")
 end
 eq("and so does its reset", box:GetText(), "")
+
+box:SetFocus()
+typed("1")
+box._.text = "12"
+run(coins.copper, "OnTextChanged", false)
+eq("a late change of the coins doesn't take back a digit", box:GetText(), "12")
+typed("12")
+eq("which then counts", parts(), "0/0/12")
+coins.gold:SetText(3)
+eq("an amount the game writes waits while you type", box:GetText(), "12")
+box:ClearFocus()
+eq("and shows when you leave the box", box:GetText(), "30,012")
+for _, one in ipairs({ coins.gold, coins.silver, coins.copper }) do
+    one:SetText("")
+end
 
 coins.gold:SetFocus()
 eq("focus on the gold box moves to ours", focus, box)

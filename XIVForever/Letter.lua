@@ -58,9 +58,18 @@ function letter.setIcon(texture, mail)
 end
 
 function letter.describe(index)
-    local package, stationery, sender, subject, money, cod, days, items, read, _, copied, _, official = GetInboxHeaderInfo(index)
-    return { icon = package and not official and package or stationery, sender = sender or UNKNOWN, subject = subject or "", money = money,
-        cod = cod, days = days, items = items or 0, read = read, copied = copied, official = official }
+    local package, stationery, sender, subject, money, cod, days, items, read, _, copied, reply, official = GetInboxHeaderInfo(index)
+    return { index = index, icon = package and not official and package or stationery, sender = sender or UNKNOWN, subject = subject or "",
+        money = money, cod = cod, days = days, items = items or 0, read = read, copied = copied, reply = reply, official = official }
+end
+
+function letter.from(mail)
+    if mail.official then
+        return "staff"
+    elseif mail.reply or mail.sender == UnitName("player") then
+        return "player"
+    end
+    return "world"
 end
 
 function letter.kind(mail)
