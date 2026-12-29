@@ -1816,5 +1816,9 @@ mapUp = false
 ns.DutyNav.refresh()
 check("until that closes", claims["duty-nav"] == nil)
 XIVForeverDB.dutyNav = nil
+settle()
+check("turning it on again takes Back again", claims["duty-nav"].PADBACK == "XIVForeverDutyOpen")
+ns.DutyNav.write({}, 0)
+check("with nothing on the Duty List, Back stays with the game's windows", claims["duty-nav"] == nil)
 
 print(failed and "SOME FAILED" or "ALL PASSED")

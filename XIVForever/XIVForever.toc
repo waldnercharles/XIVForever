@@ -157,4 +157,7 @@ MailRow.lua
 MailList.lua
 SentMail.lua
 Mail.lua
+Trade.lua
+Loot.lua
+Rolls.lua
 ControlGuide.lua

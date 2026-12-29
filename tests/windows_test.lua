@@ -270,7 +270,9 @@ local ns = {
             footers[#footers + 1] = value
         end },
     Money = { text = tostring, signed = tostring },
-    Window = setmetatable({ CLOSE = 28, label = function(parent)
+    Window = setmetatable({ CLOSE = 28, child = function(kind, parent)
+            return CreateFrame(kind, nil, parent)
+        end, label = function(parent)
             local label = newObject("FontString", parent)
             labels[#labels + 1] = label
             return label
@@ -645,12 +647,31 @@ BankFrame._.scripts.OnHide(BankFrame)
 eq("closing the bank gives X back", bound, nil)
 
 local tip = newObject("GameTooltip")
+TooltipComparisonManager = { tooltip = tip, AnchorShoppingTooltips = noop }
+rawset(tip, "shoppingTooltips", { newObject("GameTooltip"), newObject("GameTooltip") })
+rawset(tip, "GetOwner", function() return buttons[0][1] end)
+tip._.width = 300
+local worn, spare = tip.shoppingTooltips[1], tip.shoppingTooltips[2]
+worn._.width, spare._.width = 280, 280
 bags._.width = 504
 local face = S.skins[buttons[0][1]].face
 face._.left, face._.top, face._.width = 1300, 700, 504
-buttons[0][1]._.top = 600
+buttons[0][1]._.top, buttons[0][1]._.left = 600, 1360
 ns.SlotCursor.dockTip(buttons[0][1], tip)
 eq("the tooltip sits left of the bags", tip._.points.TOPRIGHT and tip._.points.TOPRIGHT.y, -100)
+TooltipComparisonManager:AnchorShoppingTooltips(true, true)
+check("what you wear sits past it, away from the bags", spare._.points.TOPRIGHT and worn._.points.TOPRIGHT)
+face._.left, buttons[0][1]._.left = 700, 760
+ns.SlotCursor.dockTip(buttons[0][1], tip)
+eq("close to the window", tip._.points.TOPRIGHT.x, -4)
+check("one box fits there", spare._.points.TOPRIGHT)
+check("the next goes to the bags' other side, not over them", worn._.points.TOPLEFT and not worn._.points.TOPRIGHT)
+spare:Hide()
+worn:Hide()
+buttons[0][1]._.left = 715
+ns.SlotCursor.dockTip(buttons[0][1], tip)
+eq("a slot at the edge leaves room for the hand", tip._.points.TOPRIGHT.x, -19)
+buttons[0][1]._.left = nil
 face._.left = 100
 tip:ClearAllPoints()
 ns.SlotCursor.dockTip(buttons[0][1], tip)

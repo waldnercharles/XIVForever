@@ -40,6 +40,7 @@ keybinds.THIRD_PERSON = 15
 keybinds.pending = false
 keybinds.zoom = nil
 keybinds.select = nil
+keybinds.windows = nil
 keybinds.reach = nil
 keybinds.hint = nil
 keybinds.layerHeld = false
@@ -52,6 +53,9 @@ keybinds.freshPending = false
 
 local SELECT_APPLY = [[
     self:ClearBindings()
+    if self:GetAttribute("xiv-ui") then
+        return
+    end
     local button = nil
     if self:GetAttribute("xiv-fresh") and self:GetAttribute("xiv-fresh-on") then
         button = self:GetAttribute("xiv-fresh-button")
@@ -100,6 +104,24 @@ local FRESH_STATE = [[
 local LOOT_STATE = [[
     self:SetAttribute("xiv-loot", (newstate == 1 or newstate == "1") and 1 or nil)
     self:RunAttribute("xiv-apply-yield")
+]]
+
+local WINDOW_FOCUS = [[
+    local header = self:GetFrameRef("xiv-select")
+    if self:GetParent():IsShown() or not header:GetAttribute("xiv-fight") then
+        return
+    end
+    header:SetAttribute("xiv-ui", 1)
+    header:RunAttribute("xiv-apply")
+]]
+
+local WINDOW_LEFT = [[
+    local header = self:GetFrameRef("xiv-select")
+    if not self:GetParent():IsShown() or not header:GetAttribute("xiv-ui") then
+        return
+    end
+    header:SetAttribute("xiv-ui", nil)
+    header:RunAttribute("xiv-apply-yield")
 ]]
 
 function keybinds.cycle(text)
@@ -276,6 +298,18 @@ local function buildSelect()
     macroButton(keybinds.FRESH_BUTTON, keybinds.TARGET_FRESH)
 end
 
+local function watchWindows()
+    local bar = rawget(_G, "GamepadMainActionBarFrame")
+    if keybinds.windows or not bar then
+        return
+    end
+    local windows = CreateFrame("Frame", "XIVForeverWindowFocus", bar.PageUnit.LeftIcon, "SecureHandlerShowHideTemplate")
+    SecureHandlerSetFrameRef(windows, "xiv-select", keybinds.select)
+    windows:SetAttribute("_onhide", WINDOW_FOCUS)
+    windows:SetAttribute("_onshow", WINDOW_LEFT)
+    keybinds.windows = windows
+end
+
 local function hintGlyph(soft)
     local glyph = soft.xivHint
     if glyph then
@@ -434,7 +468,11 @@ function keybinds.selectKeys()
         return
     end
 
+    watchWindows()
     local header = keybinds.select
+    header:SetAttribute("xiv-fight", xiv.Binds.inFight and 1 or nil)
+    header:SetAttribute("xiv-ui", nil)
+
     local count = 0
     local loots = 0
     for _, entry in ipairs(xiv.Controls.generic("")) do

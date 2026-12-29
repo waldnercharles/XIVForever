@@ -836,6 +836,38 @@ select:RunAttribute("xiv-apply")
 check("an enemy target still comes first", select.bindings.PAD1 == "XIVForeverInteractAttack")
 header.ClearBindings, header.SetBindingClick, header.SetBinding = plainClear, plainClick, plainBind
 
+local windowFocus = keybindsSource:match("local WINDOW_FOCUS = %[%[(.-)%]%]")
+local windowLeft = keybindsSource:match("local WINDOW_LEFT = %[%[(.-)%]%]")
+local icon = { shown = true }
+function icon:IsShown() return self.shown end
+local windows = handle("XIVForeverWindowFocus")
+windows.refs = { ["xiv-select"] = select }
+windows.GetFrameRef = header.GetFrameRef
+function windows:GetParent() return icon end
+for name, value in pairs({ ["xiv-attack"] = 1, ["xiv-hold"] = true, ["xiv-nattack"] = 1, ["xiv-attack-1"] = "PAD1" }) do
+    select.attrs[name] = value
+end
+select.attrs["xiv-fresh"] = nil
+select:RunAttribute("xiv-apply")
+icon.shown = false
+run(windowFocus, windows)
+check("out of a fight a window taking the controller changes nothing here", select.bindings.PAD1 == "XIVForeverInteractAttack")
+select.attrs["xiv-fight"] = 1
+icon.shown = true
+run(windowFocus, windows)
+check("in a fight, hiding the whole screen isn't a window", select.bindings.PAD1 == "XIVForeverInteractAttack")
+icon.shown = false
+run(windowFocus, windows)
+check("in a fight a window that takes the controller gets A", next(select.bindings) == nil)
+select:RunAttribute("xiv-apply-yield")
+check("and keeps it when the target changes", next(select.bindings) == nil)
+icon.shown = true
+run(windowLeft, windows)
+check("leaving the window gives A back to the fight at once", select.bindings.PAD1 == "XIVForeverInteractAttack")
+select.bindings = {}
+run(windowLeft, windows)
+check("the game showing its bar again, as it does while L1 is held, takes nothing", next(select.bindings) == nil)
+
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then
     os.exit(1)

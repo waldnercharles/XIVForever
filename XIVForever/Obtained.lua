@@ -213,19 +213,22 @@ function obtained.parseItem(msg)
     return nil, 0
 end
 
+function obtained.countCoins(text)
+    local copper = 0
+    for _, coin in ipairs(obtained.coins) do
+        local n = string.match(text, coin.pattern)
+        if n then
+            copper = copper + tonumber(n) * coin.copper
+        end
+    end
+    return copper
+end
+
 function obtained.parseMoney(msg)
     for _, line in ipairs(obtained.moneyLines) do
         local a, b = string.match(msg, line.pattern)
         if a then
-            local text = select(line.slots[1], a, b)
-            local copper = 0
-            for _, coin in ipairs(obtained.coins) do
-                local n = string.match(text, coin.pattern)
-                if n then
-                    copper = copper + tonumber(n) * coin.copper
-                end
-            end
-            return copper
+            return obtained.countCoins((select(line.slots[1], a, b)))
         end
     end
     return 0

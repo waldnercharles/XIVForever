@@ -128,18 +128,8 @@ local function slotRows()
     return rows
 end
 
-local function linkRow(list, above, below, after)
-    local D = SMART_NAV_INPUT_DIRECTION
-    for index, button in ipairs(list) do
-        G.steerCursor(button, D.LEFT, list[index - 1] or true)
-        G.steerCursor(button, D.RIGHT, list[index + 1] or after or true)
-        G.steerCursor(button, D.UP, above[index] or above[#above] or true)
-        G.steerCursor(button, D.DOWN, below[index] or below[#below] or true)
-    end
-end
-
 local function linkCursor()
-    local D, area, rows = SMART_NAV_INPUT_DIRECTION, SendMailScrollFrame.GamepadFocusArea, slotRows()
+    local D, area, rows, linkRow = SMART_NAV_INPUT_DIRECTION, SendMailScrollFrame.GamepadFocusArea, slotRows(), G.linkRow
     local sums, gift, cod = M.boxes(page.sum), radios[1].button, radios[2].button
     local send = { page.send.button:IsEnabled() and page.send.button or nil }
     local last = cod:IsEnabled() and cod or gift

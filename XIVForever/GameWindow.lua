@@ -69,7 +69,7 @@ function gameWindow.fitKey(key, height)
     return width
 end
 
-local function dressJumps(frame)
+function gameWindow.dressJumps(frame)
     for _, name in ipairs(gameWindow.JUMPS.names) do
         local hint = frame[name]
         if hint then
@@ -85,7 +85,7 @@ function gameWindow.dressPanel(frame, holder, hidden)
     for _, part in ipairs(hidden) do
         part:SetAlpha(0)
     end
-    dressJumps(frame)
+    gameWindow.dressJumps(frame)
 
     local skin = { frame = frame, face = face, window = W.frame(face, "BACKGROUND"), cross = nil, close = nil, title = nil }
     gameWindow.skins[frame] = skin
@@ -189,6 +189,33 @@ function gameWindow.chainRows(rows, below)
         gameWindow.steerCursor(button, D.LEFT, below[index - 1] or true)
         gameWindow.steerCursor(button, D.RIGHT, below[index + 1] or true)
     end
+end
+
+function gameWindow.linkRow(list, above, below, after)
+    local D = SMART_NAV_INPUT_DIRECTION
+    for index, button in ipairs(list) do
+        gameWindow.steerCursor(button, D.LEFT, list[index - 1] or true)
+        gameWindow.steerCursor(button, D.RIGHT, list[index + 1] or after or true)
+        gameWindow.steerCursor(button, D.UP, above[index] or above[#above] or true)
+        gameWindow.steerCursor(button, D.DOWN, below[index] or below[#below] or true)
+    end
+end
+
+function gameWindow.shift(skin, x, y)
+    local frame, face, moving = skin.frame, skin.face, false
+    face:ClearAllPoints()
+    face:SetPoint("TOPLEFT", frame, "TOPLEFT", -x, y)
+    face:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -x, y)
+    frame:SetHitRectInsets(-x, x, -y, y)
+    hooksecurefunc(frame, "SetPoint", function()
+        if moving then
+            return
+        end
+        moving = true
+        local point, relative, relativePoint, left, top = frame:GetPoint(1)
+        frame:SetPoint(point, relative, relativePoint, left + x, top - y)
+        moving = false
+    end)
 end
 
 local function fitted(prefix, height)
@@ -792,7 +819,7 @@ end
 
 function gameWindow.newPrompts(skin, parent)
     local P = gameWindow.PROMPT
-    local row = CreateFrame("Frame", nil, parent)
+    local row = W.child("Frame", parent)
     row:SetPoint("TOP", skin.face, "BOTTOM", 0, P.middle)
     row:SetHeight(P.height)
     return { row = row, pill = W.hints(row, "BACKGROUND"), list = {} }

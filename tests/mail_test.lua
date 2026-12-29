@@ -209,7 +209,13 @@ local ns = {
         newCount = function() return { fs = text() } end,
         layout = function(skin, width, height, title) laid[skin.frame] = { width = width, height = height, title = title } end,
         chainRows = function(rows) chained = rows end,
-        steerCursor = function(button, way, target) links[button] = links[button] or {}; links[button][way] = target end }),
+        steerCursor = function(button, way, target) links[button] = links[button] or {}; links[button][way] = target end,
+        linkRow = function(row, above, below, after)
+            for index, button in ipairs(row) do
+                links[button] = { LEFT = row[index - 1] or true, RIGHT = row[index + 1] or after or true,
+                    UP = above[index] or above[#above] or true, DOWN = below[index] or below[#below] or true }
+            end
+        end }),
     ItemSlot = quiet({ CELL = 44, newRowIcon = function() return { layers = { newObject("layer") }, frame = newObject("frame") } end,
         paintRowIcon = function(art, icon) art.painted = icon end }),
     MoneyField = quiet({ HEIGHT = 20, boxes = function() return { unpack(sums) } end, dress = function() return {} end }),

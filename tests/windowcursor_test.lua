@@ -19,6 +19,7 @@ local function newObject(kind, name)
     function o:Hide() self.shown = false end
     function o:IsShown() return self.shown end
     function o:IsVisible() return self.shown end
+    function o:IsForbidden() return self.forbidden == true end
     function o:SetShown(v) self.shown = v and true or false end
     function o:SetAlpha(a) self.alpha = a end
     function o:GetAlpha() return self.alpha end
@@ -29,6 +30,8 @@ local function newObject(kind, name)
     function o:SetSize(w, h) self.width, self.height = w, h end
     function o:GetWidth() return self.width or 0 end
     function o:GetHeight() return self.height or 0 end
+    function o:GetSize() return self.width or 0, self.height or 0 end
+    function o:GetScale() return self.scale end
     function o:SetFrameLevel(l) self.level = l end
     function o:GetFrameLevel() return self.level end
     function o:EnableMouse(v) self.mouse = v end
@@ -57,6 +60,7 @@ hooksecurefunc = function(target, name, fn)
     target[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
 end
 SpellIsTargeting = function() return false end
+SmartNavigation_GetCustomCursorAnchorPointForFrame = function(button) return button.custom end
 OKAY = "Okay"
 local function color(r, g, b)
     return { GetRGB = function() return r, g, b end, GetRGBA = function() return r, g, b, 1 end }
@@ -178,6 +182,80 @@ ns.ContextMenu.lit = nil
 rows[next] = nil
 SmartNavigation.currentButton = row
 rows[row] = nil
+SmartNavigation.shown = false
+SmartNavigation.currentButton = nil
+live.scripts.OnUpdate(live, 0)
+
+local ghost = C.state.ghost
+function ghost:GetLeft() return self:GetRect() end
+function ghost:GetRect()
+    local spot = self.points.RIGHT or self.points.TOP
+    local left, bottom, width, height = spot.rel:GetRect()
+    if self.points.TOP then
+        return left + width / 2 - 16, bottom - 32, 32, 32
+    end
+    return left + spot.x - 32, bottom + height / 2 + spot.y - 16, 32, 32
+end
+local money, spot = newObject("EditBox"), newObject("Frame")
+money.forbidden = true
+function spot:GetRect() return 50, 60, 62, 20 end
+C.standFor(money, spot)
+SmartNavigation.shown = true
+SmartNavigation.enabled = true
+SmartNavigation:ShowCursor()
+SmartNavigation.currentButton = money
+SmartNavigation.forbidden = true
+local free = {}
+for _, name in ipairs({ "IsVisible", "GetAlpha", "GetLeft", "GetRect", "GetEffectiveScale" }) do
+    free[name] = SmartNavigation[name]
+    SmartNavigation[name] = function() error("touched the game's cursor while it's off limits") end
+end
+local arrow = SmartNavigation.Pointer.Icon.Cursor
+arrow.SetAlpha = function() error("touched the game's arrow while it's off limits") end
+SmartNavigation:SelectButton(money)
+live.scripts.OnUpdate(live, 0)
+check("on a button addons can't touch, the hand points at the spot we lent for it", live.shown
+    and near(live.points.RIGHT.x, 50 + 10 - C.TIP_INSET) and near(live.points.RIGHT.y, 70 - 32 * C.TIP_DROP))
+spot.shown = false
+live.scripts.OnUpdate(live, 0)
+check("and goes when the spot does", not live.shown)
+
+local plain = newObject("Button")
+function plain:GetRect() return 400, 500, 100, 28 end
+SmartNavigation.currentButton = plain
+SmartNavigation:SelectButton(plain)
+check("the game's cursor stays off limits afterwards, and the hand follows the buttons themselves", live.shown
+    and near(live.points.RIGHT.x, 400 + 10 - C.TIP_INSET) and near(live.points.RIGHT.y, 514 - 32 * C.TIP_DROP))
+plain.customSmartNavOffsetX = 25
+live.scripts.OnUpdate(live, 0)
+check("with a button's own distance", near(live.points.RIGHT.x, 400 + 25 - C.TIP_INSET))
+SmartNavigation:SetCursorArtVerical()
+live.scripts.OnUpdate(live, 0)
+check("and from below when the game points up", near(live.points.TOP.y, 500 + C.TIP_INSET))
+SmartNavigation:SetCursorArtHorizontal()
+SmartNavigation:ShowCursorAsActive(false)
+live.scripts.OnUpdate(live, 0)
+check("it fades when the game's cursor does", live.shown and live.alpha == C.IDLE)
+SmartNavigation:HideCursor()
+live.scripts.OnUpdate(live, 0)
+check("it goes when the game hides its cursor", not live.shown)
+SmartNavigation.isCursorSuspended = true
+SmartNavigation:ShowCursor()
+check("it stays away while the cursor is suspended", not live.shown)
+SmartNavigation.isCursorSuspended = nil
+SmartNavigation:ShowCursor()
+check("and comes back with it", live.shown)
+
+SmartNavigation.currentButton = newObject("EditBox")
+SmartNavigation.currentButton.forbidden = true
+SmartNavigation:SelectButton(SmartNavigation.currentButton)
+live.scripts.OnUpdate(live, 0)
+check("a button addons can't touch and we know nothing about shows no hand", not live.shown)
+for name, fn in pairs(free) do
+    SmartNavigation[name] = fn
+end
+arrow.SetAlpha = function(self, a) self.alpha = a end
+SmartNavigation.forbidden = false
 SmartNavigation.shown = false
 SmartNavigation.currentButton = nil
 live.scripts.OnUpdate(live, 0)

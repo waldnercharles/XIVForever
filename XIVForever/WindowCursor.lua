@@ -6,11 +6,13 @@ xiv.WindowCursor = cursor
 cursor.HEIGHT = 32
 cursor.TIP_DROP = 7.5 / 74
 cursor.TIP_INSET = 6
+cursor.IDLE = 0.35
 cursor.ARROW = "gamepad-largecursor-white"
 cursor.ARROW_SCALE = 0.8
 cursor.PANEL = { pad = 16, zoom = 3, left = 40, w = 120, h = 22 }
 
 cursor.panel = nil
+cursor.stands = {}
 
 local state = {
     frame = nil,
@@ -21,10 +23,21 @@ local state = {
     lastFrame = nil,
     mouse = false,
     seenLit = nil,
+    ghost = nil,
+    seen = false,
+    alpha = 0,
+    blank = false,
 }
 cursor.state = state
 
+local function locked()
+    return SmartNavigation:IsForbidden()
+end
+
 local function wanted()
+    if locked() then
+        return state.blank
+    end
     return xiv.setting("windowCursor") == "ffxiv" and not state.override
 end
 
@@ -47,13 +60,37 @@ local function shape(frame, hand, vertical)
     frame:SetSize(width, cursor.HEIGHT)
 end
 
+local function restGap()
+    local menu = xiv.MenuView
+    return menu.POKE.reach * length() * (1 - menu.poke(GetTime()))
+end
+
+local function aimGhost(button)
+    local nav, ghost = SmartNavigation, state.ghost
+    local region = cursor.stands[button] or button
+    if region:IsForbidden() then
+        return false
+    end
+
+    local custom = SmartNavigation_GetCustomCursorAnchorPointForFrame(button)
+    ghost:ClearAllPoints()
+    if state.vertical then
+        ghost:SetPoint("TOP", region, "BOTTOM", 0, 0)
+    elseif custom then
+        custom:SetPoint(ghost, true)
+    else
+        ghost:SetPoint("RIGHT", region, "LEFT", button.customSmartNavOffsetX or nav.cursorOffsetX,
+            button.customSmartNavOffsetY or nav.cursorOffsetY)
+    end
+    return region:IsVisible() and ghost:GetLeft() ~= nil
+end
+
 local function follow()
-    local nav = SmartNavigation
+    local nav = locked() and state.ghost or SmartNavigation
     local frame = state.frame
     local scale = nav:GetEffectiveScale() / frame:GetEffectiveScale()
-    local menu = xiv.MenuView
-    local gap = menu.POKE.reach * length() * (1 - menu.poke(GetTime()))
-    local button = nav.currentButton
+    local gap = restGap()
+    local button = SmartNavigation.currentButton
     frame:ClearAllPoints()
     if not state.vertical and xiv.ContextMenu.isRow(button) then
         local k = button:GetEffectiveScale() / frame:GetEffectiveScale()
@@ -92,33 +129,50 @@ end
 
 local function showing()
     local nav = SmartNavigation
-    return wanted() and not state.mouse and nav:IsVisible() and nav:GetAlpha() > 0 and nav.currentButton ~= nil and nav:GetLeft() ~= nil
+    local button = nav.currentButton
+    if not wanted() or state.mouse or button == nil then
+        return false
+    end
+    if locked() then
+        return state.seen and state.alpha > 0 and aimGhost(button)
+    end
+    state.seen, state.alpha = nav:IsVisible(), nav:GetAlpha()
+    return state.seen and state.alpha > 0 and nav:GetLeft() ~= nil
+end
+
+local function blankArrow(blank)
+    if not locked() then
+        SmartNavigation.Pointer.Icon.Cursor:SetAlpha(blank and 0 or 1)
+        state.blank = blank
+    end
 end
 
 local function update()
-    local nav = SmartNavigation
-    watchMouse(nav.currentButton)
+    watchMouse(SmartNavigation.currentButton)
     if not showing() then
         state.frame:Hide()
         return
     end
-    nav.Pointer.Icon.Cursor:SetAlpha(0)
-    state.frame:SetAlpha(nav:GetAlpha())
+    blankArrow(true)
+    state.frame:SetAlpha(state.alpha)
     follow()
 end
 
 function cursor.paint()
-    local arrow = SmartNavigation.Pointer.Icon.Cursor
+    blankArrow(wanted())
     if not wanted() then
-        arrow:SetAlpha(1)
         state.frame:Hide()
         return
     end
-    arrow:SetAlpha(0)
     if showing() then
         state.frame:Show()
         update()
     end
+end
+
+local function note(seen, alpha)
+    state.seen, state.alpha = seen, alpha
+    cursor.paint()
 end
 
 local function tint()
@@ -151,6 +205,10 @@ local function newHand(frame)
     return hand
 end
 
+function cursor.standFor(button, region)
+    cursor.stands[button] = region
+end
+
 function cursor.setup()
     local nav = SmartNavigation
     assert(nav, "the game's window cursor is missing")
@@ -161,6 +219,9 @@ function cursor.setup()
     frame:Hide()
     local hand = newHand(frame)
     frame:SetScript("OnUpdate", update)
+    state.ghost = CreateFrame("Frame", nil, UIParent)
+    state.ghost:SetSize(nav:GetSize())
+    state.ghost:SetScale(nav:GetScale())
     state.frame = frame
     state.hand = hand
     shape(frame, hand, state.vertical)
@@ -185,11 +246,23 @@ function cursor.setup()
     end)
     hooksecurefunc(nav, "UpdateCursorColor", tint)
     hooksecurefunc(nav, "SelectButton", moved)
-    hooksecurefunc(nav, "ShowCursor", cursor.paint)
-    hooksecurefunc(nav, "HideCursor", cursor.paint)
-    hooksecurefunc(nav, "ShowCursorAsActive", cursor.paint)
-    nav:HookScript("OnShow", cursor.paint)
-    nav:HookScript("OnHide", cursor.paint)
+    hooksecurefunc(nav, "ShowCursor", function()
+        if nav.enabled and not nav.isCursorSuspended then
+            note(true, 1)
+        end
+    end)
+    hooksecurefunc(nav, "HideCursor", function()
+        note(state.seen, 0)
+    end)
+    hooksecurefunc(nav, "ShowCursorAsActive", function(_, active)
+        note(state.seen, active and 1 or cursor.IDLE)
+    end)
+    nav:HookScript("OnShow", function()
+        note(true, state.alpha)
+    end)
+    nav:HookScript("OnHide", function()
+        note(false, state.alpha)
+    end)
 end
 
 local function newPanel(stage)

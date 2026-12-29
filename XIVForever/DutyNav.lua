@@ -467,7 +467,7 @@ end
 local function offer(header)
     configure(header)
     local nav = xiv.setting("dutyNav")
-    local list = nav and xiv.DutyList.shows()
+    local list = nav and xiv.DutyList.shows() and (header:GetAttribute("xiv-count") or 0) > 0
     local box = nav and dutyNav.boxWanted and not dutyNav.fighting
     local map = xiv.MapWindow.waiting() and not dutyNav.fighting
     header:SetAttribute("xiv-list", list and 1 or nil)

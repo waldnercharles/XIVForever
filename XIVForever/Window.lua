@@ -45,6 +45,22 @@ window.ITEMS = {
     point = { 184, 208, 164, 188 },
     list = { 188, 252, 190, 254 },
 }
+window.DEALS_W = 512
+window.DEALS_H = 256
+window.DEALS = {
+    chosen = { 0, 128, 0, 128 },
+    rolled = { 128, 256, 0, 128 },
+    panel = { 256, 336, 0, 80 },
+    band = { 336, 464, 0, 64 },
+    bar = { 336, 464, 64, 96 },
+    track = { 336, 464, 96, 128 },
+    tick = { 256, 300, 82, 118 },
+    check = { 0, 72, 128, 192 },
+    never = { 80, 136, 128, 176 },
+    cross = { 144, 188, 128, 172 },
+}
+window.PANEL_CAP = 15
+window.BAND_CAP = 24
 window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
 window.TOOL = { size = 64, width = 256 }
 window.TEXELS = 2
@@ -114,6 +130,10 @@ end
 
 local function items(parent, layer, rect, sublevel)
     return window.cut(parent, layer, "Items", window.ITEMS_SIZE, window.ITEMS_SIZE, rect, sublevel)
+end
+
+local function deals(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Deals", window.DEALS_W, window.DEALS_H, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -264,6 +284,20 @@ function window.item(parent, layer, name, sublevel)
     return items(parent, layer, I[name], sublevel)
 end
 
+function window.child(kind, parent)
+    local frame = CreateFrame(kind)
+    frame:SetParent(parent)
+    return frame
+end
+
+function window.deal(parent, layer, name, sublevel)
+    return deals(parent, layer, window.DEALS[name], sublevel)
+end
+
+function window.dealBand(parent, layer, sublevel)
+    return slices(deals, parent, layer, window.DEALS.band, window.BAND_CAP, sublevel)
+end
+
 function window.setTool(texture, name)
     local T = window.TOOL
     local x = window.TOOLS[name] * T.size
@@ -301,6 +335,10 @@ end
 
 function window.field(parent, layer, name, sublevel)
     return nine(items, parent, layer, I[name], window.FIELD_CAP, sublevel)
+end
+
+function window.dealPanel(parent, layer, sublevel)
+    return nine(deals, parent, layer, window.DEALS.panel, window.PANEL_CAP, sublevel)
 end
 
 function window.number(parent, layer, sublevel)

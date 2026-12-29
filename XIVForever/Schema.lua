@@ -1316,7 +1316,7 @@ add({ key = "colorBrightness", tab = "appearance", section = "Appearance", kind 
     min = 40, max = 100, step = 5, format = percent, apply = appearanceChanged,
     text = tr("How bright XIV+ colors are. 100% is full brightness.") })
 add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Money"),
-    text = tr("How amounts of money read in your bags, bank and mail, at a merchant, in item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
+    text = tr("How amounts of money read in your bags, bank and mail, at a merchant, in the trade and loot windows, in item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
     values = {
         { value = "coins", label = tr("Gold, silver, copper"), text = tr("The game's own: 1g 23s 45c.") },
         { value = "gil", label = tr("Gil"), text = tr("XIV's gil, one for each copper: 12,345 gil.") },
@@ -1325,6 +1325,8 @@ add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice"
         xiv.Bank.apply()
         xiv.Shop.apply()
         xiv.Mail.apply()
+        xiv.Trade.apply()
+        xiv.Loot.apply()
     end })
 
 schema.SIZES = { "xhbScale", "xhbWXLScale", "xhbWXRScale", "paramScale", "expScale", "restedSize", "castBarScale",
@@ -3455,6 +3457,55 @@ add({ key = "mailIcons", tab = "appearance", section = "Windows", kind = "choice
         { value = "xiv", label = tr("XIV"), text = tr("XIV's envelope, gift or coin purse. It turns gray once you've read the letter.") },
         { value = "wow", label = tr("WoW"), text = tr("The icon of the item in the letter, or the game's envelope.") },
     } })
+add({ key = "trade", tab = "appearance", section = "Windows", kind = "choice", label = tr("Trade"),
+    text = tr("The window where you trade with another player. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with your side of the trade above the other player's.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own trade window.") },
+    } })
+add({ key = "tradeScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Trade: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Trade.needs() end,
+    apply = function() xiv.Trade.apply() end,
+    text = tr("How big the trade window is. A window too tall for your screen shrinks to fit.") })
+add({ key = "tradeGil", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Trade: Show gil"),
+    needs = function() return xiv.Trade.gilNeeds() end,
+    apply = function() xiv.Trade.apply() end,
+    text = tr("Shows the total in gil beside the gold, silver and copper, on both sides of the trade. Turn it off to see only the coins.") })
+add({ key = "loot", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot"),
+    text = tr("The window with what a corpse or a chest holds. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with the item icons beside their names.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own loot window.") },
+    } })
+add({ key = "lootScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Loot.needs() end,
+    apply = function() xiv.Loot.apply() end,
+    text = tr("How big the loot window is.") })
+add({ key = "rolls", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot rolls"),
+    text = tr("Where you choose %1, %2 or %3 for your group's loot. A change shows after /reload.", NEED, GREED, PASS),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("One panel with every item your group is rolling for. Pick an item, then %1, %2 or %3. The X folds the panel away until you click it.", NEED, GREED, PASS) },
+        { value = "game", label = tr("Default"), text = tr("The game's own box for each item.") },
+    } })
+add({ key = "rollsAt", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot rolls: Anchor"), values = L.POINTS,
+    needs = function() return xiv.Rolls.needs() end, apply = function() xiv.Rolls.apply() end,
+    text = tr("The point of the screen the roll panel is measured from.") })
+add({ key = "rollsX", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Horizontal"),
+    range = L.range("rolls", 1, 10), step = 10, format = pixels, needs = function() return xiv.Rolls.needs() end,
+    apply = function() xiv.Rolls.apply() end,
+    text = tr("Distance right of the anchor point, in the game's UI units (pixels at 1080p). Left is negative.") })
+add({ key = "rollsY", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Vertical"),
+    range = L.range("rolls", 2, 10), step = 10, format = pixels, needs = function() return xiv.Rolls.needs() end,
+    apply = function() xiv.Rolls.apply() end,
+    text = tr("Distance up from the anchor point, in the game's UI units (pixels at 1080p). Down is negative.") })
+add({ key = "rollsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Rolls.needs() end,
+    apply = function() xiv.Rolls.apply() end,
+    text = tr("How big the roll panel is.") })
+add({ key = "rollsFit", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Loot rolls: Fit to items"),
+    needs = function() return xiv.Rolls.needs() end,
+    apply = function() xiv.Rolls.apply() end,
+    text = tr("Makes the roll panel only as big as its items need. Turn it off to always have XIV's full size.") })
 add({ key = "dialogs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Pop-ups"),
     text = tr("The boxes that ask you something, such as before an item is deleted, and the one that splits a stack. A change shows after /reload."),
     values = {
@@ -3483,6 +3534,8 @@ for _, row in ipairs({
             xiv.Inventory.apply()
             xiv.Bank.apply()
             xiv.Shop.apply()
+            xiv.Loot.apply()
+            xiv.Rolls.apply()
         end })
 end
 add({ key = "settingsColumn", tab = "appearance", section = "Windows", kind = "choice", label = tr("Settings sections"),

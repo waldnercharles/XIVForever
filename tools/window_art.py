@@ -104,6 +104,19 @@ POST_PARTS = [
     ("LetterHistory", (112, 0, 40, 40), (232, 86)),
     ("LetterHistory", (152, 0, 40, 40), (274, 86)),
 ]
+DEAL_SHEET = (512, 256)
+DEAL_PARTS = [
+    ("NeedGreed", (0, 64, 128, 128), (0, 0)),
+    ("NeedGreed", (128, 64, 128, 128), (128, 0)),
+    ("NeedGreed", (256, 128, 80, 80), (256, 0)),
+    ("NeedGreed", (0, 192, 128, 64), (336, 0)),
+    ("NeedGreed", (256, 64, 128, 32), (336, 64)),
+    ("NeedGreed", (256, 96, 128, 32), (336, 96)),
+    ("NeedGreed", (256, 208, 44, 36), (256, 82)),
+    ("Trade", (64, 0, 72, 64), (0, 128)),
+]
+NEVER = ("ToggleButtonSwitchIcon", (56, 0, 56, 48), (80, 128))
+CROSS = ("ContentsFinder", (1, 96, 62, 62), (144, 128), 44)
 DASH = (0, 14, 12, 16)
 DASH_SIZE = 16
 
@@ -272,6 +285,31 @@ def post(out):
     sheet.save(os.path.join(out, "MailList.tga"), compression="tga_rle")
 
 
+def whitened(art):
+    white = Image.new("RGBA", art.size, (255, 255, 255, 0))
+    white.putalpha(art.getchannel("A"))
+    return white
+
+
+def shrunk(art, size):
+    pixels = np.asarray(art).astype(np.float32)
+    pixels[..., :3] *= pixels[..., 3:] / 255
+    layers = [Image.fromarray(pixels[..., index]).resize((size, size), Image.LANCZOS) for index in range(4)]
+    small = np.clip(np.stack([np.asarray(layer) for layer in layers], axis=-1), 0, 255)
+    return Image.fromarray(straight(small))
+
+
+def deals(out):
+    sheet = Image.new("RGBA", DEAL_SHEET, (0, 0, 0, 0))
+    for source, box, at in DEAL_PARTS:
+        sheet.alpha_composite(crop(fetch(ULD % source), box), at)
+    source, box, at = NEVER
+    sheet.alpha_composite(whitened(crop(fetch(ULD % source), box)), at)
+    source, box, at, size = CROSS
+    sheet.alpha_composite(shrunk(crop(fetch(ULD % source), box), size), at)
+    sheet.save(os.path.join(out, "Deals.tga"), compression="tga_rle")
+
+
 def dashes(out):
     x, y, width, height = DASH
     dash = np.asarray(crop(fetch(ULD % "Lines"), (x, y, width, height))).astype(np.float32)
@@ -291,6 +329,7 @@ def bake(media):
     paper(out)
     mail(out)
     post(out)
+    deals(out)
     dashes(out)
     window = {}
     for piece in PIECES:
