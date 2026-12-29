@@ -188,17 +188,19 @@ local function dock(tooltip, button, face, side)
     end
 end
 
-function cursor.dockTip(button, tooltip)
-    local skin, need = S.skins[button], cursor.TIP.room
-    if not skin or not padStyle() then
-        return
-    end
-
-    local before, after = room(skin.face)
+function cursor.dockBeside(face, button, tooltip)
+    local need, before, after = cursor.TIP.room, room(face)
     if before >= need then
-        dock(tooltip, button, skin.face, "LEFT")
+        dock(tooltip, button, face, "LEFT")
     elseif after >= need then
-        dock(tooltip, button, skin.face, "RIGHT")
+        dock(tooltip, button, face, "RIGHT")
+    end
+end
+
+function cursor.dockTip(button, tooltip)
+    local skin = S.skins[button]
+    if skin and padStyle() then
+        cursor.dockBeside(skin.face, button, tooltip)
     end
 end
 

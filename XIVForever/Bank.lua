@@ -101,15 +101,18 @@ local function steer()
     for _, button in ipairs(slots) do
         G.steerCursor(button, UP, nil)
     end
-    G.widenBelow(slots, true)
+    G.followRows(slots, xiv.setting("itemCategories"))
+    if not xiv.setting("itemCategories") then
+        G.widenBelow(slots)
+    end
     if #shown > 1 then
         for _, button in ipairs(top) do
             G.steerCursor(button, UP, shown[math.ceil(across(button) * #shown)].parent)
         end
     end
     for button in frame.itemButtonBagPool:EnumerateActive() do
-        G.widenCursor(button, UP, true)
-        G.widenCursor(button, DOWN, true)
+        G.aimCursor(button, UP, G.REACH)
+        G.aimCursor(button, DOWN, G.REACH)
     end
 end
 
@@ -185,11 +188,6 @@ local function paintFooter()
     end
 end
 
-local function place()
-    local k = math.min(xiv.Layout.scale(bank.PREFIX), (UIParent:GetHeight() - G.SCREEN_GAP) / frame:GetHeight())
-    frame:SetScale(k)
-end
-
 local function arrange()
     if not frame:IsShown() then
         return
@@ -210,7 +208,7 @@ local function arrange()
     G.layoutFooter(skin.footer, skin.face, L, bottom)
     G.layoutSearch(skin, frame.BankItemSearchBox, 1)
     paintFooter()
-    place()
+    G.rescale(frame, bank.PREFIX)
     steer()
     cursor.update()
 end

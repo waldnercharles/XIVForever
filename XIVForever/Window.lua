@@ -40,7 +40,13 @@ window.ITEMS = {
     fieldFocus = { 52, 100, 92, 140 },
     keys = { 0, 102, 142, 194 },
     hints = { 0, 120, 198, 254 },
+    next = { 124, 180, 172, 228 },
+    prev = { 180, 124, 172, 228 },
+    point = { 184, 208, 164, 188 },
+    list = { 188, 252, 190, 254 },
 }
+window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
+window.TOOL = { size = 64, width = 256 }
 window.TEXELS = 2
 window.CORNER = 16
 window.TOP = 64
@@ -77,6 +83,7 @@ window.HEAD = {
     count = { size = 23, x = -13.7, base = 21, point = "BOTTOMRIGHT", face = "title", color = { 168 / 255, 151 / 255, 126 / 255 } },
 }
 window.BAND = { left = { 0.5, 32, 44.5, 87.5 }, rest = { 32, 127.5, 44.5, 87.5 }, cap = 16 }
+window.GOLD_BAND = { left = { 0.5, 32, 0.5, 43.5 }, rest = { 32, 127.5, 0.5, 43.5 } }
 window.THUMB = 40
 window.MENU_ROWS = 7
 
@@ -255,6 +262,14 @@ function window.item(parent, layer, name, sublevel)
     return items(parent, layer, I[name], sublevel)
 end
 
+function window.setTool(texture, name)
+    local T = window.TOOL
+    local x = window.TOOLS[name] * T.size
+    texture:SetTexture(window.TEXTURES .. "Tools", nil, nil, "TRILINEAR")
+    texture:SetTexCoord(x / T.width, (x + T.size) / T.width, 0, 1)
+    crisp(texture)
+end
+
 function window.symbol(parent, layer, sublevel)
     return atlas(parent, layer, P.pouch, sublevel)
 end
@@ -405,12 +420,17 @@ local function menuArt(parent, layer, part, rect, sublevel)
     return xiv.MenuView.draw.image(parent, layer, part, rect, sublevel)
 end
 
-function window.band(parent, alpha)
-    local list, B = xiv.MenuView.PARTS.list, window.BAND
+function window.band(parent, alpha, look)
+    local list, B = xiv.MenuView.PARTS.list, look or window.BAND
     local band = { left = menuArt(parent, "BORDER", list, B.left), rest = menuArt(parent, "BORDER", list, B.rest) }
     band.left:SetAlpha(alpha)
     band.rest:SetAlpha(alpha)
     return band
+end
+
+function window.showBand(band, shown)
+    band.left:SetShown(shown)
+    band.rest:SetShown(shown)
 end
 
 function window.layoutBand(band, parent, x, y, width, height)

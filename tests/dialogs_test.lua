@@ -15,15 +15,32 @@ local function eq(name, got, want)
     check(name, got == want, "expected " .. tostring(want) .. ", got " .. tostring(got))
 end
 
+local fields = {}
+
+local function assign(target, key, value)
+    if fields[target] then
+        fields[target][key] = value
+    else
+        rawset(target, key, value)
+    end
+end
+
 local function newObject(kind, parent)
     local o = { _ = { kind = kind, parent = parent, shown = true, enabled = true, alpha = 1, points = {}, width = 0, height = 0, hooks = {} } }
+    fields[o] = {}
     return setmetatable(o, {
-        __index = methods,
+        __index = function(_, key)
+            local value = fields[o][key]
+            if value ~= nil then
+                return value
+            end
+            return methods[key]
+        end,
         __newindex = function(t, key, value)
             if not guard.open then
                 guard.hits[#guard.hits + 1] = tostring(key)
             end
-            rawset(t, key, value)
+            assign(t, key, value)
         end,
     })
 end
@@ -72,7 +89,7 @@ function methods:SetPoint(point, to, toPoint, x, y) self._.points[point] = { to 
 local function part(parent, key, kind, shown)
     local child = newObject(kind or "Frame", parent)
     child._.shown = shown ~= false
-    rawset(parent, key, child)
+    assign(parent, key, child)
     return child
 end
 
@@ -91,7 +108,7 @@ function hooksecurefunc(target, name, fn)
     end
     local before = target[name]
     assert(before, "no function " .. tostring(name))
-    rawset(target, name, function(...)
+    assign(target, name, function(...)
         before(...)
         fn(...)
     end)
@@ -104,7 +121,7 @@ function GamepadMode.UpdateGamepadIconAnchor(icon)
     icon:SetShown(icon:GetParent():IsEnabled() and icon.gamepadShown)
 end
 C_Item = { GetItemQualityByID = function() return 2 end }
-function MoneyFrame_Update(frame, money) rawset(frame, "staticMoney", money) end
+function MoneyFrame_Update(frame, money) assign(frame, "staticMoney", money) end
 
 local JUMPS = { "LeftJumpHint", "RightJumpHint", "FocusJumpHint" }
 
@@ -125,8 +142,8 @@ local function makeDialog(index)
         buttons[number] = button(dialog, "Button" .. number)
     end
     button(dialog, "ExtraButton")
-    rawset(dialog, "GetButtons", function() return buttons end)
-    rawset(dialog, "GetButton1", function() return buttons[1] end)
+    assign(dialog, "GetButtons", function() return buttons end)
+    assign(dialog, "GetButton1", function() return buttons[1] end)
 
     part(dialog, "EditBox", "EditBox", false)
     part(dialog.EditBox, "NineSlice")
@@ -140,21 +157,21 @@ local function makeDialog(index)
         box._.regions = { newObject("Texture", box), box.texture }
     end
     part(dialog, "GamepadSequence", "Frame", false)
-    rawset(dialog.GamepadSequence, "sequenceButtons", {})
+    assign(dialog.GamepadSequence, "sequenceButtons", {})
     for number = 1, 2 do
         local key = newObject("Frame", dialog.GamepadSequence)
-        rawset(key, "mappedButtonKey", "PAD" .. number)
+        assign(key, "mappedButtonKey", "PAD" .. number)
         part(key, "DisabledTexture", "Texture", false)
         dialog.GamepadSequence.sequenceButtons[number] = key
     end
-    rawset(dialog.GamepadSequence, "ProcessButton", noop)
-    rawset(dialog.GamepadSequence, "ResetButtons", noop)
+    assign(dialog.GamepadSequence, "ProcessButton", noop)
+    assign(dialog.GamepadSequence, "ResetButtons", noop)
     part(dialog, "ItemFrame", "Frame", false)
     part(dialog.ItemFrame, "Text", "FontString")
     part(dialog.ItemFrame, "NameFrame", "Texture")
     part(dialog.ItemFrame, "Item", "Button")
     part(dialog.ItemFrame.Item, "Count", "FontString", false)
-    rawset(dialog, "Layout", function(self) self:SetSize(1, 1) end)
+    assign(dialog, "Layout", function(self) self:SetSize(1, 1) end)
     _G["StaticPopup" .. index] = dialog
     return dialog
 end
@@ -172,9 +189,9 @@ end
 for _, key in ipairs({ "LeftButton", "RightButton", "OkayButton", "CancelButton" }) do
     button(StackSplitFrame, key):Show()
 end
-rawset(StackSplitFrame, "ChooseFrameType", noop)
-rawset(StackSplitFrame, "FocusGamepad", noop)
-rawset(StackSplitFrame, "footer", {})
+assign(StackSplitFrame, "ChooseFrameType", noop)
+assign(StackSplitFrame, "FocusGamepad", noop)
+assign(StackSplitFrame, "footer", {})
 
 local any = {}
 setmetatable(any, { __index = function(_, key) return type(key) == "string" and key:match("^%u+$") and 1 or any end,
@@ -282,7 +299,7 @@ check("and leaves with the question", not paid:IsShown())
 
 dialog.ItemFrame:Show()
 dialog.ItemFrame.Text:SetText("Sword")
-rawset(dialog.ItemFrame, "link", "item:1")
+assign(dialog.ItemFrame, "link", "item:1")
 dialog.ItemFrame.Item.Count:Show()
 dialog.ItemFrame.Item.Count:SetText("3")
 show("ITEM", {}, "Trade it?", { "Yes", "No" })
@@ -308,7 +325,7 @@ for number, key in ipairs({ "PAD1", "PAD2" }) do
     guard.open = false
     icons[key] = icon
 end
-rawset(dialog, "gamepadIcons", icons)
+assign(dialog, "gamepadIcons", icons)
 show("QUEST", {}, "Abandon?", { "Yes", "No" })
 eq("the word makes room for its button", at(dialog.Button1:GetFontString(), "CENTER"), "12 1.5")
 dialog.Button1:Disable()
@@ -318,7 +335,7 @@ eq("a button that's off has none", at(dialog.Button1:GetFontString(), "CENTER"),
 local function unfocus()
     dialog:SetAlpha(0.5)
     for _, icon in pairs(icons) do
-        rawset(icon, "gamepadShown", false)
+        assign(icon, "gamepadShown", false)
         GamepadMode.UpdateGamepadIconAnchor(icon)
     end
 end
@@ -344,14 +361,24 @@ local function heading()
         end
     end
 end
-rawset(StackSplitFrame, "owner", { GetBagID = noop })
+local function asks(text)
+    for _, label in ipairs(labels) do
+        if label:GetText() == text then
+            return true
+        end
+    end
+    return false
+end
+assign(StackSplitFrame, "owner", { GetBagID = function() return 0 end })
 StackSplitFrame:ChooseFrameType(1)
+check("taking from a bag", asks("Remove how many from stack?"))
 eq("splitting is 280 wide", StackSplitFrame:GetWidth(), 280)
 eq("and 130 high", StackSplitFrame:GetHeight(), 130)
 eq("a bag's stack says so", heading(), "Remove how many from stack?")
 StackSplitFrame.OkayButton:Hide()
-rawset(StackSplitFrame, "owner", {})
+assign(StackSplitFrame, "owner", { GetBagID = noop })
 StackSplitFrame:ChooseFrameType(1)
+check("buying asks something else", asks("How many?") and not asks("Remove how many from stack?"))
 eq("without its buttons it's shorter", StackSplitFrame:GetHeight(), 96)
 eq("a merchant's says less", heading(), "How many?")
 

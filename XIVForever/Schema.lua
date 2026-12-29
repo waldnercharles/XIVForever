@@ -1316,13 +1316,14 @@ add({ key = "colorBrightness", tab = "appearance", section = "Appearance", kind 
     min = 40, max = 100, step = 5, format = percent, apply = appearanceChanged,
     text = tr("How bright XIV+ colors are. 100% is full brightness.") })
 add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Money"),
-    text = tr("How amounts of money read in your bags and bank, item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
+    text = tr("How amounts of money read in your bags and bank, at a merchant, in item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
     values = {
         { value = "coins", label = tr("Gold, silver, copper"), text = tr("The game's own: 1g 23s 45c.") },
         { value = "gil", label = tr("Gil"), text = tr("XIV's gil, one for each copper: 12,345 gil.") },
     }, apply = function()
         xiv.Inventory.apply()
         xiv.Bank.apply()
+        xiv.Shop.apply()
     end })
 
 schema.SIZES = { "xhbScale", "xhbWXLScale", "xhbWXRScale", "paramScale", "expScale", "restedSize", "castBarScale",
@@ -3406,6 +3407,35 @@ add({ key = "bankScale", tab = "appearance", section = "Windows", kind = "range"
     step = 5, format = percent, needs = function() return xiv.Bank.needs() end,
     apply = function() xiv.Bank.apply() end,
     text = tr("How big the bank is. A window too tall for your screen shrinks to fit.") })
+add({ key = "merchant", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant"),
+    text = tr("The window where you buy from a merchant. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with one list of items, their prices and how many are in your bags.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own merchant window.") },
+    } })
+add({ key = "merchantScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Merchant: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Shop.needs() end,
+    apply = function() xiv.Shop.apply() end,
+    text = tr("How big the merchant window is. A window too tall for your screen shrinks to fit.") })
+add({ key = "merchantIcons", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant: Icons"),
+    needs = function() return xiv.Shop.needs() end,
+    apply = function() xiv.Shop.apply() end,
+    text = tr("The pictures on the merchant window's buttons for repairs and junk."),
+    values = {
+        { value = "wow", label = tr("WoW"), text = tr("The game's own anvil, hammer and money bag.") },
+        { value = "xiv", label = tr("XIV"), text = tr("XIV's wrench, hammer and gold pouch.") },
+    } })
+add({ key = "merchantRepairs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant: Repairs"),
+    needs = function() return xiv.Shop.needs() end,
+    apply = function() xiv.Shop.apply() end,
+    text = tr("How you repair gear at a merchant."),
+    values = {
+        { value = "window", label = tr("Window"), text = tr("One icon opens a window that lists your damaged gear, with the condition and cost of each item. Choose an item to repair it, or Repair All for the whole list.") },
+        { value = "icons", label = tr("Icons"), text = tr("XIV+: icons in the merchant window repair everything or one item at a time.") },
+    } })
+add({ key = "repairAsk", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant: Ask before repairs"),
+    needs = function() return xiv.Repairs.needs() end, values = function() return xiv.Repairs.asks() end,
+    text = tr("Whether the repair window shows the cost and asks Yes or No first.") })
 add({ key = "dialogs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Pop-ups"),
     text = tr("The boxes that ask you something, such as before an item is deleted, and the one that splits a stack. A change shows after /reload."),
     values = {
@@ -3417,17 +3447,23 @@ add({ key = "dialogsScale", tab = "appearance", section = "Windows", kind = "ran
     apply = function() xiv.Dialogs.apply() end,
     text = tr("How big the pop-ups are.") })
 for _, row in ipairs({
-    { "itemQuality", tr("Show item quality colors."), tr("XIV+: a ring in the quality color around uncommon and better items in your bags and bank. Color softness and Color brightness under Appearance quiet it.") },
+    { "itemQuality", tr("Show item quality colors."), tr("XIV+: a ring in the quality color around uncommon and better items in your bags and bank, and their names in that color at a merchant. Color softness and Color brightness under Appearance quiet it.") },
     { "itemQuest", tr("Show a ring on quest items."), tr("XIV+: a gold ring around quest items in your bags and bank. It wins over the quality color.") },
     { "itemNew", tr("Show a glow on new items."), tr("XIV+: an item you just got glows in your bags until you look at it.") },
     { "itemStacks", tr("Combine stacks."), tr("XIV+: several stacks of the same item take one slot in your bags and bank, with the whole amount on it. Two bags and One bag combine within each bag.") },
     { "itemCategories", tr("Sort items into categories."), tr("XIV+: equipment, consumables, quest items and so on under their own headings in your bags and bank, with your empty slots as one. In your bags it needs the All bags layout.") },
 }) do
     add({ key = row[1], tab = "appearance", section = "Windows", kind = "toggle", label = row[2], text = row[3],
-        needs = function() return xiv.Bank.needs() and xiv.Inventory.needsBags() end,
+        needs = function()
+            if row[1] == "itemQuality" and not xiv.Shop.needs() then
+                return nil
+            end
+            return xiv.Bank.needs() and xiv.Inventory.needsBags()
+        end,
         apply = function()
             xiv.Inventory.apply()
             xiv.Bank.apply()
+            xiv.Shop.apply()
         end })
 end
 add({ key = "settingsColumn", tab = "appearance", section = "Windows", kind = "choice", label = tr("Settings sections"),

@@ -23,6 +23,9 @@ slot.COUNT = { size = 12, x = -0.3, y = -1, most = 9999, layer = 5,
     rings = { { key = "shade", r = 1, a = 0.5, dirs = { { 1, -1 }, { 0, -1 }, { 1, 0 } } },
         { key = "shade", r = 1, a = 0.2, dirs = { { -1, 0 }, { 0, 1 }, { 1.5, -2 }, { 2, -1 } } } },
     palette = { core = { 1, 1, 1 }, shade = { 0, 0, 0 } } }
+slot.ROW = { frame = "RowFrame", mask = "RowMask", tile = 1.2, x = 0.1, y = 0.075, art = 0.75,
+    blend = { { -1, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 } } }
+slot.TOOL_OFF = 0.55
 slot.QUEST = { 1, 0.79, 0.2 }
 slot.FRESH = { low = 0.15, high = 0.6, time = 0.9 }
 slot.HIDDEN = { "Count", "IconBorder", "Highlight", "BagIndicator", "EmptyBagIcon", "NewItemTexture", "BattlepayItemTexture",
@@ -34,20 +37,20 @@ slot.fade = UIParent.SetAlpha
 
 local W = xiv.Window
 
-local function onTile(texture, button)
-    texture:SetPoint("TOPLEFT", button, "TOPLEFT", -slot.TILE_X, slot.TILE_Y)
-    texture:SetSize(slot.TILE, slot.TILE)
+local function onTile(texture, button, scale)
+    texture:SetPoint("TOPLEFT", button, "TOPLEFT", -slot.TILE_X * scale, slot.TILE_Y * scale)
+    texture:SetSize(slot.TILE * scale, slot.TILE * scale)
     return texture
 end
 
-local function art(button, layer, rect, sublevel)
+local function art(button, layer, rect, sublevel, scale)
     local F, view = xiv.CrossbarView.FRAME, xiv.CrossbarView
-    local texture = button:CreateTexture(nil, layer, nil, sublevel or 0)
+    local texture = button:CreateTexture(nil, layer, nil, sublevel)
     texture:SetTexture(view.TEXTURES .. F.file)
     texture:SetTexCoord(rect[1] / F.w, rect[2] / F.w, rect[3] / F.h, rect[4] / F.h)
     texture:SetSnapToPixelGrid(false)
     texture:SetTexelSnappingBias(0)
-    return onTile(texture, button)
+    return onTile(texture, button, scale)
 end
 
 local function wash(button, layer, mask, color, alpha)
@@ -122,17 +125,76 @@ local function fitRegions(button, mask)
     end
 end
 
+local function newFrame(button, scale)
+    local F = xiv.CrossbarView.FRAME
+    local mask = button:CreateMaskTexture()
+    local parts = {
+        mask = mask,
+        frame = art(button, "ARTWORK", F.frame, -8, scale),
+        lit = wash(button, "HIGHLIGHT", mask, slot.LIT, slot.LIT[4]),
+        focus = art(button, "HIGHLIGHT", F.glow, 4, scale),
+    }
+    mask:SetTexture(xiv.CrossbarView.MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(parts.frame)
+    parts.focus:ClearAllPoints()
+    parts.focus:SetPoint("CENTER", button, "CENTER", 0, slot.ICON * 0.01 * scale)
+    parts.focus:SetSize(slot.GLOW * scale, slot.GLOW * scale)
+    return parts
+end
+
+function slot.newRowIcon(button, icon)
+    local R, path = slot.ROW, xiv.MEDIA .. "Textures\\Window\\"
+    local art = { icon = icon, layers = { icon }, shift = 0, mask = button:CreateMaskTexture(), frame = button:CreateTexture(nil, "ARTWORK", nil, 1) }
+    art.mask:SetTexture(path .. R.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+    art.frame:SetTexture(path .. R.frame, nil, nil, "TRILINEAR")
+    art.frame:SetTexCoord(0, R.art, 0, R.art)
+    for index = 2, #R.blend do
+        art.layers[index] = button:CreateTexture(nil, "BORDER", nil, index)
+        art.layers[index]:SetAllPoints(icon)
+        art.layers[index]:SetAlpha(1 / index)
+    end
+    for _, layer in ipairs(art.layers) do
+        layer:AddMaskTexture(art.mask)
+    end
+    return art
+end
+
+function slot.placeRowIcon(art, button, y, size)
+    local R, p = slot.ROW, xiv.Layout.pixels(button)
+    local edge, top = xiv.Layout.snap(size, p), xiv.Layout.snap(y, p)
+    art.icon:ClearAllPoints()
+    art.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 0, -top)
+    art.icon:SetSize(edge, edge)
+    art.shift = (1 - 2 * slot.CROP) / (4 * edge * p)
+    for _, part in ipairs({ art.mask, art.frame }) do
+        part:ClearAllPoints()
+        part:SetPoint("TOPLEFT", art.icon, "TOPLEFT", -R.x * edge, R.y * edge)
+        part:SetSize(R.tile * edge, R.tile * edge)
+    end
+end
+
+function slot.paintRowIcon(art, texture)
+    local crop = slot.CROP
+    local red, green, blue = art.icon:GetVertexColor()
+    for index, layer in ipairs(art.layers) do
+        local x, y = slot.ROW.blend[index][1] * art.shift, slot.ROW.blend[index][2] * art.shift
+        layer:SetTexture(texture)
+        layer:SetTexCoord(crop + x, 1 - crop + x, crop + y, 1 - crop + y)
+        layer:SetVertexColor(red, green, blue)
+        layer:SetDesaturated(art.icon:IsDesaturated())
+    end
+end
+
 function slot.dress(button, face, place)
     local skin = slot.skins[button]
     if skin then
         return skin
     end
 
-    local F = xiv.CrossbarView.FRAME
     button:SetSize(slot.ICON, slot.ICON)
     slot.hideGameArt(button)
 
-    local mask = button:CreateMaskTexture()
+    local parts = newFrame(button, 1)
     skin = {
         face = face,
         place = place,
@@ -140,17 +202,15 @@ function slot.dress(button, face, place)
         id = nil,
         item = nil,
         count = nil,
-        mask = mask,
+        mask = parts.mask,
         empty = W.item(button, "BACKGROUND", "empty"),
-        frame = art(button, "ARTWORK", F.frame, -8),
-        ring = onTile(W.item(button, "OVERLAY", "ring", 1), button),
-        fresh = art(button, "OVERLAY", F.flash, 2),
-        mark = wash(button, "OVERLAY", mask, { 1, 1, 1 }, slot.LIFT),
-        lit = wash(button, "HIGHLIGHT", mask, slot.LIT, slot.LIT[4]),
-        focus = art(button, "HIGHLIGHT", F.glow, 4),
+        frame = parts.frame,
+        ring = onTile(W.item(button, "OVERLAY", "ring", 1), button, 1),
+        fresh = art(button, "OVERLAY", xiv.CrossbarView.FRAME.flash, 2, 1),
+        mark = wash(button, "OVERLAY", parts.mask, { 1, 1, 1 }, slot.LIFT),
+        lit = parts.lit,
+        focus = parts.focus,
     }
-    mask:SetTexture(xiv.CrossbarView.MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mask:SetAllPoints(skin.frame)
 
     skin.empty:SetPoint("TOPLEFT", button, "TOPLEFT", -slot.ICON_X, slot.ICON_Y)
     skin.empty:SetSize(slot.CELL, slot.CELL)
@@ -159,13 +219,28 @@ function slot.dress(button, face, place)
     skin.fresh:Hide()
     skin.mark:Hide()
 
-    skin.focus:ClearAllPoints()
-    skin.focus:SetPoint("CENTER", button, "CENTER", 0, slot.ICON * 0.01)
-    skin.focus:SetSize(slot.GLOW, slot.GLOW)
-
     fitRegions(button, skin.mask)
     slot.skins[button] = skin
     return skin
+end
+
+function slot.dressTool(button, icon, size)
+    for _, region in ipairs({ button:GetRegions() }) do
+        if region ~= icon then
+            region:SetAlpha(0)
+        end
+    end
+    slot.hideGameArt(button)
+
+    local parts = newFrame(button, size / slot.ICON)
+    icon:ClearAllPoints()
+    icon:SetPoint("CENTER", button, "CENTER")
+    icon:SetSize(size, size)
+    icon:AddMaskTexture(parts.mask)
+    xiv.GameWindow.watchEnabled(button, function(enabled)
+        local shade = enabled and 1 or slot.TOOL_OFF
+        icon:SetVertexColor(shade, shade, shade)
+    end)
 end
 
 function slot.locate(button, bag, id)
@@ -183,7 +258,7 @@ function slot.startsQuest(skin)
     return info.questID ~= nil and not info.isActive
 end
 
-local function qualityEdge(quality)
+function slot.qualityColor(quality)
     if xiv.setting("itemQuality") and quality and quality >= Enum.ItemQuality.Uncommon then
         local color = ColorManager.GetColorDataForBagItemQuality(quality)
         return { xiv.Appearance.soften({ color.r, color.g, color.b }) }
@@ -198,7 +273,7 @@ local function edge(skin, item)
             return slot.QUEST
         end
     end
-    return qualityEdge(item.quality)
+    return slot.qualityColor(item.quality)
 end
 
 local function paintFresh(skin, fresh)
@@ -268,7 +343,7 @@ end
 
 function slot.paintLoose(button, quality, count)
     local skin = slot.skins[button]
-    paintFrame(button, skin, true, qualityEdge(quality))
+    paintFrame(button, skin, true, slot.qualityColor(quality))
     writeCount(button, skin, count, count > 1)
 end
 

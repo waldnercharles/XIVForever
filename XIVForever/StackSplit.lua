@@ -52,7 +52,8 @@ local function dressNumber(text)
 end
 
 local function heading()
-    if frame.owner.GetBagID or frame.owner.GetBankTabID then
+    local owner = frame.owner
+    if owner.GetBagID and owner:GetBagID() or owner.GetBankTabID then
         return tr("Remove how many from stack?")
     end
     return tr("How many?")

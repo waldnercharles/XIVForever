@@ -146,4 +146,7 @@ Inventory.lua
 Bank.lua
 Dialogs.lua
 StackSplit.lua
+Ask.lua
+Repairs.lua
+Shop.lua
 ControlGuide.lua

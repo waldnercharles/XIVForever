@@ -164,12 +164,16 @@ local function openSlots()
     return list
 end
 
+local function sorted(L)
+    return L.pages == 0 and xiv.setting("itemCategories")
+end
+
 local function layoutRun(L)
     local list = groups.fold(openSlots())
     for _, button in ipairs(list) do
         S.show(button, true)
     end
-    if xiv.setting("itemCategories") and #list > 0 then
+    if sorted(L) and #list > 0 then
         return groups.layout(groups.sort(list), skin.face, L)
     end
 
@@ -268,7 +272,8 @@ local function linkCursor(L)
         SmartNavigation_AddJumpNavigationOverride(tab.parent, SMART_NAV_INPUT_DIRECTION.DOWN, firstShown(tab.bag))
         tAppendAll(all, slots[tab.bag])
     end
-    G.widenBelow(all, L.pages == 0)
+    SmartNavigation:SetUseGridNavigation(frame, not sorted(L))
+    G.followRows(all, sorted(L))
 end
 
 local function paintFooter()
@@ -510,6 +515,7 @@ end
 local function topAligned(nav, target, compensate)
     if target == frame and compensate and not InCombatLockdown() then
         nav:SetGridHeightCompensation(frame, false)
+        nav:SetUseGridNavigation(frame, not sorted(spec()))
     end
 end
 

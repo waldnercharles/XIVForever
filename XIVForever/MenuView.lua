@@ -126,6 +126,7 @@ view.DETAIL_NOTE_SIZE = 20
 view.DETAIL_SPACING = 7
 view.DETAIL_MIN = 18
 view.DETAIL_CLEAR = 16
+view.DETAIL_ROWS = 7
 view.STAGE_H = 300
 view.STAGE_CAPTION = 12
 view.STAGE_SHADE = 0.55
@@ -1534,7 +1535,7 @@ local function buildPanel(page)
     view.detailRule = threeSlice(panel, "ARTWORK", P.line, P.line.rect, P.line.cap)
     view.detailText = paragraph(panel, view.FONT_BODY, view.DETAIL_SIZE, view.BODY, view.DETAIL_SPACING)
     view.detailValues = {}
-    for index = 1, 6 do
+    for index = 1, view.DETAIL_ROWS do
         local name = paragraph(panel, view.FONT_MEDIUM, view.DETAIL_SIZE, view.GOLD, 6)
         local body = paragraph(panel, view.FONT_BODY, view.DETAIL_SIZE, view.BODY, 6)
         view.detailValues[index] = { name = name, body = body }

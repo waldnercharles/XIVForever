@@ -9,6 +9,7 @@ gameWindow.ROUND = { x = 41, y = 20, size = 28, pitch = 22 }
 gameWindow.TITLE = { x = 7.2, y = 6.6 }
 gameWindow.SCREEN_GAP = 60
 gameWindow.REACH = 80
+gameWindow.LEVEL = 0.5
 gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, icon = 22, color = { 1, 1, 1 }, off = 0.4,
     pouch = { 0, 13 }, crystal = { 1.5, 14.5 }, symbol = 16, gap = 2 }
 gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
@@ -20,7 +21,7 @@ gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 },
     palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
 gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
 gameWindow.BUTTON = { h = 28, size = 12, lift = 1.5, lit = 0.22, on = { 0.84, 0.83, 0.83 }, off = { 0.5, 0.5, 0.5 }, shade = 0.475, fade = 0.7 }
-gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, pad = 12, gap = 5, between = 12, dim = 0.5,
+gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, level = 5, pad = 12, gap = 5, between = 12, dim = 0.5,
     rings = { { key = "glow", r = 0.5, a = 0.1 }, { key = "glow", r = 1.2, a = 0.5 } },
     palette = { core = { 240 / 255, 233 / 255, 218 / 255 }, glow = { 100 / 255, 82 / 255, 50 / 255 } } }
 
@@ -108,20 +109,33 @@ function gameWindow.keepFromCursor(frame)
     end
 end
 
-function gameWindow.widenCursor(button, direction, wide)
-    if InCombatLockdown() then
+function gameWindow.aimCursor(button, direction, degrees)
+    local now = SmartNavigation_GetDirectionBufferThreshold(button, direction)
+    if InCombatLockdown() or now == (degrees and math.rad(degrees)) then
         return
     end
-    if wide then
-        SmartNavigation_SetDirectionBufferThreshold(button, direction, gameWindow.REACH)
-    elseif SmartNavigation_GetDirectionBufferThreshold(button, direction) then
+    if degrees then
+        SmartNavigation_SetDirectionBufferThreshold(button, direction, degrees)
+    else
         SmartNavigation_ClearDirectionBufferThresholdInDirection(button, direction)
     end
 end
 
-function gameWindow.widenBelow(buttons, on)
+function gameWindow.followRows(buttons, on)
+    local D = SMART_NAV_INPUT_DIRECTION
+    for _, button in ipairs(buttons) do
+        for _, direction in ipairs({ D.LEFT, D.RIGHT }) do
+            gameWindow.aimCursor(button, direction, on and gameWindow.LEVEL or nil)
+        end
+        for _, direction in ipairs({ D.UP, D.DOWN }) do
+            gameWindow.aimCursor(button, direction, on and gameWindow.REACH or nil)
+        end
+    end
+end
+
+function gameWindow.widenBelow(buttons)
     local lowest, last = {}, {}
-    for _, button in ipairs(on and buttons or {}) do
+    for _, button in ipairs(buttons) do
         if button:IsShown() and button:GetNumPoints() > 0 then
             local _, _, _, x, y = button:GetPoint()
             local column = math.floor(x + 0.5)
@@ -136,7 +150,7 @@ function gameWindow.widenBelow(buttons, on)
         ends[button] = true
     end
     for _, button in ipairs(buttons) do
-        gameWindow.widenCursor(button, SMART_NAV_INPUT_DIRECTION.DOWN, ends[button] == true)
+        gameWindow.aimCursor(button, SMART_NAV_INPUT_DIRECTION.DOWN, ends[button] and gameWindow.REACH or nil)
     end
 end
 
@@ -146,9 +160,16 @@ function gameWindow.steerCursor(button, direction, target)
     end
 end
 
+local function fitted(prefix, height)
+    return math.min(xiv.Layout.scale(prefix), (UIParent:GetHeight() - gameWindow.SCREEN_GAP) / height)
+end
+
+function gameWindow.rescale(frame, prefix)
+    frame:SetScale(fitted(prefix, frame:GetHeight()))
+end
+
 function gameWindow.place(frame, prefix, width, height)
-    local room = (UIParent:GetHeight() - gameWindow.SCREEN_GAP) / height
-    local k = math.min(xiv.Layout.scale(prefix), room)
+    local k = fitted(prefix, height)
     frame:SetScale(k)
     xiv.Layout.anchor(frame, prefix, k)
     xiv.Layout.align(frame, "LEFT")
@@ -292,11 +313,11 @@ end
 
 function gameWindow.layoutTabs(face, shown, T)
     local width = (T.right - T.left + T.overlap * (#shown - 1)) / #shown
-    local x = T.left
+    local x, top = T.left, T.top or gameWindow.TAB.top
     for _, tab in ipairs(shown) do
         gameWindow.layoutTab(tab, width)
         tab.parent:ClearAllPoints()
-        tab.parent:SetPoint("TOPLEFT", face, "TOPLEFT", x, -gameWindow.TAB.top)
+        tab.parent:SetPoint("TOPLEFT", face, "TOPLEFT", x, -top)
         x = x + width - T.overlap
     end
 end
@@ -378,10 +399,10 @@ function gameWindow.layoutField(field, box, width, height)
     W.layoutInset(field.ring, box, -pad, -pad, width + 2 * pad, height + 2 * pad, 1)
 end
 
-local function buttonFont(name, color)
+function gameWindow.newFont(name, size, color)
     local font = CreateFont(name)
     local function load()
-        font:SetFont(W.FONT, gameWindow.BUTTON.size, "")
+        font:SetFont(W.FONT, size, "")
         font:SetTextColor(color[1], color[2], color[3])
         font:SetShadowColor(0, 0, 0, 0.85)
         font:SetShadowOffset(1, -1)
@@ -413,7 +434,8 @@ end
 function gameWindow.dressButton(button)
     local B, fonts = gameWindow.BUTTON, gameWindow.fonts
     if not fonts then
-        fonts = { on = buttonFont("XIVForeverButtonFont", B.on), off = buttonFont("XIVForeverButtonFontOff", B.off) }
+        fonts = { on = gameWindow.newFont("XIVForeverButtonFont", B.size, B.on),
+            off = gameWindow.newFont("XIVForeverButtonFontOff", B.size, B.off) }
         gameWindow.fonts = fonts
     end
     quiet(button)
@@ -495,6 +517,29 @@ function gameWindow.dressRound(button, face, name)
     end)
 end
 
+function gameWindow.newPurse(skin, P)
+    local journal, color = xiv.Journal, gameWindow.MONEY.color
+    local rect = journal.PARTS.gil
+    skin.money = W.label(skin.face, "RIGHT")
+    W.font(skin.money, P.size)
+    skin.money:SetTextColor(color[1], color[2], color[3])
+    skin.pile = skin.face:CreateTexture(nil, "ARTWORK")
+    skin.pile:SetTexture(journal.ART)
+    skin.pile:SetTexCoord(rect[1] / journal.ATLAS_W, rect[2] / journal.ATLAS_W, rect[3] / journal.ATLAS_H, rect[4] / journal.ATLAS_H)
+    skin.pile:SetSize(P.pile, P.pile)
+    skin.pile:SetPoint("TOPLEFT", skin.face, "TOPLEFT", P.x, -P.top)
+end
+
+function gameWindow.paintPurse(skin, P)
+    local gil = xiv.setting("money") == "gil"
+    local right = gil and P.gil or P.coins
+    skin.pile:SetShown(gil)
+    skin.money:SetText(gil and xiv.Money.count(GetMoney()) or xiv.Money.text(GetMoney()))
+    skin.money:ClearAllPoints()
+    skin.money:SetPoint("RIGHT", skin.face, "TOPLEFT", right, -P.y)
+    return right - skin.money:GetStringWidth()
+end
+
 function gameWindow.newFooter(face)
     local C, M = gameWindow.COUNT, gameWindow.MONEY
     local footer = {
@@ -566,6 +611,14 @@ local function placePrompt(prompt, row, x)
     showPrompt(prompt, true)
 end
 
+function gameWindow.movePrompts(prompts, face)
+    if prompts then
+        prompts.row:ClearAllPoints()
+        prompts.row:SetPoint("TOP", face, "BOTTOM", 0, gameWindow.PROMPT.middle)
+        prompts.row:SetFrameLevel(face:GetFrameLevel() + gameWindow.PROMPT.level)
+    end
+end
+
 function gameWindow.newPrompts(skin, parent)
     local P = gameWindow.PROMPT
     local row = CreateFrame("Frame", nil, parent)
@@ -616,9 +669,9 @@ end
 
 function gameWindow.dressPrompts(skin, legend, revise)
     legend.promptContainerFrame:SetAlpha(0)
-    local prompts = gameWindow.newPrompts(skin, legend)
+    skin.prompts = gameWindow.newPrompts(skin, legend)
     local function relay()
-        gameWindow.showPrompts(prompts, revise(gameEntries(legend)))
+        gameWindow.showPrompts(skin.prompts, revise(gameEntries(legend)))
     end
     hooksecurefunc(legend, "ApplyDefaultPromptPositioning", relay)
     relay()

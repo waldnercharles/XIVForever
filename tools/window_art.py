@@ -6,6 +6,9 @@ from io import BytesIO
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from npc_art import premultiplied, sharpen, shrink, straight, write_blp
+from shape_art import FRAME_CELL, FRAME_RADIUS, FRAME_RECT, MASK_SIZE, rounded
+
 ULD = "https://v2.xivapi.com/api/asset?path=ui/uld/%s_hr1.tex&format=png"
 FONT = "https://v2.xivapi.com/api/asset?path=common/font/font%d.tex&format=png"
 ICON = "https://v2.xivapi.com/api/asset?path=ui/icon/%03d000/%06d_hr1.tex&format=png"
@@ -56,6 +59,9 @@ ITEM_PARTS = [
     ("OperationGuide", (0, 0, 120, 56), (0, 198)),
     ("CircleButtons", (0, 0, 56, 56), (124, 112)),
     ("ToolTipS", (0, 0, 64, 48), (184, 112)),
+    ("CircleButtons", (168, 56, 56, 56), (124, 172)),
+    ("Repair", (96, 0, 24, 24), (184, 164)),
+    ("ListB", (0, 0, 64, 64), (188, 190)),
 ]
 ITEM_ATLAS = (256, 256)
 RING_AT = (92, 0)
@@ -68,6 +74,10 @@ BACKDROP_BLUR = 5
 SECTIONS = [41, 42, 43, 44, 36, 39, 51, 31, 28]
 SECTION = 80
 SECTION_ATLAS = (256, 256)
+TOOLS = [106, 1621, 64210, 64207]
+TOOL = 64
+TOOL_SHARPEN = 1.0
+ROW_SHEET = 128
 
 
 def fetch(url):
@@ -157,10 +167,46 @@ def items(out):
     atlas.save(os.path.join(out, "Items.tga"), compression="tga_rle")
 
 
+def tools(out):
+    icons = [premultiplied(icon(number)) for number in TOOLS]
+    levels = []
+    cell = TOOL
+    while cell > 0:
+        arts = [shrink(pixels, cell) for pixels in icons]
+        if cell < TOOL:
+            arts = [sharpen(art, TOOL_SHARPEN) for art in arts]
+        levels.append(np.concatenate([straight(art) for art in arts], axis=1))
+        cell //= 2
+    while levels[-1].shape[1] > 1:
+        levels.append(np.zeros((1, levels[-1].shape[1] // 2, 4), np.uint8))
+    write_blp(os.path.join(out, "Tools.blp"), levels)
+
+
+def halved(pixels):
+    size = pixels.shape[0]
+    levels = []
+    while size > 0:
+        levels.append(straight(shrink(pixels, size)))
+        size //= 2
+    return levels
+
+
+def rows(out):
+    sheet = Image.new("RGBA", (ROW_SHEET, ROW_SHEET), (0, 0, 0, 0))
+    sheet.alpha_composite(crop(fetch(ULD % "IconA_Frame"), (0, 0, FRAME_CELL, FRAME_CELL)), (0, 0))
+    write_blp(os.path.join(out, "RowFrame.blp"), halved(premultiplied(sheet)))
+
+    cover = np.zeros((MASK_SIZE, MASK_SIZE, 4), np.float32)
+    cover[...] = rounded(MASK_SIZE, FRAME_CELL, FRAME_RECT, FRAME_RADIUS, 1.0)[..., None] * 255
+    write_blp(os.path.join(out, "RowMask.blp"), halved(cover))
+
+
 def bake(media):
     out = os.path.join(media, "Textures", "Window")
     os.makedirs(out, exist_ok=True)
     items(out)
+    tools(out)
+    rows(out)
     window = {}
     for piece in PIECES:
         normal = fetch(ULD % ("WindowA_BgNormal_" + piece))

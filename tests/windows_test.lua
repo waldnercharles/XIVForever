@@ -15,11 +15,25 @@ local function eq(name, got, want)
     check(name, got == want, "expected " .. tostring(want) .. ", got " .. tostring(got))
 end
 
+local fields = {}
+
+local function assign(target, key, value)
+    if fields[target] then
+        fields[target][key] = value
+    else
+        rawset(target, key, value)
+    end
+end
+
 local function newObject(kind, parent)
     local o = { _ = { kind = kind, parent = parent, shown = true, alpha = 1, scale = 1, level = 1, mouse = true, points = {},
         scripts = {}, width = 0, height = 0 } }
+    fields[o] = {}
     return setmetatable(o, {
         __index = function(_, key)
+            if fields[o][key] ~= nil then
+                return fields[o][key]
+            end
             if methods[key] then
                 return methods[key]
             end
@@ -29,7 +43,7 @@ local function newObject(kind, parent)
             if not guard.open then
                 guard.hits[#guard.hits + 1] = tostring(key)
             end
-            rawset(t, key, value)
+            assign(t, key, value)
         end,
     })
 end
@@ -103,7 +117,7 @@ methods.GetHighlightTexture, methods.GetDisabledTexture = region, region
 local function game(kind, parent, keys)
     local frame = newObject(kind, parent)
     for _, key in ipairs(keys or {}) do
-        rawset(frame, key, newObject("Region", frame))
+        assign(frame, key, newObject("Region", frame))
     end
     return frame
 end
@@ -121,7 +135,7 @@ function hooksecurefunc(target, name, fn)
         target, name, fn = _G, target, name
     end
     local before = target[name] or noop
-    rawset(target, name, function(...)
+    assign(target, name, function(...)
         before(...)
         fn(...)
     end)
@@ -180,11 +194,14 @@ local function put(store)
     end
 end
 SmartNavigation_AddJumpNavigationOverride = put(jumps)
-SmartNavigation_SetDirectionBufferThreshold = put(reach)
+local aim = put(reach)
+SmartNavigation_SetDirectionBufferThreshold = function(frame, direction, degrees) aim(frame, direction, math.rad(degrees)) end
 SmartNavigation_ClearDirectionBufferThresholdInDirection = put(reach)
 SmartNavigation_GetDirectionBufferThreshold = function(frame, direction) return reach[frame] and reach[frame][direction] end
 SmartNavigation_MarkFrameIgnored = function(frame) ignored[frame] = true end
 SmartNavigation = { RefreshButtonGroups = noop, SetGridHeightCompensation = noop }
+local grid = nil
+function SmartNavigation:SetUseGridNavigation(_, on) grid = on end
 function SmartNavigation:SetTargetButtonForFrame(_, button) start = button end
 function SmartNavigation:SelectButton(button) self.currentButton = button end
 
@@ -274,15 +291,15 @@ local FIELD = { "Left", "Middle", "Right", "Instructions", "searchIcon" }
 
 local bags = game("Frame", UIParent, FACE)
 ContainerFrameCombinedBags = bags
-rawset(bags.PortraitButton, "Highlight", newObject("Region"))
+assign(bags.PortraitButton, "Highlight", newObject("Region"))
 local buttons = {}
 for bag = 0, 2 do
     buttons[bag] = {}
     for id = 1, sizes[bag] do
         local button = game("ItemButton", bags, SLOT)
-        rawset(button, "hasItem", true)
-        rawset(button, "GetBagID", function() return bag end)
-        rawset(button, "GetID", function() return id end)
+        assign(button, "hasItem", true)
+        assign(button, "GetBagID", function() return bag end)
+        assign(button, "GetID", function() return id end)
         buttons[bag][id] = button
     end
 end
@@ -311,7 +328,7 @@ GamepadBagBar = game("Frame")
 GamepadBagBar.BagButtonArray = {}
 for index = 1, 7 do
     local tab = game("Button", GamepadBagBar, SLOT)
-    rawset(tab, "GetID", function() return 30 + index end)
+    assign(tab, "GetID", function() return 30 + index end)
     GamepadBagBar.BagButtonArray[index] = tab
 end
 function GamepadBagBar:GetBagButton(bag)
@@ -344,14 +361,14 @@ BankFrame.BankItemSearchBox = game("EditBox", BankFrame, FIELD)
 BankPanel = game("Frame", BankFrame, { "NineSlice", "EdgeShadows", "MoneyDisplay", "MoneyFrame", "AutoSortButton" })
 BankPanel.PurchaseButton = game("Button", BankPanel, FIELD)
 for _, name in ipairs({ "Border", "MoneyDisplay" }) do
-    rawset(BankPanel.MoneyFrame, name, newObject("Frame"))
+    assign(BankPanel.MoneyFrame, name, newObject("Frame"))
 end
 for _, name in ipairs({ "DepositButton", "WithdrawButton" }) do
-    rawset(BankPanel.MoneyFrame, name, game("Button", BankPanel.MoneyFrame, FIELD))
+    assign(BankPanel.MoneyFrame, name, game("Button", BankPanel.MoneyFrame, FIELD))
     BankPanel.MoneyFrame[name]:Hide()
 end
 for _, button in ipairs({ BankPanel.PurchaseButton, BankPanel.MoneyFrame.DepositButton, BankPanel.MoneyFrame.WithdrawButton }) do
-    rawset(button, "Text", newObject("FontString", button))
+    assign(button, "Text", newObject("FontString", button))
 end
 BankPanel.GetActiveBankType = function() return 0 end
 BankPanel.currentPage = 1
@@ -554,8 +571,8 @@ eq("LEFT from the second tab", jumps[tabs[2]].LEFT, tabs[1])
 eq("LEFT from the first tab stays", jumps[tabs[1]].LEFT, true)
 eq("UP from a tab", jumps[tabs[1]].UP, BankFrame.BankItemSearchBox)
 eq("DOWN from the broom", jumps[BankPanel.AutoSortButton].DOWN, tabs[2])
-eq("the last row looks wide for the bank bags", reach[last].DOWN, G.REACH)
-eq("so does a slot with nothing below it", reach[stored["7:6"]].DOWN, G.REACH)
+eq("the last row looks wide for the bank bags", reach[last].DOWN, math.rad(G.REACH))
+eq("so does a slot with nothing below it", reach[stored["7:6"]].DOWN, math.rad(G.REACH))
 eq("a slot over the last row looks straight down", SmartNavigation_GetDirectionBufferThreshold(stored["6:21"], "DOWN"), nil)
 eq("the first row looks straight down", SmartNavigation_GetDirectionBufferThreshold(first, "DOWN"), nil)
 
@@ -660,6 +677,10 @@ settings.itemCategories = true
 SmartNavigation:SelectButton(buttons[0][3])
 inventory.apply()
 check("categories have headings", shownText("class 7") and shownText("Consumables") and shownText("Empty"))
+eq("categories leave the game's grid", grid, false)
+local row = reach[buttons[0][3]]
+check("the cursor stays on a row", row.LEFT == math.rad(G.LEVEL) and row.RIGHT == math.rad(G.LEVEL))
+check("and always finds the next one", row.UP == math.rad(G.REACH) and row.DOWN == math.rad(G.REACH))
 local cover = { GetLeft = function() return 10 end, GetRight = function() return 90 end,
     GetTop = function() return -10 end, GetBottom = function() return -34 end }
 for _, label in ipairs(labels) do
