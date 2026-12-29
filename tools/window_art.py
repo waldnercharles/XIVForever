@@ -7,7 +7,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ULD = "https://v2.xivapi.com/api/asset?path=ui/uld/%s_hr1.tex&format=png"
-ICON = "https://v2.xivapi.com/api/asset?path=ui/icon/000000/%06d_hr1.tex&format=png"
+FONT = "https://v2.xivapi.com/api/asset?path=common/font/font%d.tex&format=png"
+ICON = "https://v2.xivapi.com/api/asset?path=ui/icon/%03d000/%06d_hr1.tex&format=png"
 PIECES = ("Corner", "H", "V", "HV")
 TILES = [
     ("WindowTop", "H", (0, 0, 64, 128)),
@@ -29,8 +30,38 @@ PARTS = [
     ("BgParts", (68, 76, 52, 48), (368, 0)),
     ("WindowA_Line", (0, 0, 64, 8), (368, 48)),
     ("ButtonA", (0, 0, 200, 56), (0, 144)),
+    ("WindowA_Button", (90, 0, 28, 28), (440, 0)),
+    ("Inventory", (0, 436, 44, 44), (440, 52)),
+    ("Inventory", (44, 436, 44, 44), (440, 98)),
+    ("NumericStepperB", (0, 0, 56, 56), (0, 200)),
+    ("NumericStepperB", (56, 0, 56, 56), (60, 200)),
+    ("NumericStepperB", (112, 0, 48, 48), (120, 200)),
 ]
 ATLAS = (512, 256)
+SYMBOLS = [60105, 60172, 60151, 60143, 60147, 60121, 60157, 60148, 60152, 60139, 60138, 60146]
+SYMBOL = 32
+SYMBOL_AT = (344, 144)
+SYMBOL_COLUMNS = 5
+SYMBOL_EDGE = 5
+SYMBOL_DARK = 50
+SYMBOL_LIGHT = 120
+SYMBOL_SHADE = 0.8
+ITEM_PARTS = [
+    ("DragTargetA", (0, 0, 88, 88), (0, 0)),
+    ("CircleButtons", (112, 0, 56, 56), (192, 0)),
+    ("Inventory", (248, 176, 32, 32), (192, 60)),
+    ("TextInputA", (48, 0, 48, 48), (0, 92)),
+    ("TextInputA", (0, 0, 48, 48), (52, 92)),
+    ("Inventory", (0, 384, 102, 52), (0, 142)),
+    ("OperationGuide", (0, 0, 120, 56), (0, 198)),
+    ("CircleButtons", (0, 0, 56, 56), (124, 112)),
+    ("ToolTipS", (0, 0, 64, 48), (184, 112)),
+]
+ITEM_ATLAS = (256, 256)
+RING_AT = (92, 0)
+RING_WIDTH = 4
+RING_RADIUS = 9
+GIL = (7, (134, 754, 22, 48), (228, 60))
 BACKDROP = (208, 144, 128, 48)
 BACKDROP_PAD = 6
 BACKDROP_BLUR = 5
@@ -42,6 +73,10 @@ SECTION_ATLAS = (256, 256)
 def fetch(url):
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     return Image.open(BytesIO(urllib.request.urlopen(request).read())).convert("RGBA")
+
+
+def icon(number):
+    return fetch(ICON % (number // 1000, number))
 
 
 def over(below, above):
@@ -70,9 +105,62 @@ def backdrop():
     return pill
 
 
+def symbol(tile):
+    pixels = np.asarray(tile).astype(np.float64)
+    ink = np.clip((SYMBOL_LIGHT - pixels[:, :, :3].max(axis=2)) / (SYMBOL_LIGHT - SYMBOL_DARK), 0, 1)
+    ink[pixels[:, :, 3] < 250] = 0
+    e = SYMBOL_EDGE
+    inner = np.zeros_like(ink)
+    inner[e:-e, e:-e] = ink[e:-e, e:-e]
+
+    mask = Image.fromarray((inner * 255 + 0.5).astype(np.uint8), "L")
+    shade = Image.new("L", tile.size, 0)
+    shade.paste(mask, (1, 1))
+    shade = shade.filter(ImageFilter.GaussianBlur(0.7)).point(lambda a: round(a * SYMBOL_SHADE))
+
+    below = Image.new("RGBA", tile.size, (0, 0, 0, 0))
+    below.putalpha(shade)
+    above = Image.new("RGBA", tile.size, (255, 255, 255, 0))
+    above.putalpha(mask)
+    trim = (tile.width - SYMBOL) // 2
+    return crop(over(below, above), (trim, trim, SYMBOL, SYMBOL))
+
+
+def ring(tile):
+    scale = 8
+    shape = tile.getchannel("A").point(lambda a: 255 if a > 200 else 0)
+    left, top, right, bottom = shape.getbbox()
+    mask = Image.new("L", (tile.width * scale, tile.height * scale), 0)
+    draw = ImageDraw.Draw(mask)
+    for inset, fill in ((0, 255), (RING_WIDTH, 0)):
+        box = [(left + inset) * scale, (top + inset) * scale, (right - inset) * scale - 1, (bottom - inset) * scale - 1]
+        draw.rounded_rectangle(box, radius=(RING_RADIUS - inset) * scale, fill=fill)
+    out = Image.new("RGBA", tile.size, (255, 255, 255, 0))
+    out.putalpha(mask.resize(tile.size, Image.LANCZOS))
+    return out
+
+
+def gil():
+    index, box, _ = GIL
+    red = crop(fetch(FONT % index), box).getchannel("R")
+    out = Image.new("RGBA", red.size, (255, 255, 255, 0))
+    out.putalpha(red)
+    return out
+
+
+def items(out):
+    atlas = Image.new("RGBA", ITEM_ATLAS, (0, 0, 0, 0))
+    for name, box, at in ITEM_PARTS:
+        atlas.alpha_composite(crop(fetch(ULD % name), box), at)
+    atlas.alpha_composite(ring(crop(fetch(ULD % "IconA_Frame"), (0, 0, 96, 96))), RING_AT)
+    atlas.alpha_composite(gil(), GIL[2])
+    atlas.save(os.path.join(out, "Items.tga"), compression="tga_rle")
+
+
 def bake(media):
     out = os.path.join(media, "Textures", "Window")
     os.makedirs(out, exist_ok=True)
+    items(out)
     window = {}
     for piece in PIECES:
         normal = fetch(ULD % ("WindowA_BgNormal_" + piece))
@@ -90,12 +178,16 @@ def bake(media):
             sources[name] = fetch(ULD % name)
         atlas.alpha_composite(crop(sources[name], box), at)
     atlas.alpha_composite(backdrop(), BACKDROP[:2])
+    for index, number in enumerate(SYMBOLS):
+        x = SYMBOL_AT[0] + index % SYMBOL_COLUMNS * SYMBOL
+        y = SYMBOL_AT[1] + index // SYMBOL_COLUMNS * SYMBOL
+        atlas.alpha_composite(symbol(icon(number)), (x, y))
     atlas.save(os.path.join(out, "Parts.tga"), compression="tga_rle")
     sheet = Image.new("RGBA", SECTION_ATLAS, (0, 0, 0, 0))
     for index, number in enumerate(SECTIONS):
-        icon = fetch(ICON % number)
-        assert icon.size == (SECTION, SECTION), (number, icon.size)
-        sheet.alpha_composite(icon, ((index % 3) * SECTION, (index // 3) * SECTION))
+        tile = icon(number)
+        assert tile.size == (SECTION, SECTION), (number, tile.size)
+        sheet.alpha_composite(tile, ((index % 3) * SECTION, (index // 3) * SECTION))
     sheet.save(os.path.join(out, "Sections.tga"), compression="tga_rle")
 
 

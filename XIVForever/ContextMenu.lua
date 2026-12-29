@@ -117,6 +117,13 @@ local function track(skin)
     showBand(skin, lit, alpha)
 end
 
+local function hideHints(proxy)
+    local legend = proxy.footer and proxy.footer.inputLegend
+    if legend then
+        legend:SetAlpha(wanted() and 0 or 1)
+    end
+end
+
 local function newSkin(proxy)
     local draw, F = view.draw, hud.FRAME
 
@@ -138,6 +145,7 @@ local function newSkin(proxy)
     frame:SetScript("OnUpdate", function()
         track(skin)
     end)
+    hooksecurefunc(proxy, "FocusGamepad", hideHints)
     menus.skins[proxy] = skin
     return skin
 end
@@ -381,6 +389,7 @@ local function hideRegions(region, ...)
 end
 
 local function onShow(_, proxy)
+    hideHints(proxy)
     if not wanted() then
         return
     end

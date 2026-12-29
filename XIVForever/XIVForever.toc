@@ -138,4 +138,12 @@ WindowCursor.lua
 ContextMenu.lua
 Popups.lua
 Merchant.lua
+ItemSlot.lua
+GameWindow.lua
+ItemGroups.lua
+SlotCursor.lua
+Inventory.lua
+Bank.lua
+Dialogs.lua
+StackSplit.lua
 ControlGuide.lua

@@ -24,15 +24,15 @@ function glowText.new(owner, path, size, rings, role)
     face(fs, path, size, role)
     text.fs = fs
     for k, spec in ipairs(rings) do
-        local copies = {}
-        for i, dir in ipairs(glowText.DIRS) do
+        local copies, dirs = {}, spec.dirs or glowText.DIRS
+        for i, dir in ipairs(dirs) do
             local copy = owner:CreateFontString(nil, "ARTWORK")
             copy:SetDrawLayer("ARTWORK", k)
             face(copy, path, size, role)
             copy:SetPoint("CENTER", fs, "CENTER", dir[1] * spec.r, dir[2] * spec.r)
             copies[i] = copy
         end
-        text.rings[k] = { copies = copies, key = spec.key, a = spec.a, r = spec.r }
+        text.rings[k] = { copies = copies, key = spec.key, a = spec.a, r = spec.r, dirs = dirs }
     end
     glowText.all[#glowText.all + 1] = text
     return text
@@ -52,7 +52,7 @@ end
 function glowText.snap(text, pixel)
     for _, ring in ipairs(text.rings) do
         local r = ring.r / pixel
-        for i, dir in ipairs(glowText.DIRS) do
+        for i, dir in ipairs(ring.dirs) do
             local copy = ring.copies[i]
             copy:ClearAllPoints()
             copy:SetPoint("CENTER", text.fs, "CENTER", wholePixels(dir[1] * r) * pixel, wholePixels(dir[2] * r) * pixel)

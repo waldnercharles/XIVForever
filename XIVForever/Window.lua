@@ -18,6 +18,28 @@ window.PARTS = {
     line = { 368, 432, 48, 56 },
     button = { 0, 200, 144, 200 },
     backdrop = { 208, 336, 144, 192 },
+    pouch = { 440, 484, 52, 96 },
+    crystal = { 440, 484, 98, 142 },
+    minus = { 0, 56, 200, 256 },
+    plus = { 60, 116, 200, 256 },
+    number = { 120, 168, 200, 248 },
+}
+window.SYMBOL = { x = 344, y = 144, size = 32, columns = 5 }
+window.SYMBOLS = { arrows = 0, bullets = 1, shard = 2, leather = 3, ink = 4, herbs = 5, gem = 6, gears = 7, ore = 8, mining = 9,
+    fish = 10, food = 11 }
+window.ITEMS_SIZE = 256
+window.ITEMS = {
+    empty = { 0, 88, 0, 88 },
+    ring = { 92, 188, 0, 96 },
+    sort = { 192, 248, 0, 56 },
+    gear = { 124, 180, 112, 168 },
+    name = { 184, 248, 112, 160 },
+    lens = { 192, 224, 60, 92 },
+    gil = { 228, 250, 60, 108 },
+    field = { 0, 48, 92, 140 },
+    fieldFocus = { 52, 100, 92, 140 },
+    keys = { 0, 102, 142, 194 },
+    hints = { 0, 120, 198, 254 },
 }
 window.TEXELS = 2
 window.CORNER = 16
@@ -27,6 +49,10 @@ window.REPEAT = 32
 window.LINE_H = 4
 window.LINE_CAP = 12
 window.INSET_CAP = 6
+window.FIELD_CAP = 10
+window.FIELD_PAD = 4
+window.HINTS_CAP = 20
+window.NAME_CAP = 11
 window.BUTTON_CAP = 16
 window.BACKDROP_CAP = 16
 window.CLOSE = 28
@@ -54,7 +80,8 @@ window.BAND = { left = { 0.5, 32, 44.5, 87.5 }, rest = { 32, 127.5, 44.5, 87.5 }
 window.THUMB = 40
 window.MENU_ROWS = 7
 
-local P = window.PARTS
+local P, I = window.PARTS, window.ITEMS
+local snap = xiv.Layout.snap
 
 local function crisp(texture)
     texture:SetSnapToPixelGrid(false)
@@ -66,12 +93,20 @@ local function place(region, parent, x, y)
     region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
 end
 
-local function atlas(parent, layer, rect, sublevel)
+local function sheet(parent, layer, name, w, h, rect, sublevel)
     local texture = parent:CreateTexture(nil, layer, nil, sublevel or 0)
-    texture:SetTexture(window.TEXTURES .. "Parts")
-    texture:SetTexCoord(rect[1] / window.ATLAS_W, rect[2] / window.ATLAS_W, rect[3] / window.ATLAS_H, rect[4] / window.ATLAS_H)
+    texture:SetTexture(window.TEXTURES .. name)
+    texture:SetTexCoord(rect[1] / w, rect[2] / w, rect[3] / h, rect[4] / h)
     crisp(texture)
     return texture
+end
+
+local function atlas(parent, layer, rect, sublevel)
+    return sheet(parent, layer, "Parts", window.ATLAS_W, window.ATLAS_H, rect, sublevel)
+end
+
+local function items(parent, layer, rect, sublevel)
+    return sheet(parent, layer, "Items", window.ITEMS_SIZE, window.ITEMS_SIZE, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -100,26 +135,28 @@ function window.frame(parent, layer, sublevel)
     }
 end
 
-function window.layoutFrame(frame, parent, x, y, width, height, unit)
+function window.layoutFrame(frame, parent, x, y, width, height, unit, pixels)
     local corner = window.CORNER * unit
     local top = window.TOP * unit
     local bottom = window.BOTTOM * unit
-    local middle = width - 2 * corner
-    local side = height - top - bottom
-    local across = middle / (window.REPEAT * unit)
-    local down = side / (window.REPEAT * unit)
-    local right = x + width - corner
-    local low = y + height - bottom
+    local x2, x3, x4 = x + corner, x + width - corner, x + width
+    local y2, y3, y4 = y + top, y + height - bottom, y + height
+    if pixels then
+        x, x2, x3, x4 = snap(x, pixels), snap(x2, pixels), snap(x3, pixels), snap(x4, pixels)
+        y, y2, y3, y4 = snap(y, pixels), snap(y2, pixels), snap(y3, pixels), snap(y4, pixels)
+    end
+    local across = (x3 - x2) / (window.REPEAT * unit)
+    local down = (y3 - y2) / (window.REPEAT * unit)
 
-    sized(frame.topLeft, parent, x, y, corner, top)
-    sized(frame.top, parent, x + corner, y, middle, top)
-    sized(frame.topRight, parent, right, y, corner, top)
-    sized(frame.left, parent, x, y + top, corner, side)
-    sized(frame.fill, parent, x + corner, y + top, middle, side)
-    sized(frame.right, parent, right, y + top, corner, side)
-    sized(frame.bottomLeft, parent, x, low, corner, bottom)
-    sized(frame.bottom, parent, x + corner, low, middle, bottom)
-    sized(frame.bottomRight, parent, right, low, corner, bottom)
+    sized(frame.topLeft, parent, x, y, x2 - x, y2 - y)
+    sized(frame.top, parent, x2, y, x3 - x2, y2 - y)
+    sized(frame.topRight, parent, x3, y, x4 - x3, y2 - y)
+    sized(frame.left, parent, x, y2, x2 - x, y3 - y2)
+    sized(frame.fill, parent, x2, y2, x3 - x2, y3 - y2)
+    sized(frame.right, parent, x3, y2, x4 - x3, y3 - y2)
+    sized(frame.bottomLeft, parent, x, y3, x2 - x, y4 - y3)
+    sized(frame.bottom, parent, x2, y3, x3 - x2, y4 - y3)
+    sized(frame.bottomRight, parent, x3, y3, x4 - x3, y4 - y3)
 
     frame.top:SetTexCoord(0, across, 0, 1)
     frame.bottom:SetTexCoord(0, across, 0, 1)
@@ -150,13 +187,13 @@ function window.showFrame(frame, shown)
     end
 end
 
-local function slices(parent, layer, rect, cap, sublevel)
+local function slices(cut, parent, layer, rect, cap, sublevel)
     local left, right, top, bottom = rect[1], rect[2], rect[3], rect[4]
     local texels = cap * window.TEXELS
     return {
-        left = atlas(parent, layer, { left, left + texels, top, bottom }, sublevel),
-        middle = atlas(parent, layer, { left + texels, right - texels, top, bottom }, sublevel),
-        right = atlas(parent, layer, { right - texels, right, top, bottom }, sublevel),
+        left = cut(parent, layer, { left, left + texels, top, bottom }, sublevel),
+        middle = cut(parent, layer, { left + texels, right - texels, top, bottom }, sublevel),
+        right = cut(parent, layer, { right - texels, right, top, bottom }, sublevel),
         cap = cap,
     }
 end
@@ -187,7 +224,7 @@ function window.blendSlices(slice, mode)
 end
 
 function window.line(parent, layer, sublevel)
-    return slices(parent, layer, P.line, window.LINE_CAP, sublevel)
+    return slices(atlas, parent, layer, P.line, window.LINE_CAP, sublevel)
 end
 
 function window.layoutLine(line, parent, x, y, width, unit)
@@ -195,33 +232,70 @@ function window.layoutLine(line, parent, x, y, width, unit)
 end
 
 function window.button(parent, layer, sublevel)
-    return slices(parent, layer, P.button, window.BUTTON_CAP, sublevel)
+    return slices(atlas, parent, layer, P.button, window.BUTTON_CAP, sublevel)
 end
 
 function window.backdrop(parent, layer, sublevel)
-    return slices(parent, layer, P.backdrop, window.BACKDROP_CAP, sublevel)
+    return slices(atlas, parent, layer, P.backdrop, window.BACKDROP_CAP, sublevel)
+end
+
+function window.hints(parent, layer, sublevel)
+    return slices(items, parent, layer, I.hints, window.HINTS_CAP, sublevel)
 end
 
 function window.close(parent, layer, sublevel)
     return atlas(parent, layer, P.close, sublevel)
 end
 
-function window.inset(parent, layer, sublevel)
-    local rect = P.inset
-    local cap = window.INSET_CAP * window.TEXELS
-    local xs = { rect[1], rect[1] + cap, rect[2] - cap, rect[2] }
-    local ys = { rect[3], rect[3] + cap, rect[4] - cap, rect[4] }
-    local pieces = {}
+function window.icon(parent, layer, name, sublevel)
+    return atlas(parent, layer, P[name], sublevel)
+end
+
+function window.item(parent, layer, name, sublevel)
+    return items(parent, layer, I[name], sublevel)
+end
+
+function window.symbol(parent, layer, sublevel)
+    return atlas(parent, layer, P.pouch, sublevel)
+end
+
+function window.setSymbol(texture, name)
+    local M, index = window.SYMBOL, window.SYMBOLS[name]
+    local x, y = M.x + index % M.columns * M.size, M.y + math.floor(index / M.columns) * M.size
+    texture:SetTexCoord(x / window.ATLAS_W, (x + M.size) / window.ATLAS_W, y / window.ATLAS_H, (y + M.size) / window.ATLAS_H)
+end
+
+local function nine(cut, parent, layer, rect, cap, sublevel)
+    local texels = cap * window.TEXELS
+    local xs = { rect[1], rect[1] + texels, rect[2] - texels, rect[2] }
+    local ys = { rect[3], rect[3] + texels, rect[4] - texels, rect[4] }
+    local pieces = { cap = cap }
     for row = 1, 3 do
         for col = 1, 3 do
-            pieces[#pieces + 1] = atlas(parent, layer, { xs[col], xs[col + 1], ys[row], ys[row + 1] }, sublevel)
+            pieces[#pieces + 1] = cut(parent, layer, { xs[col], xs[col + 1], ys[row], ys[row + 1] }, sublevel)
         end
     end
     return pieces
 end
 
+function window.inset(parent, layer, sublevel)
+    return nine(atlas, parent, layer, P.inset, window.INSET_CAP, sublevel)
+end
+
+function window.field(parent, layer, name, sublevel)
+    return nine(items, parent, layer, I[name], window.FIELD_CAP, sublevel)
+end
+
+function window.number(parent, layer, sublevel)
+    return nine(atlas, parent, layer, P.number, window.FIELD_CAP, sublevel)
+end
+
+function window.name(parent, layer, sublevel)
+    return nine(items, parent, layer, I.name, window.NAME_CAP, sublevel)
+end
+
 function window.layoutInset(pieces, parent, x, y, width, height, unit)
-    local cap = window.INSET_CAP * unit
+    local cap = pieces.cap * unit
     local xs = { x, x + cap, x + width - cap }
     local ws = { cap, width - 2 * cap, cap }
     local ys = { y, y + cap, y + height - cap }

@@ -128,14 +128,14 @@ hooksecurefunc = function(target, name, fn)
         target, name, fn = _G, target, name
     end
     local orig = target[name]
-    target[name] = function(...)
+    rawset(target, name, function(...)
         local r = { orig(...) }
         local was = guard.open
         guard.open = false
         fn(...)
         guard.open = was
         return unpack(r)
-    end
+    end)
 end
 
 local callbacks = {}
@@ -371,6 +371,10 @@ end
 local proxy = CreateFrame("Frame")
 proxy._.level = 40
 rawset(proxy, "FrameGlow", { GlowTexture = newObject("Texture") })
+rawset(proxy, "footer", {})
+rawset(proxy, "FocusGamepad", function(self)
+    self.footer.inputLegend = self.footer.inputLegend or newObject("Frame")
+end)
 
 local function openMenu(specs, pad)
     local menu = { proxy = proxy, frames = {}, specs = specs, pad = pad }
@@ -389,6 +393,7 @@ local function openMenu(specs, pad)
     layout(menu)
     proxy:Show()
     trigger("MenuProxy.OnShow", proxy)
+    proxy:FocusGamepad()
     return menu
 end
 
@@ -450,6 +455,7 @@ ns.MenuView = {
         end,
     },
 }
+ns.Layout = { snap = function(value) return value end }
 load("Window.lua")
 load("HudMenu.lua")
 load("ContextMenu.lua")
@@ -558,6 +564,7 @@ check("dividers shrink to a 6-unit row with the art's line", f[6].divider._.heig
 
 check("the menu's own background hides", not menu.background._.shown)
 check("the gamepad glow hides", proxy.FrameGlow.GlowTexture._.alpha == 0)
+check("so do the game's button hints", proxy.footer.inputLegend._.alpha == 0)
 local frame = skin.frame
 local tl, br = frame._.points.TOPLEFT, frame._.points.BOTTOMRIGHT
 check("the box shows behind the rows", frame._.shown and frame._.parent == proxy and frame._.level == proxy._.level)
@@ -635,6 +642,7 @@ check("and no marks from the last menu", not shownMarks(g[1]) and not shownMarks
 check("the game's colors", colorIs(g[1].fontString, { 1, 0.82, 0 }) and colorIs(g[3].fontString, { 1, 1, 1 }))
 check("its background and glow", plain.background._.shown and proxy.FrameGlow.GlowTexture._.alpha == 1
     and not frame._.shown)
+check("and its button hints", proxy.footer.inputLegend._.alpha == 1)
 check("no game sizes change", g[3]._.width == plain.width and plain.width == 6 * 6 + 15 + 20)
 closeMenu(plain)
 XIVForeverDB.contextMenus = nil

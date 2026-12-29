@@ -198,6 +198,12 @@ end
 local function settle() run(3) end
 local function y(b) return b.frame.points.TOPLEFT[5] end
 
+local sellPrice = nil
+Enum = Enum or {}
+Enum.TooltipDataLineType = { SellPrice = 11 }
+TooltipDataProcessor = { AddLinePreCall = function(_, fn) sellPrice = fn end }
+SELL_PRICE, HIGHLIGHT_FONT_COLOR = "Sell Price", { r = 1, g = 1, b = 1 }
+
 check("XIV Forever's pop-ups are on by default", ns.DEFAULTS.obtained == "ffxiv")
 XIVForeverDB = { obtained = "game", settingsVersion = ns.SETTINGS_VERSION }
 fire("ADDON_LOADED", "XIVForever")
@@ -305,7 +311,12 @@ run(0.35)
 b = newest()
 check("with Money on Gil, loot money reads as gil beside XIV's gil icon", b.rows[1].name.text == "10,000 gil"
     and b.rows[1].icon.texture == "Journal")
+local tip = { AddLine = function(self, text) self.text = text end }
+check("a tooltip's sell price is in gil and the game's line goes", sellPrice(tip, { price = 1234 }) and tip.text == "Sell Price: 1,234 gil",
+    tip.text)
+check("a comparison tooltip keeps none", not sellPrice({ isShopping = true }, { price = 1234 }))
 XIVForeverDB.money = nil
+check("with coins the game's own price line stays", not sellPrice(tip, { price = 1234 }))
 settle()
 
 xp = 220

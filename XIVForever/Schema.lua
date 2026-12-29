@@ -1316,11 +1316,14 @@ add({ key = "colorBrightness", tab = "appearance", section = "Appearance", kind 
     min = 40, max = 100, step = 5, format = percent, apply = appearanceChanged,
     text = tr("How bright XIV+ colors are. 100% is full brightness.") })
 add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Money"),
-    text = tr("How amounts of money read in quest windows, conversations, loot pop-ups and merchant lines in chat."),
+    text = tr("How amounts of money read in your bags and bank, item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
     values = {
         { value = "coins", label = tr("Gold, silver, copper"), text = tr("The game's own: 1g 23s 45c.") },
         { value = "gil", label = tr("Gil"), text = tr("XIV's gil, one for each copper: 12,345 gil.") },
-    } })
+    }, apply = function()
+        xiv.Inventory.apply()
+        xiv.Bank.apply()
+    end })
 
 schema.SIZES = { "xhbScale", "xhbWXLScale", "xhbWXRScale", "paramScale", "expScale", "restedSize", "castBarScale",
     "jobGaugeScale", "statusScale", "statusDebuffsScale", "statusOtherScale", "targetScale", "focusScale", "partyScale",
@@ -3362,6 +3365,71 @@ add({ key = "contextMenus", tab = "appearance", section = "Windows", kind = "cho
         { value = "ffxiv", label = tr("XIV Forever"), text = tr("A grey box with warm white entries and a dark band on the one you're on.") },
         { value = "game", label = tr("Default"), text = tr("The game's own menus.") },
     } })
+add({ key = "bags", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bags"),
+    needs = function() return xiv.Inventory.needs() end,
+    text = tr("Your bags' window. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("One dark window with a tab for each bag. LB and RB go through the tabs.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own bags.") },
+    } })
+add({ key = "bagsLayout", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bag layout"),
+    needs = function() return xiv.Inventory.needsBags() end, apply = function() xiv.Inventory.apply() end,
+    text = tr("How much of your bags shows at once."),
+    values = {
+        { value = "all", label = tr("All bags"), text = tr("Every slot you have, ten across. X on a tab folds that bag away.") },
+        { value = "two", label = tr("Two bags"), text = tr("Two bags side by side. The tabs turn the page.") },
+        { value = "one", label = tr("One bag"), text = tr("A narrow window with one bag. The tabs turn the page.") },
+    } })
+add({ key = "bagsAt", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bags: Anchor"), values = L.POINTS,
+    needs = function() return xiv.Inventory.needsBags() end, apply = function() xiv.Inventory.apply() end,
+    text = tr("The point of the screen the bags are measured from.") })
+add({ key = "bagsX", tab = "appearance", section = "Windows", kind = "range", label = tr("Bags: Horizontal"),
+    range = L.range("bags", 1, 10), step = 10, format = pixels, needs = function() return xiv.Inventory.needsBags() end,
+    apply = function() xiv.Inventory.apply() end,
+    text = tr("Distance right of the anchor point, in the game's UI units (pixels at 1080p). Left is negative.") })
+add({ key = "bagsY", tab = "appearance", section = "Windows", kind = "range", label = tr("Bags: Vertical"),
+    range = L.range("bags", 2, 10), step = 10, format = pixels, needs = function() return xiv.Inventory.needsBags() end,
+    apply = function() xiv.Inventory.apply() end,
+    text = tr("Distance up from the anchor point, in the game's UI units (pixels at 1080p). Down is negative.") })
+add({ key = "bagsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Bags: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Inventory.needsBags() end,
+    apply = function() xiv.Inventory.apply() end,
+    text = tr("How big the bags are. A window too tall for your screen shrinks to fit.") })
+add({ key = "bank", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bank"),
+    needs = function() return xiv.Inventory.needs() end,
+    text = tr("Your bank's window. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, ten slots across.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own bank.") },
+    } })
+add({ key = "bankScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Bank: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Bank.needs() end,
+    apply = function() xiv.Bank.apply() end,
+    text = tr("How big the bank is. A window too tall for your screen shrinks to fit.") })
+add({ key = "dialogs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Pop-ups"),
+    text = tr("The boxes that ask you something, such as before an item is deleted, and the one that splits a stack. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with XIV's buttons.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own boxes.") },
+    } })
+add({ key = "dialogsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Pop-ups: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Dialogs.needs() end,
+    apply = function() xiv.Dialogs.apply() end,
+    text = tr("How big the pop-ups are.") })
+for _, row in ipairs({
+    { "itemQuality", tr("Show item quality colors."), tr("XIV+: a ring in the quality color around uncommon and better items in your bags and bank. Color softness and Color brightness under Appearance quiet it.") },
+    { "itemQuest", tr("Show a ring on quest items."), tr("XIV+: a gold ring around quest items in your bags and bank. It wins over the quality color.") },
+    { "itemNew", tr("Show a glow on new items."), tr("XIV+: an item you just got glows in your bags until you look at it.") },
+    { "itemStacks", tr("Combine stacks."), tr("XIV+: several stacks of the same item take one slot in your bags and bank, with the whole amount on it. Two bags and One bag combine within each bag.") },
+    { "itemCategories", tr("Sort items into categories."), tr("XIV+: equipment, consumables, quest items and so on under their own headings in your bags and bank, with your empty slots as one. In your bags it needs the All bags layout.") },
+}) do
+    add({ key = row[1], tab = "appearance", section = "Windows", kind = "toggle", label = row[2], text = row[3],
+        needs = function() return xiv.Bank.needs() and xiv.Inventory.needsBags() end,
+        apply = function()
+            xiv.Inventory.apply()
+            xiv.Bank.apply()
+        end })
+end
 add({ key = "settingsColumn", tab = "appearance", section = "Windows", kind = "choice", label = tr("Settings sections"),
     text = tr("How the column of sections down the left of this window looks."),
     values = {

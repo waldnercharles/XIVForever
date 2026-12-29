@@ -1,0 +1,626 @@
+local _, xiv = ...
+
+local gameWindow = {}
+xiv.GameWindow = gameWindow
+
+gameWindow.EDGE = 2
+gameWindow.CROSS = { x = 19, y = 20 }
+gameWindow.ROUND = { x = 41, y = 20, size = 28, pitch = 22 }
+gameWindow.TITLE = { x = 7.2, y = 6.6 }
+gameWindow.SCREEN_GAP = 60
+gameWindow.REACH = 80
+gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, icon = 22, color = { 1, 1, 1 }, off = 0.4,
+    pouch = { 0, 13 }, crystal = { 1.5, 14.5 }, symbol = 16, gap = 2 }
+gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
+gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85 }
+gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, color = { 0.93, 0.92, 0.88 },
+    hint = { 0.6, 0.59, 0.55 } }
+gameWindow.SEARCH = { width = 150, height = 20, right = 57, y = 10, title = 92, key = 18, narrow = 14, gap = 5 }
+gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 }, { r = 1.7, key = "glow", a = 0.13 } },
+    palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
+gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
+gameWindow.BUTTON = { h = 28, size = 12, lift = 1.5, lit = 0.22, on = { 0.84, 0.83, 0.83 }, off = { 0.5, 0.5, 0.5 }, shade = 0.475, fade = 0.7 }
+gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, pad = 12, gap = 5, between = 12, dim = 0.5,
+    rings = { { key = "glow", r = 0.5, a = 0.1 }, { key = "glow", r = 1.2, a = 0.5 } },
+    palette = { core = { 240 / 255, 233 / 255, 218 / 255 }, glow = { 100 / 255, 82 / 255, 50 / 255 } } }
+
+gameWindow.JUMPS = { size = 26, names = { "LeftJumpHint", "RightJumpHint", "FocusJumpHint" } }
+
+gameWindow.skins = {}
+
+local W = xiv.Window
+
+local function quiet(button)
+    for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
+        local texture = button[getter](button)
+        if texture then
+            texture:SetAlpha(0)
+        end
+    end
+end
+
+local function dressCross(skin, button)
+    quiet(button)
+    skin.cross:SetAllPoints(button)
+    button:SetSize(W.CLOSE, W.CLOSE)
+    button:HookScript("OnEnter", function()
+        skin.cross:SetVertexColor(1.25, 1.25, 1.25)
+    end)
+    button:HookScript("OnLeave", function()
+        skin.cross:SetVertexColor(1, 1, 1)
+    end)
+end
+
+function gameWindow.newKey(frame, key)
+    for _, region in ipairs({ frame:GetRegions() }) do
+        region:SetAlpha(0)
+    end
+    return { frame = frame, name = key, glyph = xiv.MenuView.draw.makeGlyph(frame) }
+end
+
+function gameWindow.fitKey(key, height)
+    local draw = xiv.MenuView.draw
+    local width = draw.setGlyph(key.glyph, key.name, height)
+    key.frame:SetSize(width, height)
+    draw.placeGlyph(key.glyph, key.frame, 0, height / 2)
+    return width
+end
+
+local function dressJumps(frame)
+    for _, name in ipairs(gameWindow.JUMPS.names) do
+        local hint = frame[name]
+        if hint then
+            gameWindow.fitKey(gameWindow.newKey(hint, hint.mappedButtonKey), gameWindow.JUMPS.size)
+        end
+    end
+end
+
+function gameWindow.dressPanel(frame, holder, hidden)
+    local face = CreateFrame("Frame", nil, holder)
+    face:SetAllPoints(frame)
+    face:SetFrameLevel(frame:GetFrameLevel())
+    for _, part in ipairs(hidden) do
+        part:SetAlpha(0)
+    end
+    dressJumps(frame)
+
+    local skin = { frame = frame, face = face, window = W.frame(face, "BACKGROUND"), cross = nil, close = nil, title = nil }
+    gameWindow.skins[frame] = skin
+    return skin
+end
+
+function gameWindow.dressClose(skin, button)
+    skin.cross = W.close(skin.face, "ARTWORK")
+    skin.close = button
+    dressCross(skin, button)
+end
+
+function gameWindow.dress(frame, hidden)
+    local skin = gameWindow.dressPanel(frame, frame, hidden)
+    skin.title = W.label(skin.face)
+    gameWindow.dressClose(skin, frame.CloseButton)
+    return skin
+end
+
+function gameWindow.keepFromCursor(frame)
+    if not frame.smartNavigationIgnored and not InCombatLockdown() then
+        SmartNavigation_MarkFrameIgnored(frame)
+    end
+end
+
+function gameWindow.widenCursor(button, direction, wide)
+    if InCombatLockdown() then
+        return
+    end
+    if wide then
+        SmartNavigation_SetDirectionBufferThreshold(button, direction, gameWindow.REACH)
+    elseif SmartNavigation_GetDirectionBufferThreshold(button, direction) then
+        SmartNavigation_ClearDirectionBufferThresholdInDirection(button, direction)
+    end
+end
+
+function gameWindow.widenBelow(buttons, on)
+    local lowest, last = {}, {}
+    for _, button in ipairs(on and buttons or {}) do
+        if button:IsShown() and button:GetNumPoints() > 0 then
+            local _, _, _, x, y = button:GetPoint()
+            local column = math.floor(x + 0.5)
+            if not lowest[column] or y < lowest[column] then
+                lowest[column], last[column] = y, button
+            end
+        end
+    end
+
+    local ends = {}
+    for _, button in pairs(last) do
+        ends[button] = true
+    end
+    for _, button in ipairs(buttons) do
+        gameWindow.widenCursor(button, SMART_NAV_INPUT_DIRECTION.DOWN, ends[button] == true)
+    end
+end
+
+function gameWindow.steerCursor(button, direction, target)
+    if not InCombatLockdown() then
+        SmartNavigation_AddJumpNavigationOverride(button, direction, target)
+    end
+end
+
+function gameWindow.place(frame, prefix, width, height)
+    local room = (UIParent:GetHeight() - gameWindow.SCREEN_GAP) / height
+    local k = math.min(xiv.Layout.scale(prefix), room)
+    frame:SetScale(k)
+    xiv.Layout.anchor(frame, prefix, k)
+    xiv.Layout.align(frame, "LEFT")
+end
+
+function gameWindow.layoutPanel(skin, width, height)
+    skin.frame:SetSize(width, height)
+    W.layoutFrame(skin.window, skin.face, 0, 0, width, height, 1, xiv.Layout.pixels(skin.face))
+end
+
+function gameWindow.placeClose(skin)
+    local C = gameWindow.CROSS
+    skin.close:ClearAllPoints()
+    skin.close:SetPoint("CENTER", skin.face, "TOPRIGHT", -C.x, -C.y)
+end
+
+function gameWindow.layout(skin, width, height, title)
+    gameWindow.layoutPanel(skin, width, height)
+    W.write(skin.title, skin.face, W.TITLE, title, gameWindow.TITLE.x, gameWindow.TITLE.y)
+    gameWindow.placeClose(skin)
+    skin.close:Show()
+    gameWindow.keepFromCursor(skin.close)
+end
+
+function gameWindow.newTab(parent)
+    local part, T, draw = xiv.MenuView.PARTS.tab, gameWindow.TAB, xiv.MenuView.draw
+    local tab = {
+        parent = parent,
+        off = draw.threeSlice(parent, "ARTWORK", part, part.normal, part.cap, 1),
+        on = draw.threeSlice(parent, "ARTWORK", part, part.selected, part.cap, 1),
+        lit = draw.threeSlice(parent, "HIGHLIGHT", part, part.normal, part.cap),
+        label = W.label(parent, "CENTER"),
+        icon = nil,
+        at = nil,
+        symbol = nil,
+        marked = false,
+        solid = false,
+    }
+    for _, piece in ipairs({ tab.lit.left, tab.lit.middle, tab.lit.right }) do
+        piece:SetBlendMode("ADD")
+        piece:SetAlpha(0.35)
+    end
+    W.font(tab.label, T.text)
+    tab.label:SetTextColor(T.color[1], T.color[2], T.color[3])
+    return tab
+end
+
+function gameWindow.showSymbol(tab, name)
+    if name and not tab.symbol then
+        local size = gameWindow.TAB.symbol
+        tab.symbol = W.symbol(tab.parent, "OVERLAY")
+        tab.symbol:SetSize(size, size)
+    end
+    tab.marked = name ~= nil
+    if name then
+        W.setSymbol(tab.symbol, name)
+    end
+    if tab.symbol then
+        tab.symbol:SetShown(tab.marked)
+    end
+end
+
+function gameWindow.tabIcon(tab, name)
+    local size = gameWindow.TAB.icon
+    tab.icon = W.icon(tab.parent, "OVERLAY", name)
+    tab.icon:SetSize(size, size)
+    tab.at = gameWindow.TAB[name]
+end
+
+function gameWindow.showSolid(tab, solid)
+    if tab.solid == solid then
+        return
+    end
+    tab.solid = solid
+    if tab.key then
+        tab.key:SetShown(solid)
+        tab.keyLit:SetShown(solid)
+        tab.keyOn:SetShown(false)
+    end
+    xiv.MenuView.draw.showThree(tab.lit, not solid)
+    tab.icon:SetShown(not solid)
+end
+
+local function newKeyArt(tab, layer)
+    local art = W.item(tab.parent, layer, "keys", 2)
+    art:SetAllPoints(tab.parent)
+    return art
+end
+
+function gameWindow.layoutKeyTab(tab, face)
+    local K = gameWindow.KEYS
+    if not tab.key then
+        tab.key = newKeyArt(tab, "ARTWORK")
+        tab.keyOn = newKeyArt(tab, "OVERLAY")
+        tab.keyLit = newKeyArt(tab, "HIGHLIGHT")
+        for _, art in ipairs({ tab.keyOn, tab.keyLit }) do
+            art:SetBlendMode("ADD")
+            art:SetAlpha(K.lit)
+        end
+    end
+    tab.parent:SetSize(K.w, K.h)
+    tab.parent:ClearAllPoints()
+    tab.parent:SetPoint("TOPLEFT", face, "TOPLEFT", K.x, -gameWindow.TAB.top)
+    gameWindow.showSolid(tab, true)
+end
+
+function gameWindow.layoutTab(tab, width)
+    local T, draw = gameWindow.TAB, xiv.MenuView.draw
+    tab.parent:SetSize(width, T.height)
+    for _, slice in ipairs({ tab.off, tab.on, tab.lit }) do
+        draw.layoutThree(slice, tab.parent, 0, 0, width, T.height)
+    end
+    if tab.icon then
+        draw.placeCenter(tab.icon, tab.parent, width / 2 + tab.at[1], tab.at[2])
+    end
+    local label = tab.label:GetStringWidth()
+    local start = (width - label - (tab.marked and T.gap + T.symbol or 0)) / 2
+    draw.placeCenter(tab.label, tab.parent, start + label / 2, T.middle)
+    if tab.marked then
+        draw.placeCenter(tab.symbol, tab.parent, start + label + T.gap + T.symbol / 2, T.middle)
+    end
+    gameWindow.showSolid(tab, false)
+end
+
+function gameWindow.paintTab(tab, on, usable)
+    local draw, alpha = xiv.MenuView.draw, usable and 1 or gameWindow.TAB.off
+    draw.showThree(tab.off, not on and not tab.solid)
+    draw.showThree(tab.on, on and not tab.solid)
+    tab.label:SetAlpha(alpha)
+    if tab.icon then
+        tab.icon:SetAlpha(alpha)
+    end
+    if tab.symbol then
+        tab.symbol:SetAlpha(alpha)
+    end
+    if tab.solid then
+        tab.key:SetAlpha(alpha)
+        tab.keyOn:SetShown(on)
+    end
+end
+
+function gameWindow.layoutTabs(face, shown, T)
+    local width = (T.right - T.left + T.overlap * (#shown - 1)) / #shown
+    local x = T.left
+    for _, tab in ipairs(shown) do
+        gameWindow.layoutTab(tab, width)
+        tab.parent:ClearAllPoints()
+        tab.parent:SetPoint("TOPLEFT", face, "TOPLEFT", x, -gameWindow.TAB.top)
+        x = x + width - T.overlap
+    end
+end
+
+function gameWindow.newShoulder(face, key)
+    local S = gameWindow.SHOULDER
+    local holder = CreateFrame("Frame", nil, face)
+    holder:SetSize(S.w, S.h)
+    local pill = W.backdrop(holder, "ARTWORK")
+    W.tintSlices(pill, 0, 0, 0, S.shade)
+    W.layoutSlices(pill, holder, 0, 0, S.w, S.h, 1)
+
+    return { frame = holder, key = key, glyph = xiv.MenuView.draw.makeGlyph(holder) }
+end
+
+function gameWindow.layoutShoulder(shoulder, side)
+    local S, draw = gameWindow.SHOULDER, xiv.MenuView.draw
+    local width = draw.setGlyph(shoulder.glyph, shoulder.key, S.glyph)
+    draw.placeGlyph(shoulder.glyph, shoulder.frame, (S.w - width) / 2, S.h / 2)
+
+    local x = side == "RIGHT" and -S.x or S.x
+    shoulder.frame:ClearAllPoints()
+    shoulder.frame:SetPoint("CENTER", shoulder.frame:GetParent(), "TOP" .. side, x, -S.y)
+end
+
+function gameWindow.dressField(box)
+    local F = gameWindow.FIELD
+    W.font(box, F.text)
+    box:SetTextColor(F.color[1], F.color[2], F.color[3])
+
+    local field = { back = W.field(box, "BACKGROUND", "field"), ring = W.field(box, "BORDER", "fieldFocus") }
+    local function focus(on)
+        for _, piece in ipairs(field.ring) do
+            piece:SetShown(on)
+        end
+    end
+    box:HookScript("OnEditFocusGained", function()
+        focus(true)
+    end)
+    box:HookScript("OnEditFocusLost", function()
+        focus(false)
+    end)
+    focus(false)
+    return field
+end
+
+function gameWindow.dressHint(box, start, stop)
+    local F, hint = gameWindow.FIELD, box.Instructions
+    hint:ClearAllPoints()
+    hint:SetPoint("TOPLEFT", box, "TOPLEFT", start, 0)
+    hint:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -stop, 0)
+    W.font(hint, F.text)
+    hint:SetTextColor(F.hint[1], F.hint[2], F.hint[3])
+end
+
+function gameWindow.dressSearch(box)
+    local F = gameWindow.FIELD
+    box.Left:SetAlpha(0)
+    box.Middle:SetAlpha(0)
+    box.Right:SetAlpha(0)
+    box.searchIcon:SetAlpha(0)
+
+    local start = F.pad + F.lens + F.gap
+    local shade, lens = W.item(box, "ARTWORK", "lens", -1), W.item(box, "ARTWORK", "lens")
+    shade:SetSize(F.lens, F.lens)
+    shade:SetPoint("LEFT", box, "LEFT", F.pad + F.shade, -F.shade)
+    shade:SetVertexColor(0, 0, 0)
+    lens:SetSize(F.lens, F.lens)
+    lens:SetPoint("LEFT", box, "LEFT", F.pad, 0)
+    box:SetTextInsets(start, F.clear, 0, 0)
+    gameWindow.dressHint(box, start, F.gap)
+    return gameWindow.dressField(box)
+end
+
+function gameWindow.layoutField(field, box, width, height)
+    local pad = W.FIELD_PAD
+    box:SetSize(width, height)
+    W.layoutInset(field.back, box, -pad, -pad, width + 2 * pad, height + 2 * pad, 1)
+    W.layoutInset(field.ring, box, -pad, -pad, width + 2 * pad, height + 2 * pad, 1)
+end
+
+local function buttonFont(name, color)
+    local font = CreateFont(name)
+    local function load()
+        font:SetFont(W.FONT, gameWindow.BUTTON.size, "")
+        font:SetTextColor(color[1], color[2], color[3])
+        font:SetShadowColor(0, 0, 0, 0.85)
+        font:SetShadowOffset(1, -1)
+    end
+    load()
+    xiv.watchFonts(function(path)
+        if path == W.FONT then
+            load()
+        end
+    end)
+    return font
+end
+
+local function shadeButton(art, enabled)
+    local B = gameWindow.BUTTON
+    local shade = enabled and 1 or B.shade
+    W.tintSlices(art, shade, shade, shade, enabled and 1 or B.fade)
+end
+
+function gameWindow.watchEnabled(button, paint)
+    for _, name in ipairs({ "Enable", "Disable", "SetEnabled" }) do
+        hooksecurefunc(button, name, function()
+            paint(button:IsEnabled())
+        end)
+    end
+    paint(button:IsEnabled())
+end
+
+function gameWindow.dressButton(button)
+    local B, fonts = gameWindow.BUTTON, gameWindow.fonts
+    if not fonts then
+        fonts = { on = buttonFont("XIVForeverButtonFont", B.on), off = buttonFont("XIVForeverButtonFontOff", B.off) }
+        gameWindow.fonts = fonts
+    end
+    quiet(button)
+    for _, key in ipairs({ "Left", "Middle", "Right" }) do
+        if button[key] then
+            button[key]:SetAlpha(0)
+        end
+    end
+    button:SetNormalFontObject(fonts.on)
+    button:SetHighlightFontObject(fonts.on)
+    button:SetDisabledFontObject(fonts.off)
+    button:SetPushedTextOffset(0, 0)
+
+    local skin = { button = button, art = W.button(button, "BACKGROUND"), glow = W.button(button, "HIGHLIGHT") }
+    W.blendSlices(skin.glow, "ADD")
+    W.tintSlices(skin.glow, 1, 1, 1, B.lit)
+    local label = button:GetFontString()
+    label:ClearAllPoints()
+    label:SetPoint("CENTER", button, "CENTER", 0, B.lift)
+    gameWindow.watchEnabled(button, function(enabled)
+        shadeButton(skin.art, enabled)
+    end)
+    return skin
+end
+
+function gameWindow.layoutButton(skin, width)
+    local height = gameWindow.BUTTON.h
+    skin.button:SetSize(width, height)
+    W.layoutSlices(skin.art, skin.button, 0, 0, width, height, 1)
+    W.layoutSlices(skin.glow, skin.button, 0, 0, width, height, 1)
+end
+
+function gameWindow.dressKey(skin, frame, key)
+    skin.key = gameWindow.newKey(frame, key)
+end
+
+local function layoutKey(key, room)
+    local F = gameWindow.SEARCH
+    local width = gameWindow.fitKey(key, F.key)
+    if width > room then
+        width = gameWindow.fitKey(key, F.narrow)
+    end
+    return width
+end
+
+function gameWindow.layoutSearch(skin, box, rounds)
+    local F = gameWindow.SEARCH
+    local right = F.right + (rounds - 1) * gameWindow.ROUND.pitch
+    local room = skin.frame:GetWidth() - right - F.title
+    if skin.key then
+        room = room - F.gap - layoutKey(skin.key, room - F.width - F.gap)
+        skin.key.frame:ClearAllPoints()
+        skin.key.frame:SetPoint("RIGHT", box, "LEFT", -F.gap, 0)
+    end
+    box:ClearAllPoints()
+    box:SetPoint("TOPRIGHT", skin.face, "TOPRIGHT", -right, -F.y)
+    skin.field = skin.field or gameWindow.dressSearch(box)
+    gameWindow.layoutField(skin.field, box, math.min(F.width, room), F.height)
+end
+
+function gameWindow.placeRound(button, face, place)
+    local R = gameWindow.ROUND
+    button:SetSize(R.size, R.size)
+    button:ClearAllPoints()
+    button:SetPoint("CENTER", face, "TOPRIGHT", -R.x - (place - 1) * R.pitch, -R.y)
+end
+
+function gameWindow.dressRound(button, face, name)
+    gameWindow.placeRound(button, face, 1)
+    quiet(button)
+
+    local art = W.item(button, "ARTWORK", name)
+    art:SetAllPoints(button)
+    button:HookScript("OnEnter", function()
+        art:SetVertexColor(1.25, 1.25, 1.25)
+    end)
+    button:HookScript("OnLeave", function()
+        art:SetVertexColor(1, 1, 1)
+    end)
+end
+
+function gameWindow.newFooter(face)
+    local C, M = gameWindow.COUNT, gameWindow.MONEY
+    local footer = {
+        count = xiv.GlowText.new(face, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf", C.size, C.rings, xiv.Appearance.NUMBER),
+        money = W.label(face, "RIGHT"),
+    }
+    xiv.GlowText.paint(footer.count, C.palette)
+    W.font(footer.money, M.size)
+    footer.money:SetTextColor(M.color[1], M.color[2], M.color[3])
+    return footer
+end
+
+function gameWindow.layoutFooter(footer, face, L, bottom)
+    footer.count.fs:ClearAllPoints()
+    footer.count.fs:SetPoint("RIGHT", face, "TOPRIGHT", -L.right, -(bottom + L.count))
+    footer.money:ClearAllPoints()
+    footer.money:SetPoint("RIGHT", face, "TOPRIGHT", -L.right, -(bottom + L.money))
+end
+
+function gameWindow.writeFooter(footer, used, room, copper)
+    xiv.GlowText.set(footer.count, used .. "/" .. room)
+    footer.money:SetText(xiv.Money.signed(copper, gameWindow.MONEY.size, gameWindow.MONEY.color))
+end
+
+local function newPrompt(row)
+    local P, glow = gameWindow.PROMPT, xiv.GlowText
+    local prompt = { glyphs = { xiv.MenuView.draw.makeGlyph(row), xiv.MenuView.draw.makeGlyph(row) },
+        text = glow.new(row, W.FONT, P.size, P.rings, xiv.Appearance.TEXT) }
+    glow.justify(prompt.text, "LEFT", "MIDDLE")
+    return prompt
+end
+
+local function showPrompt(prompt, shown)
+    xiv.GlowText.show(prompt.text, shown)
+    if not shown then
+        for _, glyph in ipairs(prompt.glyphs) do
+            xiv.MenuView.draw.hideGlyph(glyph)
+        end
+    end
+end
+
+local function promptWidth(prompt, entry)
+    local P, draw = gameWindow.PROMPT, xiv.MenuView.draw
+    local width = 0
+    prompt.keys = #entry.keys
+    for index, glyph in ipairs(prompt.glyphs) do
+        local key = entry.keys[index]
+        if key then
+            width = width + draw.setGlyph(glyph, key, P.glyph) + P.gap
+        else
+            draw.hideGlyph(glyph)
+        end
+    end
+    prompt.alpha = entry.dim and P.dim or 1
+    xiv.GlowText.set(prompt.text, entry.text)
+    return width + prompt.text.fs:GetStringWidth()
+end
+
+local function placePrompt(prompt, row, x)
+    local P, draw = gameWindow.PROMPT, xiv.MenuView.draw
+    for index = 1, prompt.keys do
+        local glyph = prompt.glyphs[index]
+        draw.placeGlyph(glyph, row, x, P.middle, prompt.alpha)
+        x = x + glyph.width + P.gap
+    end
+    prompt.text.fs:ClearAllPoints()
+    prompt.text.fs:SetPoint("LEFT", row, "TOPLEFT", x, -P.middle)
+    xiv.GlowText.paint(prompt.text, P.palette, prompt.alpha)
+    showPrompt(prompt, true)
+end
+
+function gameWindow.newPrompts(skin, parent)
+    local P = gameWindow.PROMPT
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetPoint("TOP", skin.face, "BOTTOM", 0, P.middle)
+    row:SetHeight(P.height)
+    return { row = row, pill = W.hints(row, "BACKGROUND"), list = {} }
+end
+
+function gameWindow.showPrompts(prompts, entries)
+    local P, row, list = gameWindow.PROMPT, prompts.row, prompts.list
+    row:SetShown(#entries > 0)
+
+    local total, widths = 2 * P.pad - P.between, {}
+    for index, entry in ipairs(entries) do
+        list[index] = list[index] or newPrompt(row)
+        widths[index] = promptWidth(list[index], entry)
+        total = total + widths[index] + P.between
+    end
+    row:SetWidth(math.max(1, total))
+    W.layoutSlices(prompts.pill, row, 0, 0, math.max(1, total), P.height, 1)
+
+    local x = P.pad
+    for index, prompt in ipairs(list) do
+        if entries[index] then
+            placePrompt(prompt, row, x)
+            x = x + widths[index] + P.between
+        else
+            showPrompt(prompt, false)
+        end
+    end
+end
+
+local function gameEntries(legend)
+    local entries = {}
+    for _, name in ipairs(legend.promptFramesAddOrder) do
+        local source = legend.promptFrames[name]
+        if source:IsShown() then
+            local entry = { keys = {}, text = source.ControlDescText.FontString:GetText() or "",
+                dim = source.ControlDescText:GetAlpha() < 1 }
+            for index, icon in ipairs(source.InputIcons) do
+                entry.keys[index] = icon.mappedButtonKey
+            end
+            entries[#entries + 1] = entry
+        end
+    end
+    return entries
+end
+
+function gameWindow.dressPrompts(skin, legend, revise)
+    legend.promptContainerFrame:SetAlpha(0)
+    local prompts = gameWindow.newPrompts(skin, legend)
+    local function relay()
+        gameWindow.showPrompts(prompts, revise(gameEntries(legend)))
+    end
+    hooksecurefunc(legend, "ApplyDefaultPromptPositioning", relay)
+    relay()
+    return relay
+end

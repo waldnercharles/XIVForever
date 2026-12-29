@@ -129,7 +129,8 @@ GetTime = function() return now end
 local fighting = false
 InCombatLockdown = function() return fighting end
 securecallfunction = function(fn, ...) return fn(...) end
-Enum = { PlayerInteractionType = { Gossip = 3, QuestGiver = 4, Binder = 5 } }
+Enum = { PlayerInteractionType = { Gossip = 3, QuestGiver = 4, Binder = 5 }, TooltipDataLineType = { SellPrice = 11 } }
+TooltipDataProcessor = { AddLinePreCall = function() end }
 local talking = false
 C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function() return talking end }
 local timers = {}
