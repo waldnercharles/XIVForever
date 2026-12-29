@@ -2756,6 +2756,16 @@ xiv.words = {
     ["Healing Touch"] = "Целительное прикосновение",
     ["FOCUS TARGET"] = "ЗАПОМНЕННАЯ ЦЕЛЬ",
     ["Names the game draws, your own included, change font the next time you log in."] = "Имена, которые рисует игра, в том числе ваше, получат новый шрифт при следующем входе в игру.",
+    ["Your gear, attributes, gear sets and titles, with reputation, skills and currency on the other tabs. A change shows after /reload."] = "Ваша экипировка, характеристики, комплекты и звания, а на других вкладках репутация, навыки и валюта. Изменение вступит в силу после /reload.",
+    ["XIV's Character window: attributes on the left, your gear on the right."] = "Окно персонажа из XIV: характеристики слева, экипировка справа.",
+    ["The game's own Character window."] = "Окно персонажа самой игры.",
+    ["Character: Size"] = "Персонаж: размер",
+    ["How big the Character window is. A window too tall for your screen shrinks to fit."] = "Размер окна персонажа. Окно, которое не помещается на экране по высоте, уменьшается.",
+    ["Gear set"] = "Комплект",
+    ["No gear set"] = "Нет комплекта",
+    ["Update gear set"] = "Обновить комплект",
+    ["Update the gear set %1 with the gear you're wearing now?"] = "Обновить комплект %1 экипировкой, которая сейчас на вас?",
+    ["Gear Set List"] = "Список комплектов",
 }
 
 xiv.phrases = {

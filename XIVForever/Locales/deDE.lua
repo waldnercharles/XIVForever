@@ -3026,6 +3026,16 @@ xiv.words = {
     ["Healing Touch"] = "Heilende Berührung",
     ["FOCUS TARGET"] = "FOKUSZIEL",
     ["Names the game draws, your own included, change font the next time you log in."] = "Namen, die das Spiel zeichnet, auch Euer eigener, wechseln die Schriftart beim nächsten Einloggen.",
+    ["Your gear, attributes, gear sets and titles, with reputation, skills and currency on the other tabs. A change shows after /reload."] = "Eure Ausrüstung, Attribute, Ausrüstungssets und Titel, mit Ruf, Fertigkeiten und Währungen auf den anderen Reitern. Eine Änderung zeigt sich nach /reload.",
+    ["XIV's Character window: attributes on the left, your gear on the right."] = "XIVs Charakterfenster: links die Attribute, rechts Eure Ausrüstung.",
+    ["The game's own Character window."] = "Das Charakterfenster des Spiels.",
+    ["Character: Size"] = "Charakter: Größe",
+    ["How big the Character window is. A window too tall for your screen shrinks to fit."] = "Wie groß das Charakterfenster ist. Ein Fenster, das zu hoch für Euren Bildschirm ist, wird passend verkleinert.",
+    ["Gear set"] = "Ausrüstungsset",
+    ["No gear set"] = "Kein Ausrüstungsset",
+    ["Update gear set"] = "Ausrüstungsset aktualisieren",
+    ["Update the gear set %1 with the gear you're wearing now?"] = "Das Ausrüstungsset %1 mit der Ausrüstung aktualisieren, die Ihr gerade tragt?",
+    ["Gear Set List"] = "Liste der Ausrüstungssets",
 }
 
 xiv.phrases = {

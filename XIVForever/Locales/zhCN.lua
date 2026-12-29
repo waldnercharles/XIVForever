@@ -3029,6 +3029,16 @@ xiv.words = {
     ["FOCUS TARGET"] = "焦点目标",
     ["Names the game draws, your own included, change font the next time you log in."] = "由游戏绘制的名字（包括你自己的）会在你下次登录时更换字体。",
     ["Friends@section"] = "好友",
+    ["Your gear, attributes, gear sets and titles, with reputation, skills and currency on the other tabs. A change shows after /reload."] = "你的装备、属性、套装和头衔，其他标签页中有声望、技能和货币。更改在/reload后生效。",
+    ["XIV's Character window: attributes on the left, your gear on the right."] = "XIV的角色窗口：左侧为属性，右侧为你的装备。",
+    ["The game's own Character window."] = "游戏自带的角色窗口。",
+    ["Character: Size"] = "角色：大小",
+    ["How big the Character window is. A window too tall for your screen shrinks to fit."] = "角色窗口的大小。超出屏幕高度的窗口会缩小到合适的大小。",
+    ["Gear set"] = "套装",
+    ["No gear set"] = "无套装",
+    ["Update gear set"] = "更新套装",
+    ["Update the gear set %1 with the gear you're wearing now?"] = "用当前穿戴的装备更新套装%1吗？",
+    ["Gear Set List"] = "套装列表",
 }
 
 xiv.phrases = {

@@ -3457,6 +3457,16 @@ add({ key = "mailIcons", tab = "appearance", section = "Windows", kind = "choice
         { value = "xiv", label = tr("XIV"), text = tr("XIV's envelope, gift or coin purse. It turns gray once you've read the letter.") },
         { value = "wow", label = tr("WoW"), text = tr("The icon of the item in the letter, or the game's envelope.") },
     } })
+add({ key = "character", tab = "appearance", section = "Windows", kind = "choice", label = tr("Character"),
+    text = tr("Your gear, attributes, gear sets and titles, with reputation, skills and currency on the other tabs. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("XIV's Character window: attributes on the left, your gear on the right.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own Character window.") },
+    } })
+add({ key = "characterScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Character: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Character.needs() end,
+    apply = function() xiv.Character.apply() end,
+    text = tr("How big the Character window is. A window too tall for your screen shrinks to fit.") })
 add({ key = "trade", tab = "appearance", section = "Windows", kind = "choice", label = tr("Trade"),
     text = tr("The window where you trade with another player. A change shows after /reload."),
     values = {

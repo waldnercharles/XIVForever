@@ -59,6 +59,62 @@ window.DEALS = {
     never = { 80, 136, 128, 176 },
     cross = { 144, 188, 128, 172 },
 }
+window.FIGURES_SIZE = 512
+window.FIGURES = {
+    person = { 0, 48, 0, 48 },
+    dots = { 48, 96, 0, 48 },
+    sword = { 96, 144, 0, 48 },
+    shield = { 144, 192, 0, 48 },
+    spark = { 192, 240, 0, 48 },
+    bag = { 240, 288, 0, 48 },
+    star = { 288, 336, 0, 48 },
+    reset = { 336, 384, 0, 48 },
+    mainHand = { 0, 64, 48, 112 },
+    offHand = { 64, 128, 48, 112 },
+    head = { 128, 192, 48, 112 },
+    chest = { 192, 256, 48, 112 },
+    hands = { 256, 320, 48, 112 },
+    waist = { 320, 384, 48, 112 },
+    legs = { 384, 448, 48, 112 },
+    feet = { 0, 64, 112, 176 },
+    ears = { 64, 128, 112, 176 },
+    neck = { 128, 192, 112, 176 },
+    wrist = { 192, 256, 112, 176 },
+    ring = { 256, 320, 112, 176 },
+    crystal = { 320, 384, 112, 176 },
+    gauge = { 0, 192, 176, 200 },
+    hp = { 0, 176, 204, 220 },
+    mp = { 0, 176, 220, 236 },
+    tp = { 0, 176, 236, 252 },
+    blue = { 0, 176, 252, 268 },
+    purple = { 0, 176, 268, 284 },
+    whole = { 448, 464, 56, 136 },
+    worn = { 464, 480, 56, 136 },
+    back = { 448, 464, 144, 240 },
+    trough = { 464, 480, 144, 240 },
+    panel = { 192, 224, 176, 208 },
+    badge = { 228, 292, 176, 240 },
+    chosen = { 296, 360, 176, 240 },
+    picture = { 364, 436, 176, 248 },
+    sets = { 0, 64, 288, 352 },
+    update = { 64, 128, 288, 352 },
+    titles = { 128, 192, 288, 352 },
+    stats = { 192, 256, 288, 352 },
+    pets = { 256, 320, 288, 352 },
+    equipped = { 320, 370, 288, 344 },
+    missing = { 376, 432, 288, 344 },
+    edit = { 432, 480, 288, 336 },
+    cross = { 0, 48, 352, 400 },
+    check = { 48, 88, 352, 384 },
+    pill = { 96, 128, 352, 368 },
+    pale = { 96, 128, 372, 388 },
+    groove = { 132, 156, 352, 376 },
+    slot = { 160, 328, 352, 368 },
+    level = { 160, 328, 368, 384 },
+    fold = { 0, 96, 400, 456 },
+    closed = { 96, 144, 400, 448 },
+    open = { 144, 192, 400, 448 },
+}
 window.PANEL_CAP = 15
 window.BAND_CAP = 24
 window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
@@ -134,6 +190,10 @@ end
 
 local function deals(parent, layer, rect, sublevel)
     return window.cut(parent, layer, "Deals", window.DEALS_W, window.DEALS_H, rect, sublevel)
+end
+
+local function figures(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Character", window.FIGURES_SIZE, window.FIGURES_SIZE, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -298,6 +358,19 @@ function window.dealBand(parent, layer, sublevel)
     return slices(deals, parent, layer, window.DEALS.band, window.BAND_CAP, sublevel)
 end
 
+function window.figure(parent, layer, name, sublevel)
+    return figures(parent, layer, window.FIGURES[name], sublevel)
+end
+
+function window.setFigure(texture, name)
+    local rect, size = window.FIGURES[name], window.FIGURES_SIZE
+    texture:SetTexCoord(rect[1] / size, rect[2] / size, rect[3] / size, rect[4] / size)
+end
+
+function window.figureSlices(parent, layer, name, cap, sublevel)
+    return slices(figures, parent, layer, window.FIGURES[name], cap, sublevel)
+end
+
 function window.setTool(texture, name)
     local T = window.TOOL
     local x = window.TOOLS[name] * T.size
@@ -339,6 +412,10 @@ end
 
 function window.dealPanel(parent, layer, sublevel)
     return nine(deals, parent, layer, window.DEALS.panel, window.PANEL_CAP, sublevel)
+end
+
+function window.figureNine(parent, layer, name, cap, sublevel)
+    return nine(figures, parent, layer, window.FIGURES[name], cap, sublevel)
 end
 
 function window.number(parent, layer, sublevel)

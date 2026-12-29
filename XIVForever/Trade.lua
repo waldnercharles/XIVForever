@@ -247,7 +247,6 @@ local function dress()
     local N, L = trade.NAME, trade.LINE
     skin = G.dress(frame, G.frameArt(frame))
     G.shift(skin, trade.SHIFT.x, trade.SHIFT.y)
-    G.keepFromCursor(skin.close)
     hideArt()
 
     mine = newSide(trade.SIDES.mine, readMine)

@@ -10,7 +10,7 @@ gameWindow.TITLE = { x = 7.2, y = 6.6 }
 gameWindow.SCREEN_GAP = 60
 gameWindow.REACH = 80
 gameWindow.LEVEL = 0.5
-gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, icon = 22, color = { 1, 1, 1 }, off = 0.4,
+gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, pad = 11, narrow = 30, icon = 22, color = { 1, 1, 1 }, off = 0.4,
     pouch = { 0, 13 }, crystal = { 1.5, 14.5 }, symbol = 16, gap = 2 }
 gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
 gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85, level = 20 }
@@ -32,8 +32,9 @@ gameWindow.skins = {}
 gameWindow.thumbs = {}
 
 local W = xiv.Window
+local waiting = nil
 
-local function quiet(button)
+function gameWindow.quiet(button)
     for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
         local texture = button[getter](button)
         if texture then
@@ -43,7 +44,7 @@ local function quiet(button)
 end
 
 local function dressCross(skin, button)
-    quiet(button)
+    gameWindow.quiet(button)
     skin.cross:SetAllPoints(button)
     button:SetSize(W.CLOSE, W.CLOSE)
     button:HookScript("OnEnter", function()
@@ -115,6 +116,7 @@ function gameWindow.dress(frame, hidden)
     local skin = gameWindow.dressPanel(frame, frame, hidden)
     skin.title = W.label(skin.face)
     gameWindow.dressClose(skin, frame.CloseButton)
+    gameWindow.keepFromCursor(skin.close)
     return skin
 end
 
@@ -334,6 +336,16 @@ function gameWindow.layoutKeyTab(tab, face)
     gameWindow.showSolid(tab, true)
 end
 
+local function fitLabel(tab, room)
+    local T = gameWindow.TAB
+    W.font(tab.label, T.text)
+    local natural = tab.label:GetStringWidth()
+    if room > T.narrow and natural > room then
+        W.font(tab.label, T.text * room / natural)
+    end
+    return tab.label:GetStringWidth()
+end
+
 function gameWindow.layoutTab(tab, width)
     local T, draw = gameWindow.TAB, xiv.MenuView.draw
     tab.parent:SetSize(width, T.height)
@@ -343,8 +355,9 @@ function gameWindow.layoutTab(tab, width)
     if tab.icon then
         draw.placeCenter(tab.icon, tab.parent, width / 2 + tab.at[1], tab.at[2])
     end
-    local label = tab.label:GetStringWidth()
-    local start = (width - label - (tab.marked and T.gap + T.symbol or 0)) / 2
+    local mark = tab.marked and T.gap + T.symbol or 0
+    local label = fitLabel(tab, width - 2 * T.pad - mark)
+    local start = (width - label - mark) / 2
     draw.placeCenter(tab.label, tab.parent, start + label / 2, T.middle)
     if tab.marked then
         draw.placeCenter(tab.symbol, tab.parent, start + label + T.gap + T.symbol / 2, T.middle)
@@ -391,14 +404,17 @@ function gameWindow.newShoulder(face, key)
     return { frame = holder, key = key, glyph = xiv.MenuView.draw.makeGlyph(holder) }
 end
 
-function gameWindow.layoutShoulder(shoulder, side, y)
+function gameWindow.placeShoulder(shoulder, corner, x, y)
     local S, draw = gameWindow.SHOULDER, xiv.MenuView.draw
     local width = draw.setGlyph(shoulder.glyph, shoulder.key, S.glyph)
     draw.placeGlyph(shoulder.glyph, shoulder.frame, (S.w - width) / 2, S.h / 2)
-
-    local x = side == "RIGHT" and -S.x or S.x
     shoulder.frame:ClearAllPoints()
-    shoulder.frame:SetPoint("CENTER", shoulder.frame:GetParent(), "TOP" .. side, x, -(y or S.y))
+    shoulder.frame:SetPoint("CENTER", shoulder.frame:GetParent(), corner, x, -y)
+end
+
+function gameWindow.layoutShoulder(shoulder, side, y)
+    local S = gameWindow.SHOULDER
+    gameWindow.placeShoulder(shoulder, "TOP" .. side, side == "RIGHT" and -S.x or S.x, y or S.y)
 end
 
 function gameWindow.showShoulders(skin, shown, y)
@@ -410,16 +426,20 @@ function gameWindow.showShoulders(skin, shown, y)
     end
 end
 
-function gameWindow.dressShoulders(skin, relay)
-    local indicators = skin.frame.TabIndicators
-    skin.shoulders = { LEFT = gameWindow.newShoulder(skin.face, "PADLSHOULDER"), RIGHT = gameWindow.newShoulder(skin.face, "PADRSHOULDER") }
-    for _, shoulder in pairs(skin.shoulders) do
-        shoulder.frame:SetFrameLevel(skin.frame:GetFrameLevel() + gameWindow.SHOULDER.level)
+function gameWindow.newShoulders(face, indicators, relay)
+    local shoulders = { LEFT = gameWindow.newShoulder(face, "PADLSHOULDER"), RIGHT = gameWindow.newShoulder(face, "PADRSHOULDER") }
+    for _, shoulder in pairs(shoulders) do
+        shoulder.frame:SetFrameLevel(indicators:GetParent():GetFrameLevel() + gameWindow.SHOULDER.level)
     end
     indicators.LeftTabButton:EnableMouse(false)
     indicators.RightTabButton:EnableMouse(false)
     indicators:HookScript("OnShow", relay)
     indicators:HookScript("OnHide", relay)
+    return shoulders
+end
+
+function gameWindow.dressShoulders(skin, relay)
+    skin.shoulders = gameWindow.newShoulders(skin.face, skin.frame.TabIndicators, relay)
 end
 
 function gameWindow.dressTab(button, text, relay)
@@ -629,8 +649,8 @@ function gameWindow.dressButton(button)
             off = gameWindow.newFont("XIVForeverButtonFontOff", B.size, B.off) }
         gameWindow.fonts = fonts
     end
-    quiet(button)
-    for _, key in ipairs({ "Left", "Middle", "Right" }) do
+    gameWindow.quiet(button)
+    for _, key in ipairs({ "Left", "Middle", "Center", "Right" }) do
         if button[key] then
             button[key]:SetAlpha(0)
         end
@@ -694,6 +714,19 @@ function gameWindow.placeRound(button, face, place)
     button:SetPoint("CENTER", face, "TOPRIGHT", -R.x - (place - 1) * R.pitch, -R.y)
 end
 
+function gameWindow.watchLit(button, art, paint)
+    button:HookScript("OnEnter", function()
+        art.lit = true
+        paint(button)
+    end)
+    for _, script in ipairs({ "OnLeave", "OnHide" }) do
+        button:HookScript(script, function()
+            art.lit = false
+            paint(button)
+        end)
+    end
+end
+
 function gameWindow.lightRound(button, art)
     art:SetAllPoints(button)
     button:HookScript("OnEnter", function()
@@ -706,7 +739,7 @@ end
 
 function gameWindow.dressRound(button, face, name)
     gameWindow.placeRound(button, face, 1)
-    quiet(button)
+    gameWindow.quiet(button)
     gameWindow.lightRound(button, W.item(button, "ARTWORK", name))
 end
 
@@ -875,3 +908,26 @@ function gameWindow.dressPrompts(skin, legend, revise)
     relay()
     return relay
 end
+
+local function layoutWaiting()
+    local legend = UIParent.SuspendFooterinputLegend
+    if not legend then
+        return
+    end
+    local skin = gameWindow.skins[legend:GetParent()]
+    if not waiting then
+        waiting = gameWindow.newPrompts({ face = UIParent }, legend)
+        hooksecurefunc(legend, "ApplyDefaultPromptPositioning", layoutWaiting)
+    end
+    legend.promptContainerFrame:SetAlpha(skin and 0 or 1)
+    if skin then
+        gameWindow.movePrompts(waiting, skin.face)
+        gameWindow.showPrompts(waiting, gameEntries(legend))
+    else
+        waiting.row:Hide()
+    end
+end
+
+xiv.on("PLAYER_LOGIN", function()
+    hooksecurefunc(GamepadSharedUtility, "ShowSuspendFooterOnFrame", layoutWaiting)
+end)

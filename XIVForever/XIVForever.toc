@@ -160,4 +160,15 @@ Mail.lua
 Trade.lua
 Loot.lua
 Rolls.lua
+CharacterStats.lua
+CharacterPet.lua
+CharacterGear.lua
+CharacterSides.lua
+CharacterLists.lua
+CharacterPicker.lua
+CharacterDetails.lua
+CharacterRank.lua
+CharacterPages.lua
+CharacterCursor.lua
+Character.lua
 ControlGuide.lua

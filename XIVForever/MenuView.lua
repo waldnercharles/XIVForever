@@ -2718,6 +2718,6 @@ view.draw = {
     image = image, text = text, place = place, placeCenter = placeCenter, placeLeft = placeLeft,
     threeSlice = threeSlice, layoutThree = layoutThree, showThree = showThree,
     verticalThree = verticalThree, layoutVertical = layoutVertical, showVertical = showVertical,
-    nineSlice = nineSlice, layoutNine = layoutNine, tintNine = tintNine,
+    nineSlice = nineSlice, layoutNine = layoutNine, showNine = showNine, tintNine = tintNine,
     makeGlyph = makeGlyph, setGlyph = setGlyph, placeGlyph = placeGlyph, hideGlyph = hideGlyph,
 }

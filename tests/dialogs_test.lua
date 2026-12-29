@@ -106,6 +106,7 @@ end
 
 function CreateFrame(kind, _, parent) return newObject(kind, parent) end
 function CreateFont() return newObject("Font") end
+GamepadSharedUtility = { ShowSuspendFooterOnFrame = function() end }
 function hooksecurefunc(target, name, fn)
     if type(target) == "string" then
         target, name, fn = _G, target, name

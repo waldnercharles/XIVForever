@@ -2756,6 +2756,16 @@ xiv.words = {
     ["FOCUS TARGET"] = "ALVO DE FOCO",
     ["Names the game draws, your own included, change font the next time you log in."] = "Os nomes que o jogo desenha, inclusive o seu, mudam de fonte na próxima vez que você se conectar.",
     ["Friends@section"] = "Amigos",
+    ["Your gear, attributes, gear sets and titles, with reputation, skills and currency on the other tabs. A change shows after /reload."] = "Seu equipamento, atributos, conjuntos de equipamento e títulos, com a reputação, as perícias e as moedas nas outras abas. Uma mudança aparece depois de /reload.",
+    ["XIV's Character window: attributes on the left, your gear on the right."] = "A janela de personagem do XIV: os atributos à esquerda e o seu equipamento à direita.",
+    ["The game's own Character window."] = "A janela de personagem do próprio jogo.",
+    ["Character: Size"] = "Personagem: Tamanho",
+    ["How big the Character window is. A window too tall for your screen shrinks to fit."] = "O tamanho da janela de personagem. Uma janela alta demais para a sua tela diminui para caber.",
+    ["Gear set"] = "Conjunto de equipamento",
+    ["No gear set"] = "Nenhum conjunto de equipamento",
+    ["Update gear set"] = "Atualizar conjunto de equipamento",
+    ["Update the gear set %1 with the gear you're wearing now?"] = "Atualizar o conjunto de equipamento %1 com o que você está usando agora?",
+    ["Gear Set List"] = "Lista de conjuntos de equipamento",
 }
 
 xiv.phrases = {

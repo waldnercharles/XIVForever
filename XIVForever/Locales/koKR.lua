@@ -3027,6 +3027,16 @@ xiv.words = {
     ["FOCUS TARGET"] = "주시 대상",
     ["Names the game draws, your own included, change font the next time you log in."] = "자신의 이름을 포함해 게임이 표시하는 이름의 글꼴은 다음에 접속할 때 바뀝니다.",
     ["Friends@section"] = "친구",
+    ["Your gear, attributes, gear sets and titles, with reputation, skills and currency on the other tabs. A change shows after /reload."] = "장비, 능력치, 장비 세트, 칭호를 보여 주고, 다른 탭에는 평판, 기술, 화폐가 있습니다. 바꾼 내용은 /reload 후에 적용됩니다.",
+    ["XIV's Character window: attributes on the left, your gear on the right."] = "XIV의 캐릭터 창입니다. 왼쪽에 능력치, 오른쪽에 장비가 나옵니다.",
+    ["The game's own Character window."] = "게임의 기본 캐릭터 창입니다.",
+    ["Character: Size"] = "캐릭터: 크기",
+    ["How big the Character window is. A window too tall for your screen shrinks to fit."] = "캐릭터 창의 크기입니다. 화면보다 높은 창은 화면에 맞게 줄어듭니다.",
+    ["Gear set"] = "장비 세트",
+    ["No gear set"] = "장비 세트 없음",
+    ["Update gear set"] = "장비 세트 갱신",
+    ["Update the gear set %1 with the gear you're wearing now?"] = "%1 장비 세트를 지금 착용한 장비로 갱신하시겠습니까?",
+    ["Gear Set List"] = "장비 세트 목록",
 }
 
 xiv.phrases = {

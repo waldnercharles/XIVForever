@@ -164,6 +164,8 @@ local tip = {}
 function methods:SetOwner() tip = {} end
 function methods:AddLine(text) tip[#tip + 1] = text end
 GameTooltip.SetText = function(_, text) tip = { text } end
+GamepadSharedUtility = newObject("Frame")
+GamepadSharedUtility.ShowSuspendFooterOnFrame = function() end
 UIParent = newObject("Frame")
 UIParent:SetSize(1920, 1080)
 

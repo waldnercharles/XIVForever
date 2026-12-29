@@ -15,6 +15,7 @@ jobIcons.ART_CROP = 0.08
 jobIcons.BACKS = { TANK = 45, HEALER = 46, DAMAGER = 47 }
 jobIcons.TINT = 48
 jobIcons.CHOCOBO = 49
+jobIcons.GLYPHS = { file = xiv.MEDIA .. "Textures\\Window\\Glyphs", size = 56, across = 9, sheet = 512 }
 
 jobIcons.JOBS = {
     tr("Gladiator"), tr("Pugilist"), tr("Marauder"), tr("Lancer"), tr("Archer"), tr("Conjurer"), tr("Thaumaturge"),
@@ -51,7 +52,7 @@ local function xivIcon(job)
     local C = jobIcons.CELL
     local l = (index % jobIcons.PER_ROW) * C
     local t = math.floor(index / jobIcons.PER_ROW) * C
-    return { file = jobIcons.ATLAS, coords = { l, l + C, t, t + C } }
+    return { file = jobIcons.ATLAS, coords = { l, l + C, t, t + C }, job = job }
 end
 
 local function addChoice(value, label, icon)
@@ -111,6 +112,15 @@ function jobIcons.of(class)
         return jobIcons.ICONS[xiv.setting(entry.key)] or jobIcons.ICONS[entry.xiv]
     end
     return jobIcons.ICONS[entry.xiv]
+end
+
+function jobIcons.glyph(icon)
+    if not icon.job then
+        return icon
+    end
+    local G, index = jobIcons.GLYPHS, icon.job - 1
+    local x, y = index % G.across * G.size, math.floor(index / G.across) * G.size
+    return { file = G.file, coords = { x / G.sheet, (x + G.size) / G.sheet, y / G.sheet, (y + G.size) / G.sheet } }
 end
 
 local function insetCoords(cell)

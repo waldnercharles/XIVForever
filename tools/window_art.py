@@ -119,6 +119,48 @@ NEVER = ("ToggleButtonSwitchIcon", (56, 0, 56, 48), (80, 128))
 CROSS = ("ContentsFinder", (1, 96, 62, 62), (144, 128), 44)
 DASH = (0, 14, 12, 16)
 DASH_SIZE = 16
+CHARACTER_SHEET = (512, 512)
+CHARACTER_PARTS = [
+    ("Character", (48, 48, 48, 48), (0, 0)),
+    ("Character", (96, 48, 48, 48), (48, 0)),
+    ("Character", (144, 48, 48, 48), (96, 0)),
+    ("Character", (192, 48, 48, 48), (144, 0)),
+    ("Character", (240, 48, 48, 48), (192, 0)),
+    ("Character", (192, 96, 48, 48), (240, 0)),
+    ("Character", (352, 272, 48, 48), (288, 0)),
+    ("Character", (0, 144, 448, 64), (0, 48)),
+    ("Character", (0, 208, 320, 64), (0, 112)),
+    ("Character", (384, 208, 64, 64), (320, 112)),
+    ("Character", (288, 0, 192, 24), (0, 176)),
+    ("Character", (296, 24, 176, 80), (0, 204)),
+    ("Character", (480, 0, 32, 192), (448, 48)),
+    ("BgParts", (122, 74, 32, 32), (192, 176)),
+    ("BgParts", (2, 66, 64, 64), (228, 176)),
+    ("BgParts", (2, 2, 64, 64), (296, 176)),
+    ("PreviewA", (0, 0, 72, 72), (364, 176)),
+    ("CircleButtons", (96, 272, 48, 48), (336, 0)),
+    ("CharacterGearSet", (0, 0, 64, 64), (0, 288)),
+    ("CharacterGearSet", (64, 0, 64, 64), (64, 288)),
+    ("CharacterGearSet", (0, 64, 64, 64), (128, 288)),
+    ("GearSetList", (6, 56, 50, 56), (320, 288)),
+    ("GearSetList", (56, 56, 56, 56), (376, 288)),
+    ("CircleButtons", (48, 224, 48, 48), (432, 288)),
+    ("CircleButtons", (192, 272, 48, 48), (0, 352)),
+    ("CharacterTitle", (96, 56, 40, 32), (48, 352)),
+    ("Character", (480, 192, 32, 16), (96, 352)),
+    ("Character", (256, 320, 24, 24), (132, 352)),
+    ("Character", (288, 104, 168, 16), (160, 352)),
+    ("Character", (288, 120, 168, 16), (160, 368)),
+    ("ListItemB", (0, 48, 96, 56), (0, 400)),
+    ("ListItemB", (0, 0, 48, 48), (96, 400)),
+    ("ListItemB", (48, 0, 48, 48), (144, 400)),
+]
+PALE = (("Character", (480, 192, 32, 16)), (96, 372))
+BLANK = ("CharacterGearSet", (0, 0, 64, 64), 12, (16, 48))
+GLYPH_INK = (216, 198, 168)
+PERSON = (("Character", (48, 48, 48, 48)), (192, 288), (8, 6))
+GLYPHS = {"first": 62001, "count": 43, "size": 56, "across": 9, "sheet": (512, 512)}
+CHOCOBO = (62144, 0.13, 46, (256, 288), (9, 7))
 
 
 def fetch(url):
@@ -310,6 +352,70 @@ def deals(out):
     sheet.save(os.path.join(out, "Deals.tga"), compression="tga_rle")
 
 
+def blank():
+    source, box, column, (left, right) = BLANK
+    pixels = np.asarray(crop(fetch(ULD % source), box)).copy()
+    pixels[:, left - 4:right + 4] = pixels[:, column:column + 1]
+    return Image.fromarray(pixels)
+
+
+def inked(alpha):
+    glyph = np.zeros(alpha.shape + (4,), np.float32)
+    glyph[..., :3] = GLYPH_INK
+    glyph[..., 3] = np.clip(alpha, 0, 1) * 255
+    return Image.fromarray(glyph.astype(np.uint8))
+
+
+def chocobo():
+    number, margin, size, _, _ = CHOCOBO
+    whole = icon(number)
+    edge = round(whole.width * margin)
+    art = np.asarray(crop(whole, (edge, edge, whole.width - 2 * edge, whole.height - 2 * edge))).astype(np.float32)
+    red, green, blue = art[..., 0], art[..., 1], art[..., 2]
+    alpha = np.maximum((blue - 80) / 40, (red - green - 14) / 14)
+    return shrunk(inked(alpha), size)
+
+
+def person():
+    (source, box), _, _ = PERSON
+    art = np.asarray(crop(fetch(ULD % source), box)).astype(np.float32)
+    return inked((art[..., :3].max(axis=-1) - 24) / 40 * art[..., 3] / 255)
+
+
+def pale():
+    (source, box), _ = PALE
+    art = np.asarray(crop(fetch(ULD % source), box)).astype(np.float32)
+    light = art[..., :3].max(axis=-1)
+    art[..., :3] = np.repeat((light / light[art[..., 3] > 0].max() * 255)[..., None], 3, axis=-1)
+    return Image.fromarray(np.clip(art, 0, 255).astype(np.uint8), "RGBA")
+
+
+def lettered(glyph, offset):
+    tile = blank()
+    tile.alpha_composite(glyph, offset)
+    return tile
+
+
+def character(out):
+    sheet = Image.new("RGBA", CHARACTER_SHEET, (0, 0, 0, 0))
+    for source, box, at in CHARACTER_PARTS:
+        sheet.alpha_composite(crop(fetch(ULD % source), box), at)
+    sheet.alpha_composite(pale(), PALE[1])
+    sheet.alpha_composite(lettered(person(), PERSON[2]), PERSON[1])
+    sheet.alpha_composite(lettered(chocobo(), CHOCOBO[4]), CHOCOBO[3])
+    sheet.save(os.path.join(out, "Character.tga"), compression="tga_rle")
+
+
+def glyphs(out):
+    sheet = Image.new("RGBA", GLYPHS["sheet"], (0, 0, 0, 0))
+    size, across = GLYPHS["size"], GLYPHS["across"]
+    for index in range(GLYPHS["count"]):
+        glyph = icon(GLYPHS["first"] + index)
+        assert glyph.size == (size, size), index
+        sheet.alpha_composite(glyph, (index % across * size, index // across * size))
+    sheet.save(os.path.join(out, "Glyphs.tga"), compression="tga_rle")
+
+
 def dashes(out):
     x, y, width, height = DASH
     dash = np.asarray(crop(fetch(ULD % "Lines"), (x, y, width, height))).astype(np.float32)
@@ -330,6 +436,8 @@ def bake(media):
     mail(out)
     post(out)
     deals(out)
+    character(out)
+    glyphs(out)
     dashes(out)
     window = {}
     for piece in PIECES:
