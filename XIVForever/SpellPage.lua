@@ -114,7 +114,7 @@ local function unlearned()
     if #lessons > count then
         SmartNavigation:RefreshButtonGroups(PlayerSpellsFrame)
     end
-    return { title = TRADESKILL_UNLEARNED_RECIPE_HEADER, rows = rows }
+    return { title = TRADE_SKILLS_UNLEARNED_TAB, rows = rows }
 end
 
 local function sorted()

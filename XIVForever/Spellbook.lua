@@ -124,6 +124,13 @@ local function dressTab(tab)
     end)
 end
 
+local function pictureOf(category, tab)
+    if category:GetSpellBank() == Enum.SpellBookSpellBank.Pet then
+        return GetPetIcon() or tab.Icon:GetTexture()
+    end
+    return tab.Icon:GetTexture()
+end
+
 local function placePicture(group, category, y)
     local I = spellbook.ICONS
     group.picture:SetShown(withIcons())
@@ -131,7 +138,7 @@ local function placePicture(group, category, y)
         group.picture:ClearAllPoints()
         group.picture:SetPoint("LEFT", host, "TOPLEFT", spellbook.GROUP.x + I.x, -y)
         xiv.ItemSlot.placeRowIcon(group.icon, group.picture, 0, I.size)
-        xiv.ItemSlot.paintRowIcon(group.icon, category:GetIcon())
+        xiv.ItemSlot.paintRowIcon(group.icon, pictureOf(category, group.tab))
     end
 end
 

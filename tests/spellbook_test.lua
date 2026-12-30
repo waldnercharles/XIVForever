@@ -62,7 +62,7 @@ C_Spell = {
 }
 Enum = { SpellBookSkillLineIndex = { General = 1 } }
 bit = require("bit")
-TRADESKILL_UNLEARNED_RECIPE_HEADER = "Unlearned"
+TRADE_SKILLS_UNLEARNED_TAB = "Unlearned"
 PlayerSpellsFrame = {}
 function CreateFrame() return newObject() end
 function UnitClass() return "Mage", "MAGE" end

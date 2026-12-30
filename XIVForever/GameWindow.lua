@@ -5,7 +5,7 @@ xiv.GameWindow = gameWindow
 
 gameWindow.EDGE = 2
 gameWindow.CROSS = { x = 19, y = 20 }
-gameWindow.ROUND = { x = 41, y = 20, size = 28, pitch = 22 }
+gameWindow.ROUND = { x = 45, y = 20, size = 28, pitch = 26 }
 gameWindow.TITLE = { x = 7.2, y = 6.6 }
 gameWindow.TITLE_LINE = { x = 10, y = 33 }
 gameWindow.BAR = { height = 24, left = 24, right = 16, text = 25, size = 12, color = { 0, 0, 0 }, file = "MailList", w = 512, h = 128,
@@ -19,7 +19,7 @@ gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
 gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85, level = 20 }
 gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, lift = 0.5, color = { 1, 1, 1 },
     hint = { 0.6, 0.59, 0.55 } }
-gameWindow.SEARCH = { width = 150, height = 20, right = 57, y = 10, title = 92, key = 18, narrow = 14, gap = 5 }
+gameWindow.SEARCH = { width = 150, height = 20, right = 61, y = 10, title = 92, key = 18, narrow = 14, gap = 5 }
 gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 }, { r = 1.7, key = "glow", a = 0.13 } },
     palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
 gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
