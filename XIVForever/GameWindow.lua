@@ -7,6 +7,7 @@ gameWindow.EDGE = 2
 gameWindow.CROSS = { x = 19, y = 20 }
 gameWindow.ROUND = { x = 45, y = 20, size = 28, pitch = 26 }
 gameWindow.TITLE = { x = 7.2, y = 6.6 }
+gameWindow.SEARCH = { left = 92, right = 61 }
 gameWindow.TITLE_LINE = { x = 10, y = 33 }
 gameWindow.BAR = { height = 24, left = 24, right = 16, text = 25, size = 12, color = { 0, 0, 0 }, file = "MailList", w = 512, h = 128,
     parts = { left = { 0, 48, 0, 48 }, middle = { 48, 432, 0, 48 }, right = { 432, 464, 0, 48 } } }
@@ -18,9 +19,6 @@ gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, pad 
     pouch = { 0, 13 }, crystal = { 1.5, 14.5 }, symbol = 16, gap = 2 }
 gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
 gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85, level = 20 }
-gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, lift = 0.5, color = { 1, 1, 1 },
-    hint = { 0.6, 0.59, 0.55 } }
-gameWindow.SEARCH = { width = 150, height = 20, right = 61, y = 10, title = 92 }
 gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 }, { r = 1.7, key = "glow", a = 0.13 } },
     palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
 gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
@@ -38,7 +36,7 @@ gameWindow.WAITING = "SuspendFooterinputLegend"
 gameWindow.skins = {}
 gameWindow.thumbs = {}
 
-local W = xiv.Window
+local W, F = xiv.Window, xiv.Field
 local waiting = nil
 local waitingAlpha = 1
 local waitingLegend = nil
@@ -618,70 +616,6 @@ function gameWindow.watchScrollHint()
     end
 end
 
-function gameWindow.dressField(box, holder)
-    local F = gameWindow.FIELD
-    holder = holder or box
-    W.font(box, F.text)
-    box:SetTextColor(F.color[1], F.color[2], F.color[3])
-
-    local field = { back = W.field(holder, "BACKGROUND", "field"), ring = W.field(holder, "BORDER", "fieldFocus") }
-    local function focus(on)
-        for _, piece in ipairs(field.ring) do
-            piece:SetShown(on)
-        end
-    end
-    box:HookScript("OnEditFocusGained", function()
-        focus(true)
-    end)
-    box:HookScript("OnEditFocusLost", function()
-        focus(false)
-    end)
-    focus(false)
-    return field
-end
-
-function gameWindow.dressHint(box, start, stop)
-    local F, hint = gameWindow.FIELD, box.Instructions
-    hint:ClearAllPoints()
-    hint:SetPoint("TOPLEFT", box, "TOPLEFT", start, F.lift)
-    hint:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -stop, F.lift)
-    W.font(hint, F.text)
-    hint:SetTextColor(F.hint[1], F.hint[2], F.hint[3])
-end
-
-function gameWindow.dressSearch(box)
-    local F = gameWindow.FIELD
-    box.Left:SetAlpha(0)
-    box.Middle:SetAlpha(0)
-    box.Right:SetAlpha(0)
-    box.searchIcon:SetAlpha(0)
-
-    local start = F.pad + F.lens + F.gap
-    local shade, lens = W.item(box, "ARTWORK", "lens", -1), W.item(box, "ARTWORK", "lens")
-    shade:SetSize(F.lens, F.lens)
-    shade:SetPoint("LEFT", box, "LEFT", F.pad + F.shade, -F.shade - F.lift)
-    shade:SetVertexColor(0, 0, 0)
-    lens:SetSize(F.lens, F.lens)
-    lens:SetPoint("LEFT", box, "LEFT", F.pad, -F.lift)
-    box:SetTextInsets(start, F.clear, 0, 2 * F.lift)
-    gameWindow.dressHint(box, start, F.gap)
-    return gameWindow.dressField(box)
-end
-
-function gameWindow.layoutField(field, box, width, height)
-    local pad = W.FIELD_PAD
-    box:SetSize(width, height)
-    W.layoutInset(field.back, box, -pad, -pad, width + 2 * pad, height + 2 * pad, 1)
-    W.layoutInset(field.ring, box, -pad, -pad, width + 2 * pad, height + 2 * pad, 1)
-end
-
-function gameWindow.putField(field, box, parent, x, y, width, height)
-    local pad = W.FIELD_PAD
-    box:ClearAllPoints()
-    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x + pad, -(y + pad))
-    gameWindow.layoutField(field, box, width - 2 * pad, height - 2 * pad)
-end
-
 function gameWindow.newFont(name, size, color)
     local font = CreateFont(name)
     local function load()
@@ -785,14 +719,14 @@ function gameWindow.holdKey(icon, button)
     return key, light
 end
 
+function gameWindow.seatSearch(skin, box, left, right)
+    skin.field = skin.field or F.search(box)
+    F.seat(skin.field, skin.face, left, right)
+end
+
 function gameWindow.layoutSearch(skin, box, rounds)
-    local F = gameWindow.SEARCH
-    local right = F.right + (rounds - 1) * gameWindow.ROUND.pitch
-    local room = skin.frame:GetWidth() - right - F.title
-    box:ClearAllPoints()
-    box:SetPoint("TOPRIGHT", skin.face, "TOPRIGHT", -right, -F.y)
-    skin.field = skin.field or gameWindow.dressSearch(box)
-    gameWindow.layoutField(skin.field, box, math.min(F.width, room), F.height)
+    local S = gameWindow.SEARCH
+    gameWindow.seatSearch(skin, box, S.left, skin.frame:GetWidth() - S.right - (rounds - 1) * gameWindow.ROUND.pitch)
 end
 
 function gameWindow.placeRound(button, face, place)

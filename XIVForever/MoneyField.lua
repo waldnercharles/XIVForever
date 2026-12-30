@@ -7,7 +7,7 @@ moneyField.HEIGHT = 20
 moneyField.COIN = { pad = 6, room = 18 }
 moneyField.GIL = { width = 156, pad = 8, room = 20, letters = 14, sign = { w = 8.6, h = 18.7, right = 7 }, beside = { w = 11, h = 24, x = 3, room = 3 }, level = 5 }
 
-local W, G = xiv.Window, xiv.GameWindow
+local W, F = xiv.Window, xiv.Field
 
 local function digits(text)
     return (string.gsub(text, "%D", ""))
@@ -86,11 +86,11 @@ local function newGil(money)
     box:SetFrameLevel(coins:GetFrameLevel() + L.level)
     box:SetMaxLetters(L.letters)
     box:SetJustifyH("RIGHT")
-    money.field = G.dressField(box)
+    money.field = F.new(box, L.pad, L.room)
 
     local sign = W.item(box, "ARTWORK", "gil")
-    sign:SetVertexColor(unpack(G.FIELD.color))
-    money.sign = sign
+    sign:SetVertexColor(unpack(F.TEXT.color))
+    money.sign = F.mark(money.field, sign, L.sign)
 
     box:SetScript("OnTextChanged", function(_, typed)
         if typed then
@@ -109,17 +109,12 @@ local function newGil(money)
     end
 end
 
-local function placeSign(money, beside)
-    local L, box, sign = moneyField.GIL, money.box, money.sign
+local function placeSign(money, beside, width)
+    local L, sign = moneyField.GIL, money.sign
     local size = beside and L.beside or L.sign
-    sign:SetSize(size.w, size.h)
-    sign:ClearAllPoints()
-    if beside then
-        sign:SetPoint("LEFT", box, "RIGHT", size.x, 0)
-    else
-        sign:SetPoint("RIGHT", box, "RIGHT", -size.right, 0)
-    end
-    box:SetTextInsets(L.pad, beside and L.beside.room or L.room, 0, 0)
+    sign.w, sign.h = size.w, size.h
+    sign.left, sign.right = beside and width + size.x or nil, size.right
+    F.pads(money.field, L.pad, beside and size.room or L.room)
 end
 
 local function dressCoin(money, box)
@@ -128,8 +123,7 @@ local function dressCoin(money, box)
             region:SetAlpha(0)
         end
     end
-    box:SetTextInsets(moneyField.COIN.pad, moneyField.COIN.room, 0, 0)
-    money.fields[box] = G.dressField(box)
+    money.fields[box] = F.new(box, moneyField.COIN.pad, moneyField.COIN.room)
     box:HookScript("OnTextChanged", function()
         pull(money)
     end)
@@ -174,12 +168,13 @@ end
 
 function moneyField.layout(money, point, height, width, beside)
     local gil = inGil()
-    placeSign(money, beside)
+    width = width or moneyField.GIL.width
+    placeSign(money, beside, width)
     money.box:ClearAllPoints()
     money.box:SetPoint(point, money.coins, point, 0, 0)
-    G.layoutField(money.field, money.box, width or moneyField.GIL.width, height)
+    F.layout(money.field, width, height)
     for box, field in pairs(money.fields) do
-        G.layoutField(field, box, box:GetWidth(), height)
+        F.layout(field, box:GetWidth(), height)
     end
     if money.gil ~= gil then
         money.gil = gil

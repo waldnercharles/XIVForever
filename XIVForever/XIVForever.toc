@@ -145,6 +145,7 @@ ContextMenu.lua
 Popups.lua
 Merchant.lua
 ItemSlot.lua
+Field.lua
 GameWindow.lua
 ItemGroups.lua
 SlotCursor.lua

@@ -466,7 +466,7 @@ local function dress()
 
     frame.TitleContainer:ClearAllPoints()
     frame.TitleContainer:SetPoint("TOPLEFT", frame, "TOPLEFT", G.EDGE, -G.EDGE)
-    frame.TitleContainer:SetWidth(G.SEARCH.title - G.EDGE)
+    frame.TitleContainer:SetWidth(G.SEARCH.left - G.EDGE)
     frame.PortraitButton.Highlight:SetAlpha(0)
     G.dressRound(frame.PortraitButton, skin.face, "gear")
     G.dressRound(BagItemAutoSortButton, skin.face, "sort")

@@ -7,7 +7,7 @@ badge.GOLD = { 216 / 255, 187 / 255, 125 / 255 }
 badge.CREAM = { 238 / 255, 225 / 255, 197 / 255 }
 badge.NAME = { gap = 10, y = 24.3, size = 23, icon = 30, middle = 22.5, space = 1 }
 badge.LEVEL = { y = 27, size = 11.5, gap = 2 }
-badge.SEARCH = { gap = 18, width = 150, after = 18, least = 100 }
+badge.SEARCH = { gap = 18, after = 18, least = 100 }
 
 local W, G = xiv.Window, xiv.GameWindow
 
@@ -17,7 +17,7 @@ function badge.letters(label, size, text)
 end
 
 function badge.new(host)
-    return { host = host, field = nil, icon = xiv.JobIcons.new(host, "ARTWORK", badge.NAME.icon),
+    return { host = host, icon = xiv.JobIcons.new(host, "ARTWORK", badge.NAME.icon),
         level = W.text(host, "RIGHT", badge.LEVEL.size, badge.CREAM), name = W.text(host, "RIGHT", badge.NAME.size, badge.GOLD) }
 end
 
@@ -50,10 +50,7 @@ local function placeSearch(art, skin, box, left)
     if not art.level:IsShown() then
         right = left
     end
-    art.field = art.field or G.dressSearch(box)
-    box:ClearAllPoints()
-    box:SetPoint("TOPRIGHT", art.host, "TOPLEFT", right - F.gap, -G.SEARCH.y)
-    G.layoutField(art.field, box, math.min(F.width, right - F.gap - start), G.SEARCH.height)
+    G.seatSearch(skin, box, start, right - F.gap)
 end
 
 function badge.arrange(art, skin, box, who)

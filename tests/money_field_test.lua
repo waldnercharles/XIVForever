@@ -94,7 +94,7 @@ local settings = { money = "gil" }
 local ns = {
     setting = function(key) return settings[key] end,
     Window = { item = function(parent) return newObject("Texture", parent) end },
-    GameWindow = { FIELD = { color = { 1, 1, 1 } }, dressField = function() return {} end, layoutField = noop },
+    Field = { TEXT = { color = { 1, 1, 1 } }, new = function() return {} end, mark = function(_, region) return { region = region } end, pads = noop, layout = noop },
 }
 assert(loadfile(dir .. "/MoneyField.lua"))("XIVForever", ns)
 local M = ns.MoneyField

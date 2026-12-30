@@ -20,7 +20,7 @@ dialogs.ITEM = { gap = 10, width = 230 }
 dialogs.skins = {}
 dialogs.labels = {}
 
-local W, G, S, M = xiv.Window, xiv.GameWindow, xiv.ItemSlot, xiv.MoneyField
+local W, G, F, S, M = xiv.Window, xiv.GameWindow, xiv.Field, xiv.ItemSlot, xiv.MoneyField
 
 local function dressIcons(dialog)
     for _, icon in pairs(dialog.gamepadIcons or {}) do
@@ -81,9 +81,7 @@ local function dress(dialog)
     skin.line = W.line(skin.face, "ARTWORK")
 
     dialog.EditBox.NineSlice:SetAlpha(0)
-    dialog.EditBox:SetTextInsets(dialogs.ENTRY.pad, dialogs.ENTRY.pad, 0, 2 * G.FIELD.lift)
-    G.dressHint(dialog.EditBox, dialogs.ENTRY.pad, dialogs.ENTRY.pad)
-    skin.entry = G.dressField(dialog.EditBox)
+    skin.entry = F.new(dialog.EditBox, dialogs.ENTRY.pad, dialogs.ENTRY.pad)
     skin.coins = M.dress(dialog.MoneyInputFrame)
     skin.keys = dressSequence(dialog.GamepadSequence)
 
@@ -162,7 +160,7 @@ local function putEntry(box, skin)
     local entry, E = box.dialog.EditBox, dialogs.ENTRY
     local width = math.min(box.room, math.max(E.width, box.dialog.dialogInfo.editBoxWidth or 0))
     put(box, entry, dialogs.GAP.piece, E.height)
-    G.layoutField(skin.entry, entry, width, E.height)
+    F.layout(skin.entry, width, E.height)
 end
 
 local function measureButtons(skin)

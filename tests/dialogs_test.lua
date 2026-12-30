@@ -49,7 +49,7 @@ local function region(self) return newObject("Region", self) end
 
 for _, name in ipairs({ "SetFrameLevel", "SetAllPoints", "SetTextInsets", "SetNormalFontObject", "SetHighlightFontObject", "SetDisabledFontObject",
     "SetPushedTextOffset", "SetTexCoord", "SetTexture", "SetShadowColor", "SetShadowOffset", "SetFont", "SetJustifyH", "SetDrawLayer",
-    "SetTextColor", "SetBlendMode", "SetSpacing", "SetVertexColor", "HookScript" }) do
+    "SetTextColor", "SetBlendMode", "SetSpacing", "SetVertexColor", "HookScript", "SetScript", "GetLeft", "GetTop" }) do
     methods[name] = noop
 end
 methods.CreateTexture, methods.CreateFontString = region, region
@@ -220,7 +220,7 @@ local ns = {
     Money = { signed = function(copper) return copper .. " signed" end },
     Popups = { CONFIRM = { DEATH = true } },
     ItemSlot = { ICON = 40, dress = noop, paintLoose = function(_, quality, count) loose = { quality = quality, count = count } end },
-    Window = setmetatable({ CLOSE = 28, FIELD_PAD = 4, LINE_H = 4, ATLAS_W = 1, ATLAS_H = 1, PARTS = { button = { 0, 1, 0, 1 } }, TEXTURES = "",
+    Window = setmetatable({ CLOSE = 28, FIELD_PAD = 4, FIELD_CAP = 10, FONT = "AxisRegular.ttf", LINE_H = 4, ATLAS_W = 1, ATLAS_H = 1, PARTS = { button = { 0, 1, 0, 1 } }, TEXTURES = "",
         label = function(parent)
             local label = newObject("FontString", parent)
             labels[#labels + 1] = label
@@ -229,7 +229,7 @@ local ns = {
         font = noop, item = art, icon = art, close = art, field = function(parent) return { art(parent) } end }, { __index = any }),
     MenuView = { PARTS = { tab = {} }, draw = setmetatable({ setGlyph = function(_, _, height) return height end }, { __index = any }) },
 }
-for _, name in ipairs({ "GameWindow.lua", "Dialogs.lua", "StackSplit.lua" }) do
+for _, name in ipairs({ "Field.lua", "GameWindow.lua", "Dialogs.lua", "StackSplit.lua" }) do
     assert(loadfile(dir .. "/" .. name))("XIVForever", ns)
 end
 local G, dialogs = ns.GameWindow, ns.Dialogs

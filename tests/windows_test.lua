@@ -283,7 +283,7 @@ local ns = {
             return label
         end, symbol = function() return newObject("Texture") end,
         setSymbol = function(_, name) symbols[1] = name end,
-        TILE = 48, ICON = 40, FIELD_PAD = 4, item = function() return newObject("Texture") end,
+        TILE = 48, ICON = 40, FIELD_PAD = 4, FIELD_CAP = 10, FONT = "AxisRegular.ttf", item = function() return newObject("Texture") end,
         field = function() return { newObject("Texture") } end,
         icon = function() return newObject("Texture") end, close = function() return newObject("Texture") end }, { __index = any }),
     MenuView = { PARTS = { tab = {} }, draw = setmetatable({ setGlyph = function() return 20 end }, { __index = any }) },
@@ -419,7 +419,7 @@ for _, name in ipairs({ "GenerateItemSlotsForSelectedTab", "ToggleButtonGlowForI
 end
 BankPanel.MoneyDisplay.Refresh = noop
 
-for _, name in ipairs({ "ItemSlot.lua", "GameWindow.lua", "ItemGroups.lua", "SlotCursor.lua", "Inventory.lua",
+for _, name in ipairs({ "ItemSlot.lua", "Field.lua", "GameWindow.lua", "ItemGroups.lua", "SlotCursor.lua", "Inventory.lua",
     "Bank.lua" }) do
     assert(loadfile(dir .. "/" .. name))("XIVForever", ns)
 end

@@ -13,7 +13,7 @@ ask.BUTTON = { width = 140, gap = 32, above = 24 }
 
 ask.box = nil
 
-local W, G = xiv.Window, xiv.GameWindow
+local W, G, F = xiv.Window, xiv.GameWindow, xiv.Field
 local cover = nil
 local box = nil
 local now = nil
@@ -66,8 +66,7 @@ end
 local function newEntry()
     local entry = CreateFrame("EditBox", nil, box.frame)
     entry:SetAutoFocus(false)
-    entry:SetTextInsets(ask.ENTRY.pad, ask.ENTRY.pad, 0, 0)
-    box.field = G.dressField(entry)
+    box.field = F.new(entry, ask.ENTRY.pad, ask.ENTRY.pad)
     entry:SetScript("OnEnterPressed", function()
         finish(true)
     end)
@@ -161,7 +160,7 @@ local function arrange()
 
     box.entry:SetShown(now.entry ~= nil)
     if now.entry then
-        G.putField(box.field, box.entry, box.frame, (B.width - E.width) / 2, y + E.above, E.width, E.height)
+        F.put(box.field, box.frame, (B.width - E.width) / 2, y + E.above, E.width, E.height)
         y = y + E.above + E.height
     end
 

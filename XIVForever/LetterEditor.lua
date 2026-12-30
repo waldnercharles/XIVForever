@@ -23,7 +23,7 @@ editor.PURSE = { size = 14, y = 22, gil = 424, coins = 454, x = 426, top = 6, pi
 editor.PARKED = { "SendMailCostMoneyFrame", "SendMailMoneyInset", "SendMailMoneyBg", "SendMailMoneyFrame", "SendMailCancelButton",
     "SendMailMoneyText" }
 
-local W, G, S, M, cursor = xiv.Window, xiv.GameWindow, xiv.ItemSlot, xiv.MoneyField, xiv.SlotCursor
+local W, G, F, S, M, cursor = xiv.Window, xiv.GameWindow, xiv.Field, xiv.ItemSlot, xiv.MoneyField, xiv.SlotCursor
 local frame = nil
 local page = nil
 local slots = {}
@@ -181,10 +181,9 @@ local function newHeading(text, y)
 end
 
 local function dressEntry(box, y)
-    local F = editor.FIELD
+    local L = editor.FIELD
     hideArt(box)
-    box:SetTextInsets(F.pad, F.pad, 0, 0)
-    G.putField(G.dressField(box), box, page.face, F.x, y, F.width, F.height)
+    F.put(F.new(box, L.pad, L.pad), page.face, L.x, y, L.width, L.height)
 end
 
 local function dressBody()
@@ -193,11 +192,12 @@ local function dressBody()
     SendStationeryBackgroundRight:SetAlpha(0)
     page.body = CreateFrame("Frame", nil, page.face)
     SendMailScrollFrame:SetFrameLevel(page.body:GetFrameLevel() + 1)
-    local field = G.dressField(box, page.body)
-    for _, art in ipairs({ field.back, field.ring }) do
+    local plate = F.plate(box, page.body)
+    for _, art in ipairs({ plate.back, plate.ring }) do
         W.layoutInset(art, page.body, 0, 0, B.width, B.height, 1)
     end
     W.font(box, B.size)
+    box:SetTextColor(unpack(F.TEXT.color))
     box:SetSpacing(B.leading)
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", SendMailScrollChildFrame, "TOPLEFT", 0, 0)
