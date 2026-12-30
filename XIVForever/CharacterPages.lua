@@ -15,7 +15,6 @@ pages.GAP = 6
 pages.BAND = { lit = 214 / 255, chosen = 0.45 }
 pages.REPUTATION = { name = { x = 6, y = 9, size = 14 }, rank = 108, value = 6, size = 12, gauge = { x = 4, y = 18 } }
 pages.SKILL = { icon = { x = 2, y = 1, size = 28 }, number = { x = 68, y = 15, size = 23 }, name = { x = 74, y = 9, size = 12 }, value = 6, size = 12, gauge = { x = 74, y = 19 }, plain = 38 }
-pages.CURRENCY = { icon = { x = 2, y = 1, size = 20 }, name = { x = 30, size = 14 }, count = 24, check = { x = 2, width = 20, height = 16 } }
 pages.STATISTIC = { name = { x = 8, size = 12 }, value = 8 }
 pages.NONE = "--"
 pages.COINS = { Gold = 10000, Silver = 100, Copper = 1 }
@@ -30,7 +29,7 @@ pages.SKILL_SPELLS = {
 pages.list = {}
 
 local W, G, S = xiv.Window, xiv.GameWindow, xiv.ItemSlot
-local details = xiv.CharacterDetails
+local details, currency = xiv.CharacterDetails, xiv.CharacterCurrency
 local rows = {}
 
 local function hideRegions(frame)
@@ -242,43 +241,6 @@ local function readSkill(view)
     return { icon = skillIcon(info.skillID), right = value }
 end
 
-local function dressCurrency(row, art)
-    local C = pages.CURRENCY
-    if art.name then
-        return
-    end
-    art.picture = row:CreateTexture(nil, "BORDER")
-    art.icon = S.newRowIcon(row, art.picture)
-    art.name = text(row, "LEFT", C.name, C.name.x, pages.CREAM)
-    art.count = text(row, "RIGHT", C.name, -C.count, pages.CREAM)
-    limit(art.name, art.count)
-    art.check = W.figure(row, "ARTWORK", "check")
-    art.check:SetSize(C.check.width, C.check.height)
-    art.check:SetPoint("RIGHT", row, "RIGHT", -C.check.x, 0)
-end
-
-local function paintCurrency(row, art)
-    local C, data = pages.CURRENCY, row.elementData
-    if not art.icon then
-        return
-    end
-    local color = data.quantity > 0 and pages.CREAM or pages.SOFT
-    S.placeRowIcon(art.icon, row, C.icon.y, C.icon.size, C.icon.x)
-    S.paintRowIcon(art.icon, data.iconFileID)
-    W.ink(art.name, color)
-    W.ink(art.count, color)
-    art.count:SetText(BreakUpLargeNumbers(data.quantity))
-    art.check:SetShown(data.isShowInBackpack)
-end
-
-local function readCurrency(view)
-    local info = view.pane:GetSelectedCurrencyInfo()
-    if not info then
-        return {}
-    end
-    return { icon = info.iconFileID, count = BreakUpLargeNumbers(info.quantity) }
-end
-
 local function dressStatistic(row, art)
     local T = pages.STATISTIC
     if art.name then
@@ -336,8 +298,8 @@ pages.PLANS = {
         read = readReputation, folded = foldedData, twin = false, boxes = { "AtWarCheckbox", "MakeInactiveCheckbox", "WatchFactionCheckbox" }, button = "ViewRenownButton" },
     { addon = "Blizzard_UIPanels_Game", frame = "SkillsFrame", pane = "SkillDetailFrame", gauge = "level", dress = dressSkill, paint = paintSkill,
         read = readSkill, folded = foldedData, twin = true, boxes = {}, button = nil },
-    { addon = "Blizzard_TokenUI", frame = "TokenFrame", pane = "DetailFrame", gauge = "pill", dress = dressCurrency, paint = paintCurrency,
-        read = readCurrency, folded = foldedToken, twin = false, boxes = { "InactiveCheckbox", "BackpackCheckbox" }, button = "CurrencyTransferToggleButton" },
+    { addon = "Blizzard_TokenUI", frame = "TokenFrame", pane = "DetailFrame", gauge = "pill", dress = currency.dress, paint = currency.paint,
+        read = currency.read, place = currency.place, folded = foldedToken, twin = false, boxes = { "InactiveCheckbox", "BackpackCheckbox" }, button = "CurrencyTransferToggleButton" },
     { addon = "Blizzard_Statistics", frame = "StatisticsFrame", pane = nil, gauge = nil, dress = dressStatistic, paint = paintStatistic,
         read = nil, folded = foldedTree, twin = true, boxes = {}, button = nil },
 }
@@ -363,8 +325,15 @@ local function steer(page)
 end
 
 local function arrange(page)
-    for _, row in page.frame.ScrollBox:EnumerateFrames() do
-        if row.StateIcon then
+    local found = G.sortedRows(page.frame.ScrollBox)
+    if page.plan.place then
+        page.plan.place(page.host, found)
+    end
+    for _, row in ipairs(found) do
+        if row.StateIcon and page.plan.place then
+            rows[row] = rows[row] or currency.dressHead(row)
+            currency.paintHead(row, rows[row])
+        elseif row.StateIcon then
             if not rows[row] then
                 dressHead(row)
             end
@@ -391,7 +360,7 @@ end
 local function dressPage(plan, left, right)
     local L, B = pages.LIST, pages.BAR
     local frame = _G[plan.frame]
-    local page = { plan = plan, frame = frame, view = nil }
+    local page = { plan = plan, frame = frame, host = left, view = nil }
     pages.list[#pages.list + 1] = page
 
     local box, bar = frame.ScrollBox, frame.ScrollBar
@@ -421,6 +390,7 @@ local function dressPage(plan, left, right)
 end
 
 function pages.dress(left, right)
+    currency.setup()
     for _, plan in ipairs(pages.PLANS) do
         EventUtil.ContinueOnAddOnLoaded(plan.addon, function()
             dressPage(plan, left, right)

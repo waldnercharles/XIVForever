@@ -243,6 +243,7 @@ local function build(face)
     panel:EnableMouse(true)
 
     skin = G.dressPanel(panel, panel, {})
+    G.addTitleLine(skin)
     skin.title = W.label(skin.face)
     G.dressClose(skin, newKey(sent.CLOSE, leave))
     newKey(sent.DELETE, askCurrent)

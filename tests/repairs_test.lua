@@ -165,7 +165,7 @@ local ns = {
     end, ink = ink, band = function() return {} end, showBand = function(band, shown) band.shown = shown end, layoutBand = noop, line = noop, layoutLine = noop,
         item = function(parent) return newObject("Texture", parent) end, thumb = noop,
         layoutThumb = function(_, _, _, _, _, _, part, along) thumb = { part = part, along = along } end }, { __index = any }),
-    GameWindow = { BUTTON = { lit = 0.2, h = 28, on = { 1, 1, 1 } }, SCREEN_GAP = 60, layoutPanel = noop, dressPanel = function(panel) return { frame = panel, face = panel } end,
+    GameWindow = { addTitleLine = noop, BUTTON = { lit = 0.2, h = 28, on = { 1, 1, 1 } }, SCREEN_GAP = 60, layoutPanel = noop, dressPanel = function(panel) return { frame = panel, face = panel } end,
         dressClose = noop, dressRound = noop, newPurse = noop, paintPurse = noop, layout = noop, layoutButton = noop,
         dressButton = function(button) return { button = button } end,
         movePrompts = function(_, face) prompts = face end,

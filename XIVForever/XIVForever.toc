@@ -168,6 +168,7 @@ CharacterLists.lua
 CharacterPicker.lua
 CharacterDetails.lua
 CharacterRank.lua
+CharacterCurrency.lua
 CharacterPages.lua
 CharacterCursor.lua
 Character.lua

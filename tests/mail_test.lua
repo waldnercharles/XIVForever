@@ -201,7 +201,8 @@ local ns = {
         dressTab = function(button) return { button = button, parent = button } end,
         dressField = function() return { back = {}, ring = {} } end,
         dressPages = function() return {} end,
-        dressPanel = function(panel) return { face = newObject("face"), frame = panel } end,
+        dressPanel = function(panel) return { face = newObject("face"), frame = panel } end, addTitleLine = noop, BAR = { height = 24 },
+        newBar = function() return text() end,
         newTab = function(parent) return { parent = parent, label = text() } end,
         paintTab = function(tab, on) tab.on = on end,
         watchEnabled = function(_, paint) paint(true) end,
@@ -433,7 +434,7 @@ eq("unopened first", rows[1].macrotext, "/click MailItem3Button")
 eq("a letter two pages away turns the page", rows[2].macrotext, "/click XIVMailF\n/click MailItem2Button")
 eq("then the opened ones", rows[3].macrotext, "/click MailItem1Button")
 check("under their headers", shownWords("Unopened") == 1 and shownWords("Opened") == 1)
-eq("the header and two rows above it", rows[3].y, 2 * list.HEAD.height + 2 * mailRow.BOX.height)
+eq("the header and two rows above it", rows[3].y, 2 * 24 + 2 * mailRow.BOX.height)
 eq("the cursor starts on the first letter", SmartNavigation.currentButton, rows[1])
 eq("up from it is New", links[rows[1]].UP, named[list.LETTER])
 eq("down is the next letter", links[rows[1]].DOWN, rows[2])
@@ -506,6 +507,23 @@ letters = {}
 hooks["InboxFrame.Update"]()
 eq("no letters", #shownRows(), 0)
 check("say so", shownWords("You have no letters.") > 0)
+
+mailRow.tip = noop
+letters = { { sender = "Lorelae", subject = "First" }, { sender = "Lorelae", subject = "Second" } }
+MailFrame.scripts.OnShow()
+SmartNavigation.currentButton = named[list.LETTER]
+named[list.LETTER].scripts.OnEnter()
+fire("MAIL_INBOX_UPDATE")
+rows = shownRows()
+eq("letters that arrive take the cursor from the toolbar", SmartNavigation.currentButton, rows[1])
+MailFrame.scripts.OnShow()
+rows[1].scripts.OnEnter()
+SmartNavigation.currentButton = named[list.LETTER]
+named[list.LETTER].scripts.OnEnter()
+fire("MAIL_INBOX_UPDATE")
+eq("unless you went there from a letter", SmartNavigation.currentButton, named[list.LETTER])
+letters = {}
+hooks["InboxFrame.Update"]()
 
 sending = { true, true, money = 250 }
 hooks.SendMail("Lorelae", "Potions")

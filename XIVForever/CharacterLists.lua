@@ -125,17 +125,6 @@ local function paintSet(row, index)
     paintBand(row)
 end
 
-local function sorted(box)
-    local found = {}
-    for _, row in box:EnumerateFrames() do
-        found[#found + 1] = row
-    end
-    table.sort(found, function(a, b)
-        return box:FindFrameElementDataIndex(a) < box:FindFrameElementDataIndex(b)
-    end)
-    return found
-end
-
 local function showHandles(found)
     local pad = InputUtil.IsGamepadUIEnabled()
     for index, row in ipairs(found) do
@@ -148,7 +137,7 @@ local function showHandles(found)
 end
 
 local function arrangeSets()
-    local L, found = lists.SET, sorted(sets.pane.ScrollBox)
+    local L, found = lists.SET, G.sortedRows(sets.pane.ScrollBox)
     for index, row in ipairs(found) do
         if not rows[row] then
             dressSet(row)
@@ -237,7 +226,7 @@ local function paintTitle(row)
 end
 
 local function arrangeTitles()
-    local found = sorted(titles.pane.ScrollBox)
+    local found = G.sortedRows(titles.pane.ScrollBox)
     for _, row in ipairs(found) do
         if not rows[row] then
             dressTitle(row)

@@ -18,13 +18,12 @@ list.ROUND = { y = 33, size = 28, sent = 116, all = 146, filter = 302, off = 0.4
 list.TABS = { left = 12, right = 334, overlap = 10, top = 61, icon = 16, at = { 0, 13 }, badge = 16, badgeAt = { 7, 5 }, count = 99,
     middle = 12, keys = 65.5 }
 list.VIEW = { x = 12, y = 90, width = 312, height = 396, thumb = 324, thumbWidth = 8, step = 46 }
-list.HEAD = { width = 310, height = 24, left = 24, right = 16, text = 25, middle = 12, size = 12, color = { 0, 0, 0 } }
+list.HEAD = 310
 list.EMPTY = { y = 288, size = 14, width = 280 }
 list.COUNT = { x = 324, y = 520 }
 list.TRIAL = { x = 14, y = 520, width = 220 }
 list.SHEET = { file = "MailList", w = 512, h = 128 }
 list.ART = {
-    left = { 0, 48, 0, 48 }, middle = { 48, 432, 0, 48 }, right = { 432, 464, 0, 48 },
     sent = { 0, 56, 50, 106 }, all = { 58, 114, 50, 106 }, filter = { 116, 172, 50, 106 }, filterOn = { 174, 230, 50, 106 },
     player = { 232, 264, 50, 82 }, world = { 266, 298, 50, 82 }, staff = { 300, 332, 50, 82 }, badge = { 334, 374, 50, 90 },
     letter = { 376, 432, 50, 90 }, parcel = { 434, 490, 50, 90 }, bag = { 232, 272, 86, 126 }, coin = { 274, 314, 86, 126 },
@@ -46,6 +45,7 @@ local on = false
 local tab = 1
 local unopened = false
 local settled = false
+local reached = false
 local kept = { index = 0, fresh = false }
 local fresh = {}
 local place = nil
@@ -128,6 +128,12 @@ local function newTools()
         PlaySound(unopened and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
         list.update()
     end)
+
+    for _, button in ipairs({ new, tools.sent, tools.all, tools.filter }) do
+        button:HookScript("OnEnter", function()
+            settled = settled or reached
+        end)
+    end
 end
 
 local function choose(index)
@@ -172,16 +178,9 @@ local function newTabs()
 end
 
 local function newHead(index)
-    local H = list.HEAD
     local head = CreateFrame("Frame", nil, view.sheet)
-    head:SetSize(H.width, H.height)
-    W.put(list.cut(head, "ARTWORK", "left"), head, 0, 0, H.left, H.height)
-    W.put(list.cut(head, "ARTWORK", "middle"), head, H.left, 0, H.width - H.left - H.right, H.height)
-    W.put(list.cut(head, "ARTWORK", "right"), head, H.width - H.right, 0, H.right, H.height)
-    local text = W.text(head, "LEFT", H.size, H.color)
-    text:SetShadowColor(0, 0, 0, 0)
-    text:SetPoint("LEFT", head, "TOPLEFT", H.text, -H.middle)
-    heads[index] = { frame = head, text = text }
+    head:SetSize(list.HEAD, G.BAR.height)
+    heads[index] = { frame = head, text = G.newBar(head, list.HEAD) }
     return heads[index]
 end
 
@@ -197,7 +196,7 @@ local function newRow(index)
     rows[index] = row
     button:HookScript("OnEnter", function()
         if padStyle() and SmartNavigation.currentButton == button then
-            spot = index
+            spot, reached = index, true
             listView.reveal(view, row.top, row.y + mailRow.BOX.height)
         end
         mailRow.tip(button, row.entry.index, skin.face, true)
@@ -285,7 +284,7 @@ local function putRow(row, entry, top, y)
 end
 
 local function layoutList(groups)
-    local H, y, headed, made = list.HEAD, 0, 0, #rows
+    local y, headed, made = 0, 0, #rows
     shown = {}
     for _, group in ipairs(groups) do
         local top = y
@@ -295,7 +294,7 @@ local function layoutList(groups)
             head.text:SetText(group.name)
             head.frame:SetPoint("TOPLEFT", view.sheet, "TOPLEFT", 0, -y)
             head.frame:Show()
-            y = y + H.height
+            y = y + G.BAR.height
         end
         for _, entry in ipairs(group.entries) do
             local at = #shown + 1
@@ -467,7 +466,7 @@ function list.arrive()
 end
 
 function list.open()
-    settled, unopened, place, spot, tab = false, false, nil, 1, 1
+    settled, reached, unopened, place, spot, tab = false, false, false, nil, 1, 1
     if on then
         listView.scroll(view, 0)
     end

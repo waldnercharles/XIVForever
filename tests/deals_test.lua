@@ -122,7 +122,7 @@ local ns = {
     Window = { LINE_H = 4, GOLD_BAND = {}, TITLE = {}, text = writing, label = text, deal = text, band = text, line = text, put = noop, layoutLine = noop, layoutBand = noop,
         layoutFrame = noop, write = noop, showBand = function(band, shown) band.shown = shown end,
         ink = function(label, color, alpha) inked[label] = { color = color, alpha = alpha } end },
-    GameWindow = { TITLE = { x = 0, y = 0 }, linkRow = linkRow, dress = function(frame) return { frame = frame, face = newObject("face"), close = newObject("close") } end,
+    GameWindow = { TITLE = { x = 0, y = 0 }, addTitleLine = noop, linkRow = linkRow, dress = function(frame) return { frame = frame, face = newObject("face"), close = newObject("close") } end,
         dressPanel = function() return { face = newObject("face"), close = newObject("close"), window = {} } end,
         dressClose = noop, placeClose = noop, dressScroll = noop, watchScrollHint = noop, dressPrompts = noop, frameArt = noop, shift = noop, keepFromCursor = noop,
         pile = function()

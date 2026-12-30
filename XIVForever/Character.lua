@@ -96,6 +96,7 @@ end
 
 local function dress()
     skin = G.dress(frame, G.frameArt(frame))
+    G.addTitleLine(skin)
     skin.name = W.text(skin.face, "RIGHT", character.NAME.size, character.GOLD)
     skin.name:SetPoint("RIGHT", skin.face, "TOPLEFT", character.NAME.x, -character.NAME.y)
     tabs = {}

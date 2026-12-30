@@ -7,6 +7,9 @@ gameWindow.EDGE = 2
 gameWindow.CROSS = { x = 19, y = 20 }
 gameWindow.ROUND = { x = 41, y = 20, size = 28, pitch = 22 }
 gameWindow.TITLE = { x = 7.2, y = 6.6 }
+gameWindow.TITLE_LINE = { x = 10, y = 33 }
+gameWindow.BAR = { height = 24, left = 24, right = 16, text = 25, size = 12, color = { 0, 0, 0 }, file = "MailList", w = 512, h = 128,
+    parts = { left = { 0, 48, 0, 48 }, middle = { 48, 432, 0, 48 }, right = { 432, 464, 0, 48 } } }
 gameWindow.SCREEN_GAP = 60
 gameWindow.REACH = 80
 gameWindow.LEVEL = 0.5
@@ -88,9 +91,13 @@ function gameWindow.dressPanel(frame, holder, hidden)
     end
     gameWindow.dressJumps(frame)
 
-    local skin = { frame = frame, face = face, window = W.frame(face, "BACKGROUND"), cross = nil, close = nil, title = nil }
+    local skin = { frame = frame, face = face, window = W.frame(face, "BACKGROUND"), titleLine = nil, cross = nil, close = nil, title = nil }
     gameWindow.skins[frame] = skin
     return skin
+end
+
+function gameWindow.addTitleLine(skin)
+    skin.titleLine = W.line(skin.face, "ARTWORK")
 end
 
 function gameWindow.dressClose(skin, button)
@@ -238,6 +245,36 @@ end
 function gameWindow.layoutPanel(skin, width, height)
     skin.frame:SetSize(width, height)
     W.layoutFrame(skin.window, skin.face, 0, 0, width, height, 1, xiv.Layout.pixels(skin.face))
+    if skin.titleLine then
+        local R = gameWindow.TITLE_LINE
+        W.layoutLine(skin.titleLine, skin.face, R.x, R.y, width - 2 * R.x, 1)
+    end
+end
+
+function gameWindow.newBar(frame, width)
+    local B = gameWindow.BAR
+    local function piece(name, x, size)
+        W.put(W.cut(frame, "ARTWORK", B.file, B.w, B.h, B.parts[name]), frame, x, 0, size, B.height)
+    end
+    piece("left", 0, B.left)
+    piece("middle", B.left, width - B.left - B.right)
+    piece("right", width - B.right, B.right)
+
+    local label = W.text(frame, "LEFT", B.size, B.color)
+    label:SetShadowColor(0, 0, 0, 0)
+    label:SetPoint("LEFT", frame, "TOPLEFT", B.text, -B.height / 2)
+    return label
+end
+
+function gameWindow.sortedRows(box)
+    local found = {}
+    for _, row in box:EnumerateFrames() do
+        found[#found + 1] = row
+    end
+    table.sort(found, function(a, b)
+        return box:FindFrameElementDataIndex(a) < box:FindFrameElementDataIndex(b)
+    end)
+    return found
 end
 
 function gameWindow.placeClose(skin)

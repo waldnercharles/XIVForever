@@ -78,7 +78,7 @@ local ns = {
     on = noop, watchFonts = noop, labelFont = function(font) return font end,
     ParameterBar = { WHITE = "white", LABELS = { hp = "HP", mp = "MP", tp = "TP" } },
     Appearance = { soften = function(color) return color end },
-    GameWindow = { quiet = noop, watchLit = noop, watchEnabled = noop, keepFromCursor = noop },
+    GameWindow = { BAR = { height = 24 }, quiet = noop, watchLit = noop, watchEnabled = noop, keepFromCursor = noop },
     ItemSlot = { newRowIcon = function() return { layers = {}, frame = newObject("icon") } end, placeRowIcon = noop,
         paintRowIcon = function(icon, texture) icons[icon] = texture end },
     Window = { GOLD_BAND = {}, font = noop, line = newObject, layoutLine = noop, layoutInset = noop, figureNine = noop, label = newObject, setFigure = noop,
@@ -92,7 +92,7 @@ local ns = {
         put = function(part, _, x, y) spots[part] = { x = x, y = y } end,
         ink = function(label, color) inks[label] = color end },
 }
-for _, name in ipairs({ "CharacterStats.lua", "CharacterDetails.lua", "CharacterPages.lua" }) do
+for _, name in ipairs({ "CharacterStats.lua", "CharacterDetails.lua", "CharacterCurrency.lua", "CharacterPages.lua" }) do
     assert(loadfile(dir .. "/" .. name))("XIVForever", ns)
 end
 local stats, details, pages = ns.CharacterStats, ns.CharacterDetails, ns.CharacterPages
@@ -204,15 +204,41 @@ eq("a skill with one rank has no number", plate.number.text, "")
 eq("and no bar", slices[plate.gauge.back], false)
 eq("but its icon", icons[plate.icon], "icon750")
 
-local function currency(quantity, watched)
-    return rowOf(plans.TokenFrame, { name = "Marks", quantity = quantity, iconFileID = 5, isShowInBackpack = watched }, noop)
+local function currency(quantity, most, watched)
+    return rowOf(plans.TokenFrame, { name = "Marks", quantity = quantity, maxQuantity = most, iconFileID = 5, isShowInBackpack = watched }, noop)
 end
-local marks = currency(1250, true)
+local marks = currency(1250, 0, true)
 eq("a currency's amount", marks.count.text, "1,250")
 eq("one you watch has the check", marks.check.shown, true)
-local none = currency(0, false)
-eq("one you have none of is grey", inks[none.name], pages.SOFT)
-eq("without the check", none.check.shown, false)
+local honor = currency(3000, 9500, false)
+eq("one with a limit shows it", honor.count.text, "3,000/9,500")
+eq("without the check", honor.check.shown, false)
+eq("one you have none of is grey", inks[currency(0, 0, false).count], ns.CharacterCurrency.SOFT)
+
+local function shelf(isHead)
+    local row = newObject("row")
+    rawset(row, "StateIcon", isHead)
+    return row
+end
+local shelves = { shelf(true), shelf(false), shelf(false), shelf(true), shelf(false) }
+plans.TokenFrame.place(nil, shelves)
+eq("the first category starts at the top", spots[shelves[1]].y, 0)
+eq("its currencies follow", spots[shelves[2]].y, 30)
+eq("one below the other", spots[shelves[3]].y, 70)
+eq("the next category keeps its distance", spots[shelves[4]].y, 120)
+eq("currencies are set in from their heading", spots[shelves[5]].x > spots[shelves[4]].x, true)
+
+local listing = { { isHeader = true, isHeaderExpanded = false }, { isHeader = true, isHeaderExpanded = true }, { isHeader = false }, { isHeader = true, isHeaderExpanded = false } }
+local opened = {}
+C_CurrencyInfo = {
+    GetCurrencyListSize = function() return #listing end,
+    GetCurrencyListInfo = function(index) return listing[index] end,
+    ExpandCurrencyList = function(index, open) opened[#opened + 1] = index .. tostring(open) end,
+    SetCurrencyUnused = noop,
+}
+ns.CharacterCurrency.setup()
+C_CurrencyInfo.SetCurrencyUnused(3, true)
+eq("folded categories open from the bottom up", table.concat(opened, " "), "4true 1true")
 
 local function counted(value)
     function GetStatistic(id) return id == 7 and value end

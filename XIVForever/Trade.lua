@@ -246,6 +246,7 @@ end
 local function dress()
     local N, L = trade.NAME, trade.LINE
     skin = G.dress(frame, G.frameArt(frame))
+    G.addTitleLine(skin)
     G.shift(skin, trade.SHIFT.x, trade.SHIFT.y)
     hideArt()
 

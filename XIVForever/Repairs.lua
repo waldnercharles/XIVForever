@@ -21,7 +21,7 @@ repairs.DROP = { x = 14, y = 80, width = 360, height = 24, arrow = 8, arrowX = 1
 repairs.PICK = { x = 4, y = 21, top = 7, bottom = 13, side = 8, row = 22, text = 10, middle = 11.5, size = 14, lit = 178 / 255, level = 30 }
 repairs.TURN = { prev = 386, next = 410, y = 91, point = 424, pointY = 85, size = 12 }
 repairs.ALL = { x = 438, y = 79, width = 180 }
-repairs.LINES = { { 10, 33, 610 }, { 13, 121, 605 }, { 13, 441, 605 } }
+repairs.LINES = { { 13, 121, 605 }, { 13, 441, 605 } }
 repairs.HEADS = { size = 12, y = 114, { "LEFT", 46 }, { "CENTER", 330 }, { "LEFT", 390 }, { "CENTER", 543.5 } }
 repairs.LIST = { x = 18, y = 127, pitch = 24, thumb = 603, thumbWidth = 6 }
 repairs.ROW = { width = 586, height = 24, middle = 13, size = 14, small = 12, icon = 20, iconY = 2, name = 28, room = 256, percent = 360,
@@ -517,6 +517,7 @@ local function build()
     end)
 
     skin = G.dressPanel(panel, panel, {})
+    G.addTitleLine(skin)
     skin.title = W.label(skin.face)
     G.dressClose(skin, newClose())
     G.newPurse(skin, repairs.PURSE)
