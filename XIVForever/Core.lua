@@ -156,6 +156,7 @@ xiv.DEFAULTS = {
     mailIcons = "xiv",
     character = "ffxiv",
     characterScale = 100,
+    characterScore = false,
     spellbook = "ffxiv",
     spellbookColumns = "three",
     spellbookScale = 100,

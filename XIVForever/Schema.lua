@@ -3467,6 +3467,9 @@ add({ key = "characterScale", tab = "appearance", section = "Windows", kind = "r
     step = 5, format = percent, needs = function() return xiv.Character.needs() end,
     apply = function() xiv.Character.apply() end,
     text = tr("How big the Character window is. A window too tall for your screen shrinks to fit.") })
+add({ key = "characterScore", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Character: Gear score"),
+    needs = function() return xiv.Character.needs() end, apply = function() xiv.Character.apply() end,
+    text = tr("Show a second number below your item level for the talents you've chosen. It's the item level at which gear made for them would carry the stats you wear, so it drops when your gear has the wrong stats. It means the same for every class. Shows from level 60.") })
 add({ key = "spellbook", tab = "appearance", section = "Windows", kind = "choice", label = tr("Spellbook"),
     text = tr("Your spells, your pet's spells and your outfits. A change shows after /reload."),
     values = {

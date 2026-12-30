@@ -164,6 +164,8 @@ Loot.lua
 Rolls.lua
 CharacterStats.lua
 CharacterPet.lua
+GearWeights.lua
+GearScore.lua
 CharacterGear.lua
 CharacterSides.lua
 CharacterLists.lua
