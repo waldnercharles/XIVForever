@@ -166,6 +166,7 @@ xiv.DEFAULTS = {
     spellbookLessons = true,
     talents = "ffxiv",
     talentsScale = 100,
+    playerTalents = true,
     trade = "ffxiv",
     tradeScale = 100,
     tradeGil = true,

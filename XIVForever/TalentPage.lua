@@ -9,14 +9,15 @@ page.PREFIX = "talents"
 page.FOOTER = "classTalentsFrameFooter"
 page.SEARCH_FOOTER = "TalentsFrameSearchBoxFooterinputLegend"
 page.SIZE = { width = 900, height = 591, bare = 524 }
-page.ART = { x = 9, top = 60, bare = 37, width = 882, height = 470, strip = 50, below = { full = 36, bare = 8 } }
+page.ART = { x = 9, top = 60, bare = 37, width = 882, height = 474, strip = 50 }
 page.FADE = xiv.MEDIA .. "Textures\\Window\\TalentFade"
 page.TABS = { left = 18, right = 882, overlap = 5, top = 41 }
 page.CHECK = { width = 17, height = 14 }
-page.HEAD = { y = 25, icon = 28, art = 24, name = 36, size = 25, count = 15, right = 214, gap = 8, color = { 0.93, 0.93, 0.93 } }
-page.FOOT = { y = 560, spark = 24, x = 18, text = 45, size = 14, gap = 10, drop = 1.5, left = { 0.62, 1, 0.45 },
+page.HEAD = { y = 25, size = 25, count = 15, right = 214, gap = 8, color = { 0.93, 0.93, 0.93 } }
+page.FOOT = { line = 534, y = 557.5, spark = 24, x = 18, text = 45, size = 14, gap = 10, drop = 1.5, left = { 0.62, 1, 0.45 },
     builds = { x = 822, width = 120 } }
 page.APPLY = { width = 170, pad = 16, gap = 14, lit = 0.6 }
+page.OWN_KEYS = { [GAMEPAD_TALENT_ADD_POINT] = true, [GAMEPAD_TALENT_REMOVE_POINT] = true, [GAMEPAD_TALENT_APPLY] = true }
 page.HIDDEN = { "Background", "BackgroundBorder", "DividerHorizontalLeft", "DividerHorizontalRight", "DividerVerticalLeft", "DividerVerticalRight",
     "OverlayBackgroundRight" }
 
@@ -72,14 +73,9 @@ end
 local function newHead(index)
     local H = page.HEAD
     local x = T.TREE.x + (index - 1) * T.TREE.pitch
-    local head = { x = x, picture = CreateFrame("Frame", nil, body), icon = nil,
-        name = W.text(body, "LEFT", H.size, H.color, W.FONT_TITLE), count = W.text(body, "RIGHT", H.count, B.CREAM, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf") }
-    head.picture:SetSize(H.icon, H.icon)
-    head.picture:SetPoint("TOPLEFT", body, "TOPLEFT", x, -(H.y - H.icon / 2))
-    head.icon = S.newRowIcon(head.picture, head.picture:CreateTexture(nil, "BORDER"))
-    head.icon.frame:SetAlpha(0)
-    W.talentArt(head.picture, "OVERLAY", "frame"):SetAllPoints(head.picture)
-    head.name:SetPoint("LEFT", body, "TOPLEFT", x + H.name, -H.y)
+    local head = { name = W.text(body, "LEFT", H.size, H.color, W.FONT_TITLE),
+        count = W.text(body, "RIGHT", H.count, B.CREAM, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf") }
+    head.name:SetPoint("LEFT", body, "TOPLEFT", x, -H.y)
     head.count:SetPoint("RIGHT", body, "TOPLEFT", x + H.right, -H.y)
     return head
 end
@@ -91,12 +87,10 @@ local function writeHeads()
         header:EnableMouse(false)
         heads[index] = heads[index] or newHead(index)
         local head = heads[index]
-        S.placeRowIcon(head.icon, head.picture, (H.icon - H.art) / 2, H.art, (H.icon - H.art) / 2)
-        S.paintRowIcon(head.icon, header.displayInfo.icon)
         head.count:SetText(header.Text:GetText())
         head.name:SetText(header.displayInfo.displayName)
         head.name:SetTextScale(1)
-        head.name:SetTextScale(math.min(1, (H.right - H.name - H.gap - head.count:GetStringWidth()) / head.name:GetUnboundedStringWidth()))
+        head.name:SetTextScale(math.min(1, (H.right - H.gap - head.count:GetStringWidth()) / head.name:GetUnboundedStringWidth()))
     end
 end
 
@@ -210,7 +204,6 @@ local function placeBody()
     unspent.frame:SetShown(not inspecting)
     body:ClearAllPoints()
     body:SetPoint("TOPLEFT", skin.face, "TOPLEFT", page.ART.x, -(inspecting and page.ART.bare or page.ART.top))
-    art:SetSize(page.ART.width, page.ART.height + page.ART.below[inspecting and "bare" or "full"])
 end
 
 local function linkCursor()
@@ -280,7 +273,7 @@ local function dressArt()
     S.parkKeys(talents, page.HIDDEN)
     body, art = CreateFrame("Frame", nil, talents), CreateFrame("Frame", nil, talents)
     body:SetSize(A.width, A.height)
-    art:SetPoint("TOPLEFT", body, "TOPLEFT")
+    art:SetAllPoints(body)
     for _, part in ipairs({ talents.ClassBackground, talents.BackgroundFlash }) do
         part:ClearAllPoints()
         part:SetAllPoints(art)
@@ -288,7 +281,7 @@ local function dressArt()
     talents.DisabledOverlay:ClearAllPoints()
     talents.DisabledOverlay:SetAllPoints(body)
     fadePainting()
-    W.layoutLine(W.line(body, "ARTWORK"), body, 0, A.strip - W.LINE_H / 2, A.width, 1)
+    W.layoutLine(W.line(body, "ARTWORK"), body, G.TITLE_LINE.x - A.x, A.strip - W.LINE_H / 2, page.SIZE.width - 2 * G.TITLE_LINE.x, 1)
 
     local mask = newFade(body)
     for index = 2, #T.GRID.left do
@@ -301,6 +294,7 @@ end
 local function dressFoot()
     local F, holder = page.FOOT, CreateFrame("Frame", nil, talents)
     holder:SetAllPoints(skin.face)
+    W.layoutLine(W.line(holder, "ARTWORK"), holder, G.TITLE_LINE.x, F.line - W.LINE_H / 2, page.SIZE.width - 2 * G.TITLE_LINE.x, 1)
     local spark, label = W.talentArt(holder, "ARTWORK", "spark"), W.text(holder, "LEFT", F.size, B.CREAM)
     spark:SetSize(F.spark, F.spark)
     spark:SetPoint("LEFT", holder, "TOPLEFT", F.x, -F.y)
@@ -434,7 +428,7 @@ function page.revise(entries)
     end
     local list = {}
     for _, entry in ipairs(entries) do
-        if entry.text ~= GAMEPAD_TALENT_ADD_POINT and entry.text ~= GAMEPAD_TALENT_REMOVE_POINT then
+        if not page.OWN_KEYS[entry.text] then
             list[#list + 1] = entry
         end
     end

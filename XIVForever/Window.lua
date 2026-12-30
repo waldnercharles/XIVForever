@@ -149,7 +149,6 @@ window.TALENTS = {
     across = { 0, 40, 0, 16 },
     down = { 104, 120, 0, 40 },
     spark = { 52, 100, 0, 48 },
-    frame = { 0, 56, 52, 108 },
 }
 window.LINK = { cap = 5, thick = 8 }
 window.PANEL_CAP = 15

@@ -201,5 +201,6 @@ TalentBuilds.lua
 RowMenu.lua
 BuildList.lua
 TalentPage.lua
+PlayerTalents.lua
 PlayerSpells.lua
 ControlGuide.lua

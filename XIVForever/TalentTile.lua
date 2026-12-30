@@ -5,7 +5,9 @@ xiv.TalentTile = tile
 
 tile.GRID = { left = { 1020, 5020, 9080 }, top = 2130, step = 600 }
 tile.TREE = { x = 38, y = 62, pitch = 294, step = 58 }
-tile.RANK = { size = 13, x = -1, y = 0 }
+tile.RANK = { size = 13, x = -4, y = 3, layer = 5, face = xiv.wordFont("AxisMedium.ttf"),
+    rings = { { key = "shade", r = 1, a = 0.75 }, { key = "shade", r = 2, a = 0.22 } },
+    shade = { height = 20, alpha = 0.7 } }
 tile.LOOKS = {
     learned = { ring = { 1, 0.88, 0.36 }, text = { 1, 0.9, 0.6 }, alpha = 1 },
     open = { ring = { 0.42, 0.95, 0.3 }, text = { 0.62, 1, 0.45 }, alpha = 1 },
@@ -20,7 +22,7 @@ tile.HIDDEN = { "Shadow", "DisabledOverlay", "StateBorder", "StateBorderHover", 
     "SelectableGlow", "SearchIcon" }
 
 local W, S, M = xiv.Window, xiv.ItemSlot, xiv.TalentMotion
-local ranks = {}
+local ranks, shades = {}, {}
 local links, lit = {}, {}
 local staged, learning = {}, {}
 local seen = {}
@@ -53,11 +55,22 @@ end
 
 local function newRank(button)
     local R, glow = tile.RANK, xiv.GlowText
-    local rank = glow.new(button, W.FONT, R.size, S.COUNT.rings, xiv.Appearance.NUMBER)
-    rank.fs:SetDrawLayer("OVERLAY", S.COUNT.layer)
+    local rank = glow.new(button, R.face, R.size, R.rings, xiv.Appearance.NUMBER)
+    rank.fs:SetDrawLayer("OVERLAY", R.layer)
     glow.justify(rank, "RIGHT", "BOTTOM")
     rank.fs:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", R.x, R.y)
     return rank
+end
+
+local function newShade(button)
+    local D, shade = tile.RANK.shade, button:CreateTexture(nil, "ARTWORK", nil, -7)
+    shade:SetColorTexture(1, 1, 1)
+    shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, D.alpha), CreateColor(0, 0, 0, 0))
+    shade:SetPoint("BOTTOMLEFT")
+    shade:SetPoint("BOTTOMRIGHT")
+    shade:SetHeight(D.height)
+    shade:AddMaskTexture(S.skins[button].mask)
+    return shade
 end
 
 local function notice(button, node, state)
@@ -94,6 +107,8 @@ local function paint(button)
         xiv.GlowText.paint(rank, { core = face.text, shade = tile.SHADE }, alpha)
     end
     xiv.GlowText.show(rank, face.text ~= nil)
+    shades[button]:SetShown(face.text ~= nil)
+    shades[button]:SetAlpha(alpha)
 end
 
 function tile.paintAll()
@@ -112,7 +127,7 @@ local function dress(button, face)
     button.Icon:RemoveMaskTexture(button.IconMask)
     button.Icon:SetDrawLayer("BORDER")
     S.dress(button, face, nil, button.Icon)
-    ranks[button] = newRank(button)
+    ranks[button], shades[button] = newRank(button), newShade(button)
 
     hooksecurefunc(button, "ApplyVisualState", paint)
     hooksecurefunc(button, "UpdateSpendText", paint)

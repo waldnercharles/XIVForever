@@ -3492,6 +3492,8 @@ add({ key = "talentsScale", tab = "appearance", section = "Windows", kind = "ran
     step = 5, format = percent, needs = function() return xiv.TalentPage.needs() end,
     apply = function() xiv.PlayerSpells.apply() end,
     text = tr("How big the talents window is. A window too tall for your screen shrinks to fit.") })
+add({ key = "playerTalents", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Talents in player tooltips"),
+    text = tr("XIV+: pointing at a player shows their main talent tree and their points in all three. The player has to be close enough to inspect, and the first time takes a moment. Nobody is looked up during a fight.") })
 add({ key = "trade", tab = "appearance", section = "Windows", kind = "choice", label = tr("Trade"),
     text = tr("The window where you trade with another player. A change shows after /reload."),
     values = {
