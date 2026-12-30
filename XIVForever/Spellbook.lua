@@ -14,13 +14,14 @@ spellbook.COMPACT = "spellBookMinimize"
 spellbook.WIDTH = 970
 spellbook.HEIGHT = 512
 spellbook.WALL = { x = 200, y = 34, height = 464 }
-spellbook.GROUP = { x = 12, y = 38, width = 182, height = 33, pitch = 25, text = 10, size = 20, middle = 16.5, press = 4, alpha = 178 / 255, lit = 0.35 }
+spellbook.GROUP = { x = 12, y = 38, width = 182, height = 33, pitch = 25, text = 10, size = 20, middle = 19.5, alpha = 178 / 255, lit = 0.35 }
+spellbook.ICONS = { x = 10, size = 26, pitch = 31, text = 43 }
 spellbook.BAR = { x = 206, y = 40, height = 50, cap = 15, text = 14, size = 19 }
-spellbook.SEARCH = { gap = 18, key = 18, space = 5, width = 150, title = 110, least = 100 }
-spellbook.JOB = { gap = 10, y = 19.5, size = 23, icon = 30, space = 2 }
-spellbook.LEVEL = { y = 22, size = 12, gap = 4 }
+spellbook.SEARCH = { gap = 18, width = 150, title = 110, least = 100 }
+spellbook.JOB = { gap = 10, y = 24.3, size = 23, icon = 30, middle = 22.5, space = 1 }
+spellbook.LEVEL = { y = 27, size = 11.5, gap = 2 }
 spellbook.KEYS = { x = 103, y = 484, reach = 20, size = 20 }
-spellbook.GEAR = { key = 18, gap = 3 }
+spellbook.HINTS = { search = "PADBACK", settings = "PADFORWARD" }
 
 local W, G, page = xiv.Window, xiv.GameWindow, xiv.SpellPage
 local frame, book = nil, nil
@@ -61,15 +62,31 @@ local function nameOf(group)
 end
 
 local function newGroup()
-    return { band = W.band(host, 1, W.GOLD_BAND), text = W.text(host, "LEFT", spellbook.GROUP.size, spellbook.GOLD), tab = nil }
+    local group = { band = W.band(host, 1, W.GOLD_BAND), text = W.text(host, "LEFT", spellbook.GROUP.size, spellbook.GOLD),
+        picture = CreateFrame("Frame", nil, host), icon = nil, tab = nil }
+    group.picture:SetSize(spellbook.ICONS.size, spellbook.ICONS.size)
+    group.icon = xiv.ItemSlot.newRowIcon(group.picture, group.picture:CreateTexture(nil, "BORDER"))
+    return group
+end
+
+local function withIcons()
+    return xiv.setting("spellbookIcons")
+end
+
+local function textLeft()
+    return withIcons() and spellbook.ICONS.text or spellbook.GROUP.text
+end
+
+local function pitch()
+    return withIcons() and spellbook.ICONS.pitch or spellbook.GROUP.pitch
 end
 
 local function fitGroup(group)
-    local P = spellbook.GROUP
+    local room = spellbook.GROUP.width - textLeft()
     group.text:SetTextScale(1)
     local wide = group.text:GetUnboundedStringWidth()
-    if wide > P.width - P.text then
-        group.text:SetTextScale((P.width - P.text) / wide)
+    if wide > room then
+        group.text:SetTextScale(room / wide)
     end
 end
 
@@ -107,22 +124,34 @@ local function dressTab(tab)
     end)
 end
 
+local function placePicture(group, category, y)
+    local I = spellbook.ICONS
+    group.picture:SetShown(withIcons())
+    if withIcons() then
+        group.picture:ClearAllPoints()
+        group.picture:SetPoint("LEFT", host, "TOPLEFT", spellbook.GROUP.x + I.x, -y)
+        xiv.ItemSlot.placeRowIcon(group.icon, group.picture, 0, I.size)
+        xiv.ItemSlot.paintRowIcon(group.icon, category:GetIcon())
+    end
+end
+
 local function placeGroup(index, category, tab)
     local P = spellbook.GROUP
-    local y = P.y + (index - 1) * P.pitch
+    local y = P.y + (index - 1) * pitch()
     local group = groups[index] or newGroup()
     groups[index] = group
     group.tab = tab
     letters(group.text, P.size, nameOf(category))
     fitGroup(group)
     group.text:ClearAllPoints()
-    group.text:SetPoint("LEFT", host, "TOPLEFT", P.x + P.text, -(y + P.middle))
+    group.text:SetPoint("LEFT", host, "TOPLEFT", P.x + textLeft(), -(y + P.middle))
+    placePicture(group, category, y + P.middle)
     W.layoutBand(group.band, host, P.x, y, P.width, P.height)
     group.text:Show()
     paintBand(group)
 
     dressTab(tab)
-    W.put(tab, host, P.x, y + P.press, P.width, P.pitch)
+    W.put(tab, host, P.x, y + P.middle - pitch() / 2, P.width, pitch())
 end
 
 local function writeHeading()
@@ -141,6 +170,7 @@ local function arrangeGroups()
     end
     for index = count + 1, #groups do
         groups[index].text:Hide()
+        groups[index].picture:Hide()
         W.showBand(groups[index].band, false)
     end
     writeHeading()
@@ -157,21 +187,18 @@ local function writeBadge(right)
     W.font(badge.level, V.size, xiv.labelFont("MiedingerMedium.ttf", level))
     badge.level:SetText(level)
     local left = right - badge.name:GetStringWidth() - J.space - J.icon
-    badge.icon:SetPoint("TOPLEFT", host, "TOPLEFT", left, -(J.y - J.icon / 2))
+    badge.icon:SetPoint("TOPLEFT", host, "TOPLEFT", left, -(J.middle - J.icon / 2))
     badge.level:SetPoint("RIGHT", host, "TOPLEFT", left - V.gap, -V.y)
     return left
 end
 
 local function roomFor(right)
-    local F = spellbook.SEARCH
-    local key = InputUtil.IsGamepadUIEnabled() and keys.search.frame:GetWidth() + F.space or 0
-    return right - F.gap - F.title - key
+    return right - spellbook.SEARCH.gap - spellbook.SEARCH.title
 end
 
 local function placeSearch(left)
     local F, V, box = spellbook.SEARCH, spellbook.LEVEL, book.SearchBox
     local right = left - V.gap - badge.level:GetStringWidth()
-    G.fitKey(keys.search, F.key)
     badge.level:SetShown(roomFor(right) >= F.least)
     if not badge.level:IsShown() then
         right = left
@@ -180,31 +207,21 @@ local function placeSearch(left)
     box:ClearAllPoints()
     box:SetPoint("TOPRIGHT", host, "TOPLEFT", right - F.gap, -G.SEARCH.y)
     G.layoutField(skin.field, box, math.min(F.width, roomFor(right)), G.SEARCH.height)
-    keys.search.frame:ClearAllPoints()
-    keys.search.frame:SetPoint("RIGHT", box, "LEFT", -F.space, 0)
 end
 
 local function placeKeys()
-    local K, V = spellbook.KEYS, spellbook.GEAR
+    local K = spellbook.KEYS
     for side, key in pairs({ [-1] = keys.previous, [1] = keys.next }) do
         G.fitKey(key, K.size)
         key.frame:ClearAllPoints()
         key.frame:SetPoint("CENTER", host, "TOPLEFT", K.x + side * K.reach, -K.y)
     end
     G.placeRound(book.SettingsDropdown, host, 1)
-    G.fitKey(keys.settings, V.key)
-    keys.settings.frame:ClearAllPoints()
-    keys.settings.frame:SetPoint("RIGHT", book.SettingsDropdown, "LEFT", -V.gap, 0)
 end
 
 local function arrangeTop()
-    local R, V, key = G.ROUND, spellbook.GEAR, keys.settings.frame
     placeKeys()
-    local right = skin.face:GetWidth() - R.x - R.size / 2
-    if InputUtil.IsGamepadUIEnabled() then
-        right = right - V.gap - key:GetWidth()
-    end
-    placeSearch(writeBadge(right - spellbook.JOB.gap))
+    placeSearch(writeBadge(skin.face:GetWidth() - G.ROUND.x - G.ROUND.size / 2 - spellbook.JOB.gap))
 end
 
 local function settle()
@@ -216,12 +233,27 @@ local function settle()
     end)
 end
 
+local function revise(entries)
+    local list, H = {}, spellbook.HINTS
+    for _, entry in ipairs(entries) do
+        if entry.text == FRAME_ACTION_BACK then
+            list[#list + 1] = { keys = { H.search }, text = SEARCH, dim = false }
+            list[#list + 1] = { keys = { H.settings }, text = SETTINGS, dim = false }
+            entry.text = FRAME_ACTION_CLOSE
+        end
+        if entry.text ~= FRAME_ACTION_NAVIGATE then
+            list[#list + 1] = entry
+        end
+    end
+    return list
+end
+
 local function dressPrompts()
     if prompted or not frame.spellsFrameFooter then
         return
     end
     prompted = true
-    G.dressPrompts(skin, frame.spellsFrameFooter.inputLegend, G.same)
+    G.dressPrompts(skin, frame.spellsFrameFooter.inputLegend, revise)
     G.dressOverPrompts(skin, frame.SpellBookFrameSearchBoxFooterinputLegend)
 end
 
@@ -283,8 +315,8 @@ local function dressHost()
 end
 
 local function dressTools()
-    keys.search = G.newKey(book.SearchBoxIcon, book.SearchBoxIcon.mappedButtonKey)
-    keys.settings = G.newKey(book.SettingsTopFaceIcon, book.SettingsTopFaceIcon.mappedButtonKey)
+    hideRegions(book.SearchBoxIcon)
+    hideRegions(book.SettingsTopFaceIcon)
     keys.previous = G.newKey(book.PreviousCategoryIcon, book.PreviousCategoryIcon.mappedButtonKey)
     keys.next = G.newKey(book.NextCategoryIcon, book.NextCategoryIcon.mappedButtonKey)
     hideRegions(book.SettingsDropdown)

@@ -3480,6 +3480,12 @@ add({ key = "spellbookColumns", tab = "appearance", section = "Windows", kind = 
         { value = "three", label = tr("Three"), text = tr("As wide as XIV's window.") },
         { value = "two", label = tr("Two"), text = tr("A narrower window that scrolls more.") },
     } })
+add({ key = "spellbookIcons", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Spellbook: Category icons"),
+    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.Spellbook.apply() end,
+    text = tr("Show an icon beside each category on the left.") })
+add({ key = "spellbookLessons", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Spellbook: Unlearned spells"),
+    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.Spellbook.apply() end,
+    text = tr("List the next rank or spell you can learn below the ones you know, with its level. A gold level means you can learn it now.") })
 add({ key = "spellbookScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Spellbook: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Spellbook.needs() end,
     apply = function() xiv.Spellbook.apply() end,

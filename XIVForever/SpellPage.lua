@@ -20,6 +20,7 @@ local W, L = xiv.Window, xiv.ListView
 local book, face, view = nil, nil, nil
 local note = nil
 local parts = {}
+local lessons = {}
 local spots = {}
 local columns = 3
 local showing = nil
@@ -87,6 +88,35 @@ local function searched()
     return groups
 end
 
+local function listed()
+    local spells = {}
+    for _, row in book.PagedSpellsFrame:EnumerateFrames() do
+        local info = row.spellBookItemInfo
+        if info and info.spellID then
+            spells[info.spellID] = true
+        end
+    end
+    return spells
+end
+
+local function unlearned()
+    local active = book:GetActiveCategoryMixin()
+    local there = listed()
+    local rows, count = {}, #lessons
+    for _, lesson in ipairs(xiv.SpellLessons.of(active and active.skillLineIndex)) do
+        if not there[lesson.spell] then
+            local index = #rows + 1
+            lessons[index] = lessons[index] or xiv.SpellTile.newLesson(view.sheet, face, dock)
+            xiv.SpellTile.showLesson(lessons[index], lesson)
+            rows[index] = lessons[index]
+        end
+    end
+    if #lessons > count then
+        SmartNavigation:RefreshButtonGroups(PlayerSpellsFrame)
+    end
+    return { title = TRADESKILL_UNLEARNED_RECIPE_HEADER, rows = rows }
+end
+
 local function sorted()
     local active, passive = { title = nil, rows = {} }, { title = SPELL_PASSIVE, rows = {} }
     for _, row in book.PagedSpellsFrame:EnumerateFrames() do
@@ -96,7 +126,7 @@ local function sorted()
             rows[#rows + 1] = row
         end
     end
-    return { active, passive }
+    return { active, passive, unlearned() }
 end
 
 local function hideHeaders()
@@ -109,6 +139,9 @@ end
 
 function page.arrange()
     hideHeaders()
+    for _, row in ipairs(lessons) do
+        row:Hide()
+    end
     spots = {}
     local searching = book:IsInSearchResultsMode()
     local groups = searching and searched() or sorted()

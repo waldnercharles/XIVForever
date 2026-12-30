@@ -140,10 +140,12 @@ GamepadActionBarEditFrame = {
 function GamepadActionBarEditFrame:SetAlpha(alpha) self.alpha = alpha end
 function GamepadActionBarEditFrame:IsShown() return self.shown end
 function GamepadActionBarEditFrame:HookScript(script, fn) self.hooks[script] = fn end
-function GamepadActionBarEditFrame:EnterBindingMode() self.activeMode = "BIND_ACTION" end
+function GamepadActionBarEditFrame:EnableGamePadButton(enabled) self.listens = enabled end
+function GamepadActionBarEditFrame:StartListeningForButtons() self.listens = true end
+function GamepadActionBarEditFrame:EnterBindingMode() self.activeMode = "BIND_ACTION" self:StartListeningForButtons() end
 function GamepadActionBarEditFrame:ExitBindingMode() self.activeMode = "INACTIVE" self.exited = true end
 function GamepadActionBarEditFrame:BindSpellBookItem(slot, bank)
-    self.pickupFunc = function(s) cursor = { "spell", s, "spell", 403 } end
+    self.pickupFunc = C_SpellBook.PickupSpellBookItem
     self.pickupParams = { slot, bank }
     self:EnterBindingMode()
 end
@@ -218,6 +220,24 @@ C_Spell = {
     GetSpellPowerCost = function(id) return { { type = 0, cost = spellCosts[id] or 30 } } end,
     PickupSpell = function(id) cursor = { "spell", 1, "spell", id } end,
 }
+local spellBook = { { 403, "Lightning Bolt", "Rank 1" }, { 529, "Lightning Bolt", "Rank 2" }, { 548, "Lightning Bolt", "Rank 3" }, { 556, "Astral Recall", "" } }
+for _, entry in ipairs(spellBook) do
+    spellNames[entry[1]] = entry[2]
+end
+Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+Enum.SpellBookItemType = { None = 0, Spell = 1 }
+C_Spell.GetSpellSubtext = function(id)
+    for _, entry in ipairs(spellBook) do
+        if entry[1] == id then return entry[3] end
+    end
+    return ""
+end
+C_SpellBook = {
+    GetNumSpellBookSkillLines = function() return 1 end,
+    GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #spellBook } end,
+    GetSpellBookItemInfo = function(slot) return { spellID = spellBook[slot][1], name = spellBook[slot][2], itemType = 1 } end,
+    PickupSpellBookItem = function(slot) cursor = { "spell", slot, "spell", spellBook[slot][1] } end,
+}
 C_Item = { GetItemIconByID = function() return 1 end, GetItemCooldown = function() return 0, 0 end, PickupItem = function(id) cursor = { "item", id } end }
 GetCursorInfo = function() if cursor then return unpack(cursor) end return nil end
 ClearCursor = function() cursor = nil end
@@ -249,7 +269,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
-for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -555,10 +575,10 @@ check("Back ends edit mode", not editor.active and uiSounds[#uiSounds] == "close
 header.attrs["xiv-mode"] = "none"
 ns.Crossbar.notify()
 local gameEditor = _G.GamepadActionBarEditFrame
-gameEditor:BindSpellBookItem(7, 0)
+gameEditor:BindSpellBookItem(1, 0)
 check("placing from the spellbook opens our edit mode over the game's bar editor, which goes out of sight", not gameEditor.exited
     and gameEditor.alpha == 0 and editor.active and editor.outside and header.attrs["xiv-editing"] == 1)
-check("showing the spell and FFXIV's prompt", editor.window.icon.shown and editor.window.name.text == "Lightning Bolt"
+check("showing the spell and FFXIV's prompt", editor.window.icon.shown and editor.window.name.text == "Lightning Bolt  Rank 1"
     and editor.window.prompt.text:find("Select a slot") ~= nil)
 check("the icon sits in the slot's glossy frame, clipped to its rounded corners", editor.window.gloss.shown
     and editor.window.icon.mask ~= nil)
@@ -582,16 +602,67 @@ check("with one accept sound, not a closing sound on top", uiSounds[#uiSounds] =
 header.attrs["xiv-mode"] = "none"
 ns.Crossbar.notify()
 gameEditor.exited = nil
-gameEditor:BindSpellBookItem(8, 0)
+gameEditor:BindSpellBookItem(3, 0)
+check("a spell with several known ranks shows its rank, and the D-pad picks another", editor.window.name.text == "Lightning Bolt  Rank 3"
+    and overrides.XIVForeverBindOwner.PADDUP == "XIVForeverEditRankUp" and overrides.XIVForeverBindOwner.PADDDOWN == "XIVForeverEditRankDown"
+    and editor.window.items[1].text.text == "Change rank")
+check("the game's hidden editor stops listening, so the D-pad can't place the spell there", gameEditor.listens == false)
+gameEditor:StartListeningForButtons()
+check("nor after L1 is let go", gameEditor.listens == false)
+_G.XIVForeverEditRankUp.scripts.OnClick(_G.XIVForeverEditRankUp)
+check("up past the highest rank plays the blocked sound", uiSounds[#uiSounds] == "blocked" and editor.window.name.text == "Lightning Bolt  Rank 3")
+_G.XIVForeverEditRankDown.scripts.OnClick(_G.XIVForeverEditRankDown)
+_G.XIVForeverEditRankDown.scripts.OnClick(_G.XIVForeverEditRankDown)
+check("down steps through the lower ranks", editor.window.name.text == "Lightning Bolt  Rank 1" and uiSounds[#uiSounds] == "cursor")
+gameEditor:ExitBindingMode()
+check("B still drops it", not editor.active and overrides.XIVForeverBindOwner.PADDUP ~= "XIVForeverEditRankUp")
+check("and the game's editor listens again", gameEditor.listens == true)
+gameEditor:BindSpellBookItem(3, 0)
+_G.XIVForeverEditRankDown.scripts.OnClick(_G.XIVForeverEditRankDown)
+padButtons = { [7] = true }
+gameEditor:ExitBindingMode()
+padButtons = {}
+header.attrs["xiv-mode"] = "L"
+ns.Crossbar.notify()
+_G.XIVForeverEditRankDown.scripts.OnClick(_G.XIVForeverEditRankDown)
+check("the rank stays as it is while a side is held", editor.window.name.text == "Lightning Bolt  Rank 2")
+_G.XIVForeverEdit2.scripts.OnClick(_G.XIVForeverEdit2)
+check("the slot gets the chosen rank", actions[target][4] == 529 and not editor.active)
+_G.XIVForeverEditKey.scripts.OnClick(_G.XIVForeverEditKey)
+_G.XIVForeverEdit2.scripts.OnClick(_G.XIVForeverEdit2)
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+check("a command already on the bar can change rank too", editor.source == target and editor.window.name.text:find("Rank 2$") ~= nil)
+_G.XIVForeverEditRankUp.scripts.OnClick(_G.XIVForeverEditRankUp)
+header.attrs["xiv-mode"] = "L"
+ns.Crossbar.notify()
+_G.XIVForeverEdit2.scripts.OnClick(_G.XIVForeverEdit2)
+check("the same slot takes the new rank instead of asking to delete", editor.dialog == nil and editor.source == nil and actions[target][4] == 548 and cursor == nil)
+local neighbour = header.attrs["xiv-slot-1L-3"]
+actions[neighbour] = { "spell", 1, "spell", 9 }
+_G.XIVForeverEdit2.scripts.OnClick(_G.XIVForeverEdit2)
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+_G.XIVForeverEditRankDown.scripts.OnClick(_G.XIVForeverEditRankDown)
+header.attrs["xiv-mode"] = "L"
+ns.Crossbar.notify()
+_G.XIVForeverEdit3.scripts.OnClick(_G.XIVForeverEdit3)
+check("another slot swaps, with the new rank", actions[neighbour][4] == 529 and actions[target][4] == 9 and cursor == nil)
+_G.XIVForeverEditKey.scripts.OnClick(_G.XIVForeverEditKey)
+header.attrs["xiv-mode"] = "none"
+ns.Crossbar.notify()
+gameEditor.exited = nil
+gameEditor:BindSpellBookItem(4, 0)
+check("a spell without ranks shows none", editor.window.name.text == "Lightning Bolt" and overrides.XIVForeverBindOwner.PADDUP ~= "XIVForeverEditRankUp")
 gameEditor:ExitBindingMode()
 check("B, the game editor's own Back, drops it", not editor.active and cursor == nil and gameEditor.alpha == 1)
-gameEditor:BindSpellBookItem(8, 0)
+gameEditor:BindSpellBookItem(4, 0)
 _G.XIVForeverEditKey.scripts.OnClick(_G.XIVForeverEditKey)
-check("Back drops it and hands the game's editor back", not editor.active and gameEditor.alpha == 1 and gameEditor.activeMode == "BIND_ACTION")
+check("Back drops it and hands the game's editor back", not editor.active and gameEditor.alpha == 1 and gameEditor.listens and gameEditor.activeMode == "BIND_ACTION")
 gameEditor:ExitBindingMode()
 XIVForeverDB.xhbPlaceEdit = false
 gameEditor.exited = nil
-gameEditor:BindSpellBookItem(8, 0)
+gameEditor:BindSpellBookItem(4, 0)
 check("with Place from windows off, the game's editor keeps it", not gameEditor.exited and gameEditor.activeMode == "BIND_ACTION" and not editor.active)
 gameEditor.activeMode = "INACTIVE"
 XIVForeverDB.xhbPlaceEdit = nil

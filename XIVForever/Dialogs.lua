@@ -92,7 +92,7 @@ local function dress(dialog)
     skin.line = W.line(skin.face, "ARTWORK")
 
     dialog.EditBox.NineSlice:SetAlpha(0)
-    dialog.EditBox:SetTextInsets(dialogs.ENTRY.pad, dialogs.ENTRY.pad, 0, 0)
+    dialog.EditBox:SetTextInsets(dialogs.ENTRY.pad, dialogs.ENTRY.pad, 0, 2 * G.FIELD.lift)
     G.dressHint(dialog.EditBox, dialogs.ENTRY.pad, dialogs.ENTRY.pad)
     skin.entry = G.dressField(dialog.EditBox)
     skin.coins = M.dress(dialog.MoneyInputFrame)

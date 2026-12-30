@@ -30,6 +30,11 @@ function methods:SetShown(shown) self.shown = shown and true or false end
 function methods:SetText(text) self.text = text end
 function methods:GetText() return self.text end
 function methods:SetVertexColor(red) self.shade = red end
+function methods:SetTexture(texture) self.texture = texture end
+function methods:SetScript(name, fn) rawset(self, name, fn) end
+function methods:CreateTexture() return newObject() end
+function methods:Show() self.shown = true end
+function methods:Hide() self.shown = false end
 
 function hooksecurefunc(owner, name, fn)
     local before = owner[name]
@@ -46,20 +51,48 @@ local level = 24
 local levels = {}
 local passives = {}
 SPELL_PASSIVE = "Passive"
-C_Spell = { GetSpellPowerCost = function(spell) return costs[spell] end }
+local known, unloaded, asked = {}, {}, {}
+C_Spell = {
+    GetSpellPowerCost = function(spell) return costs[spell] end,
+    GetSpellName = function(spell) return "Spell " .. spell end,
+    GetSpellSubtext = function(spell) return unloaded[spell] and "" or "Rank " .. spell % 10 end,
+    GetSpellTexture = function(spell) return spell end,
+    IsSpellDataCached = function(spell) return not unloaded[spell] end,
+    RequestLoadSpellData = function(spell) asked[spell] = true end,
+}
+Enum = { SpellBookSkillLineIndex = { General = 1 } }
+bit = require("bit")
+TRADESKILL_UNLEARNED_RECIPE_HEADER = "Unlearned"
+PlayerSpellsFrame = {}
+function CreateFrame() return newObject() end
+function UnitClass() return "Mage", "MAGE" end
+function UnitRace() return "Gnome", "Gnome", 7 end
 C_SpellBook = {
+    IsSpellKnown = function(spell) return known[spell] or false end,
+    GetSkillLineIndexByID = function(line) return ({ [6] = 2, [8] = 3 })[line] end,
     GetSpellBookItemLevelLearned = function(slot) return levels[slot] end,
     IsSpellBookItemPassive = function(slot) return passives[slot] or false end,
 }
 function UnitLevel() return level end
 function WrapTextInColorCode(text, color) return "|c" .. color .. text .. "|r" end
 InputUtil = { IsGamepadUIEnabled = function() return true end }
-SmartNavigation = { currentButton = nil, SelectButton = noop }
+local refreshed, listening = 0, {}
+SmartNavigation = { currentButton = nil, SelectButton = noop, RefreshButtonGroups = function() refreshed = refreshed + 1 end }
 
 local spots, lines, fitted, revealed = {}, {}, nil, nil
 local view = { sheet = newObject(), clip = newObject(), offset = 0, box = nil }
 local ns = {
     text = function(text) return text end,
+    on = function(event, fn) listening[event] = fn end,
+    setting = function() return true end,
+    CLASS_SPELLS = { MAGE = {
+        { line = 6, spells = { 4, 101, 8, 102, 14, 103, 30, 104 } },
+        { line = 6, spells = { 26, 201 } },
+        { line = 6, talent = true, spells = { 20, 301, 30, 302 } },
+        { line = 6, races = 1, spells = { 1, 401 } },
+        { line = 8, spells = { 1, 501, 6, 502 } },
+        { spells = { 6, 601 } },
+    } },
     labelFont = function(font) return font end,
     isSecret = function(value) return value == HIDDEN end,
     ParameterBar = { LABELS = { hp = "HP", mp = "MP", tp = "TP" } },
@@ -79,7 +112,7 @@ local ns = {
         put = function(part, _, x, y) spots[part] = { x = x, y = y } end,
     },
 }
-for _, name in ipairs({ "SpellTile.lua", "SpellPage.lua" }) do
+for _, name in ipairs({ "SpellLessons.lua", "SpellTile.lua", "SpellPage.lua" }) do
     assert(loadfile(dir .. "/" .. name))("XIVForever", ns)
 end
 local tile, page = ns.SpellTile, ns.SpellPage
@@ -127,6 +160,8 @@ local listed, mode, tab = {}, false, 1
 local book = newObject()
 function book:IsInSearchResultsMode() return mode end
 function book:GetTab() return tab end
+local line = nil
+function book:GetActiveCategoryMixin() return line and { skillLineIndex = line } end
 function book.PagedSpellsFrame:EnumerateFrames() return ipairs(listed) end
 local first = newObject()
 rawset(first, "Layout", noop)
@@ -175,6 +210,68 @@ eq("a search has no note, only its headings", spots[a].y, page.PART.height)
 eq("the next heading follows the last result", spots[b].y, 2 * page.PART.height + T.row + page.GAP)
 mode = false
 
+local function due(index)
+    local found = {}
+    for _, lesson in ipairs(ns.SpellLessons.of(index)) do
+        found[#found + 1] = lesson.level .. ":" .. lesson.spell
+    end
+    return table.concat(found, " ")
+end
+known[101], known[102] = true, true
+eq("the next rank after the highest you know, then what else comes, by level", due(2), "14:103 26:201")
+known[103], known[104] = true, true
+eq("a spell with every rank is left out", due(2), "26:201")
+known[301] = true
+eq("a talent's ranks come once you have the talent", due(2), "26:201 30:302")
+eq("each category has its own", due(3), "1:501")
+eq("what has no school goes under General", due(1), "6:601")
+eq("no category, no list", due(nil), "")
+known = { [101] = true }
+
+local made = {}
+local plainLesson = tile.newLesson
+function tile.newLesson(...)
+    made[#made + 1] = plainLesson(...)
+    return made[#made]
+end
+local made_text = {}
+local plainText = ns.Window.text
+function ns.Window.text(...)
+    made_text[#made_text + 1] = plainText(...)
+    return made_text[#made_text]
+end
+page.resize(3)
+line, unloaded[201] = 2, true
+list(a, b, dodge)
+eq("unlearned spells come after the passives", spots[made[1]].y > spots[dodge].y, true)
+eq("side by side", spots[made[2]].y, spots[made[1]].y)
+eq("the pad cursor is told about the new tiles once", refreshed, 1)
+eq("they are dimmed", made[1].icon.shade, tile.DIM)
+local words = {}
+for _, text in ipairs(made_text) do
+    words[text.text or ""] = true
+end
+eq("a level you have reached stands out", words["Spell 102\nRank 2 |c" .. tile.READY .. "Lv. 8|r"], true)
+eq("a rank that isn't loaded yet is asked for", asked[201], true)
+unloaded[201] = nil
+listening.SPELL_DATA_LOAD_RESULT(nil, 201, true)
+local shown = false
+for _, text in ipairs(made_text) do
+    shown = shown or text.text == "Spell 201\nRank 1 Lv. 26"
+end
+eq("and written when it comes", shown, true)
+list(a, b, dodge)
+eq("the same tiles are used again", #made .. " " .. refreshed, "2 1")
+local listedRow = newRow(102, "Spell 102")
+list(a, listedRow)
+eq("a spell the game lists itself isn't listed twice", made[1].icon.texture .. " " .. tostring(made[2].shown), "201 false")
+mode = true
+list(newHeader("Name Matches"), a)
+eq("a search hides them", made[1].shown, false)
+mode, line = false, nil
+
+page.resize(2)
+list(a, b, c)
 fighting = true
 local before = spots[a]
 list(c, a)

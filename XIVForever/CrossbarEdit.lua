@@ -41,6 +41,7 @@ edit.active = false
 edit.source = nil
 edit.outside = nil
 edit.dialog = nil
+edit.ranks = nil
 edit.strata = nil
 
 local crossbar = xiv.Crossbar
@@ -82,6 +83,12 @@ local function claimKeys()
     keys.ESCAPE = "XIVForeverEditKey"
     xiv.Binds.claim("xhb-edit", keys, false)
 
+    if edit.ranks and not edit.dialog then
+        xiv.Binds.claim("xhb-edit-ranks", { PADDUP = "XIVForeverEditRankUp", PADDDOWN = "XIVForeverEditRankDown" }, false, false, false, true)
+    else
+        xiv.Binds.release("xhb-edit-ranks")
+    end
+
     local back = edit.outside and edit.outside.back
     local triggers = {}
     for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad.LEFT_TRIGGER)) do
@@ -98,7 +105,44 @@ local function showGameEditor()
     if outside and outside.back then
         outside.back = nil
         outside.editor:SetAlpha(1)
+        outside.editor:EnableGamePadButton(true)
     end
+end
+
+local function readRanks(id)
+    edit.ranks = nil
+    if not id then
+        return
+    end
+    local list = xiv.Placement.ranks(C_Spell.GetSpellName(id))
+    for index, entry in ipairs(list) do
+        if entry.id == id and #list > 1 then
+            edit.ranks = { list = list, index = index, start = index }
+        end
+    end
+end
+
+local function chosenRank()
+    local ranks = edit.ranks
+    if not ranks or ranks.index == ranks.start then
+        return nil
+    end
+    return ranks.list[ranks.index].id
+end
+
+local function outsideSpell(outside)
+    local first, bank = unpack(outside.params)
+    if outside.pickup == C_Spell.PickupSpell then
+        return first
+    end
+    if outside.pickup ~= C_SpellBook.PickupSpellBookItem or bank ~= Enum.SpellBookSpellBank.Player then
+        return nil
+    end
+    local info = C_SpellBook.GetSpellBookItemInfo(first, bank)
+    if info.itemType ~= Enum.SpellBookItemType.Spell then
+        return nil
+    end
+    return info.spellID
 end
 
 local function apply()
@@ -117,6 +161,7 @@ function edit.start()
     edit.source = nil
     edit.outside = nil
     edit.dialog = nil
+    edit.ranks = nil
     xiv.Log.add("edit", "start")
     crossbar.header:SetAttribute("xiv-editing", 1)
     apply()
@@ -135,6 +180,7 @@ function edit.stop(quiet)
     edit.source = nil
     edit.outside = nil
     edit.dialog = nil
+    edit.ranks = nil
     xiv.Log.add("edit", "stop")
     if crossbar.header and not InCombatLockdown() then
         crossbar.header:SetAttribute("xiv-editing", nil)
@@ -142,6 +188,7 @@ function edit.stop(quiet)
     end
     xiv.Binds.release("xhb-edit")
     xiv.Binds.release("xhb-edit-triggers")
+    xiv.Binds.release("xhb-edit-ranks")
     edit.refresh()
     if not quiet then
         xiv.Sounds.ui("closeWindow")
@@ -157,7 +204,12 @@ function edit.toggle()
 end
 
 local function move(from, to)
+    local rank = chosenRank()
     crossbar.pickup(from)
+    if rank then
+        ClearCursor()
+        C_Spell.PickupSpell(rank)
+    end
     crossbar.place(to)
     if GetCursorInfo() then
         crossbar.place(from)
@@ -167,8 +219,13 @@ end
 
 local function placeOutside(action)
     local outside = edit.outside
+    local rank = chosenRank()
     ClearCursor()
-    outside.pickup(unpack(outside.params))
+    if rank then
+        C_Spell.PickupSpell(rank)
+    else
+        outside.pickup(unpack(outside.params))
+    end
     if GetCursorInfo() then
         crossbar.place(action)
     end
@@ -196,11 +253,13 @@ function edit.press(index)
             return
         end
         edit.source = action
+        readRanks(xiv.Placement.slotSpell(action))
         xiv.Sounds.accept()
+        claimKeys()
         edit.refresh()
         return
     end
-    if action == edit.source then
+    if action == edit.source and not chosenRank() then
         edit.dialog = { choice = 1 }
         xiv.Sounds.ui("openWindow")
         claimKeys()
@@ -210,6 +269,8 @@ function edit.press(index)
     move(edit.source, action)
     xiv.Sounds.accept()
     edit.source = nil
+    edit.ranks = nil
+    claimKeys()
     edit.refresh()
     view.refreshSlots()
 end
@@ -222,6 +283,7 @@ function edit.confirm()
         crossbar.pickup(edit.source)
         ClearCursor()
         edit.source = nil
+        edit.ranks = nil
         xiv.Sounds.ui("removeItem")
         view.refreshSlots()
     else
@@ -245,9 +307,26 @@ function edit.cancel()
     end
     if edit.source and not held() then
         edit.source = nil
+        edit.ranks = nil
         xiv.Sounds.back()
+        claimKeys()
         edit.refresh()
     end
+end
+
+function edit.stepRank(step)
+    local ranks = edit.ranks
+    if not ranks or edit.dialog or held() then
+        return
+    end
+    local index = math.max(1, math.min(#ranks.list, ranks.index + step))
+    if index == ranks.index then
+        xiv.Sounds.blocked()
+        return
+    end
+    ranks.index = index
+    xiv.Sounds.cursor()
+    edit.refresh()
 end
 
 function edit.placeFrom(pickup, params, texture, name)
@@ -258,9 +337,17 @@ function edit.placeFrom(pickup, params, texture, name)
         return false
     end
     edit.outside = { pickup = pickup, params = params, texture = texture, name = name }
+    readRanks(outsideSpell(edit.outside))
+    claimKeys()
     xiv.Log.add("edit", "place " .. tostring(name))
     edit.refresh()
     return true
+end
+
+function edit.deafen(frame)
+    if edit.outside and edit.outside.editor == frame then
+        frame:EnableGamePadButton(false)
+    end
 end
 
 function edit.takeGameBind(frame)
@@ -277,6 +364,7 @@ function edit.takeGameBind(frame)
     end
     edit.outside.back = back
     edit.outside.editor = frame
+    edit.deafen(frame)
     frame:SetAlpha(0)
     claimKeys()
 end
@@ -350,6 +438,12 @@ button("XIVForeverEditLeft", function()
 end)
 button("XIVForeverEditRight", function()
     edit.choose(1)
+end)
+button("XIVForeverEditRankUp", function()
+    edit.stepRank(1)
+end)
+button("XIVForeverEditRankDown", function()
+    edit.stepRank(-1)
 end)
 
 local function label(parent, size, color)
@@ -433,7 +527,7 @@ local function build()
     window.name = label(window, 15, edit.TEXT)
     window.foot = menuView.draw.nineSlice(window, "ARTWORK", menuView.PARTS.box, 0)
     menuView.draw.tintNine(window.foot, unpack(edit.SHADE))
-    window.items = { footItem(window), footItem(window) }
+    window.items = { footItem(window), footItem(window), footItem(window) }
     window:Hide()
     edit.window = window
 
@@ -468,6 +562,9 @@ end
 
 local function layoutFoot(window, s, width, height)
     local list = {}
+    if edit.ranks and not held() then
+        list[#list + 1] = { key = "DIRPADVERTICAL", word = tr("Change rank") }
+    end
     if (edit.source or edit.outside) and not held() then
         list[#list + 1] = { key = "PAD2", word = tr("Cancel") }
     end
@@ -537,7 +634,15 @@ local function layoutDialog(window, s, width)
 end
 
 local function textWidths(window)
-    return window.name:GetStringWidth() + window.items[1].text:GetStringWidth() + window.items[2].text:GetStringWidth()
+    local total = window.name:GetStringWidth()
+    for _, item in ipairs(window.items) do
+        total = total + item.text:GetStringWidth()
+    end
+    return total
+end
+
+local function rankedName(name)
+    return name .. "  " .. C_Spell.GetSpellSubtext(edit.ranks.list[edit.ranks.index].id)
 end
 
 local function layoutWindow()
@@ -570,7 +675,7 @@ local function layoutWindow()
     if picked then
         local size = s * edit.ICON
         window.name:SetFont(view.FONT_HELP, s * edit.NAME_FONT, "")
-        window.name:SetText(name or "")
+        window.name:SetText(edit.ranks and rankedName(name) or name or "")
         local total = size + s * 0.15 + window.name:GetStringWidth()
         local left = (width - total) / 2
         window.icon:SetSize(size, size)
@@ -656,6 +761,7 @@ xiv.onLoad(function()
     local frame = rawget(_G, "GamepadActionBarEditFrame")
     if type(frame) == "table" and type(frame.EnterBindingMode) == "function" then
         hooksecurefunc(frame, "EnterBindingMode", edit.takeGameBind)
+        hooksecurefunc(frame, "StartListeningForButtons", edit.deafen)
         hooksecurefunc(frame, "ExitBindingMode", edit.gameBindEnded)
     end
 end)

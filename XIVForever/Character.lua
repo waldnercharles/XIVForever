@@ -12,7 +12,7 @@ character.LEFT = { x = 16, y = 72, width = 370, height = 530 }
 character.RIGHT = { x = 392, y = 72, width = 332, height = 530 }
 character.NAME = { x = 700, y = 22, size = 16 }
 character.TABS = { left = 16, right = 721, overlap = 5 }
-character.NAMES = { STAT_CATEGORY_ATTRIBUTES, CHARACTER_FRAME_TAB_REPUTATION, CHARACTER_FRAME_TAB_SKILLS, CHARACTER_FRAME_TAB_PVP,
+character.NAMES = { STAT_CATEGORY_ATTRIBUTES, CHARACTER_FRAME_TAB_REPUTATION, CHARACTER_FRAME_TAB_SKILLS, PVP,
     CHARACTER_FRAME_TAB_CURRENCY, CHARACTER_FRAME_TAB_STATISTICS }
 
 local W, G = xiv.Window, xiv.GameWindow

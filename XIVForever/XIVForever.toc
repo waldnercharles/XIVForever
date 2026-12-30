@@ -172,6 +172,8 @@ CharacterCurrency.lua
 CharacterPages.lua
 CharacterCursor.lua
 Character.lua
+ClassSpells.lua
+SpellLessons.lua
 SpellTile.lua
 SpellPage.lua
 SpellSearch.lua

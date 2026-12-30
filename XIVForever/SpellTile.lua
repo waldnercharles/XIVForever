@@ -20,6 +20,7 @@ tile.HIDDEN = { "Arrow", "Border", "BorderShadow", "BorderSheen", "IconHighlight
 local W, S = xiv.Window, xiv.ItemSlot
 local arts = {}
 local costs = {}
+local lessons = {}
 
 local function costOf(spell)
     local labels = xiv.ParameterBar.LABELS
@@ -77,11 +78,71 @@ local function paint(row)
     art.arrow:SetShown(row.spellBookItemInfo ~= nil and row:IsFlyout())
 end
 
+local function newText(row)
+    local B, T = tile.BACK, tile.TEXT
+    W.layoutInset(W.spellNine(row, "BACKGROUND", "tile", B.cap), row, B.x, B.y, B.width, B.height, 1)
+    local text = W.text(row, "LEFT", T.size, tile.CREAM)
+    text:SetPoint("LEFT", row, "LEFT", T.x, 0)
+    text:SetWidth(T.width)
+    text:SetWordWrap(true)
+    text:SetSpacing(T.spacing)
+    return text
+end
+
+local function placeIcon(row)
+    row.Button:ClearAllPoints()
+    row.Button:SetPoint("TOPLEFT", row, "TOPLEFT", tile.ICON.x, -tile.ICON.y)
+end
+
+local function writeLesson(row)
+    local lesson = lessons[row]
+    local level = string.format(tr("Lv. %d"), lesson.level)
+    if lesson.level <= UnitLevel("player") then
+        level = WrapTextInColorCode(level, tile.READY)
+    end
+    local rank = C_Spell.GetSpellSubtext(lesson.spell)
+    if rank and rank ~= "" then
+        level = rank .. " " .. level
+    end
+    arts[row].text:SetText((C_Spell.GetSpellName(lesson.spell) or "") .. "\n" .. level)
+end
+
+function tile.showLesson(row, lesson)
+    lessons[row] = lesson
+    row.icon:SetTexture(C_Spell.GetSpellTexture(lesson.spell))
+    writeLesson(row)
+    if not C_Spell.IsSpellDataCached(lesson.spell) then
+        C_Spell.RequestLoadSpellData(lesson.spell)
+    end
+    row:Show()
+end
+
+function tile.newLesson(parent, face, dock)
+    local row = CreateFrame("Frame", nil, parent)
+    row.Button = CreateFrame("Button", nil, row)
+    row.icon = row.Button:CreateTexture(nil, "BORDER")
+    S.dress(row.Button, face, nil, row.icon)
+    S.paintLoose(row.Button, nil, 1)
+    placeIcon(row)
+    row.icon:SetVertexColor(tile.DIM, tile.DIM, tile.DIM)
+    arts[row] = { text = newText(row) }
+
+    row.Button:SetScript("OnEnter", function(button)
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetSpellByID(lessons[row].spell)
+        dock(button, GameTooltip)
+    end)
+    row.Button:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    return row
+end
+
 function tile.dress(row, face, dock)
     if arts[row] then
         return
     end
-    local B, T, A, button = tile.BACK, tile.TEXT, tile.ARROW, row.Button
+    local A, button = tile.ARROW, row.Button
     row.TextContainer:SetAlpha(0)
     S.parkKeys(row, { "Backplate" })
     S.parkKeys(button, tile.HIDDEN)
@@ -89,15 +150,9 @@ function tile.dress(row, face, dock)
     button.Icon:RemoveMaskTexture(button.IconMask)
     button.Icon:SetDrawLayer("BORDER")
     S.dress(button, face, nil, button.Icon)
-    button:ClearAllPoints()
-    button:SetPoint("TOPLEFT", row, "TOPLEFT", tile.ICON.x, -tile.ICON.y)
+    placeIcon(row)
 
-    local art = { text = W.text(row, "LEFT", T.size, tile.CREAM), arrow = W.spellArt(row, "ARTWORK", "arrow") }
-    W.layoutInset(W.spellNine(row, "BACKGROUND", "tile", B.cap), row, B.x, B.y, B.width, B.height, 1)
-    art.text:SetPoint("LEFT", row, "LEFT", T.x, 0)
-    art.text:SetWidth(T.width)
-    art.text:SetWordWrap(true)
-    art.text:SetSpacing(T.spacing)
+    local art = { text = newText(row), arrow = W.spellArt(row, "ARTWORK", "arrow") }
     W.put(art.arrow, row, A.x, A.y, A.width, A.height)
     arts[row] = art
 
@@ -109,3 +164,11 @@ function tile.dress(row, face, dock)
         dock(button, tooltip)
     end)
 end
+
+xiv.on("SPELL_DATA_LOAD_RESULT", function(_, spell, loaded)
+    for row, lesson in pairs(lessons) do
+        if loaded and lesson.spell == spell then
+            writeLesson(row)
+        end
+    end
+end)

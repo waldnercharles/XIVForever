@@ -33,7 +33,7 @@ function placement.rank(id)
     return number and tonumber(number)
 end
 
-local function slotSpell(slot)
+function placement.slotSpell(slot)
     local kind, id = GetActionInfo(slot)
     if kind == "spell" and not xiv.isSecret(id) then
         return id
@@ -70,7 +70,7 @@ end
 function placement.upgrade(slots, id, rank, name)
     local count = 0
     for _, slot in ipairs(slots) do
-        local old = slotSpell(slot)
+        local old = placement.slotSpell(slot)
         if old and old ~= id and placement.rank(old) == rank - 1 and C_Spell.GetSpellName(old) == name then
             put(id, slot)
             count = count + 1
@@ -81,7 +81,7 @@ end
 
 local function onBars(slots, name)
     for _, slot in ipairs(slots) do
-        local id = slotSpell(slot)
+        local id = placement.slotSpell(slot)
         if id and C_Spell.GetSpellName(id) == name then
             return true
         end
@@ -217,6 +217,25 @@ function placement.learn(id)
     schedule(placement.SETTLE)
 end
 
+function placement.ranks(name)
+    local list = {}
+    local bank = Enum.SpellBookSpellBank.Player
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        for slot = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+            local item = C_SpellBook.GetSpellBookItemInfo(slot, bank)
+            local rank = item and item.spellID and item.name == name and placement.rank(item.spellID)
+            if rank then
+                list[#list + 1] = { id = item.spellID, rank = rank }
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        return a.rank < b.rank
+    end)
+    return list
+end
+
 function placement.topRanks()
     local top = {}
     local bank = Enum.SpellBookSpellBank.Player
@@ -240,7 +259,7 @@ function placement.upgradeAll()
     local top = placement.topRanks()
     local count = 0
     for _, slot in ipairs(placement.slots()) do
-        local id = slotSpell(slot)
+        local id = placement.slotSpell(slot)
         local best = id and top[C_Spell.GetSpellName(id)]
         if best and best.id ~= id and (placement.rank(id) or 0) < best.rank then
             put(best.id, slot)

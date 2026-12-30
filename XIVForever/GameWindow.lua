@@ -17,7 +17,7 @@ gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, pad 
     pouch = { 0, 13 }, crystal = { 1.5, 14.5 }, symbol = 16, gap = 2 }
 gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
 gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85, level = 20 }
-gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, color = { 1, 1, 1 },
+gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, lift = 0.5, color = { 1, 1, 1 },
     hint = { 0.6, 0.59, 0.55 } }
 gameWindow.SEARCH = { width = 150, height = 20, right = 57, y = 10, title = 92, key = 18, narrow = 14, gap = 5 }
 gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 }, { r = 1.7, key = "glow", a = 0.13 } },
@@ -631,8 +631,8 @@ end
 function gameWindow.dressHint(box, start, stop)
     local F, hint = gameWindow.FIELD, box.Instructions
     hint:ClearAllPoints()
-    hint:SetPoint("TOPLEFT", box, "TOPLEFT", start, 0)
-    hint:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -stop, 0)
+    hint:SetPoint("TOPLEFT", box, "TOPLEFT", start, F.lift)
+    hint:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -stop, F.lift)
     W.font(hint, F.text)
     hint:SetTextColor(F.hint[1], F.hint[2], F.hint[3])
 end
@@ -647,11 +647,11 @@ function gameWindow.dressSearch(box)
     local start = F.pad + F.lens + F.gap
     local shade, lens = W.item(box, "ARTWORK", "lens", -1), W.item(box, "ARTWORK", "lens")
     shade:SetSize(F.lens, F.lens)
-    shade:SetPoint("LEFT", box, "LEFT", F.pad + F.shade, -F.shade)
+    shade:SetPoint("LEFT", box, "LEFT", F.pad + F.shade, -F.shade - F.lift)
     shade:SetVertexColor(0, 0, 0)
     lens:SetSize(F.lens, F.lens)
-    lens:SetPoint("LEFT", box, "LEFT", F.pad, 0)
-    box:SetTextInsets(start, F.clear, 0, 0)
+    lens:SetPoint("LEFT", box, "LEFT", F.pad, -F.lift)
+    box:SetTextInsets(start, F.clear, 0, 2 * F.lift)
     gameWindow.dressHint(box, start, F.gap)
     return gameWindow.dressField(box)
 end
