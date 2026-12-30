@@ -74,6 +74,7 @@ local function paintRow(row)
     local quality = row:GetQuality()
 
     S.paintLoose(row.Item, quality, count or 1)
+    S.paintUpgrade(row.Item, GetLootSlotLink(slot))
     art.pile:SetShown(loot.gil(copper))
     row.Item.icon:SetAlpha(loot.gil(copper) and 0 or 1)
     art.name:SetText(copper > 0 and xiv.Money.text(copper) or row.Text:GetText())

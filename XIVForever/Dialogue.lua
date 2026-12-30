@@ -102,7 +102,6 @@ dialogue.PVP = tr("This quest flags you for PvP. Accept it?")
 dialogue.PAY = tr("Pay %s to complete this quest?")
 dialogue.SALE = tr("Picking gil gives you this, which sells for %s.")
 dialogue.SALE_COLOR = { 1, 0.82, 0 }
-dialogue.UPGRADE = "upgrade"
 dialogue.PICKS = 9
 dialogue.MECHANICAL = 9
 dialogue.DEMON = 3
@@ -608,53 +607,14 @@ local function questItems(list, kind, count)
     end
 end
 
-local function pawnGain(link)
-    local item = PawnGetItemData(link)
-    if not item or not item.Link then
-        return nil
-    end
-    local scales, levels = PawnIsItemAnUpgrade(item)
-    if not scales then
-        return (levels and PawnCommon.ShowItemLevelUpgrades) and 0 or nil
-    end
-    local top = 0
-    for _, scale in ipairs(scales) do
-        local _, value = PawnGetSingleValueFromItem(item, scale.ScaleName)
-        local share = scale.PercentUpgrade
-        top = math.max(top, scale.ExistingItemLink and value * share / (1 + share) or value)
-    end
-    return top
-end
-
-local function cheapGain(link)
-    local top = nil
-    for _, entry in ipairs(CheapUpgrades:WatchedInfo(link)) do
-        local info = entry.info
-        if info.state == dialogue.UPGRADE then
-            top = math.max(top or 0, info.gain)
-        end
-    end
-    return top
-end
-
-local function upgradeGain(link)
-    local gain = PawnIsItemAnUpgrade and pawnGain(link)
-    if gain then
-        return gain, 2
-    end
-    return CheapUpgrades and cheapGain(link), 1
-end
-
 local function markRewards(list, upgrades)
-    local best, top, rank = nil, 0, 0
+    local best, top = nil, xiv.GearScore.LEAST
     for _, item in ipairs(list) do
         item.cannot = not item.usable
         item.upgrade = false
-        if upgrades and item.usable then
-            local gain, source = upgradeGain(item.link)
-            if gain and (source > rank or source == rank and gain > top) then
-                best, top, rank = item, gain, source
-            end
+        local gain = upgrades and item.usable and item.link and xiv.GearScore.gain(item.link) or 0
+        if gain > top then
+            best, top = item, gain
         end
     end
     if best then

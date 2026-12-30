@@ -2652,7 +2652,7 @@ xiv.on("PLAYER_LOGOUT", function()
     end
     for _, entry in ipairs(schema.list) do
         if entry.key and schema.get(entry) ~= state.before[entry.key] then
-            xiv.store(entry.key, state.before[entry.key])
+            schema.save(entry, state.before[entry.key])
         end
     end
 end)

@@ -27,6 +27,7 @@ slot.ROW = { frame = "RowFrame", mask = "RowMask", tile = 1.2, x = 0.1, y = 0.07
     blend = { { -1, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 } } }
 slot.TOOL_OFF = 0.55
 slot.QUEST = { 1, 0.79, 0.2 }
+slot.UPGRADE = { x = -5.5, y = 5, layer = 4 }
 slot.FRESH = { low = 0.15, high = 0.6, time = 0.9 }
 slot.HIDDEN = { "Count", "IconBorder", "Highlight", "BagIndicator", "EmptyBagIcon", "NewItemTexture", "BattlepayItemTexture",
     "flash", "SlotHighlightTexture", "AnimIcon" }
@@ -183,6 +184,18 @@ function slot.paintRowIcon(art, texture)
         layer:SetVertexColor(red, green, blue)
         layer:SetDesaturated(art.icon:IsDesaturated())
     end
+end
+
+function slot.newArrow(button, icon, size)
+    local U, J, k = slot.UPGRADE, xiv.Journal, size / slot.ICON
+    local rect, scale = J.PARTS.upgrade, J.TEXEL * k
+    local arrow = button:CreateTexture(nil, "OVERLAY", nil, U.layer)
+    arrow:SetTexture(J.ART)
+    J.coords(arrow, rect, false, 0, 0)
+    arrow:SetSize((rect[2] - rect[1]) * scale, (rect[4] - rect[3]) * scale)
+    arrow:SetPoint("TOPLEFT", icon, "TOPLEFT", U.x * k, U.y * k)
+    arrow:Hide()
+    return arrow
 end
 
 function slot.dress(button, face, place, icon)
@@ -348,6 +361,17 @@ function slot.paintLoose(button, quality, count)
     writeCount(button, skin, count, count > 1)
 end
 
+function slot.paintUpgrade(button, link, only)
+    local skin = slot.skins[button]
+    local shown = xiv.GearScore.raises(link, only)
+    if shown and not skin.upgrade then
+        skin.upgrade = slot.newArrow(button, skin.icon, slot.ICON)
+    end
+    if skin.upgrade then
+        skin.upgrade:SetShown(shown)
+    end
+end
+
 function slot.paintEmpty(button)
     local skin = slot.skins[button]
     paintFrame(skin, false, nil)
@@ -360,6 +384,7 @@ function slot.paint(button)
     skin.item = item and item.itemID
     paintFrame(skin, filled, filled and edge(skin, item) or nil)
     slot.paintNew(button)
+    slot.paintUpgrade(button, item and item.hyperlink)
     paintCount(button, skin, item)
 
     local quest = button.IconQuestTexture

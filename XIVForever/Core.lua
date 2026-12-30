@@ -156,7 +156,9 @@ xiv.DEFAULTS = {
     mailIcons = "xiv",
     character = "ffxiv",
     characterScale = 100,
-    characterScore = false,
+    characterScore = "score",
+    gearTip = true,
+    gearMarks = true,
     spellbook = "ffxiv",
     spellbookColumns = "three",
     spellbookScale = 100,
@@ -743,16 +745,20 @@ xiv.TALENT_ROLE = {
     [613] = "HEALER",
 }
 
-function xiv.talentLine()
+function xiv.talentTrees()
     local configID = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(C_SpecializationInfo.GetActiveSpecGroup())
+    local config = configID and C_Traits.GetConfigInfo(configID)
+    if not config then
+        return {}, nil
+    end
+    return C_Traits.GetGroupDisplayInfoByTreeID(config.treeIDs[1]), configID
+end
+
+function xiv.talentLine()
+    local groups, configID = xiv.talentTrees()
     if not configID then
         return nil
     end
-    local config = C_Traits.GetConfigInfo(configID)
-    if not config then
-        return nil
-    end
-    local groups = C_Traits.GetGroupDisplayInfoByTreeID(config.treeIDs[1])
 
     local ids = {}
     local lines = {}

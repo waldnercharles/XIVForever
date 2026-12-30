@@ -19,12 +19,12 @@ gameWindow.KEYS = { x = 199, w = 51, h = 26, lit = 0.35 }
 gameWindow.SHOULDER = { x = 16, y = 41.5, glyph = 20, w = 38, h = 18, shade = 0.85, level = 20 }
 gameWindow.FIELD = { text = 12, pad = 6, lens = 16, gap = 3, clear = 22, shade = 1, lift = 0.5, color = { 1, 1, 1 },
     hint = { 0.6, 0.59, 0.55 } }
-gameWindow.SEARCH = { width = 150, height = 20, right = 61, y = 10, title = 92, key = 18, narrow = 14, gap = 5 }
+gameWindow.SEARCH = { width = 150, height = 20, right = 61, y = 10, title = 92 }
 gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 }, { r = 1.7, key = "glow", a = 0.13 } },
     palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
 gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
 gameWindow.BUTTON = { h = 28, size = 12, lift = 1.5, lit = 0.22, on = { 1, 1, 1 }, off = { 0.5, 0.5, 0.5 }, shade = 0.475, fade = 0.7 }
-gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, level = 5, pad = 12, gap = 5, between = 12, dim = 0.5,
+gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, edge = 4, level = 5, pad = 12, gap = 5, between = 12, dim = 0.5,
     rings = { { key = "glow", r = 0.5, a = 0.1 }, { key = "glow", r = 1.2, a = 0.5 } },
     palette = { core = { 240 / 255, 233 / 255, 218 / 255 }, glow = { 100 / 255, 82 / 255, 50 / 255 } } }
 
@@ -739,28 +739,10 @@ function gameWindow.layoutButton(skin, width)
     W.layoutSlices(skin.glow, skin.button, 0, 0, width, height, 1)
 end
 
-function gameWindow.dressKey(skin, frame, key)
-    skin.key = gameWindow.newKey(frame, key)
-end
-
-local function layoutKey(key, room)
-    local F = gameWindow.SEARCH
-    local width = gameWindow.fitKey(key, F.key)
-    if width > room then
-        width = gameWindow.fitKey(key, F.narrow)
-    end
-    return width
-end
-
 function gameWindow.layoutSearch(skin, box, rounds)
     local F = gameWindow.SEARCH
     local right = F.right + (rounds - 1) * gameWindow.ROUND.pitch
     local room = skin.frame:GetWidth() - right - F.title
-    if skin.key then
-        room = room - F.gap - layoutKey(skin.key, room - F.width - F.gap)
-        skin.key.frame:ClearAllPoints()
-        skin.key.frame:SetPoint("RIGHT", box, "LEFT", -F.gap, 0)
-    end
     box:ClearAllPoints()
     box:SetPoint("TOPRIGHT", skin.face, "TOPRIGHT", -right, -F.y)
     skin.field = skin.field or gameWindow.dressSearch(box)
@@ -902,10 +884,21 @@ local function placePrompt(prompt, row, x)
     showPrompt(prompt, true)
 end
 
+local function placePrompts(prompts)
+    local P, row, face, shift = gameWindow.PROMPT, prompts.row, prompts.face, 0
+    if face:GetLeft() then
+        local screen = UIParent:GetRight() * UIParent:GetEffectiveScale() / face:GetEffectiveScale()
+        local middle, half = (face:GetLeft() + face:GetRight()) / 2, row:GetWidth() / 2 + P.edge
+        shift = math.max(half, math.min(screen - half, middle)) - middle
+    end
+    row:ClearAllPoints()
+    row:SetPoint("TOP", face, "BOTTOM", shift, P.middle)
+end
+
 function gameWindow.movePrompts(prompts, face)
     if prompts then
-        prompts.row:ClearAllPoints()
-        prompts.row:SetPoint("TOP", face, "BOTTOM", 0, gameWindow.PROMPT.middle)
+        prompts.face = face
+        placePrompts(prompts)
         prompts.row:SetFrameLevel(face:GetFrameLevel() + gameWindow.PROMPT.level)
     end
 end
@@ -913,9 +906,8 @@ end
 function gameWindow.newPrompts(skin, parent)
     local P = gameWindow.PROMPT
     local row = W.child("Frame", parent)
-    row:SetPoint("TOP", skin.face, "BOTTOM", 0, P.middle)
     row:SetHeight(P.height)
-    return { row = row, pill = W.hints(row, "BACKGROUND"), list = {} }
+    return { row = row, face = skin.face, pill = W.hints(row, "BACKGROUND"), list = {} }
 end
 
 function gameWindow.showPrompts(prompts, entries)
@@ -929,6 +921,7 @@ function gameWindow.showPrompts(prompts, entries)
         total = total + widths[index] + P.between
     end
     row:SetWidth(math.max(1, total))
+    placePrompts(prompts)
     W.layoutSlices(prompts.pill, row, 0, 0, math.max(1, total), P.height, 1)
 
     local x = P.pad

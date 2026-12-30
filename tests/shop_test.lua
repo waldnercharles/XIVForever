@@ -291,8 +291,10 @@ local function newLabel(parent)
     return label
 end
 local function ink(label, color, alpha) label:SetTextColor(color[1], color[2], color[3], alpha) end
+local better = nil
 local ns = {
     MEDIA = "",
+    GearScore = { raises = function(link) return link ~= nil and link == better end },
     hiddenParent = newObject("Frame"),
     text = function(text, ...)
         local values = { ... }
@@ -321,7 +323,7 @@ local ns = {
                 mending.shown, mending.closed = false, mending.closed + 1
             end
         end },
-    ItemSlot = { hideGameArt = noop, newRowIcon = function(_, icon) return { icon = icon } end, placeRowIcon = noop,
+    ItemSlot = { newArrow = function(button) return newObject("Texture", button) end, hideGameArt = noop, newRowIcon = function(_, icon) return { icon = icon } end, placeRowIcon = noop,
         paintRowIcon = function(art, texture) art.icon:SetTexture(texture) end, parkKeys = noop, dressTool = function(button) dressed[button] = true end,
         qualityColor = function(quality) return settings.itemQuality and quality > 1 and { 0, 0, 1 } or nil end },
     Window = setmetatable({ CLOSE = 28, GOLD_BAND = {}, label = newLabel, text = function(parent, _, _, color)

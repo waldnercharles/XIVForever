@@ -100,6 +100,8 @@ local function linkRow(row, above, below)
         links[button] = { left = row[index - 1], right = row[index + 1], up = above[index] or above[#above], down = below[index] or below[#below] }
     end
 end
+GetLootSlotLink = function(slot) return "loot" .. slot end
+local arrows = {}
 local ns = {
     MEDIA = "", hiddenParent = newObject("hidden"),
     text = function(format, ...)
@@ -116,7 +118,7 @@ local ns = {
     GlowText = { new = function() return { fs = newObject("glow") } end, paint = noop, set = noop, show = function(glowText, shown) glow[glowText] = shown end },
     WindowCursor = { standFor = function(box, spot) stood[box] = spot end },
     SlotCursor = { dockBeside = noop },
-    ItemSlot = { dress = noop, place = noop, qualityColor = function(quality) return quality and quality > 1 and { quality } or nil end,
+    ItemSlot = { paintUpgrade = function(button, link) arrows[button] = link end, dress = noop, place = noop, qualityColor = function(quality) return quality and quality > 1 and { quality } or nil end,
         paintLoose = function(button, quality, count) slots[button] = { quality = quality, count = count } end,
         paintEmpty = function(button) slots[button] = "empty" end },
     Window = { LINE_H = 4, GOLD_BAND = {}, TITLE = {}, text = writing, label = text, deal = text, band = text, line = text, put = noop, layoutLine = noop, layoutBand = noop,

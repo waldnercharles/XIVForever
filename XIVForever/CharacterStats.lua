@@ -160,6 +160,38 @@ local function hideRow(row)
     row:SetAlpha(0)
 end
 
+local function newLevelRow(page)
+    local row = CreateFrame("Button", nil, page.frame)
+    row.Background = row:CreateTexture()
+    row.Label = row:CreateFontString()
+    row.Value = row:CreateFontString()
+    dressRow(page, row)
+    row.Label:SetText(STAT_AVERAGE_ITEM_LEVEL)
+    row:SetScript("OnEnter", function()
+        xiv.CharacterGear.explainLevel(row)
+    end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    return row
+end
+
+local function addLevel(page, group)
+    local shown = page.unit == "player" and xiv.setting("characterScore") ~= "level"
+    if shown then
+        page.level = page.level or newLevelRow(page)
+        table.insert(group.rows, 1, { frame = page.level, stat = STAT_AVERAGE_ITEM_LEVEL })
+    end
+    if page.level then
+        page.level:SetShown(shown)
+    end
+end
+
+function stats.paintLevel(level)
+    local row = stats.pages.player.level
+    if row then
+        row.Value:SetText(level)
+    end
+end
+
 local function gather(box)
     local groups, rows = {}, {}
     for _, row in box:EnumerateFrames() do
@@ -252,6 +284,7 @@ local function arrange(page)
         showSection(section, false)
     end
     liftGauges(page, groups[STAT_CATEGORY_GENERAL])
+    addLevel(page, groups[STAT_CATEGORY_GENERAL])
     local top = stats.SECTION.top
     if page.plan.wide then
         top = placeWide(page, groups[page.plan.wide])

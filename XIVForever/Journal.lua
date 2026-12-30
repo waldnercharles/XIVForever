@@ -133,6 +133,7 @@ local function coords(texture, rect, flip, insetU, insetV)
     end
     texture:SetTexCoord(left, right, (rect[3] + insetV) / H, (rect[4] - insetV) / H)
 end
+journal.coords = coords
 
 local function part(panel, layer, sublevel, rect, flip, insetU, insetV)
     local texture = panel.frame:CreateTexture(nil, layer, nil, sublevel)

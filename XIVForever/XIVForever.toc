@@ -127,6 +127,9 @@ CrossbarView.lua
 GameSettings.lua
 PartyNav.lua
 DutyNav.lua
+GearWeights.lua
+GearCurves.lua
+GearChoice.lua
 Schema.lua
 Options.lua
 MainMenu.lua
@@ -164,7 +167,8 @@ Loot.lua
 Rolls.lua
 CharacterStats.lua
 CharacterPet.lua
-GearWeights.lua
+GearItems.lua
+GearCurve.lua
 GearScore.lua
 CharacterGear.lua
 CharacterSides.lua

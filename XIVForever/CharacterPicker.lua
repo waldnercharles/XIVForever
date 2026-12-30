@@ -25,10 +25,12 @@ local function paintItem(button)
     S.dress(button, EquipmentFlyoutFrame)
     if button.location >= EQUIPMENTFLYOUT_FIRST_SPECIAL_LOCATION then
         S.paintLoose(button, nil, 0)
+        S.paintUpgrade(button, nil)
         return
     end
     local _, _, _, count, _, _, _, _, _, _, _, _, quality = EquipmentManager_GetItemInfoByLocation(button.location)
     S.paintLoose(button, quality, count or 0)
+    S.paintUpgrade(button, xiv.GearScore.linkAt(button.location), button.id)
 end
 
 local function placeItems(holder)

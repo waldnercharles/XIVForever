@@ -24,9 +24,7 @@ gear.ZOOM = { player = 0.7, pet = 1.2 }
 gear.BROAD = { Tauren = 0.84 }
 gear.STAR = { x = 5, size = 24 }
 gear.RESET = { x = 242, y = 409, size = 24 }
-gear.ITEM_LEVEL = { x = 257, y = 122, size = 14.5, digits = "%04d" }
-gear.SCORE = { x = 257, y = 143, size = 14.5, width = 80, icon = 18, digits = "%04d" }
-gear.SCORE_HELP = tr("The item level at which gear made for your talents would carry these stats. Procs, set bonuses and enchants don't count.")
+gear.ITEM_LEVEL = { x = 257, y = 122, size = 14.5, width = 72, height = 24, digits = "%04d" }
 gear.CELL = 44
 gear.LEFT = 12
 gear.RIGHT = 274
@@ -201,23 +199,51 @@ local function dressControls()
     place()
 end
 
-local function dressScore()
-    local P = gear.SCORE
+local function wornLevel()
+    return math.floor(select(2, GetAverageItemLevel()))
+end
+
+function gear.number()
+    if xiv.setting("characterScore") == "level" then
+        return wornLevel()
+    end
+    local level = xiv.GearScore.now().level
+    return level and math.floor(level)
+end
+
+function gear.explainLevel(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(tr("%1: %2", STAT_AVERAGE_ITEM_LEVEL, wornLevel()))
+    GameTooltip:AddLine(tr("The average level of what you wear, whatever its stats."), nil, nil, nil, true)
+    GameTooltip:Show()
+end
+
+local function explainNumber(plate)
+    if xiv.setting("characterScore") == "level" then
+        gear.explainLevel(plate)
+        return
+    end
+    GameTooltip:SetOwner(plate, "ANCHOR_RIGHT")
+    GameTooltip:SetText(tr("Gear score: %1", gear.number()))
+    xiv.GearScore.explain(GameTooltip)
+    GameTooltip:Show()
+end
+
+local function dressNumber()
+    local L = gear.ITEM_LEVEL
     local plate = CreateFrame("Frame", nil, cover)
-    plate:SetSize(P.width, P.icon)
-    plate:SetPoint("RIGHT", cover, "TOPLEFT", P.x, -P.y)
-    plate.text = W.text(plate, "RIGHT", P.size, gear.CREAM, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf")
-    plate.text:SetPoint("RIGHT")
-    plate.icon = S.newRowIcon(plate, plate:CreateTexture(nil, "BORDER"))
+    plate:SetSize(L.width, L.height)
+    plate:SetPoint("RIGHT", cover, "TOPLEFT", L.x, -L.y)
     plate:EnableMouse(true)
-    plate:SetScript("OnEnter", function()
-        GameTooltip:SetOwner(plate, "ANCHOR_RIGHT")
-        GameTooltip:SetText(string.format(tr("Gear score: %s"), plate.tree))
-        GameTooltip:AddLine(gear.SCORE_HELP, nil, nil, nil, true)
-        GameTooltip:Show()
-    end)
+    plate:SetScript("OnEnter", explainNumber)
     plate:SetScript("OnLeave", GameTooltip_Hide)
-    cover.score = plate
+
+    plate.text = W.text(plate, "RIGHT", L.size, gear.TEAL, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf")
+    plate.text:SetPoint("RIGHT")
+    plate.star = W.figure(plate, "ARTWORK", "star")
+    plate.star:SetSize(gear.STAR.size, gear.STAR.size)
+    plate.star:SetPoint("RIGHT", plate.text, "LEFT", gear.STAR.x, 0)
+    cover.number = plate
 end
 
 local function dressPicture()
@@ -236,12 +262,7 @@ local function dressPicture()
     cover:SetFrameLevel(scene:GetFrameLevel() + gear.PICTURE.level)
     W.layoutInset(W.figureNine(cover, "BORDER", "picture", P.cap), cover, P.x, P.y, P.width, P.height, 1)
 
-    cover.level = W.text(cover, "RIGHT", gear.ITEM_LEVEL.size, gear.TEAL, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf")
-    cover.level:SetPoint("RIGHT", cover, "TOPLEFT", gear.ITEM_LEVEL.x, -gear.ITEM_LEVEL.y)
-    cover.star = W.figure(cover, "ARTWORK", "star")
-    cover.star:SetSize(gear.STAR.size, gear.STAR.size)
-    cover.star:SetPoint("RIGHT", cover.level, "LEFT", gear.STAR.x, 0)
-    dressScore()
+    dressNumber()
     dressControls()
 end
 
@@ -276,16 +297,11 @@ local function writeName(name)
     badge.name:SetTextScale(math.min(1, N.width / badge.name:GetStringWidth()))
 end
 
-local function paintScore(shown)
-    local value = shown and xiv.setting("characterScore") and xiv.GearScore.worn()
-    cover.score:SetShown(value and true or false)
-    if value then
-        local tree = C_SpellBook.GetSpellBookSkillLineInfo(C_SpellBook.GetSkillLineIndexByID(xiv.talentLine()))
-        cover.score.tree = tree.name
-        cover.score.text:SetFormattedText(gear.SCORE.digits, math.floor(value))
-        S.placeRowIcon(cover.score.icon, cover.score, -1, gear.SCORE.icon)
-        S.paintRowIcon(cover.score.icon, tree.iconID)
-    end
+local function paintNumber(tame)
+    local number = gear.number()
+    cover.number:SetShown(not tame and number ~= nil)
+    cover.number.text:SetFormattedText(gear.ITEM_LEVEL.digits, number or 0)
+    xiv.CharacterStats.paintLevel(wornLevel())
 end
 
 function gear.paint()
@@ -295,13 +311,9 @@ function gear.paint()
     writeLevel(UnitLevel(tame and "pet" or "player"))
     writeName(tame and UnitName("pet") or name)
     xiv.CharacterPet.paint(tame)
-    cover.level:SetShown(not tame)
-    cover.star:SetShown(not tame)
     J.paint(badge.icon, J.glyph(J.of(class)), nil, class, "icon")
     J.show(badge.icon, true)
-    local _, worn = GetAverageItemLevel()
-    cover.level:SetFormattedText(gear.ITEM_LEVEL.digits, math.floor(worn))
-    paintScore(not tame)
+    paintNumber(tame)
 end
 
 function gear.arrange()

@@ -83,6 +83,7 @@ local function dressRow(index)
         item = item,
         button = button,
         icon = S.newRowIcon(button, button.icon),
+        upgrade = S.newArrow(button, button.icon, shop.ICON.size),
         tokens = dressCost(name),
         band = W.band(button, R.band.alpha, W.GOLD_BAND),
         name = W.text(button, "LEFT", R.size, shop.TEXT),
@@ -188,6 +189,7 @@ local function paintRow(row)
     local cost = ware.afford and shop.TEXT or shop.SHORT
     softenTint(row.button.icon)
     S.paintRowIcon(row.icon, row.button.icon:GetTexture())
+    row.upgrade:SetShown(xiv.GearScore.raises(ware.link))
 
     local name = row.item.Name:GetText() or ""
     row.name:SetText(stock > 0 and name .. " (" .. stock .. ")" or name)

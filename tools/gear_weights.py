@@ -1,7 +1,8 @@
+import collections
 import json
-import math
 import pathlib
 import re
+import subprocess
 import sys
 
 STATS = {
@@ -13,8 +14,11 @@ STATS = {
 }
 SCHOOLS = ("ArcaneDamage", "FireDamage", "FrostDamage", "HolyDamage", "NatureDamage", "ShadowDamage")
 HANDS = ("MainHandDps", "OffHandDps", "RangedDps")
+LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"
+SPEED = "z"
 BONUS_ARMOR = 28
 RANGED_SPEED, MELEE_SPEED, LONG_SPEED = 2.8, 2.6, 3.4
+SHARE = 10000
 
 AXE, DAGGER, FIST, MACE, HELD, POLEARM, SHIELD, STAFF, SWORD = range(1, 10)
 BOW, CROSSBOW, GUN, THROWN, WAND, IDOL, LIBRAM, TOTEM = range(1, 9)
@@ -32,12 +36,9 @@ CLASSES = {
 ARMOR = {1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 2, 12: 2}
 WEAPON, RANGED = 13, 14
 MAIN_HAND, ONE_HAND, OFF_HAND, TWO_HAND = 1, 2, 3, 4
-
-LEVELS = range(5, 96, 5)
-REACH = 5
-SUITED = 0.9
-STIFFNESS = 8
-LEAST = 0.04
+CAT, BEAR, SMITE, HOLY_SHOCK = 768, 5487, 585, 20473
+FIRST = {"WARRIOR": "arms", "PALADIN": "retribution", "HUNTER": "beasts", "ROGUE": "combat", "PRIEST": "shadow", "SHAMAN": "enhancement",
+         "MAGE": "frost", "WARLOCK": "affliction", "DRUID": "cat"}
 
 
 def presets(repo, path):
@@ -65,13 +66,13 @@ def scaled(table, factor):
     return {name: value * factor for name, value in table.items()}
 
 
-def trees(repo):
+def builds(repo):
     warrior, guard = presets(repo, "warrior/dps/presets.ts"), presets(repo, "warrior/protection/presets.ts")
     hunter, rogue = presets(repo, "hunter/dps/presets.ts"), presets(repo, "rogue/dps/presets.ts")
     shadow, healer = presets(repo, "priest/dps/presets.ts"), presets(repo, "priest/healer/presets.ts")
     blades, storm = presets(repo, "shaman/enhancement/presets.ts"), presets(repo, "shaman/elemental/presets.ts")
-    moon, cat = presets(repo, "druid/balance/presets.ts"), presets(repo, "druid/feral_ep.ts")
-    knight = presets(repo, "paladin/retribution/presets.ts")["UnsealedWrathEpWeights"]
+    moon, cat, bear = presets(repo, "druid/balance/presets.ts"), presets(repo, "druid/feral_ep.ts"), presets(repo, "druid/feralbear/ep.ts")
+    knight = presets(repo, "paladin/retribution/presets.ts")
 
     def shoot(table, speed):
         table["RangedDps"] = table["RangedDps"] + table["RangedAverageHit"] * RANGED_SPEED
@@ -84,126 +85,119 @@ def trees(repo):
     disc = mean(healer["DiscSingleTargetEpWeights"], healer["DiscRaidHealingEpWeights"])
     light = mean(healer["HolySingleTargetEpWeights"], healer["HolyRaidHealingEpWeights"])
     mender = mean(disc, light)
-    wall = guard["PreBiSBalancedEpWeights"]
-    threat = scaled({name: knight[name] for name in ("SpellDamage", "HolyDamage", "Intellect")}, wall["AttackPower"] / knight["AttackPower"])
+    wall, sword = guard["PreBiSBalancedEpWeights"], knight["UnsealedWrathEpWeights"]
+    threat = scaled({name: sword[name] for name in ("SpellDamage", "HolyDamage", "Intellect")}, wall["AttackPower"] / sword["AttackPower"])
 
     def school(*names):
         return {**caster, **{name: 1 / len(names) for name in names}}
 
     return {
-        "WARRIOR": {26: warrior["PreBiSArmsEpWeights"], 256: warrior["PreBiSFuryEpWeights"], 257: wall},
-        "PALADIN": {594: without(mender, "Spirit"), 267: {**wall, **threat}, 184: knight},
-        "HUNTER": {50: turret, 163: turret, 51: mean(turret, melee)},
-        "ROGUE": {253: rogue["EP_PRESET_ASSASSINATION"], 38: rogue["EP_PRESET_COMBAT_SINISTER"], 39: rogue["EP_PRESET_SUBTLETY"]},
-        "PRIEST": {613: disc, 56: light, 78: shadow["ShadowEpWeights"]},
-        "SHAMAN": {375: storm["DefaultEpWeights"], 373: blades["PreRaidEpWeights"], 374: without(mender, "Spirit")},
-        "MAGE": {237: school("ArcaneDamage"), 8: school("FireDamage"), 6: school("FrostDamage")},
-        "WARLOCK": {355: school("ShadowDamage"), 354: school("ShadowDamage", "FireDamage"), 593: school("ShadowDamage", "FireDamage")},
-        "DRUID": {574: moon["DefaultEpWeights"], 134: cat["CatEp"], 573: mender},
+        "WARRIOR": [("arms", 26, None, warrior["PreBiSArmsEpWeights"]), ("fury", 256, None, warrior["PreBiSFuryEpWeights"]),
+                    ("protection", 257, None, wall)],
+        "PALADIN": [("holy", 594, None, without(mender, "Spirit")), ("protection", 267, None, {**wall, **threat}),
+                    ("retribution", 184, None, sword), ("shock", None, HOLY_SHOCK, knight["HolyShockEpWeights"])],
+        "HUNTER": [("beasts", 50, None, turret), ("marksmanship", 163, None, turret), ("survival", 51, None, mean(turret, melee))],
+        "ROGUE": [("assassination", 253, None, rogue["EP_PRESET_ASSASSINATION"]), ("combat", 38, None, rogue["EP_PRESET_COMBAT_SINISTER"]),
+                  ("subtlety", 39, None, rogue["EP_PRESET_SUBTLETY"])],
+        "PRIEST": [("discipline", 613, None, disc), ("holy", 56, None, light), ("shadow", 78, None, shadow["ShadowEpWeights"]),
+                   ("smite", None, SMITE, shadow["SmiteEpWeights"])],
+        "SHAMAN": [("elemental", 375, None, storm["DefaultEpWeights"]), ("enhancement", 373, None, blades["PreRaidEpWeights"]),
+                   ("restoration", 374, None, without(mender, "Spirit"))],
+        "MAGE": [("arcane", 237, None, school("ArcaneDamage")), ("fire", 8, None, school("FireDamage")), ("frost", 6, None, school("FrostDamage"))],
+        "WARLOCK": [("affliction", 355, None, school("ShadowDamage")), ("demonology", 354, None, school("ShadowDamage", "FireDamage")),
+                    ("destruction", 593, None, school("ShadowDamage", "FireDamage"))],
+        "DRUID": [("balance", 574, None, moon["DefaultEpWeights"]), ("cat", 134, CAT, cat["CatEp"]), ("bear", 134, BEAR, bear["BearEp"]),
+                  ("restoration", 573, None, mender)],
     }
 
 
-def facts(item):
-    scaling = item["scalingOptions"]["0"]
-    stats = {int(key): value for key, value in scaling.get("stats", {}).items()}
-    stats[STATS["Armor"]] = stats.get(STATS["Armor"], 0) + stats.pop(BONUS_ARMOR, 0)
-    return scaling.get("ilvl", 0), stats, scaling.get("unroundedDps", 0)
-
-
-def worth(item, weights, hand=None):
-    _, stats, dps = facts(item)
-    return sum(weights.get(name, 0) * stats.get(key, 0) for name, key in STATS.items()) + (weights.get(hand, 0) * dps if hand else 0)
-
-
-def suited(items, level, value):
-    marks = []
-    for item in items:
-        away = abs(facts(item)[0] - level) / REACH
-        if away < 3:
-            marks.append((value(item), math.exp(-away * away / 2)))
-    marks.sort()
-    total, run = sum(weight for _, weight in marks), 0
-    for mark, weight in marks:
-        run += weight
-        if run >= SUITED * total:
-            return max(0, mark)
-    return 0
-
-
-def usable(item, name):
-    return item.get("quality", 0) in (2, 3, 4) and (not item.get("classAllowlist") or CLASS_IDS[name] in item["classAllowlist"])
-
-
 CLASS_IDS = {"WARRIOR": 1, "PALADIN": 2, "HUNTER": 3, "ROGUE": 4, "PRIEST": 5, "SHAMAN": 7, "MAGE": 8, "WARLOCK": 9, "DRUID": 11}
-
-
-def outfit(items, name, weights, level):
-    armor, held, long, ranged, both = CLASSES[name]
-    mine = [item for item in items if usable(item, name)]
-    total = 0
-    for kind, count in ARMOR.items():
-        total += count * suited([i for i in mine if i.get("type") == kind and i.get("armorType", 0) <= armor], level, lambda i: worth(i, weights))
-
-    weapons = [i for i in mine if i.get("type") == WEAPON]
-    main = [i for i in weapons if i.get("handType") in (MAIN_HAND, ONE_HAND) and i.get("weaponType") in held]
-    off = [i for i in weapons if i.get("weaponType") in held and (i.get("handType") == OFF_HAND or both and i.get("handType") == ONE_HAND)]
-    two = [i for i in weapons if i.get("handType") == TWO_HAND and i.get("weaponType") in long]
-    pair = suited(main, level, lambda i: worth(i, weights, "MainHandDps")) + suited(off, level, lambda i: worth(i, weights, "OffHandDps"))
-    total += max(pair, suited(two, level, lambda i: worth(i, weights, "MainHandDps")))
-    bows = [i for i in mine if i.get("type") == RANGED and i.get("rangedWeaponType") in ranged]
-    return total + suited(bows, level, lambda i: worth(i, weights, "RangedDps"))
-
-
-def solve(matrix, values):
-    size = len(values)
-    rows = [row[:] + [value] for row, value in zip(matrix, values)]
-    for i in range(size):
-        for j in range(i + 1, size):
-            factor = rows[j][i] / rows[i][i]
-            rows[j] = [x - factor * y for x, y in zip(rows[j], rows[i])]
-    found = [0] * size
-    for i in reversed(range(size)):
-        found[i] = (rows[i][size] - sum(rows[i][j] * found[j] for j in range(i + 1, size))) / rows[i][i]
-    return found
-
-
-def smooth(values):
-    size = len(values)
-    matrix = [[float(i == j) for j in range(size)] for i in range(size)]
-    for i in range(size - 2):
-        for j, first in ((i, 1), (i + 1, -2), (i + 2, 1)):
-            for k, second in ((i, 1), (i + 1, -2), (i + 2, 1)):
-                matrix[j][k] += STIFFNESS * first * second
-    return solve(matrix, values)
-
-
-def curve(items, name, weights):
-    marks = smooth([math.log(outfit(items, name, weights, level)) for level in LEVELS])
-    for i in range(1, len(marks)):
-        marks[i] = max(marks[i], marks[i - 1] + LEAST)
-    return [math.exp(mark) for mark in marks]
 
 
 def number(value):
     return f"{value:.4g}"
 
 
-def write(path, repo, items):
-    lines = ["local _, xiv = ...", "", "xiv.GEAR_LEVELS = { first = %d, step = %d }" % (LEVELS[0], LEVELS.step), "", "xiv.GEAR_WEIGHTS = {"]
-    for name, lists in trees(repo).items():
-        for line, weights in lists.items():
-            kept = {key: weights[key] for key in (*STATS, *HANDS) if abs(weights.get(key, 0)) >= 0.005}
-            stats = ", ".join(f"{key} = {number(value)}" for key, value in kept.items())
-            marks = ", ".join(number(value) for value in curve(items, name, weights))
-            lines += [f"    [{line}] = {{", f"        stats = {{ {stats} }},", f"        curve = {{ {marks} }},", "    },"]
-    lines += ["}", ""]
-    path.write_text("\n".join(lines), newline="\r\n" if b"\r\n" in path.with_name("OwnActions.lua").read_bytes() else "\n")
+def stats_of(table):
+    table = dict(table)
+    table[STATS["Armor"]] = table.get(STATS["Armor"], 0) + table.pop(BONUS_ARMOR, 0)
+    return "".join(f"{LETTERS[at]}{number(table[key])}" for at, key in enumerate(STATS.values()) if table.get(key))
+
+
+def group_of(item):
+    kind = item.get("type")
+    if kind in ARMOR:
+        return f"{kind}.{item.get('armorType', 0)}"
+    if kind == WEAPON:
+        return f"h{item.get('handType')}.{item.get('weaponType')}"
+    if kind == RANGED:
+        return f"r{item.get('rangedWeaponType')}"
+    return None
+
+
+def suffixes(data):
+    return {entry["id"]: stats_of({at: value / SHARE for at, value in enumerate(entry["unitStats"]["stats"]) if value})
+            for entry in data["randomSuffixes"]}
+
+
+def listed(items, endings):
+    groups, sets = collections.defaultdict(list), {}
+    for item in items:
+        group = group_of(item)
+        if group is None or item.get("quality") not in (2, 3, 4):
+            continue
+        scaling = item["scalingOptions"]["0"]
+        text = str(scaling.get("ilvl", 0))
+        choices = tuple(sorted({endings[ending] for ending in item.get("randomSuffixOptions", ()) if endings.get(ending)}))
+        if choices and scaling.get("randPropPoints"):
+            text += f"*{sets.setdefault(choices, len(sets) + 1)}x{scaling['randPropPoints']}"
+        if item.get("classAllowlist"):
+            text += "!%x" % sum(1 << number for number in item["classAllowlist"])
+        body = stats_of({int(key): value for key, value in scaling.get("stats", {}).items()})
+        if scaling.get("unroundedDps"):
+            body += SPEED + f"{scaling['unroundedDps']:.1f}"
+        groups[group].append((scaling.get("ilvl", 0), text + ":" + body))
+    return {group: " ".join(text for _, text in sorted(rows)) for group, rows in sorted(groups.items())}, sets
+
+
+def members(values):
+    return "{ " + ", ".join(f"[{value}] = true" for value in sorted(values)) + " }"
+
+
+def write_items(path, groups, sets, newline):
+    lines = ["local _, xiv = ...", "", "xiv.GEAR_STATS = { " + ", ".join(f'{LETTERS[at]} = "{name}"' for at, name in enumerate(STATS)) + " }",
+             f'xiv.GEAR_SPEED = "{SPEED}"', "", "xiv.GEAR_CLASSES = {"]
+    for name, (armor, held, long, ranged, both) in CLASSES.items():
+        lines.append(f"    {name} = {{ id = {CLASS_IDS[name]}, armor = {armor}, held = {members(held)}, long = {members(long) if long else '{}'}, "
+                     f"ranged = {members(ranged)}, both = {str(both).lower()} }},")
+    lines += ["}", "", "xiv.GEAR_SUFFIXES = {"]
+    lines += [f'    "{" ".join(choices)}",' for choices in sets]
+    lines += ["}", "", "xiv.GEAR_ITEMS = {"]
+    lines += [f'    ["{group}"] = "{text}",' for group, text in groups.items()]
+    path.write_text("\n".join(lines + ["}", ""]), newline=newline)
+
+
+def write_weights(path, found, newline):
+    lines = ["local _, xiv = ...", "", "xiv.GEAR_BUILDS = {"]
+    for name, rows in found.items():
+        lines.append(f"    {name} = {{")
+        for key, line, spell, weights in rows:
+            kept = [(stat, weights[stat]) for stat in (*STATS, *HANDS) if abs(weights.get(stat, 0)) >= 0.005]
+            place = "".join(f"{field} = {value}, " for field, value in (("line", line), ("spell", spell)) if value)
+            place += "first = true, " if key == FIRST[name] else ""
+            lines.append(f'        {{ key = "{key}", {place}stats = {{ ' + ", ".join(f"{stat} = {number(value)}" for stat, value in kept) + " } },")
+        lines.append("    },")
+    path.write_text("\n".join(lines + ["}", ""]), newline=newline)
 
 
 def main():
-    repo = pathlib.Path(sys.argv[1])
-    items = json.loads((repo / "assets/database/db.json").read_text())["items"]
-    write(pathlib.Path(sys.argv[2]), repo, items)
+    repo, addon = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    data = [json.loads((repo / "assets/database" / name).read_text()) for name in ("db.json", "leftover_db.json")]
+    newline = "\r\n" if b"\r\n" in (addon / "OwnActions.lua").read_bytes() else "\n"
+    groups, sets = listed([item for part in data for item in part["items"]], suffixes(data[0]))
+    write_items(addon / "GearItems.lua", groups, sets, newline)
+    write_weights(addon / "GearWeights.lua", builds(repo), newline)
+    subprocess.run(["luajit", str(pathlib.Path(__file__).with_name("gear_curves.lua")), str(addon)], check=True)
 
 
 if __name__ == "__main__":

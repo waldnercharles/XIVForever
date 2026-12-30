@@ -316,6 +316,7 @@ local function paintTile(tile, roll)
     end
     button.icon:SetTexture(roll.icon)
     S.paintLoose(button, roll.quality, roll.done and 1 or roll.count)
+    S.paintUpgrade(button, not roll.done and roll.link or nil)
     tile.dark:SetShown(roll.done)
     tile.tick:SetShown(roll.won)
     tile.cross:SetShown(roll.decided and roll.vote ~= nil and not roll.won)

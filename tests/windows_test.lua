@@ -248,8 +248,11 @@ local settings = { bags = "ffxiv", bagsLayout = "all", bank = "ffxiv", bagsScale
     itemQuality = false, itemQuest = false, itemNew = false }
 local login, events, labels, symbols = {}, {}, {}, {}
 local footers = {}
+local better = nil
 local ns = {
     MEDIA = "",
+    GearScore = { raises = function(link) return link ~= nil and link == better end },
+    Journal = { PARTS = { upgrade = { 0, 48, 0, 51 } }, TEXEL = 0.5, ART = "journal", coords = noop },
     text = function(text) return text end,
     setting = function(key) return settings[key] end,
     on = function(event, fn)

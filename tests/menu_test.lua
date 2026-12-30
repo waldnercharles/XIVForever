@@ -98,6 +98,8 @@ UIParent = newObject("Frame", "UIParent")
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 GameTooltip = newObject("GameTooltip", "GameTooltip")
 GetTime = function() return now end
+UnitLevel = function() return 60 end
+C_SpecializationInfo = { GetCombatConfigIDForSpecGroup = function() return nil end, GetActiveSpecGroup = function() return nil end }
 GetInstanceInfo = function() return "", "none", 0, "", 0, 0, false, 0 end
 C_Map = { GetBestMapForUnit = function() return nil end }
 local pointerX, pointerY = 0, 0
@@ -429,7 +431,7 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         return targetSample, 1
     end }
 ns.OwnActions = { at = function() return nil end, displace = function() end, stopDrag = function() end }
-for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "GearWeights.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end
 local crossbarSampled, crossbarSample = nil, nil

@@ -103,6 +103,9 @@ local function newHandle(index)
 end
 
 local function levelOf(id)
+    if xiv.setting("characterScore") ~= "level" then
+        return math.floor(xiv.GearScore.ofSet(id) or 0)
+    end
     local sum = 0
     for slot, item in pairs(C_EquipmentSet.GetItemIDs(id)) do
         if not lists.NAKED[slot] and item > 0 then

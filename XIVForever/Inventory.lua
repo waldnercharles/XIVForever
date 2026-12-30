@@ -32,6 +32,8 @@ inventory.PAGES = {
 inventory.SYMBOLS = { [0x1] = "arrows", [0x2] = "bullets", [0x4] = "shard", [0x8] = "leather", [0x10] = "ink", [0x20] = "herbs",
     [0x40] = "gem", [0x80] = "gears", [0x200] = "ore", [0x400] = "mining", [0x8000] = "fish", [0x10000] = "food" }
 inventory.TOKENS_GAP = 2
+inventory.FIND = "PADBACK"
+inventory.LEAVE = "PAD2"
 inventory.TAB_HIDDEN = { "icon", "Count", "FreeSlots", "searchOverlay", "ItemContextOverlay" }
 
 local W, G, S, groups, cursor = xiv.Window, xiv.GameWindow, xiv.ItemSlot, xiv.ItemGroups, xiv.SlotCursor
@@ -468,7 +470,7 @@ local function dress()
     frame.PortraitButton.Highlight:SetAlpha(0)
     G.dressRound(frame.PortraitButton, skin.face, "gear")
     G.dressRound(BagItemAutoSortButton, skin.face, "sort")
-    G.dressKey(skin, frame.SearchBoxIcon, "PADBACK")
+    xiv.park(frame.SearchBoxIcon, xiv.hiddenParent)
 
     skin.footer = G.newFooter(skin.face)
     for _, entry in ipairs(inventory.TABS) do
@@ -486,6 +488,9 @@ end
 local function reviseHints(entries)
     local store, list = cursor.storeHint(), {}
     for _, entry in ipairs(entries) do
+        if entry.keys[1] == inventory.LEAVE then
+            list[#list + 1] = { keys = { inventory.FIND }, text = SEARCH, dim = false }
+        end
         if not idleHint(entry.text) and not (store and entry.keys[1] == cursor.KEY) then
             list[#list + 1] = entry
         end

@@ -1349,6 +1349,9 @@ for _, key in ipairs(schema.SIZES) do
 end
 
 function schema.default(entry)
+    if entry.start then
+        return entry.start()
+    end
     local sized = schema.PLACED[entry.key]
     if sized then
         return entry.default * schema.default(schema.byKey[sized]) / 100
@@ -2174,19 +2177,8 @@ do
         } })
 end
 
-local function needsUpgradeAddon()
-    if not xiv.setting("dialogue") then
-        return tr("Off while Text boxes is off.")
-    end
-    if PawnIsItemAnUpgrade == nil and CheapUpgrades == nil then
-        return tr("Needs Pawn or Cheap Upgrades.")
-    end
-    return nil
-end
-
-talk({ key = "rewardUpgrades", section = "Quest rewards", needs = needsUpgradeAddon, kind = "toggle",
-    label = tr("Upgrade marks"),
-    text = tr("XIV+: a blue arrow marks the quest reward that adds the most to your gear by Pawn's or Cheap Upgrades' score. It counts the score gained, not the percentage, so a reward for an empty slot wins only if it adds the most. How big an upgrade stays in each item's tooltip. Rewards your class can't use always show XIV's red cross.") })
+talk({ key = "rewardUpgrades", section = "Quest rewards", kind = "toggle", label = tr("Upgrade marks"),
+    text = tr("XIV+: a blue arrow marks the quest reward that would raise your gear score the most. Rewards your class can't use always show XIV's red cross.") })
 talk({ key = "rewardGil", section = "Quest rewards", kind = "choice", label = tr("Best sale"),
     text = tr("Which reward choice a vendor pays the most for, a whole stack counted."),
     values = {
@@ -3467,9 +3459,6 @@ add({ key = "characterScale", tab = "appearance", section = "Windows", kind = "r
     step = 5, format = percent, needs = function() return xiv.Character.needs() end,
     apply = function() xiv.Character.apply() end,
     text = tr("How big the Character window is. A window too tall for your screen shrinks to fit.") })
-add({ key = "characterScore", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Character: Gear score"),
-    needs = function() return xiv.Character.needs() end, apply = function() xiv.Character.apply() end,
-    text = tr("Show a second number below your item level for the talents you've chosen. It's the item level at which gear made for them would carry the stats you wear, so it drops when your gear has the wrong stats. It means the same for every class. Shows from level 60.") })
 add({ key = "spellbook", tab = "appearance", section = "Windows", kind = "choice", label = tr("Spellbook"),
     text = tr("Your spells, your pet's spells and your outfits. A change shows after /reload."),
     values = {
@@ -3580,6 +3569,30 @@ add({ key = "settingsColumn", tab = "appearance", section = "Windows", kind = "c
         { value = "icons", label = tr("Icons"), text = tr("An icon for each section, as in the original. The name of the one you're on shows above it.") },
         { value = "names", label = tr("Icons and names"), text = tr("XIV+: each icon has its section's name beside it.") },
     } })
+
+add({ key = "characterScore", tab = "appearance", section = "Gear Score", kind = "choice", label = tr("Character window number"),
+    needs = function() return xiv.Character.needs() end, apply = function() xiv.Character.apply() end,
+    text = tr("The number beside your character in the Character window and in the gear set list."),
+    values = {
+        { value = "score", label = tr("Gear score"),
+            text = tr("How good your gear is for your talents, on the item level scale. At 60 it carries the stats that gear made for them has at item level 60.") },
+        { value = "level", label = STAT_AVERAGE_ITEM_LEVEL, text = tr("The average level of what you wear, whatever its stats.") },
+    } })
+add({ key = xiv.GearChoice.key(xiv.GearChoice.class()), tab = "appearance", section = "Gear Score", kind = "choice", label = tr("Stat weights"),
+    apply = function() xiv.GearScore.apply() end, values = function() return xiv.GearChoice.values() end,
+    text = tr("How much each stat counts in your gear score. The built-in weights come from the WoWSims Forever simulator at level 60; below it Stamina and Spirit count too. Every class keeps its own choice. With Pawn, its scales are listed as well.") })
+add({ key = "gearTip", tab = "appearance", section = "Gear Score", kind = "toggle", label = tr("Gear score in tooltips"),
+    text = tr("XIV+: an item's tooltip shows how much your gear score would change if you wore it.") })
+add({ key = "gearMarks", tab = "appearance", section = "Gear Score", kind = "toggle", label = tr("Upgrade arrows"),
+    apply = function() xiv.GearScore.apply() end,
+    text = tr("XIV+: a blue arrow marks items that would raise your gear score, in your bags and bank, at a merchant, when you loot or roll, and when you pick gear for a slot.") })
+for _, stat in ipairs(xiv.GearChoice.statsOf(xiv.GearChoice.class())) do
+    add({ key = xiv.GearChoice.statKey(xiv.GearChoice.class(), stat), tab = "appearance", section = "Gear Score", kind = "range",
+        label = xiv.GearChoice.label(stat), min = 0, max = xiv.GearChoice.MOST, format = xiv.GearChoice.written, menuOnly = true,
+        hidden = function() return not xiv.GearChoice.owns() end, start = function() return xiv.GearChoice.usual(stat) end,
+        apply = function() xiv.GearScore.apply() end,
+        text = tr("How much one point counts, or 1% where the name says so. The default is what it counts for your talents, with your best attribute at 1.") })
+end
 
 local SCREEN_TIP = tr(" Shows a sample banner as you change it.")
 local ZONE_TIP = tr(" Shows your zone's title as you change it.")
@@ -3948,9 +3961,16 @@ function schema.get(entry)
     end
     local value = xiv.db()[entry.key]
     if value == nil then
-        return entry.default
+        return entry.start and entry.start() or entry.default
     end
     return value
+end
+
+function schema.save(entry, value)
+    if entry.start and value == entry.start() then
+        value = entry.default
+    end
+    xiv.store(entry.key, value)
 end
 
 function schema.index(entry, value)
@@ -4024,7 +4044,7 @@ function schema.put(entry, value)
             return true
         end
     end
-    xiv.store(entry.key, value)
+    schema.save(entry, value)
     schema.apply(entry, value)
     return true
 end
@@ -4052,7 +4072,7 @@ function schema.forTab(tab)
     local rows = {}
     local section = nil
     for _, entry in ipairs(schema.list) do
-        if entry.tab == tab then
+        if entry.tab == tab and not (entry.hidden and entry.hidden()) then
             if entry.section ~= section then
                 section = entry.section
                 rows[#rows + 1] = { section = section }

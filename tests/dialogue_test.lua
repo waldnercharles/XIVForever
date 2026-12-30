@@ -309,6 +309,7 @@ end
 local claims = {}
 local sounds = {}
 local ns = {
+    GearScore = { LEAST = 0.05, gain = function() return nil end },
     MEDIA = "Media\\", NAME = "XIVForever", ICON_CROP = 4 / 64,
     wordFont = function(file) return "Media\\Fonts\\" .. file end,
     setting = function(key) return settings[key] end,
@@ -937,19 +938,8 @@ GameTooltip.AddLine = function(_, line) calls[#calls + 1] = { "AddLine", line } 
 quest.choices = { { name = "Sword", texture = 1, count = 1, quality = 2, usable = false },
     { name = "Shield", texture = 2, count = 1, quality = 2 }, { name = "Arrows", texture = 4, count = 200, quality = 1 } }
 prices["item:Sword"], prices["item:Shield"], prices["item:Arrows"] = 900, 400, 5
-local pawnUps = {
-    ["item:Sword"] = { { ScaleName = "A", PercentUpgrade = 0.05, ExistingItemLink = "item:Old" },
-        { ScaleName = "B", PercentUpgrade = 0.3, ExistingItemLink = "item:Old" } },
-    ["item:Shield"] = { { ScaleName = "B", PercentUpgrade = 0.1, ExistingItemLink = "item:Old" } },
-}
-local pawnValues = { ["item:Sword"] = 13, ["item:Shield"] = 11 }
-PawnCommon = { ShowItemLevelUpgrades = false }
-PawnGetItemData = function(link) return { Link = link } end
-PawnIsItemAnUpgrade = function(item) return pawnUps[item.Link] end
-PawnGetSingleValueFromItem = function(item) return nil, pawnValues[item.Link] end
-CheapUpgrades = { WatchedInfo = function(_, link)
-    return { { info = { state = link == "item:Potion" and "upgrade" or "worse", gain = 40 } } }
-end }
+local gains = { ["item:Sword"] = 3, ["item:Shield"] = 1, ["item:Potion"] = 40, ["item:Arrows"] = -2 }
+ns.GearScore.gain = function(link) return gains[link] end
 settings.rewardGil = "coin"
 talking = true
 calls = {}
@@ -963,7 +953,7 @@ check("a reward your class can't use shows XIV's red cross in its frame's corner
     and shield.frame._.texture == "Media\\Textures\\Window\\Parts")
 check("the cross draws over the pick glow", sword.cross._.layer == sword.glow._.layer
     and sword.cross._.sublevel > sword.glow._.sublevel)
-check("Pawn and Cheap Upgrades mark upgrades with the blue arrow, never on a reward you can't use",
+check("a reward that raises the gear score gets the blue arrow, never one you can't use",
     shield.upgrade:IsShown() and potion.upgrade:IsShown() and not sword.upgrade:IsShown() and not arrows.upgrade:IsShown()
     and shield.upgrade._.width == 24 * journal.SLOT.size / 48)
 check("the coin marks the choice that sells for the most, the whole stack counted", arrows.gil:IsShown()
@@ -978,18 +968,11 @@ fire("GET_ITEM_INFO_RECEIVED", 1)
 local gil = panel.slots[5]
 check("item data arriving redraws the window, and a slot drops the cross once the item is usable",
     not sword.cross:IsShown() and sword.upgrade:IsShown())
-check("only the biggest upgrade among the choices keeps the arrow, by its best scale", not shield.upgrade:IsShown()
+check("only the biggest upgrade among the choices keeps the arrow", not shield.upgrade:IsShown()
     and potion.upgrade:IsShown())
-pawnUps["item:Shield"] = { { ScaleName = "B", PercentUpgrade = 100 } }
-pawnValues["item:Shield"] = 2
+gains["item:Shield"] = 5
 fire("GET_ITEM_INFO_RECEIVED", 1)
-check("an item for an empty slot wins only by what it adds, not by Pawn's 10000%", sword.upgrade:IsShown()
-    and not shield.upgrade:IsShown())
-pawnValues["item:Shield"] = 5
-fire("GET_ITEM_INFO_RECEIVED", 1)
-check("and wins when it adds more than the other choice's gain", shield.upgrade:IsShown() and not sword.upgrade:IsShown())
-pawnUps["item:Shield"] = { { ScaleName = "B", PercentUpgrade = 0.1, ExistingItemLink = "item:Old" } }
-pawnValues["item:Shield"] = 11
+check("and it moves when another choice adds more", shield.upgrade:IsShown() and not sword.upgrade:IsShown())
 check("Gil option adds a gil sack after the items with the best sale's price, and no coin", #panel.spec.choices == 4
     and gil.icon._.texture == journal.ART and panel.spec.choices[4].part == journal.PARTS.sack
     and shown(gil.count.fs) == "10s" and not arrows.gil:IsShown()
@@ -1003,7 +986,6 @@ XIVForeverDialogueDown._.scripts.OnClick()
 XIVForeverDialogueConfirm._.scripts.OnClick()
 check("and Complete takes that item", called("GetQuestReward", 3) and not called("GetQuestReward", 4))
 advance(2)
-PawnCommon, PawnGetItemData, PawnIsItemAnUpgrade, PawnGetSingleValueFromItem, CheapUpgrades = nil, nil, nil, nil, nil
 settings.rewardGil = "off"
 local money = ns.Money
 check("gil prices read short: gold and silver, or silver and copper", money.price(123456) == "12g 34s"

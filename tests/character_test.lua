@@ -47,6 +47,8 @@ function methods:GetRegions() end
 function methods:GetStatusBarTexture() return newObject("fill") end
 function methods:GetChildren() end
 function methods:CreateTexture() return newObject("texture") end
+function methods:CreateFontString() return newObject("string") end
+STAT_AVERAGE_ITEM_LEVEL = "Item Level"
 function CreateFrame() return newObject("made") end
 function hooksecurefunc(owner, name, fn)
     local before = owner[name]
@@ -74,7 +76,9 @@ for _, name in ipairs({ "PRIMARY_ATTRIBUTES", "WEAPONS", "COMBAT", "DEFENSE", "M
 end
 
 local spots, inks, bands, slices, icons = {}, {}, {}, {}, {}
+local settings = { characterScore = "score" }
 local ns = {
+    setting = function(key) return settings[key] end, CharacterGear = { explainLevel = noop },
     on = noop, watchFonts = noop, labelFont = function(font) return font end,
     ParameterBar = { WHITE = "white", LABELS = { hp = "HP", mp = "MP", tp = "TP" } },
     Appearance = { soften = function(color) return color end },
@@ -133,6 +137,9 @@ local handed = nil
 local page = stats.dress(pane, "player", newObject("host"), function(rows) handed = rows end)
 update()
 
+stats.paintLevel(57)
+eq("the item level joins the general attributes while the gear score is at the top", page.level.Value.text, 57)
+eq("above the other general rows", spots[page.level].y < spots[listed.SPEED].y, true)
 eq("strength is a body attribute", inks[listed.STRENGTH.Label], stats.BODY)
 eq("intellect is a mind attribute", inks[listed.INTELLECT.Label], stats.MIND)
 eq("the mind attributes stand beside the body's", spots[listed.INTELLECT].y, spots[listed.STRENGTH].y)
@@ -147,7 +154,7 @@ eq("and shows only the gauge", listed.HEALTH.alpha, 0)
 eq("health now", page.hp.now.text, "4000")
 eq("health at most", page.hp.most.text, "5984")
 eq("rage reads as TP", page.power.label.text, "TP")
-eq("the cursor gets every stat but no heading", #handed, 15)
+eq("the cursor gets every stat but no heading", #handed, 16)
 
 eq("a standing loses the spaces around its slash", details.bare("|cffffffff1,500 / 6,000|r"), "1,500/6,000")
 eq("and named colors too", details.bare("|cnGREEN_FONT_COLOR:5|r"), "5")
