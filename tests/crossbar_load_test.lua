@@ -269,7 +269,16 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
-for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "CrossbarEdit.lua" }) do
+ITEMS, MOUNT, GROUP, TARGETICONS, NONE = "Items", "Mount", "Group", "Target Icons", "None"
+for mark = 1, 8 do _G["RAID_TARGET_" .. mark] = "Icon " .. mark end
+UnitLevel = function() return 24 end
+MAXEMOTEINDEX = 2
+EMOTE1_TOKEN, EMOTE1_CMD1, EMOTE2_TOKEN, EMOTE2_CMD1 = "WAVE", "/wave", "DANCE", "/dance"
+C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end }
+C_Container = { GetContainerNumSlots = function() return 0 end }
+C_SuperTrack = { GetSuperTrackedQuestID = function() return 0 end }
+C_QuestLog = { GetNumQuestWatches = function() return 0 end }
+for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "OwnItems.lua", "OwnActions.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -717,6 +726,36 @@ XIVForeverDB.xhbLock = true
 slot.scripts.OnDragStart(slot)
 check("a locked bar keeps it", actions[191] and cursor == nil)
 XIVForeverDB.xhbLock = nil
+
+local own, free = ns.OwnActions, nil
+for index = 190, 180, -1 do
+    free = not actions[index] and index or free
+end
+local spell = 191
+own.put(free, "wave")
+check("our own button fills an empty slot", ns.Crossbar.hasAction(free) and not ns.Crossbar.holdsAction(free)
+    and header.attrs["xiv-own-" .. free] == "/wave")
+own.move(free, spell)
+check("moving it onto a spell trades places", actions[free] and actions[free][4] == 77 and actions[spell] == nil
+    and own.at(spell).key == "wave" and own.at(free) == nil and header.attrs["xiv-own-" .. spell] == "/wave"
+    and header.attrs["xiv-own-" .. free] == nil)
+own.move(free, spell)
+check("and so does moving the spell onto it", actions[spell] and actions[spell][4] == 77 and own.at(free).key == "wave" and cursor == nil)
+own.put(spell, "dance")
+check("placing one over a spell takes the spell off", actions[spell] == nil and own.at(spell).key == "dance")
+own.move(free, spell)
+check("two of ours trade places too", own.at(spell).key == "wave" and own.at(free).key == "dance")
+cursor = { "spell", 12, "spell", 77 }
+ns.Crossbar.place(spell)
+check("a spell placed over ours replaces it for good", actions[spell][4] == 77 and own.slots()[spell] == nil)
+editor.placeOwn(own.byKey.wave)
+local rested = overrides["XIVForeverBindOwner"]
+check("placing ours keeps the window's buttons quiet and lets the set change", editor.active and rested.PAD1 == "XIVForeverEditRest"
+    and rested.PAD2 == "XIVForeverEditCancel" and rested.PADRSHOULDER == "XIVForeverSetKey")
+_G.XIVForeverEditCancel.scripts.OnClick(_G.XIVForeverEditCancel)
+check("B drops it", not editor.active and overrides["XIVForeverBindOwner"].PAD1 ~= "XIVForeverEditRest")
+own.set(free, nil)
+check("a removed button leaves the slot empty", not ns.Crossbar.hasAction(free) and header.attrs["xiv-own-" .. free] == nil)
 
 local set = { name = "SmartNavigationBindings_3", bindings = { PAD1 = {}, PADDUP = {} } }
 SmartNavigation = { activeInfo = { frame = { IsVisible = function() return true end } } }

@@ -317,10 +317,18 @@ local function apiFunction(name)
 end
 
 local function texture(action)
+    local own = xiv.OwnActions.at(action)
+    if own then
+        return xiv.OwnActions.icon(own)
+    end
     return xiv.ask(apiFunction("GetActionTexture"), action)
 end
 
 local function usable(action)
+    local own = xiv.OwnActions.at(action)
+    if own then
+        return xiv.OwnActions.usable(own), false
+    end
     local fn = apiFunction("IsUsableAction")
     if type(fn) ~= "function" then
         return true, false
@@ -333,6 +341,10 @@ local function usable(action)
 end
 
 local function inRange(action)
+    local own = xiv.OwnActions.at(action)
+    if own then
+        return nil
+    end
     local value = xiv.ask(apiFunction("IsActionInRange"), action)
     if value == nil then
         return nil
@@ -344,6 +356,10 @@ local function inRange(action)
 end
 
 local function isCurrent(action)
+    local own = xiv.OwnActions.at(action)
+    if own then
+        return false
+    end
     local current = xiv.ask(apiFunction("IsCurrentAction"), action)
     local repeating = xiv.ask(apiFunction("IsAutoRepeatAction"), action)
     return (current or repeating) and true or false
@@ -365,6 +381,11 @@ local function actionSpell(action)
 end
 
 local function setCooldown(cooldown, action)
+    local own = xiv.OwnActions.at(action)
+    if own then
+        xiv.OwnActions.setCooldown(cooldown, own)
+        return
+    end
     local api = actionApi()
     if api and api.GetActionCooldownDuration and cooldown.SetCooldownFromDurationObject then
         local ok, duration = pcall(api.GetActionCooldownDuration, action)
@@ -410,6 +431,11 @@ local function styleRecast(slot, sweep)
 end
 
 local function setCount(slot, action)
+    local own = xiv.OwnActions.at(action)
+    if own then
+        slot.count:SetText(xiv.OwnActions.amount(own))
+        return
+    end
     local fn = apiFunction("GetActionDisplayCount")
     local text = nil
     if type(fn) == "function" then
@@ -424,6 +450,10 @@ local function setCount(slot, action)
 end
 
 local function actionName(action)
+    local own = xiv.OwnActions.at(action)
+    if own then
+        return own.label
+    end
     local info = rawget(_G, "GetActionInfo")
     local ok, kind, id = pcall(info, action)
     if not ok or xiv.isSecret(kind) or xiv.isSecret(id) then
@@ -569,6 +599,11 @@ local function dragOff(slot)
     if not slot.action or not view.canPickUp() then
         return
     end
+    local own = xiv.OwnActions.at(slot.action)
+    if own then
+        xiv.OwnActions.startDrag(own.key, slot.action)
+        return
+    end
     crossbar.pickup(slot.action)
     view.refreshSlots()
 end
@@ -579,6 +614,10 @@ local function onClick(slot, mouse)
         return
     end
     if mouse == "RightButton" and slot.action and slot.filled and view.canPickUp() then
+        if xiv.OwnActions.at(slot.action) then
+            xiv.OwnActions.set(slot.action, nil)
+            return
+        end
         crossbar.pickup(slot.action)
         ClearCursor()
         view.refreshSlots()
@@ -587,6 +626,11 @@ end
 
 local function onEnter(slot)
     if not slot.action or not slot.filled then
+        return
+    end
+    local own = xiv.OwnActions.at(slot.action)
+    if own then
+        xiv.OwnActions.tooltip(slot, own, "ANCHOR_TOP")
         return
     end
     GameTooltip:SetOwner(slot, "ANCHOR_TOP")
@@ -731,6 +775,7 @@ local function makeSlot(board, group, cluster, index)
     slot.count:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -size * 0.03, size * 0.03)
     slot:SetScript("OnReceiveDrag", drop)
     slot:SetScript("OnDragStart", dragOff)
+    slot:SetScript("OnDragStop", xiv.OwnActions.stopDrag)
     slot:SetScript("OnClick", onClick)
     slot:SetScript("OnEnter", onEnter)
     slot:SetScript("OnLeave", onLeave)
@@ -1274,7 +1319,8 @@ function view.refreshSlots()
         local icon = filled and texture(action) or nil
         slot.icon:SetTexture(icon)
         slot.icon:SetShown(icon ~= nil)
-        slot.empty:SetShown(not filled)
+        local own = xiv.OwnActions.at(action)
+        slot.empty:SetShown(not filled or own ~= nil and own.clear == true)
         slot.frame:SetShown(filled)
         slot.cooldown:SetHideCountdownNumbers(not numbers)
         if not view.masqued and slot.recastStyle ~= sweep then
@@ -1294,10 +1340,19 @@ function view.refreshSlots()
         slot.current:SetShown(filled and isCurrent(action))
         local spell = filled and actionSpell(action) or nil
         slot.spell = spell
-        slot.spellName = spell and C_Spell.GetSpellName(spell) or (filled and slot.name or nil)
+        slot.spellName = spell and C_Spell.GetSpellName(spell) or (filled and not own and slot.name or nil)
         slot.proc = spell ~= nil and style ~= "off" and xiv.Procs.lit(spell)
     end
     applyLights()
+end
+
+function view.slotUnder(frames)
+    for _, slot in ipairs(view.slots) do
+        if tContains(frames, slot) and slot:IsVisible() then
+            return slot.action
+        end
+    end
+    return nil
 end
 
 function view.refreshLights()

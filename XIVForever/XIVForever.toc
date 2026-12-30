@@ -116,6 +116,8 @@ Keybinds.lua
 MapCommand.lua
 Crossbar.lua
 Placement.lua
+OwnItems.lua
+OwnActions.lua
 ProcSpells.lua
 Procs.lua
 Suggestions.lua
@@ -175,7 +177,9 @@ Character.lua
 ClassSpells.lua
 SpellLessons.lua
 SpellTile.lua
+TileList.lua
 SpellPage.lua
+OwnPage.lua
 SpellSearch.lua
 SpellFlyout.lua
 Spellbook.lua

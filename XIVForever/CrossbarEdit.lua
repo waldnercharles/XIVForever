@@ -37,6 +37,7 @@ edit.SOFT = { 0.85, 0.92, 1 }
 edit.STAGE_ONE = tr("Select a slot to edit\nby pressing its button combination.")
 edit.STAGE_TWO = tr("Select a new slot for this command.\nSelect the same slot to delete the command.")
 edit.STAGE_PLACE = tr("Select a slot for this command\nby pressing its button combination.")
+edit.RESTING = { "PAD1", "PAD3", "PAD4", "PADDUP", "PADDDOWN", "PADDLEFT", "PADDRIGHT", "PADLSHOULDER" }
 edit.active = false
 edit.source = nil
 edit.outside = nil
@@ -70,7 +71,13 @@ local function held()
 end
 
 local function claimKeys()
-    local keys = {}
+    local keys, own = {}, edit.outside ~= nil and edit.outside.own ~= nil
+    if own then
+        for _, key in ipairs(edit.RESTING) do
+            keys[key] = "XIVForeverEditRest"
+        end
+        keys[xiv.Pad.SET_KEY] = "XIVForeverSetKey"
+    end
     if edit.dialog then
         keys.PAD1 = "XIVForeverEditConfirm"
         keys.PAD2 = "XIVForeverEditCancel"
@@ -81,7 +88,7 @@ local function claimKeys()
     end
     keys[xiv.Pad.EDIT_KEY] = "XIVForeverEditKey"
     keys.ESCAPE = "XIVForeverEditKey"
-    xiv.Binds.claim("xhb-edit", keys, false)
+    xiv.Binds.claim("xhb-edit", keys, false, false, false, own)
 
     if edit.ranks and not edit.dialog then
         xiv.Binds.claim("xhb-edit-ranks", { PADDUP = "XIVForeverEditRankUp", PADDDOWN = "XIVForeverEditRankDown" }, false, false, false, true)
@@ -131,6 +138,9 @@ local function chosenRank()
 end
 
 local function outsideSpell(outside)
+    if outside.own then
+        return nil
+    end
     local first, bank = unpack(outside.params)
     if outside.pickup == C_Spell.PickupSpell then
         return first
@@ -149,8 +159,8 @@ local function apply()
     SecureHandlerExecute(crossbar.header, [[self:RunAttribute("xiv-apply")]])
 end
 
-function edit.start()
-    if edit.active or InCombatLockdown() or not crossbar.enabled or not xiv.setting("xhbEdit") then
+function edit.start(always)
+    if edit.active or InCombatLockdown() or not crossbar.enabled or not (always or xiv.setting("xhbEdit")) then
         return false
     end
     if xiv.setting("xhbLock") then
@@ -204,6 +214,10 @@ function edit.toggle()
 end
 
 local function move(from, to)
+    if xiv.OwnActions.at(from) or xiv.OwnActions.at(to) then
+        xiv.OwnActions.move(from, to)
+        return
+    end
     local rank = chosenRank()
     crossbar.pickup(from)
     if rank then
@@ -219,6 +233,10 @@ end
 
 local function placeOutside(action)
     local outside = edit.outside
+    if outside.own then
+        xiv.OwnActions.put(action, outside.own)
+        return
+    end
     local rank = chosenRank()
     ClearCursor()
     if rank then
@@ -280,8 +298,12 @@ function edit.confirm()
         return
     end
     if edit.dialog.choice == 1 then
-        crossbar.pickup(edit.source)
-        ClearCursor()
+        if xiv.OwnActions.at(edit.source) then
+            xiv.OwnActions.set(edit.source, nil)
+        else
+            crossbar.pickup(edit.source)
+            ClearCursor()
+        end
         edit.source = nil
         edit.ranks = nil
         xiv.Sounds.ui("removeItem")
@@ -329,19 +351,27 @@ function edit.stepRank(step)
     edit.refresh()
 end
 
-function edit.placeFrom(pickup, params, texture, name)
+local function placeThis(outside)
     if edit.active and (edit.source or edit.dialog) then
         return false
     end
-    if not edit.active and not edit.start() then
+    if not edit.active and not edit.start(outside.own ~= nil) then
         return false
     end
-    edit.outside = { pickup = pickup, params = params, texture = texture, name = name }
-    readRanks(outsideSpell(edit.outside))
+    edit.outside = outside
+    readRanks(outsideSpell(outside))
     claimKeys()
-    xiv.Log.add("edit", "place " .. tostring(name))
+    xiv.Log.add("edit", "place " .. tostring(outside.name))
     edit.refresh()
     return true
+end
+
+function edit.placeFrom(pickup, params, texture, name)
+    return placeThis({ pickup = pickup, params = params, texture = texture, name = name })
+end
+
+function edit.placeOwn(entry)
+    return placeThis({ own = entry.key, texture = xiv.OwnActions.icon(entry), name = entry.label })
 end
 
 function edit.deafen(frame)
@@ -432,6 +462,7 @@ for index = 1, 8 do
 end
 button("XIVForeverEditKey", edit.toggle)
 button("XIVForeverEditCancel", edit.cancel)
+button("XIVForeverEditRest", function() end)
 button("XIVForeverEditConfirm", edit.confirm)
 button("XIVForeverEditLeft", function()
     edit.choose(-1)

@@ -23,17 +23,18 @@ spellbook.LEVEL = { y = 27, size = 11.5, gap = 2 }
 spellbook.KEYS = { x = 103, y = 484, reach = 20, size = 20 }
 spellbook.HINTS = { search = "PADBACK", settings = "PADFORWARD" }
 
-local W, G, page = xiv.Window, xiv.GameWindow, xiv.SpellPage
+local W, G, T, page, ownPage = xiv.Window, xiv.GameWindow, xiv.TileList, xiv.SpellPage, xiv.OwnPage
 local frame, book = nil, nil
 local skin = nil
 local outer = {}
-local host = nil
+local host, stage = nil, nil
 local badge = nil
 local bar = nil
 local groups = {}
 local lit = {}
 local keys = {}
-local prompted = false
+local rows = {}
+local showPrompts = nil
 
 local function columns()
     return xiv.setting("spellbookColumns") == "two" and 2 or 3
@@ -55,7 +56,9 @@ local function letters(label, size, text)
 end
 
 local function nameOf(group)
-    if group.skillLineIndex then
+    if group.art then
+        return group.label
+    elseif group.skillLineIndex then
         return C_SpellBook.GetSpellBookSkillLineInfo(group.skillLineIndex).name
     end
     return group:GetName()
@@ -92,7 +95,12 @@ end
 
 local function paintBand(group)
     local P = spellbook.GROUP
-    local chosen, hot = group.tab:IsSelected(), lit[group.tab]
+    local hot, chosen = lit[group.tab], nil
+    if group.own then
+        chosen = ownPage.showing == group.own
+    else
+        chosen = not ownPage.showing and group.tab:IsSelected()
+    end
     W.showBand(group.band, chosen or hot)
     for _, part in pairs(group.band) do
         part:SetAlpha(chosen and P.alpha or P.lit)
@@ -107,12 +115,15 @@ local function paintBands()
     end
 end
 
-local function dressTab(tab)
+local function dressTab(tab, ours)
     if lit[tab] ~= nil then
         return
     end
     lit[tab] = false
     tab:SetAlpha(0)
+    if not ours then
+        tab:HookScript("OnMouseUp", ownPage.close)
+    end
     tab:HookScript("OnEnter", function()
         lit[tab] = true
         GameTooltip:Hide()
@@ -124,8 +135,22 @@ local function dressTab(tab)
     end)
 end
 
+local function ownTab(category)
+    if not rows[category.key] then
+        local row = CreateFrame("Button", "XIVForeverOwnTab_" .. category.key, host)
+        row:SetScript("OnClick", function()
+            ownPage.open(category.key)
+        end)
+        SmartNavigation_MarkFrameIgnored(row)
+        rows[category.key] = row
+    end
+    return rows[category.key]
+end
+
 local function pictureOf(category, tab)
-    if category:GetSpellBank() == Enum.SpellBookSpellBank.Pet then
+    if category.art then
+        return category.art
+    elseif category:GetSpellBank() == Enum.SpellBookSpellBank.Pet then
         return GetPetIcon() or tab.Icon:GetTexture()
     end
     return tab.Icon:GetTexture()
@@ -147,7 +172,7 @@ local function placeGroup(index, category, tab)
     local y = P.y + (index - 1) * pitch()
     local group = groups[index] or newGroup()
     groups[index] = group
-    group.tab = tab
+    group.tab, group.own = tab, category.art and category.key
     letters(group.text, P.size, nameOf(category))
     fitGroup(group)
     group.text:ClearAllPoints()
@@ -157,12 +182,14 @@ local function placeGroup(index, category, tab)
     group.text:Show()
     paintBand(group)
 
-    dressTab(tab)
-    W.put(tab, host, P.x, y + P.middle - pitch() / 2, P.width, pitch())
+    dressTab(tab, group.own)
+    if G.free(tab) then
+        W.put(tab, host, P.x, y + P.middle - pitch() / 2, P.width, pitch())
+    end
 end
 
 local function writeHeading()
-    local active = book:GetActiveCategoryMixin()
+    local active = ownPage.category() or book:GetActiveCategoryMixin()
     letters(bar.text, spellbook.BAR.size, active and nameOf(active) or SEARCH)
 end
 
@@ -174,6 +201,10 @@ local function arrangeGroups()
             count = count + 1
             placeGroup(count, category, tab)
         end
+    end
+    for _, category in ipairs(ownPage.categories()) do
+        count = count + 1
+        placeGroup(count, category, ownTab(category))
     end
     for index = count + 1, #groups do
         groups[index].text:Hide()
@@ -248,6 +279,11 @@ local function revise(entries)
             list[#list + 1] = { keys = { H.settings }, text = SETTINGS, dim = false }
             entry.text = FRAME_ACTION_CLOSE
         end
+        if ownPage.showing and entry.text == CONTEXT_ACTION_LABEL_CAST then
+            entry.text, entry.dim = USE, false
+        elseif ownPage.showing and entry.text == CONTEXT_ACTION_LABEL_BIND_TO_GAMEPAD_ACTION_BAR then
+            entry.dim = false
+        end
         if entry.text ~= FRAME_ACTION_NAVIGATE then
             list[#list + 1] = entry
         end
@@ -256,20 +292,20 @@ local function revise(entries)
 end
 
 local function dressPrompts()
-    if prompted or not frame.spellsFrameFooter then
+    if showPrompts or not frame.spellsFrameFooter then
         return
     end
-    prompted = true
-    G.dressPrompts(skin, frame.spellsFrameFooter.inputLegend, revise)
+    showPrompts = G.dressPrompts(skin, frame.spellsFrameFooter.inputLegend, revise)
     G.dressOverPrompts(skin, frame.SpellBookFrameSearchBoxFooterinputLegend)
 end
 
 local function arrangeBook()
     local B, count = spellbook.BAR, columns()
-    local width = spellbook.WIDTH - (3 - count) * page.TILE.pitch
+    local width = spellbook.WIDTH - (3 - count) * T.TILE.pitch
     G.layout(skin, width, spellbook.HEIGHT, SPELLBOOK)
-    W.layoutSlices(bar.art, host, B.x, B.y, page.width(count), B.height, 1)
+    W.layoutSlices(bar.art, host, B.x, B.y, T.width(count), B.height, 1)
     page.resize(count)
+    ownPage.resize(count)
     arrangeGroups()
     arrangeTop()
     page.arrange()
@@ -314,6 +350,8 @@ local function dressHost()
     local B, K = spellbook.BAR, spellbook.WALL
     host = CreateFrame("Frame", nil, book)
     host:SetAllPoints(skin.face)
+    stage = CreateFrame("Frame", nil, host)
+    stage:SetAllPoints(host)
     W.wall(host, "BORDER", K.x, K.y, K.height)
     bar = { art = W.spellSlices(host, "BACKGROUND", "bar", B.cap), text = W.text(host, "LEFT", B.size, spellbook.CREAM) }
     bar.text:SetPoint("LEFT", host, "TOPLEFT", B.x + B.text, -(B.y + B.height / 2))
@@ -352,7 +390,13 @@ local function dress()
     host:SetScript("OnShow", settle)
     xiv.SpellSearch.dress(book.SearchPreviewContainer, book.SearchBox)
     xiv.SpellFlyout.dress(skin, dockTip)
-    page.dress(book, skin.face, host, dockTip)
+    page.dress(book, skin.face, stage, dockTip)
+    ownPage.dress(book, skin.face, stage, dockTip, function()
+        arrangeGroups()
+        if showPrompts then
+            showPrompts()
+        end
+    end)
 
     hooksecurefunc(frame, "UpdateSize", arrange)
     hooksecurefunc(frame, "UpdateFrameTitle", arrange)

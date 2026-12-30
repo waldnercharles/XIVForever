@@ -112,10 +112,10 @@ local ns = {
         put = function(part, _, x, y) spots[part] = { x = x, y = y } end,
     },
 }
-for _, name in ipairs({ "SpellLessons.lua", "SpellTile.lua", "SpellPage.lua" }) do
+for _, name in ipairs({ "SpellLessons.lua", "SpellTile.lua", "TileList.lua", "SpellPage.lua" }) do
     assert(loadfile(dir .. "/" .. name))("XIVForever", ns)
 end
-local tile, page = ns.SpellTile, ns.SpellPage
+local tile, page, sheet = ns.SpellTile, ns.SpellPage, ns.TileList
 
 local function newRow(slot, name, rank)
     local row = newObject()
@@ -176,21 +176,21 @@ end
 local a, b, c, d, dodge = newRow(1, "Arcane Explosion"), newRow(2, "Heroic Strike"), newRow(3, "Attack"), newRow(7, "Blink"), newRow(4, "Dodge")
 page.resize(3)
 list(newHeader("Arcane"), a, dodge, b, c, d)
-local T, S = page.TILE, tile.SIZE
-eq("the first spell is under the note", spots[a].y, page.NOTE.height)
+local T, S = sheet.TILE, tile.SIZE
+eq("the first spell is under the note", spots[a].y, sheet.NOTE.height)
 eq("the second stands beside it", spots[b].x - spots[a].x, T.pitch)
 eq("in the same row", spots[b].y, spots[a].y)
 eq("the fourth starts the next row", spots[d].x, spots[a].x)
 eq("one row down", spots[d].y - spots[a].y, T.row)
-eq("passives come last, under their own heading", spots[dodge].y, page.NOTE.height + 2 * T.row + page.GAP + page.PART.height)
-eq("a short page has nothing to scroll", fitted <= page.LIST.height, true)
+eq("passives come last, under their own heading", spots[dodge].y, sheet.NOTE.height + 2 * T.row + sheet.GAP + sheet.PART.height)
+eq("a short page has nothing to scroll", fitted <= sheet.LIST.height, true)
 
 SmartNavigation.currentButton = a.Button
 SmartNavigation.SelectButton()
 eq("the first row brings the top into view", revealed.top, 0)
 SmartNavigation.currentButton = d.Button
 SmartNavigation.SelectButton()
-eq("a lower row brings itself into view", revealed.bottom, spots[d].y + S.height + page.GLOW)
+eq("a lower row brings itself into view", revealed.bottom, spots[d].y + S.height + sheet.GLOW)
 
 view.offset = 120
 list(a, b)
@@ -202,12 +202,12 @@ eq("another page starts at the top", view.offset, 0)
 page.resize(2)
 list(a, b, c)
 eq("two columns put the third spell in the next row", spots[c].y - spots[a].y, T.row)
-eq("and take a column off the width", page.width(3) - page.width(2), T.pitch)
+eq("and take a column off the width", sheet.width(3) - sheet.width(2), T.pitch)
 
 mode = true
 list(newHeader("Name Matches"), a, newHeader("Related"), b, c)
-eq("a search has no note, only its headings", spots[a].y, page.PART.height)
-eq("the next heading follows the last result", spots[b].y, 2 * page.PART.height + T.row + page.GAP)
+eq("a search has no note, only its headings", spots[a].y, sheet.PART.height)
+eq("the next heading follows the last result", spots[b].y, 2 * sheet.PART.height + T.row + sheet.GAP)
 mode = false
 
 local function due(index)

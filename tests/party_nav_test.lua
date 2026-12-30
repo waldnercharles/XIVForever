@@ -329,6 +329,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
+ns.OwnActions = { at = function() return nil end, displace = function() end, stopDrag = function() end }
 for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Party.lua", "Crossbar.lua", "DispelSpells.lua", "Dispels.lua", "GameSettings.lua", "Weapon.lua", "PartyNav.lua", "Music.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)

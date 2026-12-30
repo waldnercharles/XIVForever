@@ -428,6 +428,7 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         targetSample = targetSample or CreateFrame("Frame", nil, stage)
         return targetSample, 1
     end }
+ns.OwnActions = { at = function() return nil end, displace = function() end, stopDrag = function() end }
 for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end

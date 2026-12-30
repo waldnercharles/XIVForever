@@ -186,7 +186,12 @@ local APPLY = [[
         if slots then
             local press = self:GetFrameRef("xiv-press-" .. i)
             local action = self:GetAttribute(slots .. i)
-            if press then
+            local own = action and self:GetAttribute("xiv-own-" .. action)
+            if press and own then
+                press:SetAttribute("type", "macro")
+                press:SetAttribute("macrotext", own)
+                press:SetAttribute("action", nil)
+            elseif press then
                 press:SetAttribute("type", action and "action" or nil)
                 press:SetAttribute("action", action)
             end
@@ -849,7 +854,7 @@ function crossbar.routeSlot(tag, index)
     return crossbar.slotFor(set, side, index)
 end
 
-function crossbar.hasAction(action)
+function crossbar.holdsAction(action)
     if not action then
         return false
     end
@@ -859,6 +864,10 @@ function crossbar.hasAction(action)
         has = call(rawget(_G, "HasAction"), action)
     end
     return has and not xiv.isSecret(has) and true or false
+end
+
+function crossbar.hasAction(action)
+    return crossbar.holdsAction(action) or action ~= nil and xiv.OwnActions.at(action) ~= nil
 end
 
 function crossbar.pickupEntry(entry)
@@ -884,14 +893,13 @@ end
 
 function crossbar.place(action)
     local place = rawget(_G, "PlaceAction")
+    local api = rawget(_G, "C_ActionBar")
     if type(place) == "function" then
         call(place, action)
-        return
-    end
-    local api = rawget(_G, "C_ActionBar")
-    if api then
+    elseif api then
         call(api.PutActionInSlot, action)
     end
+    xiv.OwnActions.displace(action)
 end
 
 function crossbar.pickup(action)

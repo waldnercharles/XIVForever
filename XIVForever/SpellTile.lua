@@ -117,25 +117,49 @@ function tile.showLesson(row, lesson)
     row:Show()
 end
 
-function tile.newLesson(parent, face, dock)
+local function newTile(parent, face, button)
     local row = CreateFrame("Frame", nil, parent)
-    row.Button = CreateFrame("Button", nil, row)
-    row.icon = row.Button:CreateTexture(nil, "BORDER")
-    S.dress(row.Button, face, nil, row.icon)
-    S.paintLoose(row.Button, nil, 1)
+    button:SetParent(row)
+    row.Button = button
+    row.icon = button:CreateTexture(nil, "BORDER")
+    S.dress(button, face, nil, row.icon)
+    S.paintLoose(button, nil, 1)
     placeIcon(row)
-    row.icon:SetVertexColor(tile.DIM, tile.DIM, tile.DIM)
     arts[row] = { text = newText(row) }
+    return row
+end
 
+local function tipBeside(row, dock, show)
     row.Button:SetScript("OnEnter", function(button)
-        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        GameTooltip:SetSpellByID(lessons[row].spell)
+        show(button)
         dock(button, GameTooltip)
     end)
     row.Button:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
+end
+
+function tile.newLesson(parent, face, dock)
+    local row = newTile(parent, face, CreateFrame("Button", nil, parent))
+    row.icon:SetVertexColor(tile.DIM, tile.DIM, tile.DIM)
+    tipBeside(row, dock, function(button)
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetSpellByID(lessons[row].spell)
+    end)
     return row
+end
+
+function tile.newOwn(parent, face, dock, name, show)
+    local row = newTile(parent, face, CreateFrame("Button", name, parent, "SecureActionButtonTemplate"))
+    tipBeside(row, dock, show)
+    return row
+end
+
+function tile.paintOwn(row, texture, words, dim)
+    local shade = dim and tile.DIM or 1
+    row.icon:SetTexture(texture)
+    row.icon:SetVertexColor(shade, shade, shade)
+    arts[row].text:SetText(words)
 end
 
 function tile.dress(row, face, dock)
