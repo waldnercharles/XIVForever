@@ -51,7 +51,7 @@ end
 
 local function newLight(edge)
     local L = motion.LIGHT
-    local art = W.talentArt(edge, "OVERLAY", "spark")
+    local art = W.talentArt(edge, "OVERLAY", "spark", 3)
     art:SetBlendMode("ADD")
     art:SetSize(L.size, L.size)
     art:SetAlpha(0)
@@ -81,15 +81,19 @@ function motion.shake(button)
     shakes[button]:Restart()
 end
 
-function motion.light(edge, from, to, down)
+function motion.light(edge, from, to)
     local L = motion.LIGHT
     lights[edge] = lights[edge] or newLight(edge)
     local light = lights[edge]
     local fromX, fromY = from:GetCenter()
     local toX, toY = to:GetCenter()
     light.art:ClearAllPoints()
-    light.art:SetPoint("CENTER", from, down and "BOTTOM" or "RIGHT", down and 0 or -L.lap, down and L.lap or 0)
-    light.move:SetOffset(down and 0 or toX - fromX - from:GetWidth(), down and toY - fromY + from:GetHeight() or 0)
+    local stepX, stepY = toX - fromX, toY - fromY
+    local far = math.max(math.abs(stepX), math.abs(stepY))
+    local goX, goY = stepX / far, stepY / far
+    local start = from:GetWidth() / 2 - L.lap
+    light.art:SetPoint("CENTER", from, "CENTER", goX * start, goY * start)
+    light.move:SetOffset(goX * (far - 2 * start), goY * (far - 2 * start))
     light.target = to
     light.group:Restart()
 end

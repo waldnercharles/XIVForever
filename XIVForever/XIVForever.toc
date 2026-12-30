@@ -195,6 +195,7 @@ SpellSearch.lua
 SpellFlyout.lua
 Spellbook.lua
 TalentMotion.lua
+TalentLink.lua
 TalentTile.lua
 TalentCode.lua
 TalentBuilds.lua

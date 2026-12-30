@@ -5,25 +5,23 @@ xiv.TalentTile = tile
 
 tile.GRID = { left = { 1020, 5020, 9080 }, top = 2130, step = 600 }
 tile.TREE = { x = 38, y = 48, pitch = 294, step = 58 }
-tile.RANK = { size = 13, x = -4, y = 3, layer = 5, face = xiv.wordFont("AxisMedium.ttf"),
-    rings = { { key = "shade", r = 1, a = 0.75 }, { key = "shade", r = 2, a = 0.22 } },
-    shade = { height = 20, alpha = 0.7 } }
+tile.RANK = { size = 11.5, x = -4, y = 3, layer = 5, face = xiv.wordFont("AxisMedium.ttf"),
+    rings = { { key = "shade", r = 1, a = 0.5 }, { key = "shade", r = 2, a = 0.12 } },
+    shade = { height = 18, alpha = 0.5 } }
 tile.LOOKS = {
-    learned = { ring = { 1, 0.88, 0.36 }, text = { 1, 0.9, 0.6 }, alpha = 1 },
+    learned = { ring = xiv.TalentLink.TINTS.yellow, text = { 1, 0.9, 0.6 }, alpha = 1 },
     open = { ring = { 0.42, 0.95, 0.3 }, text = { 0.62, 1, 0.45 }, alpha = 1 },
-    broken = { ring = { 1, 0.32, 0.24 }, text = { 1, 0.5, 0.4 }, alpha = 1 },
+    broken = { ring = xiv.TalentLink.TINTS.red, text = { 1, 0.5, 0.4 }, alpha = 1 },
     locked = { ring = nil, text = nil, alpha = 0.95, shade = 0.85 },
     gated = { ring = nil, text = nil, alpha = 0.72, shade = 0.5 },
 }
 tile.SHADE = { 0, 0, 0 }
 tile.MISSED = 0.3
-tile.LINK = { lap = 5, on = { 1, 0.86, 0.5 }, off = { 0.5, 0.5, 0.5 } }
 tile.HIDDEN = { "Shadow", "DisabledOverlay", "StateBorder", "StateBorderHover", "SpendText", "SelectableIcon", "Glow", "Ghost", "BorderSheen",
     "SelectableGlow", "SearchIcon" }
 
 local W, S, M = xiv.Window, xiv.ItemSlot, xiv.TalentMotion
 local ranks, shades = {}, {}
-local links, lit = {}, {}
 local staged, learning = {}, {}
 local seen = {}
 local talents, body = nil, nil
@@ -210,52 +208,6 @@ function tile.refuse(button)
     if ranks[button] and not button:CanPurchaseRank() and not talents:IsInspecting() then
         M.shake(button)
         xiv.Sounds.blocked()
-    end
-end
-
-local function newLink(edge)
-    for _, key in ipairs({ "Line", "ArrowHead", "GhostLine", "GhostArrowHead" }) do
-        edge[key]:SetAlpha(0)
-    end
-    return W.links(edge, "ARTWORK")
-end
-
-local function inOrder(edge)
-    local from, to = edge:GetStartButton(), edge:GetEndButton()
-    local _, fromColumn, fromRow = tile.cell(from:GetNodeInfo())
-    local _, toColumn, toRow = tile.cell(to:GetNodeInfo())
-    if fromRow > toRow or fromRow == toRow and fromColumn > toColumn then
-        return to, from, fromRow ~= toRow
-    end
-    return from, to, fromRow ~= toRow
-end
-
-local function paintLink(edge)
-    local active, before = edge:GetEdgeInfo().isActive, lit[edge]
-    local link, color = links[edge], active and tile.LINK.on or tile.LINK.off
-    local from, to, down = inOrder(edge)
-    local config = talents:GetConfigID()
-    lit[edge] = { config = config, active = active, to = to }
-    if active and before and not before.active and before.config == config and before.to == to and edge:IsVisible() then
-        M.light(edge, from, to, down)
-    end
-    edge:SetFrameLevel(talents.ButtonsParent:GetFrameLevel() + 1)
-    W.layoutLink(down and link.down or link.across, from, to, down, tile.LINK.lap)
-    for name, parts in pairs(link) do
-        for _, part in pairs(parts) do
-            part:SetShown((name == "down") == down)
-            part:SetVertexColor(color[1], color[2], color[3])
-        end
-    end
-end
-
-function tile.dressLinks()
-    for edge in talents.edgePool:EnumerateActive() do
-        if not links[edge] then
-            links[edge] = newLink(edge)
-            hooksecurefunc(edge, "UpdateState", paintLink)
-            paintLink(edge)
-        end
     end
 end
 

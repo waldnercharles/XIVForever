@@ -144,13 +144,13 @@ window.SPELLS = {
     wall = { 0, 8, 60, 124 },
     bar = { 60, 124, 0, 100 },
 }
-window.TALENTS_SIZE = 128
+window.TALENTS_W = 128
+window.TALENTS_H = 64
 window.TALENTS = {
-    across = { 0, 40, 0, 16 },
-    down = { 104, 120, 0, 40 },
-    spark = { 52, 100, 0, 48 },
+    spark = { 8, 56, 8, 56 },
+    down = { head = { 60, 88, 2, 26 }, shaft = { 60, 88, 38, 46 } },
+    across = { head = { 96, 120, 2, 30 }, shaft = { 104, 112, 34, 62 } },
 }
-window.LINK = { cap = 5, thick = 8 }
 window.PANEL_CAP = 15
 window.BAND_CAP = 24
 window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
@@ -237,7 +237,7 @@ local function spells(parent, layer, rect, sublevel)
 end
 
 local function talents(parent, layer, rect, sublevel)
-    return window.cut(parent, layer, "Talents", window.TALENTS_SIZE, window.TALENTS_SIZE, rect, sublevel)
+    return window.cut(parent, layer, "Talents", window.TALENTS_W, window.TALENTS_H, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -440,50 +440,20 @@ function window.talentArt(parent, layer, name, sublevel)
     return talents(parent, layer, window.TALENTS[name], sublevel)
 end
 
-local function linkDown(parent, layer)
-    local rect, K = window.TALENTS.down, window.LINK
-    local top, bottom = rect[3] + K.cap * window.TEXELS, rect[4] - K.cap * window.TEXELS
-    local link = {
-        first = talents(parent, layer, { rect[1], rect[2], rect[3], top }),
-        middle = talents(parent, layer, { rect[1], rect[2], top, bottom }),
-        last = talents(parent, layer, { rect[1], rect[2], bottom, rect[4] }),
-    }
-    link.first:SetSize(K.thick, K.cap)
-    link.last:SetSize(K.thick, K.cap)
-    link.middle:SetPoint("TOPLEFT", link.first, "BOTTOMLEFT")
-    link.middle:SetPoint("BOTTOMRIGHT", link.last, "TOPRIGHT")
-    return link
+function window.link(parent, layer, name)
+    local rects = window.TALENTS[name]
+    return { head = talents(parent, layer, rects.head), shaft = talents(parent, layer, rects.shaft) }
 end
 
-local function linkAcross(parent, layer)
-    local rect, K = window.TALENTS.across, window.LINK
-    local left, right = rect[1] + K.cap * window.TEXELS, rect[2] - K.cap * window.TEXELS
-    local link = {
-        first = talents(parent, layer, { rect[1], left, rect[3], rect[4] }),
-        middle = talents(parent, layer, { left, right, rect[3], rect[4] }),
-        last = talents(parent, layer, { right, rect[2], rect[3], rect[4] }),
-    }
-    link.first:SetSize(K.cap, K.thick)
-    link.last:SetSize(K.cap, K.thick)
-    link.middle:SetPoint("TOPLEFT", link.first, "TOPRIGHT")
-    link.middle:SetPoint("BOTTOMRIGHT", link.last, "BOTTOMLEFT")
-    return link
-end
-
-function window.links(parent, layer)
-    return { down = linkDown(parent, layer), across = linkAcross(parent, layer) }
-end
-
-function window.layoutLink(link, from, to, down, lap)
-    link.first:ClearAllPoints()
-    link.last:ClearAllPoints()
-    if down then
-        link.first:SetPoint("TOP", from, "BOTTOM", 0, lap)
-        link.last:SetPoint("BOTTOM", to, "TOP", 0, -lap)
-    else
-        link.first:SetPoint("LEFT", from, "RIGHT", -lap, 0)
-        link.last:SetPoint("RIGHT", to, "LEFT", lap, 0)
+function window.turnLink(link, name, turned)
+    local rect = window.TALENTS[name].head
+    local left, right, top, bottom = rect[1], rect[2], rect[3], rect[4]
+    if turned and name == "down" then
+        top, bottom = bottom, top
+    elseif turned then
+        left, right = right, left
     end
+    link.head:SetTexCoord(left / window.TALENTS_W, right / window.TALENTS_W, top / window.TALENTS_H, bottom / window.TALENTS_H)
 end
 
 function window.setTool(texture, name)

@@ -12,6 +12,7 @@ from shape_art import FRAME_CELL, FRAME_RADIUS, FRAME_RECT, MASK_SIZE, rounded
 ULD = "https://v2.xivapi.com/api/asset?path=ui/uld/%s_hr1.tex&format=png"
 FONT = "https://v2.xivapi.com/api/asset?path=common/font/font%d.tex&format=png"
 ICON = "https://v2.xivapi.com/api/asset?path=ui/icon/%03d000/%06d_hr1.tex&format=png"
+WOW = "https://wago.tools/api/casc/%d"
 PIECES = ("Corner", "H", "V", "HV")
 TILES = [
     ("WindowTop", "H", (0, 0, 64, 128)),
@@ -172,9 +173,11 @@ SPELL_TILE = ("ActionMenu2", (0, 0, 56, 56), (0, 0))
 SPELL_ARROW = ("ActionMenu", (56, 80, 26, 48), (12, 60))
 SPELL_WALL = ("WindowA_Line", (0, 0, 64, 8), (0, 60))
 SPELL_BAR = ("BgParts", (2, 130, 64, 64), 12, 100, (60, 0))
-TALENT_SHEET = (128, 128)
-TALENT_LINK = ((52, 228, 40, 16), (0, 0), (104, 0))
-TALENT_SPARK = ((56, 120, 48, 48), (52, 0))
+TALENT_SHEET = (128, 64)
+TALENT_SPARK = ((56, 120, 48, 48), (8, 10))
+TALENT_LINE = (4636998, (16, 128), (0, 55, 16, 16))
+TALENT_HEAD = (4556093, (2048, 1024), (953, 148, 28, 24))
+TALENT_LINK = {"head": (60, 0), "shaft": (60, 34), "head across": (94, 2), "shaft across": (100, 34)}
 TALENT_FADE = {"size": 256, "width": 882, "height": 460, "left": 16, "right": 16, "top": 34, "bottom": 26}
 CHOCOBO = (62144, 0.13, 46, (256, 288), (9, 7))
 
@@ -186,6 +189,12 @@ def fetch(url):
 
 def icon(number):
     return fetch(ICON % (number // 1000, number))
+
+
+def wow(file, size, box):
+    request = urllib.request.Request(WOW % file, headers={"User-Agent": "Mozilla/5.0"})
+    pixels = urllib.request.urlopen(request).read()[-size[0] * size[1] * 4:]
+    return crop(Image.frombytes("RGBA", size, pixels, "raw", "BGRA"), box)
 
 
 def over(below, above):
@@ -484,14 +493,34 @@ def spells(out):
     sheet.save(os.path.join(out, "Spells.tga"), compression="tga_rle")
 
 
+def white(image):
+    art = np.asarray(image).astype(np.float64)
+    art[..., :3] = art[..., :3].max(axis=2, keepdims=True) / art[art[..., 3] == 255][:, :3].max() * 255
+    art[art[..., 3] == 0] = 0
+    return Image.fromarray(np.round(art).astype(np.uint8))
+
+
+def arrow():
+    line, head = white(wow(*TALENT_LINE)), white(wow(*TALENT_HEAD))
+    shaft = Image.new("RGBA", (head.width, line.width), (0, 0, 0, 0))
+    shaft.paste(line.transpose(Image.ROTATE_90), ((head.width - line.height) // 2, 0))
+    stem = Image.new("RGBA", head.size, (0, 0, 0, 0))
+    stem.paste(shaft.crop((0, 0, head.width, head.height // 2)), (0, 0))
+    return over(stem, head), shaft
+
+
 def talents(out):
     sheet, art = Image.new("RGBA", TALENT_SHEET, (0, 0, 0, 0)), fetch(ULD % "Buddy")
-    box, across, down = TALENT_LINK
-    link = crop(art, box)
-    sheet.paste(link, across)
-    sheet.paste(link.transpose(Image.ROTATE_270), down)
     box, at = TALENT_SPARK
-    sheet.paste(crop(art, box), at)
+    sheet.paste(crop(art, box).transpose(Image.FLIP_TOP_BOTTOM), at)
+    head, shaft = arrow()
+    long = Image.new("RGBA", (head.width, head.height + 2), (0, 0, 0, 0))
+    long.paste(shaft.crop((0, 0, head.width, 2)), (0, 0))
+    long.paste(head, (0, 2))
+    sheet.paste(long, TALENT_LINK["head"])
+    sheet.paste(shaft, TALENT_LINK["shaft"])
+    sheet.paste(long.transpose(Image.ROTATE_90), TALENT_LINK["head across"])
+    sheet.paste(shaft.transpose(Image.ROTATE_90), TALENT_LINK["shaft across"])
     sheet.save(os.path.join(out, "Talents.tga"), compression="tga_rle")
 
 
