@@ -172,4 +172,9 @@ CharacterCurrency.lua
 CharacterPages.lua
 CharacterCursor.lua
 Character.lua
+SpellTile.lua
+SpellPage.lua
+SpellSearch.lua
+SpellFlyout.lua
+Spellbook.lua
 ControlGuide.lua

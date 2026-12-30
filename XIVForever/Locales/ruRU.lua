@@ -2766,6 +2766,18 @@ xiv.words = {
     ["Update gear set"] = "Обновить комплект",
     ["Update the gear set %1 with the gear you're wearing now?"] = "Обновить комплект %1 экипировкой, которая сейчас на вас?",
     ["Gear Set List"] = "Список комплектов",
+    ["Your spells, your pet's spells and your outfits. A change shows after /reload."] = "Ваши заклинания, заклинания питомца и ваши комплекты внешнего вида. Изменение вступит в силу после /reload.",
+    ["XIV's Actions & Traits window: categories on the left, spells on the right."] = "Окно действий и особенностей из XIV: категории слева, заклинания справа.",
+    ["The game's own spellbook."] = "Книга заклинаний самой игры.",
+    ["Spellbook: Columns"] = "Книга заклинаний: столбцы",
+    ["How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too."] = "Сколько заклинаний стоит в ряд. С контроллером это переключает и пункт «%1» в меню с шестеренкой в книге заклинаний.",
+    ["Three"] = "Три",
+    ["As wide as XIV's window."] = "Такое же широкое окно, как в XIV.",
+    ["Two"] = "Два",
+    ["A narrower window that scrolls more."] = "Окно уже, но прокручивать нужно больше.",
+    ["Spellbook: Size"] = "Книга заклинаний: размер",
+    ["How big the spellbook is. A window too tall for your screen shrinks to fit."] = "Размер книги заклинаний. Окно, которое не помещается на экране по высоте, уменьшается.",
+    ["List of actions that can be assigned to the hotbar."] = "Список действий, которые можно поместить на панель.",
 }
 
 xiv.phrases = {

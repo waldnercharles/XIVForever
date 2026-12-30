@@ -80,10 +80,6 @@ local function paintRow(row)
     W.ink(art.name, copper == 0 and S.qualityColor(quality) or loot.TEXT, locked and loot.ROW.off or 1)
 end
 
-local function same(entries)
-    return entries
-end
-
 local function arrange()
     local F, p, snap = loot.FACE, xiv.Layout.pixels(frame), xiv.Layout.snap
     local left, right, top, bottom = snap(F.left, p), snap(F.right, p), snap(F.top, p), snap(F.bottom, p)
@@ -98,7 +94,7 @@ local function arrange()
     skin.close:Show()
     G.keepFromCursor(skin.close)
     if not skin.prompts and frame.gamepadFooter then
-        G.dressPrompts(skin, frame.gamepadFooter.inputLegend, same)
+        G.dressPrompts(skin, frame.gamepadFooter.inputLegend, G.same)
     end
 end
 

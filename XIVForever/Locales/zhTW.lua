@@ -3039,6 +3039,18 @@ xiv.words = {
     ["Update gear set"] = "更新套裝",
     ["Update the gear set %1 with the gear you're wearing now?"] = "要用目前穿戴的裝備更新套裝%1嗎？",
     ["Gear Set List"] = "套裝列表",
+    ["Your spells, your pet's spells and your outfits. A change shows after /reload."] = "你的法術、寵物的法術和外觀方案。變更會在/reload後生效。",
+    ["XIV's Actions & Traits window: categories on the left, spells on the right."] = "XIV的技能與特性視窗：左側為分類，右側為法術。",
+    ["The game's own spellbook."] = "遊戲本身的法術書。",
+    ["Spellbook: Columns"] = "法術書：欄數",
+    ["How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too."] = "並排顯示的法術數量。使用控制器時，法術書齒輪選單中的「%1」也會切換此項。",
+    ["Three"] = "三欄",
+    ["As wide as XIV's window."] = "與XIV的視窗一樣寬。",
+    ["Two"] = "兩欄",
+    ["A narrower window that scrolls more."] = "視窗較窄，需要更多捲動。",
+    ["Spellbook: Size"] = "法術書：大小",
+    ["How big the spellbook is. A window too tall for your screen shrinks to fit."] = "法術書的大小。超出螢幕高度的視窗會縮小到合適的大小。",
+    ["List of actions that can be assigned to the hotbar."] = "可以設定到快速鍵的技能一覽。",
 }
 
 xiv.phrases = {

@@ -317,14 +317,10 @@ local function linkCursor(buttons, columns)
     end
 end
 
-local function same(entries)
-    return entries
-end
-
 local function dressPrompts()
     if not skin.prompted and frame.gamepadFooter then
         skin.prompted = true
-        G.dressPrompts(skin, frame.gamepadFooter.inputLegend, same)
+        G.dressPrompts(skin, frame.gamepadFooter.inputLegend, G.same)
     end
 end
 

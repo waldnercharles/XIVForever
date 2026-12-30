@@ -96,14 +96,10 @@ local function dress()
     skin.cancel = G.dressButton(frame.CancelButton)
 end
 
-local function same(entries)
-    return entries
-end
-
 local function dressPrompts()
     if not skin.prompted and frame.footer.inputLegend then
         skin.prompted = true
-        G.dressPrompts(skin, frame.footer.inputLegend, same)
+        G.dressPrompts(skin, frame.footer.inputLegend, G.same)
     end
 end
 

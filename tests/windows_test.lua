@@ -129,6 +129,7 @@ function CreateFrame(kind, _, parent)
     return setmetatable(frame, { __index = getmetatable(frame).__index })
 end
 function CreateFont() return newObject("Font") end
+InputPromptLegends = { CreateInputLegend = function() end }
 GamepadSharedUtility = { ShowSuspendFooterOnFrame = function() end }
 
 function hooksecurefunc(target, name, fn)

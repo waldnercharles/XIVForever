@@ -106,6 +106,8 @@ end
 
 function CreateFrame(kind, _, parent) return newObject(kind, parent) end
 function CreateFont() return newObject("Font") end
+function InCombatLockdown() return false end
+InputPromptLegends = { CreateInputLegend = function() end }
 GamepadSharedUtility = { ShowSuspendFooterOnFrame = function() end }
 function hooksecurefunc(target, name, fn)
     if type(target) == "string" then

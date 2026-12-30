@@ -31,11 +31,19 @@ gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, level 
 gameWindow.SCROLL = { width = 6, glyph = 26, key = "PADRSTICKAXIS" }
 gameWindow.JUMPS = { size = 26, names = { "LeftJumpHint", "RightJumpHint", "FocusJumpHint" } }
 
+gameWindow.WAITING = "SuspendFooterinputLegend"
+
 gameWindow.skins = {}
 gameWindow.thumbs = {}
 
 local W = xiv.Window
 local waiting = nil
+local waitingAlpha = 1
+local waitingLegend = nil
+
+function gameWindow.free(frame)
+    return not (InCombatLockdown() and frame:IsProtected())
+end
 
 function gameWindow.quiet(button)
     for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
@@ -91,7 +99,7 @@ function gameWindow.dressPanel(frame, holder, hidden)
     end
     gameWindow.dressJumps(frame)
 
-    local skin = { frame = frame, face = face, window = W.frame(face, "BACKGROUND"), titleLine = nil, cross = nil, close = nil, title = nil }
+    local skin = { frame = frame, face = face, loose = false, window = W.frame(face, "BACKGROUND"), titleLine = nil, cross = nil, close = nil, title = nil }
     gameWindow.skins[frame] = skin
     return skin
 end
@@ -232,7 +240,9 @@ local function fitted(prefix, height)
 end
 
 function gameWindow.rescale(frame, prefix)
-    frame:SetScale(fitted(prefix, frame:GetHeight()))
+    if gameWindow.free(frame) then
+        frame:SetScale(fitted(prefix, frame:GetHeight()))
+    end
 end
 
 function gameWindow.place(frame, prefix, width, height)
@@ -242,8 +252,21 @@ function gameWindow.place(frame, prefix, width, height)
     xiv.Layout.align(frame, "LEFT")
 end
 
+function gameWindow.loosen(skin)
+    skin.loose = true
+    skin.frame:EnableMouse(false)
+    skin.face:EnableMouse(true)
+    skin.face:ClearAllPoints()
+    skin.face:SetPoint("TOPLEFT", skin.frame, "TOPLEFT")
+end
+
 function gameWindow.layoutPanel(skin, width, height)
-    skin.frame:SetSize(width, height)
+    if gameWindow.free(skin.frame) then
+        skin.frame:SetSize(width, height)
+    end
+    if skin.loose and gameWindow.free(skin.face) then
+        skin.face:SetSize(width, height)
+    end
     W.layoutFrame(skin.window, skin.face, 0, 0, width, height, 1, xiv.Layout.pixels(skin.face))
     if skin.titleLine then
         local R = gameWindow.TITLE_LINE
@@ -935,6 +958,10 @@ local function gameEntries(legend)
     return entries
 end
 
+function gameWindow.same(entries)
+    return entries
+end
+
 function gameWindow.dressPrompts(skin, legend, revise)
     legend.promptContainerFrame:SetAlpha(0)
     skin.prompts = gameWindow.newPrompts(skin, legend)
@@ -946,17 +973,53 @@ function gameWindow.dressPrompts(skin, legend, revise)
     return relay
 end
 
+local function fadeWaiting(alpha)
+    waitingAlpha = alpha
+    if waiting then
+        waiting.row:SetAlpha(alpha)
+    end
+end
+
+local function fadeJumps(frame, alpha)
+    for _, name in ipairs(gameWindow.JUMPS.names) do
+        if frame[name] then
+            frame[name]:SetAlpha(alpha)
+        end
+    end
+end
+
+function gameWindow.dressOverPrompts(skin, legend)
+    gameWindow.dressPrompts({ face = skin.face }, legend, gameWindow.same)
+    legend:HookScript("OnShow", function()
+        fadeWaiting(0)
+        fadeJumps(skin.frame, 0)
+    end)
+    legend:HookScript("OnHide", function()
+        fadeWaiting(1)
+        fadeJumps(skin.frame, 1)
+    end)
+end
+
+local function skinAround(frame)
+    while frame and not gameWindow.skins[frame] do
+        frame = frame:GetParent()
+    end
+    return frame and gameWindow.skins[frame]
+end
+
 local function layoutWaiting()
-    local legend = UIParent.SuspendFooterinputLegend
-    if not legend then
+    waitingLegend = waitingLegend or UIParent[gameWindow.WAITING]
+    if not waitingLegend then
         return
     end
-    local skin = gameWindow.skins[legend:GetParent()]
+    local legend = waitingLegend
+    local skin = skinAround(legend:GetParent())
     if not waiting then
         waiting = gameWindow.newPrompts({ face = UIParent }, legend)
         hooksecurefunc(legend, "ApplyDefaultPromptPositioning", layoutWaiting)
     end
     legend.promptContainerFrame:SetAlpha(skin and 0 or 1)
+    waiting.row:SetAlpha(waitingAlpha)
     if skin then
         gameWindow.movePrompts(waiting, skin.face)
         gameWindow.showPrompts(waiting, gameEntries(legend))
@@ -966,5 +1029,10 @@ local function layoutWaiting()
 end
 
 xiv.on("PLAYER_LOGIN", function()
+    hooksecurefunc(InputPromptLegends, "CreateInputLegend", function(parent, key)
+        if key == gameWindow.WAITING then
+            waitingLegend = parent[key]
+        end
+    end)
     hooksecurefunc(GamepadSharedUtility, "ShowSuspendFooterOnFrame", layoutWaiting)
 end)

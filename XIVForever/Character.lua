@@ -61,16 +61,12 @@ local function showShoulders()
     G.showShoulders(skin, frame.TabIndicators:IsShown())
 end
 
-local function same(entries)
-    return entries
-end
-
 local function dressPrompts()
     for _, footer in ipairs({ frame.leftFooter or false, frame.rightFooter or false, PaperDollFrame.CharacterViewerFooter or false,
         EquipmentFlyoutFrame.gamepadFooter or false }) do
         if footer and not prompted[footer] then
             prompted[footer] = true
-            G.dressPrompts({ face = skin.face }, footer.inputLegend, same)
+            G.dressPrompts({ face = skin.face }, footer.inputLegend, G.same)
         end
     end
 end

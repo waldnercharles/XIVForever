@@ -2766,6 +2766,18 @@ xiv.words = {
     ["Update gear set"] = "Atualizar conjunto de equipamento",
     ["Update the gear set %1 with the gear you're wearing now?"] = "Atualizar o conjunto de equipamento %1 com o que você está usando agora?",
     ["Gear Set List"] = "Lista de conjuntos de equipamento",
+    ["Your spells, your pet's spells and your outfits. A change shows after /reload."] = "Seus feitiços, os feitiços do seu ajudante e seus trajes. Uma mudança aparece depois de /reload.",
+    ["XIV's Actions & Traits window: categories on the left, spells on the right."] = "A janela de ações e características do XIV: as categorias à esquerda e os feitiços à direita.",
+    ["The game's own spellbook."] = "O grimório do próprio jogo.",
+    ["Spellbook: Columns"] = "Grimório: Colunas",
+    ["How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too."] = "Quantos feitiços ficam lado a lado. Com um controle, %1 no menu de engrenagem do grimório também muda isto.",
+    ["Three"] = "Três",
+    ["As wide as XIV's window."] = "Tão larga quanto a janela do XIV.",
+    ["Two"] = "Duas",
+    ["A narrower window that scrolls more."] = "Uma janela mais estreita, que rola mais.",
+    ["Spellbook: Size"] = "Grimório: Tamanho",
+    ["How big the spellbook is. A window too tall for your screen shrinks to fit."] = "O tamanho do grimório. Uma janela alta demais para a sua tela diminui para caber.",
+    ["List of actions that can be assigned to the hotbar."] = "Lista de ações que podem ser colocadas na barra de ação.",
 }
 
 xiv.phrases = {

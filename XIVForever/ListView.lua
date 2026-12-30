@@ -6,6 +6,9 @@ xiv.ListView = listView
 local W, L = xiv.Window, xiv.Layout
 
 local function place(view)
+    if not xiv.GameWindow.free(view.sheet) then
+        return
+    end
     local spare = math.max(0, view.total - view.box.height)
     view.offset = math.max(0, math.min(view.offset, spare))
     view.sheet:SetPoint("TOPLEFT", view.clip, "TOPLEFT", 0, L.snap(view.offset, L.pixels(view.clip)))

@@ -3036,6 +3036,18 @@ xiv.words = {
     ["Update gear set"] = "Ausrüstungsset aktualisieren",
     ["Update the gear set %1 with the gear you're wearing now?"] = "Das Ausrüstungsset %1 mit der Ausrüstung aktualisieren, die Ihr gerade tragt?",
     ["Gear Set List"] = "Liste der Ausrüstungssets",
+    ["Your spells, your pet's spells and your outfits. A change shows after /reload."] = "Eure Zauber, die Zauber Eures Begleiters und Eure Outfits. Eine Änderung zeigt sich nach /reload.",
+    ["XIV's Actions & Traits window: categories on the left, spells on the right."] = "XIVs Fenster „Kommandos & Eigenschaften“: links die Kategorien, rechts die Zauber.",
+    ["The game's own spellbook."] = "Das Zauberbuch des Spiels.",
+    ["Spellbook: Columns"] = "Zauberbuch: Spalten",
+    ["How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too."] = "Wie viele Zauber nebeneinander stehen. Mit einem Controller schaltet auch %1 im Zahnradmenü des Zauberbuchs das um.",
+    ["Three"] = "Drei",
+    ["As wide as XIV's window."] = "So breit wie XIVs Fenster.",
+    ["Two"] = "Zwei",
+    ["A narrower window that scrolls more."] = "Ein schmaleres Fenster, in dem Ihr mehr scrollt.",
+    ["Spellbook: Size"] = "Zauberbuch: Größe",
+    ["How big the spellbook is. A window too tall for your screen shrinks to fit."] = "Wie groß das Zauberbuch ist. Ein Fenster, das zu hoch für Euren Bildschirm ist, wird passend verkleinert.",
+    ["List of actions that can be assigned to the hotbar."] = "Liste aller Kommandos, die im Kommandomenü angelegt werden können.",
 }
 
 xiv.phrases = {

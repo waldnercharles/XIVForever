@@ -115,6 +115,13 @@ window.FIGURES = {
     closed = { 96, 144, 400, 448 },
     open = { 144, 192, 400, 448 },
 }
+window.SPELLS_SIZE = 128
+window.SPELLS = {
+    tile = { 0, 56, 0, 56 },
+    arrow = { 12, 38, 60, 108 },
+    wall = { 0, 8, 60, 124 },
+    bar = { 60, 124, 0, 100 },
+}
 window.PANEL_CAP = 15
 window.BAND_CAP = 24
 window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
@@ -194,6 +201,10 @@ end
 
 local function figures(parent, layer, rect, sublevel)
     return window.cut(parent, layer, "Character", window.FIGURES_SIZE, window.FIGURES_SIZE, rect, sublevel)
+end
+
+local function spells(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Spells", window.SPELLS_SIZE, window.SPELLS_SIZE, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -371,6 +382,23 @@ function window.figureSlices(parent, layer, name, cap, sublevel)
     return slices(figures, parent, layer, window.FIGURES[name], cap, sublevel)
 end
 
+function window.spellArt(parent, layer, name, sublevel)
+    return spells(parent, layer, window.SPELLS[name], sublevel)
+end
+
+function window.spellSlices(parent, layer, name, cap, sublevel)
+    return slices(spells, parent, layer, window.SPELLS[name], cap, sublevel)
+end
+
+function window.wall(parent, layer, x, y, height)
+    local rect, cap = window.SPELLS.wall, window.LINE_CAP
+    local texels, width = cap * window.TEXELS, window.LINE_H
+    local top, bottom = rect[3] + texels, rect[4] - texels
+    sized(spells(parent, layer, { rect[1], rect[2], rect[3], top }), parent, x, y, width, cap)
+    sized(spells(parent, layer, { rect[1], rect[2], top, bottom }), parent, x, y + cap, width, height - 2 * cap)
+    sized(spells(parent, layer, { rect[1], rect[2], bottom, rect[4] }), parent, x, y + height - cap, width, cap)
+end
+
 function window.setTool(texture, name)
     local T = window.TOOL
     local x = window.TOOLS[name] * T.size
@@ -416,6 +444,10 @@ end
 
 function window.figureNine(parent, layer, name, cap, sublevel)
     return nine(figures, parent, layer, window.FIGURES[name], cap, sublevel)
+end
+
+function window.spellNine(parent, layer, name, cap, sublevel)
+    return nine(spells, parent, layer, window.SPELLS[name], cap, sublevel)
 end
 
 function window.number(parent, layer, sublevel)

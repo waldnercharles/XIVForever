@@ -124,17 +124,18 @@ local function hideHints(proxy)
     end
 end
 
-local function newSkin(proxy)
-    local draw, F = view.draw, hud.FRAME
-
-    local frame = CreateFrame("Frame", nil, proxy)
-    frame:Hide()
-
-    local pieces = {}
-    for i, rect in ipairs(F.pieces) do
-        pieces[i] = draw.image(frame, "BACKGROUND", hud.ART, rect)
+function menus.panel(parent)
+    local frame, pieces = CreateFrame("Frame", nil, parent), {}
+    for i, rect in ipairs(hud.FRAME.pieces) do
+        pieces[i] = view.draw.image(frame, "BACKGROUND", hud.ART, rect)
     end
-    anchorNine(pieces, frame, F.edge)
+    anchorNine(pieces, frame, hud.FRAME.edge)
+    return frame
+end
+
+local function newSkin(proxy)
+    local frame = menus.panel(proxy)
+    frame:Hide()
 
     local band = xiv.Window.band(frame, 0)
     band.left:SetWidth(xiv.Window.BAND.cap)

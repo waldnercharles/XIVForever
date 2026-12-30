@@ -3039,6 +3039,18 @@ xiv.words = {
     ["Update gear set"] = "更新套装",
     ["Update the gear set %1 with the gear you're wearing now?"] = "用当前穿戴的装备更新套装%1吗？",
     ["Gear Set List"] = "套装列表",
+    ["Your spells, your pet's spells and your outfits. A change shows after /reload."] = "你的法术、宠物的法术和外观方案。更改在/reload后生效。",
+    ["XIV's Actions & Traits window: categories on the left, spells on the right."] = "XIV的技能与特性窗口：左侧为分类，右侧为法术。",
+    ["The game's own spellbook."] = "游戏自带的法术书。",
+    ["Spellbook: Columns"] = "法术书：列数",
+    ["How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too."] = "并排显示的法术数量。使用手柄时，法术书齿轮菜单中的“%1”也会切换此项。",
+    ["Three"] = "三列",
+    ["As wide as XIV's window."] = "与XIV的窗口一样宽。",
+    ["Two"] = "两列",
+    ["A narrower window that scrolls more."] = "窗口更窄，需要更多滚动。",
+    ["Spellbook: Size"] = "法术书：大小",
+    ["How big the spellbook is. A window too tall for your screen shrinks to fit."] = "法术书的大小。超出屏幕高度的窗口会缩小到合适的大小。",
+    ["List of actions that can be assigned to the hotbar."] = "可以设置到热键栏的技能一览。",
 }
 
 xiv.phrases = {

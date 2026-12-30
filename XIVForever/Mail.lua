@@ -141,10 +141,6 @@ local function showShoulders()
     list.keys()
 end
 
-local function same(entries)
-    return entries
-end
-
 local function inboxPrompts(entries)
     if sent.shown() then
         return sent.prompts()
@@ -158,7 +154,7 @@ local function dressPrompts()
     if not foot and inbox.gamepadFooter and SendMailFrame.gamepadFooter then
         foot = { face = skin.face }
         reprompt = G.dressPrompts(foot, inbox.gamepadFooter.inputLegend, inboxPrompts)
-        G.dressPrompts({ face = skin.face }, SendMailFrame.gamepadFooter.inputLegend, same)
+        G.dressPrompts({ face = skin.face }, SendMailFrame.gamepadFooter.inputLegend, G.same)
     elseif foot then
         reprompt()
     end

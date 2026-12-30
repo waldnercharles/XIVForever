@@ -160,6 +160,11 @@ BLANK = ("CharacterGearSet", (0, 0, 64, 64), 12, (16, 48))
 GLYPH_INK = (216, 198, 168)
 PERSON = (("Character", (48, 48, 48, 48)), (192, 288), (8, 6))
 GLYPHS = {"first": 62001, "count": 43, "size": 56, "across": 9, "sheet": (512, 512)}
+SPELL_SHEET = (128, 128)
+SPELL_TILE = ("ActionMenu2", (0, 0, 56, 56), (0, 0))
+SPELL_ARROW = ("ActionMenu", (56, 80, 26, 48), (12, 60))
+SPELL_WALL = ("WindowA_Line", (0, 0, 64, 8), (0, 60))
+SPELL_BAR = ("BgParts", (2, 130, 64, 64), 12, 100, (60, 0))
 CHOCOBO = (62144, 0.13, 46, (256, 288), (9, 7))
 
 
@@ -416,6 +421,19 @@ def glyphs(out):
     sheet.save(os.path.join(out, "Glyphs.tga"), compression="tga_rle")
 
 
+def spells(out):
+    sheet = Image.new("RGBA", SPELL_SHEET, (0, 0, 0, 0))
+    for source, box, at in (SPELL_TILE, SPELL_ARROW):
+        sheet.paste(crop(fetch(ULD % source), box), at)
+    source, box, at = SPELL_WALL
+    sheet.paste(crop(fetch(ULD % source), box).transpose(Image.ROTATE_90), at)
+    source, box, cap, height, (x, y) = SPELL_BAR
+    bar = crop(fetch(ULD % source), box)
+    sheet.paste(crop(bar, (0, 0, bar.width, cap)), (x, y))
+    sheet.paste(crop(bar, (0, cap, bar.width, bar.height - cap)).resize((bar.width, height - cap), Image.BILINEAR), (x, y + cap))
+    sheet.save(os.path.join(out, "Spells.tga"), compression="tga_rle")
+
+
 def dashes(out):
     x, y, width, height = DASH
     dash = np.asarray(crop(fetch(ULD % "Lines"), (x, y, width, height))).astype(np.float32)
@@ -438,6 +456,7 @@ def bake(media):
     deals(out)
     character(out)
     glyphs(out)
+    spells(out)
     dashes(out)
     window = {}
     for piece in PIECES:

@@ -2765,6 +2765,18 @@ xiv.words = {
     ["Update gear set"] = "Actualizar conjunto de equipo",
     ["Update the gear set %1 with the gear you're wearing now?"] = "¿Actualizar el conjunto de equipo %1 con el equipo que llevas ahora?",
     ["Gear Set List"] = "Lista de conjuntos de equipo",
+    ["Your spells, your pet's spells and your outfits. A change shows after /reload."] = "Tus hechizos, los de tu mascota y tus atuendos. Un cambio se ve después de /reload.",
+    ["XIV's Actions & Traits window: categories on the left, spells on the right."] = "La ventana de acciones y rasgos de XIV: las categorías a la izquierda y los hechizos a la derecha.",
+    ["The game's own spellbook."] = "El libro de hechizos del propio juego.",
+    ["Spellbook: Columns"] = "Libro de hechizos: Columnas",
+    ["How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too."] = "Cuántos hechizos hay uno al lado del otro. Con un mando, %1 en el menú del engranaje del libro de hechizos también lo cambia.",
+    ["Three"] = "Tres",
+    ["As wide as XIV's window."] = "Tan ancha como la ventana de XIV.",
+    ["Two"] = "Dos",
+    ["A narrower window that scrolls more."] = "Una ventana más estrecha que se desplaza más.",
+    ["Spellbook: Size"] = "Libro de hechizos: Tamaño",
+    ["How big the spellbook is. A window too tall for your screen shrinks to fit."] = "El tamaño del libro de hechizos. Una ventana demasiado alta para tu pantalla se reduce para que quepa.",
+    ["List of actions that can be assigned to the hotbar."] = "Lista de acciones que se pueden asignar a la barra.",
 }
 
 xiv.phrases = {

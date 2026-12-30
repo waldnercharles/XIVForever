@@ -3037,6 +3037,18 @@ xiv.words = {
     ["Update gear set"] = "장비 세트 갱신",
     ["Update the gear set %1 with the gear you're wearing now?"] = "%1 장비 세트를 지금 착용한 장비로 갱신하시겠습니까?",
     ["Gear Set List"] = "장비 세트 목록",
+    ["Your spells, your pet's spells and your outfits. A change shows after /reload."] = "주문, 소환수의 주문, 형상을 보여 주는 창입니다. 바꾼 내용은 /reload 후에 적용됩니다.",
+    ["XIV's Actions & Traits window: categories on the left, spells on the right."] = "XIV의 기술 및 특성 창입니다. 왼쪽에 분류, 오른쪽에 주문이 나옵니다.",
+    ["The game's own spellbook."] = "게임의 기본 마법책입니다.",
+    ["Spellbook: Columns"] = "마법책: 열",
+    ["How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too."] = "나란히 놓이는 주문의 수입니다. 게임패드에서는 마법책의 톱니바퀴 메뉴에 있는 %1 항목으로도 바꿀 수 있습니다.",
+    ["Three"] = "세 줄",
+    ["As wide as XIV's window."] = "XIV의 창과 같은 너비입니다.",
+    ["Two"] = "두 줄",
+    ["A narrower window that scrolls more."] = "폭이 더 좁고 더 많이 스크롤하는 창입니다.",
+    ["Spellbook: Size"] = "마법책: 크기",
+    ["How big the spellbook is. A window too tall for your screen shrinks to fit."] = "마법책의 크기입니다. 화면보다 높은 창은 화면에 맞게 줄어듭니다.",
+    ["List of actions that can be assigned to the hotbar."] = "단축바에 등록할 수 있는 기술 목록입니다.",
 }
 
 xiv.phrases = {

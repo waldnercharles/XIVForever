@@ -3467,6 +3467,23 @@ add({ key = "characterScale", tab = "appearance", section = "Windows", kind = "r
     step = 5, format = percent, needs = function() return xiv.Character.needs() end,
     apply = function() xiv.Character.apply() end,
     text = tr("How big the Character window is. A window too tall for your screen shrinks to fit.") })
+add({ key = "spellbook", tab = "appearance", section = "Windows", kind = "choice", label = tr("Spellbook"),
+    text = tr("Your spells, your pet's spells and your outfits. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("XIV's Actions & Traits window: categories on the left, spells on the right.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own spellbook.") },
+    } })
+add({ key = "spellbookColumns", tab = "appearance", section = "Windows", kind = "choice", label = tr("Spellbook: Columns"),
+    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.Spellbook.apply() end,
+    text = tr("How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too.", SPELLBOOK_COMPACT_VIEW),
+    values = {
+        { value = "three", label = tr("Three"), text = tr("As wide as XIV's window.") },
+        { value = "two", label = tr("Two"), text = tr("A narrower window that scrolls more.") },
+    } })
+add({ key = "spellbookScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Spellbook: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Spellbook.needs() end,
+    apply = function() xiv.Spellbook.apply() end,
+    text = tr("How big the spellbook is. A window too tall for your screen shrinks to fit.") })
 add({ key = "trade", tab = "appearance", section = "Windows", kind = "choice", label = tr("Trade"),
     text = tr("The window where you trade with another player. A change shows after /reload."),
     values = {
