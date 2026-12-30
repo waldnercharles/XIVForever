@@ -41,6 +41,7 @@ keybinds.pending = false
 keybinds.zoom = nil
 keybinds.select = nil
 keybinds.windows = nil
+keybinds.guarded = false
 keybinds.reach = nil
 keybinds.hint = nil
 keybinds.layerHeld = false
@@ -113,6 +114,10 @@ local WINDOW_FOCUS = [[
     end
     header:SetAttribute("xiv-ui", 1)
     header:RunAttribute("xiv-apply")
+    local guard = self:GetFrameRef("xiv-guard")
+    if guard then
+        guard:RunAttribute("xiv-lend")
+    end
 ]]
 
 local WINDOW_LEFT = [[
@@ -121,6 +126,11 @@ local WINDOW_LEFT = [[
         return
     end
     header:SetAttribute("xiv-ui", nil)
+    self:GetFrameRef("xiv-owner"):RunAttribute("xiv-return")
+    local guard = self:GetFrameRef("xiv-guard")
+    if guard then
+        guard:SetAttribute("xiv-ui", nil)
+    end
     header:RunAttribute("xiv-apply-yield")
 ]]
 
@@ -305,9 +315,22 @@ local function watchWindows()
     end
     local windows = CreateFrame("Frame", "XIVForeverWindowFocus", bar.PageUnit.LeftIcon, "SecureHandlerShowHideTemplate")
     SecureHandlerSetFrameRef(windows, "xiv-select", keybinds.select)
+    SecureHandlerSetFrameRef(windows, "xiv-owner", xiv.Binds.owner)
     windows:SetAttribute("_onhide", WINDOW_FOCUS)
     windows:SetAttribute("_onshow", WINDOW_LEFT)
     keybinds.windows = windows
+end
+
+local function lendGuard(lent)
+    local guard = xiv.Crossbar.guard
+    if not guard then
+        return
+    end
+    if keybinds.windows and not keybinds.guarded then
+        SecureHandlerSetFrameRef(keybinds.windows, "xiv-guard", guard)
+        keybinds.guarded = true
+    end
+    guard:SetAttribute("xiv-ui", lent)
 end
 
 local function hintGlyph(soft)
@@ -468,10 +491,12 @@ function keybinds.selectKeys()
         return
     end
 
+    local lent = xiv.Binds.lent and 1 or nil
     watchWindows()
+    lendGuard(lent)
     local header = keybinds.select
     header:SetAttribute("xiv-fight", xiv.Binds.inFight and 1 or nil)
-    header:SetAttribute("xiv-ui", nil)
+    header:SetAttribute("xiv-ui", lent)
 
     local count = 0
     local loots = 0

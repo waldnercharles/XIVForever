@@ -333,13 +333,23 @@ local GUARD = [[
         end
         return
     end
-    local editing = self:GetAttribute("xiv-editor")
+    local editing, window = self:GetAttribute("xiv-editor"), self:GetAttribute("xiv-ui")
     for n = 1, count do
-        if not (editing and self:GetAttribute("xiv-trigger-" .. n)) then
+        local trigger = self:GetAttribute("xiv-trigger-" .. n)
+        if not (trigger and editing) and (trigger or not window) then
             self:SetBindingClick(true, self:GetAttribute("xiv-key-" .. n), self:GetAttribute("xiv-click-" .. n))
         end
     end
     self:SetAttribute("state-xivguard", "next")
+]]
+
+local LEND = [[
+    self:SetAttribute("xiv-ui", 1)
+    for n = 1, self:GetAttribute("xiv-keys") or 0 do
+        if not self:GetAttribute("xiv-trigger-" .. n) then
+            self:ClearBinding(self:GetAttribute("xiv-key-" .. n))
+        end
+    end
 ]]
 
 local EDITOR_SHOW = [[
@@ -1181,6 +1191,7 @@ function crossbar.build()
     RegisterStateDriver(header, "xivfight", "[combat] 1; 0")
     local guard = CreateFrame("Frame", "XIVForeverGuard", header, "SecureHandlerStateTemplate")
     guard:SetAttribute("_onstate-xivguard", GUARD)
+    guard:SetAttribute("xiv-lend", LEND)
     RegisterStateDriver(guard, "xivguard", "[combat] watch; idle")
     crossbar.guard = guard
     for index, game in ipairs(crossbar.GAME_BARS) do

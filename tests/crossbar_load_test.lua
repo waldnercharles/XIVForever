@@ -707,6 +707,46 @@ controls.isUIFocused = false
 controls:FrameHidden(popup)
 flushTimers()
 check("when it closes, HUD Select has Back again", overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestHud")
+controls.shownFrames = { popup }
+controls.isUIFocused = true
+local icon = newObject("Frame", "GamepadMainActionBarFrameLeftIcon")
+function icon:IsShown() return self.up end
+GamepadMainActionBarFrame.PageUnit.LeftIcon = icon
+stack:AddBindingSet(set)
+ns.Binds.claim("test-fight", { PAD1 = "XIVForeverTestPress" }, true)
+ns.Binds.claim("test-fight-cmd", { PADDUP = "TESTCOMMAND" }, true, false, true)
+flushTimers()
+fire("PLAYER_REGEN_DISABLED")
+owner = overrides["XIVForeverBindOwner"]
+local binder = ns.Binds.owner
+local function returned(key)
+    for n = 1, binder:GetAttribute("xiv-keys") do
+        if binder:GetAttribute("xiv-key-" .. n) == key then
+            return binder:GetAttribute("xiv-target-" .. n), binder:GetAttribute("xiv-command-" .. n)
+        end
+    end
+end
+check("a window that has the controller when a fight starts keeps its keys", owner.PAD1 == nil and owner.PADDUP == nil and owner.PADBACK == nil)
+check("they count as ours, for when it closes", ns.Binds.lent and ns.Binds.stepped.PAD1 == nil and ns.Binds.holders.PAD1 == "test-fight")
+check("the way back is written down", returned("PAD1") == "XIVForeverTestPress" and not select(2, returned("PAD1"))
+    and returned("PADBACK") == "XIVForeverTestHud")
+check("commands too", returned("PADDUP") == "TESTCOMMAND" and select(2, returned("PADDUP")) == true)
+check("the guard leaves the set key to it", guard:GetAttribute("xiv-ui") == 1)
+icon.up = true
+fire("PLAYER_REGEN_ENABLED")
+owner = overrides["XIVForeverBindOwner"]
+check("after the fight nothing is owed", not ns.Binds.lent and binder:GetAttribute("xiv-keys") == 0 and guard:GetAttribute("xiv-ui") == nil)
+fire("PLAYER_REGEN_DISABLED")
+owner = overrides["XIVForeverBindOwner"]
+check("a window without the controller keeps nothing", owner.PAD1 == "XIVForeverTestPress" and not ns.Binds.lent)
+fire("PLAYER_REGEN_ENABLED")
+stack:RemoveSet(set)
+ns.Binds.release("test-fight")
+ns.Binds.release("test-fight-cmd")
+controls.shownFrames = {}
+controls.isUIFocused = false
+GamepadMainActionBarFrame.PageUnit.LeftIcon = nil
+flushTimers()
 ns.Binds.release("test-hud")
 
 SlashCmdList.XIVFOREVER("crossbar status")

@@ -706,7 +706,7 @@ function guard:ClearBinding(key) self.bindings[key] = nil end
 guard.attrs = { ["xiv-keys"] = 2, ["xiv-key-1"] = "PADLTRIGGER", ["xiv-click-1"] = "XIVForeverTriggerL",
     ["xiv-key-2"] = "PADRSHOULDER", ["xiv-click-2"] = "XIVForeverSetKey" }
 run(snippets.GUARD, guard, nil, nil, "watch")
-check("in a fight the guard takes the triggers and R1 back from any window opened since",
+check("in a fight the guard keeps the triggers and R1",
     guard.bindings.PADLTRIGGER == "XIVForeverTriggerL" and guard.bindings.PADRSHOULDER == "XIVForeverSetKey")
 check("and asks to run again at the next state check", guard.attrs["state-xivguard"] == "next")
 guard.bindings.PADLTRIGGER = nil
@@ -862,7 +862,32 @@ check("in a fight a window that takes the controller gets A", next(select.bindin
 select:RunAttribute("xiv-apply-yield")
 check("and keeps it when the target changes", next(select.bindings) == nil)
 icon.shown = true
+select.attrs["xiv-attack"], select.attrs["xiv-attack-1"] = 1, "PAD1"
+guard.RunAttribute = header.RunAttribute
+guard.attrs["xiv-lend"] = snippets.LEND
+guard.attrs["xiv-trigger-1"] = true
+windows.refs["xiv-guard"] = guard
+icon.shown = false
+run(snippets.GUARD, guard, nil, nil, "watch")
+run(windowFocus, windows)
+check("the window gets R1 too, and the triggers stay with the hotbar",
+    guard.bindings.PADRSHOULDER == nil and guard.bindings.PADLTRIGGER == "XIVForeverTriggerL")
+guard.bindings.PADLTRIGGER = nil
+run(snippets.GUARD, guard, nil, nil, "watch")
+check("the guard's re-checks leave R1 with it", guard.bindings.PADRSHOULDER == nil and guard.bindings.PADLTRIGGER == "XIVForeverTriggerL")
+local owner = handle("XIVForeverBindOwner")
+owner.bindings = {}
+owner.SetBindingClick, owner.SetBinding, owner.RunAttribute = header.SetBindingClick, header.SetBinding, header.RunAttribute
+local bindsFile = assert(io.open(arg[1] .. "/Binds.lua"))
+owner.attrs = { ["xiv-return"] = bindsFile:read("*a"):match('"xiv%-return", %[%[(.-)%]%]'), ["xiv-keys"] = 2,
+    ["xiv-key-1"] = "PAD2", ["xiv-target-1"] = "XIVForeverDo_clearTarget", ["xiv-key-2"] = "PADDUP", ["xiv-target-2"] = "TESTCOMMAND", ["xiv-command-2"] = true }
+bindsFile:close()
+windows.refs["xiv-owner"] = owner
+icon.shown = true
 run(windowLeft, windows)
+check("leaving the window hands back every key it had", owner.bindings.PAD2 == "XIVForeverDo_clearTarget" and owner.bindings.PADDUP == "TESTCOMMAND")
+run(snippets.GUARD, guard, nil, nil, "watch")
+check("and R1", guard.bindings.PADRSHOULDER == "XIVForeverSetKey")
 check("leaving the window gives A back to the fight at once", select.bindings.PAD1 == "XIVForeverInteractAttack")
 select.bindings = {}
 run(windowLeft, windows)

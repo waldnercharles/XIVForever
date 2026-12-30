@@ -15,10 +15,23 @@ binds.steppedText = ""
 binds.queued = false
 binds.settling = 0
 binds.focused = false
-binds.owner = CreateFrame("Frame", "XIVForeverBindOwner", UIParent)
+binds.lent = false
+binds.LENDS = { bare = true }
+binds.owner = CreateFrame("Frame", "XIVForeverBindOwner", UIParent, "SecureHandlerBaseTemplate")
 binds.FOCUS_KEY = "PADBACK"
 binds.FOCUS = "TOGGLEUIFOCUS"
 binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden" }
+
+binds.owner:SetAttribute("xiv-return", [[
+    for n = 1, self:GetAttribute("xiv-keys") or 0 do
+        local key, target = self:GetAttribute("xiv-key-" .. n), self:GetAttribute("xiv-target-" .. n)
+        if self:GetAttribute("xiv-command-" .. n) then
+            self:SetBinding(true, key, target)
+        else
+            self:SetBindingClick(true, key, target)
+        end
+    end
+]])
 
 local function manager()
     local shared = rawget(_G, "GamepadSharedUtility")
@@ -60,6 +73,11 @@ end
 function binds.uiFocused()
     local controls = frameControls()
     return controls ~= nil and controls.isUIFocused == true and binds.windowsUp()
+end
+
+local function windowHolds()
+    local bar = rawget(_G, "GamepadMainActionBarFrame")
+    return bar ~= nil and binds.uiFocused() and not bar.PageUnit.LeftIcon:IsShown()
 end
 
 function binds.stale(set)
@@ -141,6 +159,17 @@ local function sortedNames()
     return names
 end
 
+local function noteReturns(returns)
+    local owner, count = binds.owner, 0
+    for key, entry in pairs(returns) do
+        count = count + 1
+        owner:SetAttribute("xiv-key-" .. count, key)
+        owner:SetAttribute("xiv-target-" .. count, entry.target)
+        owner:SetAttribute("xiv-command-" .. count, entry.command)
+    end
+    owner:SetAttribute("xiv-keys", count)
+end
+
 function binds.commit()
     if InCombatLockdown() then
         binds.pending = true
@@ -150,6 +179,8 @@ function binds.commit()
     ClearOverrideBindings(binds.owner)
     local game = binds.gameKeys()
     local focus = binds.uiFocused()
+    local returns = {}
+    binds.lent = binds.inFight and windowHolds()
     binds.stepped = {}
     binds.holders = {}
     for _, name in ipairs(sortedNames()) do
@@ -159,12 +190,20 @@ function binds.commit()
             keys = {}
         end
         local yields = focus and binds.focusYields[name]
+        local returned = binds.inFight and (claim.fight or binds.LENDS[name])
+        local lends = binds.lent and returned
         for key, target in pairs(keys) do
             local owner = game[xiv.Pad.baseKey(key)]
             if owner == nil and yields and key == binds.FOCUS_KEY then
                 owner = binds.FOCUS
             end
-            if owner ~= nil and not claim.force and not (binds.inFight and claim.fight) then
+            if returned then
+                returns[key] = { target = target, command = claim.command }
+            end
+            if owner ~= nil and not claim.force and lends then
+                binds.stepped[key] = nil
+                binds.holders[key] = name
+            elseif owner ~= nil and not claim.force and not (binds.inFight and claim.fight) then
                 binds.stepped[key] = owner
             elseif claim.command then
                 binds.stepped[key] = nil
@@ -177,6 +216,7 @@ function binds.commit()
             end
         end
     end
+    noteReturns(returns)
     local stepped = {}
     for key, owner in pairs(binds.stepped) do
         stepped[#stepped + 1] = key .. ">" .. tostring(owner)
