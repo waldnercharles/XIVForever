@@ -278,7 +278,7 @@ C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end }
 C_Container = { GetContainerNumSlots = function() return 0 end }
 C_SuperTrack = { GetSuperTrackedQuestID = function() return 0 end }
 C_QuestLog = { GetNumQuestWatches = function() return 0 end }
-for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "GearWeights.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "OwnItems.lua", "OwnActions.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "OwnItems.lua", "OwnActions.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

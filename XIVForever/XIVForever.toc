@@ -128,6 +128,7 @@ GameSettings.lua
 PartyNav.lua
 DutyNav.lua
 GearWeights.lua
+GearEffects.lua
 GearCurves.lua
 GearChoice.lua
 Schema.lua
@@ -170,7 +171,9 @@ CharacterPet.lua
 GearItems.lua
 GearCurve.lua
 GearScore.lua
+GearBest.lua
 CharacterGear.lua
+BestGear.lua
 CharacterSides.lua
 CharacterLists.lua
 CharacterPicker.lua

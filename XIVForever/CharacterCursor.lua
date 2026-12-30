@@ -38,12 +38,12 @@ local function steerTabs()
         end
     end
 
-    local update = sides.update()
-    local after = update:IsShown() and update or true
+    local best, update = sides.best(), sides.update()
+    local saved = update:IsShown() and update
     for index, tab in ipairs(shown) do
         G.steerCursor(tab, D.UP, true)
         G.steerCursor(tab, D.DOWN, slot("MainHand"))
-        G.steerCursor(tab, D.RIGHT, shown[index + 1] or after)
+        G.steerCursor(tab, D.RIGHT, shown[index + 1] or best)
         if index > 1 then
             G.steerCursor(tab, D.LEFT, shown[index - 1])
         end
@@ -51,9 +51,13 @@ local function steerTabs()
     G.steerCursor(update, D.UP, true)
     G.steerCursor(update, D.RIGHT, true)
     G.steerCursor(update, D.DOWN, slot("SecondaryHand"))
-    G.steerCursor(update, D.LEFT, shown[#shown] or true)
+    G.steerCursor(update, D.LEFT, best)
+    G.steerCursor(best, D.UP, true)
+    G.steerCursor(best, D.RIGHT, saved or true)
+    G.steerCursor(best, D.DOWN, slot("SecondaryHand"))
+    G.steerCursor(best, D.LEFT, shown[#shown] or true)
     G.steerCursor(slot("MainHand"), D.UP, shown[1] or true)
-    G.steerCursor(slot("SecondaryHand"), D.UP, update:IsShown() and update or shown[#shown] or true)
+    G.steerCursor(slot("SecondaryHand"), D.UP, saved or best)
 end
 
 local function steerPet()

@@ -207,8 +207,8 @@ function gear.number()
     if xiv.setting("characterScore") == "level" then
         return wornLevel()
     end
-    local level = xiv.GearScore.now().level
-    return level and math.floor(level)
+    local points = xiv.GearScore.now().points
+    return points and math.floor(points)
 end
 
 function gear.explainLevel(owner)

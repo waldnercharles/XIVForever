@@ -174,6 +174,13 @@ function slot.placeRowIcon(art, button, y, size, x)
     end
 end
 
+function slot.showRowIcon(art, shown)
+    for _, layer in ipairs(art.layers) do
+        layer:SetShown(shown)
+    end
+    art.frame:SetShown(shown)
+end
+
 function slot.paintRowIcon(art, texture)
     local crop = slot.CROP
     local red, green, blue = art.icon:GetVertexColor()

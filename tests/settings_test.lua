@@ -121,7 +121,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
-for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Music.lua", "MapCommand.lua", "GearWeights.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Music.lua", "MapCommand.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

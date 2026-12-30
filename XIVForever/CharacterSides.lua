@@ -10,13 +10,14 @@ sides.SOFT = { 160 / 255, 160 / 255, 160 / 255 }
 sides.ART = { "stats", "sets", "titles", "pets" }
 sides.TILE = { size = 32, y = 6, pitch = 30, lit = 0.35 }
 sides.TEXT = { gap = 2, head = { y = 12, size = 12 }, name = { y = 26.5, size = 14, width = 170 } }
+sides.BEST = { x = 270 }
 sides.UPDATE = { x = 300, off = 0.4 }
 sides.SHOULDER = { y = 40, out = 1 }
 
 local W, G = xiv.Window, xiv.GameWindow
 local face = nil
 local head, name = nil, nil
-local update = nil
+local update, best = nil, nil
 local last = nil
 local shoulders = nil
 local right = 0
@@ -62,11 +63,11 @@ local function placeSides()
     local left = right + sides.TEXT.gap
     head:SetPoint("LEFT", face, "TOPLEFT", left, -sides.TEXT.head.y)
     name:SetPoint("LEFT", face, "TOPLEFT", left, -sides.TEXT.name.y)
-    name:SetWidth(sides.UPDATE.x - left)
+    name:SetWidth(sides.BEST.x - left)
 end
 
 local function showShoulders()
-    local P, shown = sides.SHOULDER, PaperDollFrame.TabIndicators:IsShown()
+    local P, shown = sides.SHOULDER, PaperDollFrame.TabIndicators:IsShown() and not xiv.BestGear.shown()
     shoulders.LEFT.frame:SetShown(shown)
     shoulders.RIGHT.frame:SetShown(shown)
     G.placeShoulder(shoulders.LEFT, "TOPLEFT", -P.out, P.y)
@@ -101,14 +102,26 @@ local function save()
     local title = C_EquipmentSet.GetEquipmentSetInfo(id)
     xiv.Ask.open({ owner = CharacterFrame, face = face:GetParent(), back = update, text = tr("Update the gear set %1 with the gear you're wearing now?", title),
         yes = function()
-            C_EquipmentSet.SaveEquipmentSet(id)
+            xiv.GearBest.update(id)
         end })
 end
 
-local function tip()
-    GameTooltip:SetOwner(update, "ANCHOR_RIGHT")
-    GameTooltip:SetText(tr("Update gear set"))
-    GameTooltip:Show()
+local function newTile(art, x, run, tip)
+    local button = CreateFrame("Button", nil, face)
+    dressTile(button, art)
+    button:SetPoint("TOPLEFT", face, "TOPLEFT", x, -sides.TILE.y)
+    button:SetScript("OnClick", run)
+    button:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(tip)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    return button
+end
+
+function sides.best()
+    return best
 end
 
 function sides.update()
@@ -136,13 +149,11 @@ function sides.dress(parent)
     head:SetText(title)
     name = W.text(face, "LEFT", X.name.size, sides.CREAM)
 
-    update = CreateFrame("Button", nil, face)
-    dressTile(update, "update")
+    best = newTile("best", sides.BEST.x, function()
+        xiv.BestGear.open(best)
+    end, tr("Recommended Gear"))
+    update = newTile("update", sides.UPDATE.x, save, tr("Update gear set"))
     update:SetMotionScriptsWhileDisabled(true)
-    update:SetPoint("TOPLEFT", face, "TOPLEFT", sides.UPDATE.x, -sides.TILE.y)
-    update:SetScript("OnClick", save)
-    update:SetScript("OnEnter", tip)
-    update:SetScript("OnLeave", GameTooltip_Hide)
 
     PaperDollFrame.TabIndicators:SetAlpha(0)
     shoulders = G.newShoulders(face, PaperDollFrame.TabIndicators, showShoulders)

@@ -15,7 +15,7 @@ stats.BOX = { width = 374, height = 1300 }
 stats.PANEL = { width = 368, height = 56, cap = 7 }
 stats.GAUGE = { width = 144, height = 49, y = 3, hp = 32, power = 192, label = { x = 3, y = 17, size = 12 }, right = 140, size = 18, now = 15, most = 36,
     bar = { x = 4, y = 22, width = 136, height = 8 }, rim = { y = 22, height = 12, cap = 8 } }
-stats.SECTION = { top = 60, right = 183, icon = 24, name = { x = 21, y = 13, width = 160 }, line = { x = 6, y = 17, cut = 6 }, width = 188, wide = 370, head = 24, gap = 6 }
+stats.SECTION = { top = 60, right = 183, icon = 24, name = { x = 21, y = 13, width = 160, room = 80 }, line = { x = 6, y = 17, cut = 6 }, width = 188, wide = 370, head = 24, gap = 6 }
 stats.ROW = { x = 10, width = 172, height = 24, pitch = 20, size = 12, side = 192, gap = 4 }
 stats.SPLIT = 3
 stats.ICONS = {
@@ -88,7 +88,6 @@ function stats.newHeading(parent)
     local S = stats.SECTION
     local heading = { icon = W.figure(parent, "ARTWORK", "person"), name = W.text(parent, "LEFT", stats.ROW.size, stats.SOFT), line = W.line(parent, "BORDER") }
     heading.icon:SetSize(S.icon, S.icon)
-    heading.name:SetWidth(S.name.width)
     return heading
 end
 
@@ -97,6 +96,7 @@ function stats.placeHeading(heading, parent, icon, name, x, y, width)
     W.setFigure(heading.icon, icon)
     W.put(heading.icon, parent, x, y, S.icon, S.icon)
     heading.name:SetText(name)
+    heading.name:SetWidth(math.max(S.name.width, width - S.name.room))
     heading.name:ClearAllPoints()
     heading.name:SetPoint("LEFT", parent, "TOPLEFT", x + S.name.x, -(y + S.name.y))
     W.layoutLine(heading.line, parent, x + S.line.x, y + S.line.y, width - S.line.cut, 1)

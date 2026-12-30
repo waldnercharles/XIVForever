@@ -62,8 +62,16 @@ score.LONG = { [W.Axe2H] = 1, [W.Mace2H] = 4, [W.Polearm] = 6, [W.Staff] = 8, [W
 score.SHOT = { [W.Bows] = 1, [W.Crossbow] = 2, [W.Guns] = 3, [W.Thrown] = 4, [W.Wand] = 5 }
 score.SHIELD = 7
 score.LEAST = 0.05
+score.SCALE = 10
+score.SET = 16
+score.HIT = { spell = { rating = CR_HIT_SPELL, less = 12 }, ranged = { rating = CR_HIT_RANGED, less = 3 }, melee = { rating = CR_HIT_MELEE, less = 3 } }
+score.RATING = 10
+score.WHITE = 27
+score.SETTLE = 1
 
-local curves, queue, known, asked = {}, {}, {}, {}
+local curves, queue, known, facts, asked = {}, {}, {}, {}, {}
+local parsed, steps = {}, {}
+local innate = {}
 local seen, held, due = nil, nil, false
 local curve, choice, background = xiv.GearCurve, xiv.GearChoice, xiv.Background
 
@@ -108,64 +116,195 @@ local function loaded(link)
     return false
 end
 
-local function measure(link, stats, hand)
-    local found = loaded(link) and C_Item.GetItemStats(link)
-    if not found then
+local function parse(text)
+    if not parsed[text] then
+        local stats, speed = {}, 0
+        for letter, amount in string.gmatch(text, "(%a)(%-?[%d.]+)") do
+            if letter == xiv.GEAR_SPEED then
+                speed = speed + amount
+            else
+                stats[xiv.GEAR_STATS[letter]] = tonumber(amount)
+            end
+        end
+        parsed[text] = { stats = stats, speed = speed }
+    end
+    return parsed[text]
+end
+
+local function grow(stats, more)
+    for name, amount in pairs(more) do
+        stats[name] = (stats[name] or 0) + amount
+    end
+end
+
+local function study(link)
+    local listed = loaded(link) and C_Item.GetItemStats(link)
+    if not listed then
         return nil
     end
-    local total = 0
-    for key, amount in pairs(found) do
+
+    local id, stats = C_Item.GetItemInfoInstant(link), {}
+    for key, amount in pairs(listed) do
         for _, name in ipairs(score.STATS[key] or {}) do
-            total = total + (stats[name] or 0) * amount
+            stats[name] = (stats[name] or 0) + amount
         end
-        if key == score.SPEED and hand then
-            total = total + (stats[hand] or 0) * amount
+    end
+    if xiv.GEAR_EFFECTS[id] then
+        grow(stats, parse(xiv.GEAR_EFFECTS[id]).stats)
+    end
+    local enchant = xiv.GEAR_ENCHANTS[tonumber(string.match(link, "item:%d+:(%d+)"))]
+    return { id = id, set = select(score.SET, C_Item.GetItemInfo(link)), plain = { stats = stats, speed = listed[score.SPEED] or 0 }, enchant = enchant and parse(enchant) }
+end
+
+local function factsOf(link)
+    facts[link] = facts[link] or study(link)
+    return facts[link]
+end
+
+local function price(part, build, hand)
+    local total, stats = hand and (build.stats[hand] or 0) * part.speed or 0, build.stats
+    for name, amount in pairs(part.stats) do
+        if name ~= "HitRating" or not build.cap then
+            total = total + (stats[name] or 0) * amount
         end
     end
     return total
 end
 
 local function worth(link, build, slot)
-    if not link then
-        return 0
-    end
     local hand = score.HANDS[slot]
     local shelf = build.key .. (hand or "")
     known[shelf] = known[shelf] or {}
     local value = known[shelf][link]
     if not value then
-        value = measure(link, build.stats, hand)
+        local item = factsOf(link)
+        if not item then
+            return nil
+        end
+        value = { item = item, plain = price(item.plain, build, hand), enchant = item.enchant and price(item.enchant, build, hand) or 0,
+            hit = item.plain.stats.HitRating or 0, more = item.enchant and item.enchant.stats.HitRating or 0 }
         known[shelf][link] = value
     end
-    return value or 0
+    return value
 end
 
-local function total(links, build)
-    local sum = 0
+local function kindOf(build)
+    return build.cap.spell and score.HIT.spell or build.role == "ranged" and score.HIT.ranged or score.HIT.melee
+end
+
+local function wornHit()
+    local total = 0
     for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
-        sum = sum + worth(links[slot], build, slot)
+        local link = GetInventoryItemLink("player", slot)
+        local item = link and factsOf(link)
+        if link and not item then
+            return nil
+        end
+        if item then
+            total = total + (item.plain.stats.HitRating or 0) + (item.enchant and item.enchant.stats.HitRating or 0)
+        end
     end
-    return sum
+    return total
 end
 
-local function levelOf(value, build)
+local function shownHit(kind)
+    local bonus = GetCombatRatingBonus(kind.rating)
+    local more = kind == score.HIT.spell and GetSpellHitModifier() or kind == score.HIT.ranged and GetRangedHitModifier() or GetHitModifier()
+    if xiv.isSecret(bonus) or xiv.isSecret(more) then
+        return nil
+    end
+    return bonus + more
+end
+
+local function innateHit(kind)
+    if not innate[kind] then
+        local gear, all = wornHit(), shownHit(kind)
+        if not gear or not all then
+            return 0
+        end
+        innate[kind] = math.max(0, all - gear / score.RATING)
+    end
+    return innate[kind]
+end
+
+local function hitWorth(rating, build)
+    local cap = build.cap
+    if not cap then
+        return 0
+    end
+    local kind = kindOf(build)
+    local own = innateHit(kind)
+    local room = math.max(0, cap.at - (UnitLevel("player") < choice.FULL and kind.less or 0) - own) * score.RATING
+    local rest = math.max(room, (score.WHITE - own) * score.RATING)
+    return (build.stats.HitRating or 0) * math.min(rating, room) + (cap.past or 0) * math.max(0, math.min(rating, rest) - room)
+end
+
+local function stepsOf(set)
+    if not steps[set] then
+        steps[set] = {}
+        for count, text in string.gmatch(xiv.GEAR_BONUSES[set] or "", "(%d+):(%S+)") do
+            table.insert(steps[set], { count = tonumber(count), part = parse(text) })
+        end
+    end
+    return steps[set]
+end
+
+local function bonusOf(sets, build)
+    local total, hit = 0, 0
+    for set, count in pairs(sets) do
+        for _, step in ipairs(stepsOf(set)) do
+            if count >= step.count then
+                total, hit = total + price(step.part, build), hit + (step.part.stats.HitRating or 0)
+            end
+        end
+    end
+    return total, hit
+end
+
+function score.total(links, build, bare)
+    local sum, hit, sets, counted = 0, 0, {}, {}
+    for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
+        local value = links[slot] and worth(links[slot], build, slot)
+        if value then
+            local set, id = value.item.set, value.item.id
+            sum = sum + value.plain + (bare and 0 or value.enchant)
+            hit = hit + value.hit + (bare and 0 or value.more)
+            if set and not counted[id] then
+                counted[id], sets[set] = true, (sets[set] or 0) + 1
+            end
+        end
+    end
+    local bonus, more = bonusOf(sets, build)
+    return sum + bonus + hitWorth(hit + more, build)
+end
+
+function score.setOf(link)
+    local item = factsOf(link)
+    return item and item.set
+end
+
+function score.hasBonus(set)
+    return #stepsOf(set) > 0
+end
+
+function score.pointsFor(value, build)
     local marks = build.marks or curveOf(build)
-    return marks and curve.levelOf(value, marks) or nil
+    return marks and curve.levelOf(value, marks) * score.SCALE or nil
 end
 
-local function bestFor(links, builds)
+function score.best(links, builds)
     local best = nil
     for _, build in ipairs(builds) do
-        local value = total(links, build)
-        local level = levelOf(value, build)
-        if not best or (level or 0) > (best.level or 0) then
-            best = { build = build, value = value, level = level, links = links }
+        local value = score.total(links, build)
+        local points = score.pointsFor(value, build)
+        if not best or (points or 0) > (best.points or 0) then
+            best = { build = build, points = points, links = links }
         end
     end
     return best
 end
 
-local function worn()
+function score.worn()
     local links = {}
     for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
         links[slot] = GetInventoryItemLink("player", slot)
@@ -175,7 +314,8 @@ end
 
 function score.now()
     if seen ~= GetTime() then
-        seen, held = GetTime(), bestFor(worn(), choice.current())
+        seen, held = GetTime(), score.best(score.worn(), choice.current())
+        held.bare = score.total(held.links, held.build, true)
     end
     return held
 end
@@ -198,10 +338,10 @@ function score.ofSet(id)
     for slot, item in pairs(C_EquipmentSet.GetItemIDs(id)) do
         links[slot] = item > 0 and (score.linkAt(places[slot]) or "item:" .. item) or nil
     end
-    return bestFor(links, choice.current()).level
+    return score.best(links, choice.named((C_EquipmentSet.GetEquipmentSetInfo(id))) or choice.current()).points
 end
 
-local function trained(link)
+function score.trained(link)
     local class = xiv.GEAR_CLASSES[choice.class()]
     local _, _, _, _, _, kind, group = C_Item.GetItemInfoInstant(link)
     if kind == Enum.ItemClass.Weapon then
@@ -219,15 +359,14 @@ local function later(link)
 end
 
 local function swapped(now, link, slot, kind)
-    local value = now.value - worth(now.links[slot], now.build, slot) + worth(link, now.build, slot)
-    local main = now.links[score.MAIN]
+    local links, main = CopyTable(now.links), now.links[score.MAIN]
+    links[slot] = link
     if kind == score.BOTH then
-        return value - worth(now.links[score.OFF], now.build, score.OFF)
+        links[score.OFF] = nil
+    elseif slot == score.OFF and main and C_Item.GetItemInventoryTypeByID(main) == score.BOTH then
+        links[score.MAIN] = nil
     end
-    if slot == score.OFF and main and C_Item.GetItemInventoryTypeByID(main) == score.BOTH then
-        return value - worth(main, now.build, score.MAIN)
-    end
-    return value
+    return score.total(links, now.build, true)
 end
 
 function score.gain(link, only)
@@ -238,7 +377,7 @@ function score.gain(link, only)
         return nil
     end
     local now, usable = score.now(), C_PlayerInfo.CanUseItem(id)
-    if not trained(link) or not usable and not later(link) then
+    if not score.trained(link) or not usable and not later(link) then
         return nil
     end
 
@@ -251,8 +390,8 @@ function score.gain(link, only)
     if not best then
         return nil
     end
-    local level = levelOf(best, now.build)
-    return best - now.value, level and level - now.level, usable
+    local points = score.pointsFor(best, now.build)
+    return best - now.bare, points and points - score.pointsFor(now.bare, now.build), usable
 end
 
 function score.raises(link, only)
@@ -280,18 +419,18 @@ local function addLine(tooltip)
     if xiv.isSecret(link) or not link or wears(link) then
         return
     end
-    local _, level = score.gain(link)
-    if level then
-        level = math.floor(level * 10 + 0.5) / 10
-        local color = level > 0 and GREEN_FONT_COLOR or level < 0 and RED_FONT_COLOR or HIGHLIGHT_FONT_COLOR
-        tooltip:AddLine(tr("Gear score: %1", string.format("%+.1f", level + 0)), color.r, color.g, color.b)
+    local _, points = score.gain(link)
+    if points then
+        points = math.floor(points + 0.5)
+        local color = points > 0 and GREEN_FONT_COLOR or points < 0 and RED_FONT_COLOR or HIGHLIGHT_FONT_COLOR
+        tooltip:AddLine(tr("Gear score: %1", string.format("%+d", points)), color.r, color.g, color.b)
     end
 end
 
 function score.explain(tooltip)
     local now, color = score.now(), HIGHLIGHT_FONT_COLOR
     tooltip:AddLine(now.build.name, color.r, color.g, color.b)
-    tooltip:AddLine(tr("The item level at which gear made for these talents would carry the stats you wear. Procs, set bonuses and enchants don't count."), nil, nil, nil, true)
+    tooltip:AddLine(tr("Ten points are worth one item level of gear made for this role. Enchants, set bonuses and procs count, and hit counts up to its cap."), nil, nil, nil, true)
 end
 
 function score.apply()
@@ -325,5 +464,12 @@ xiv.on("PLAYER_EQUIPMENT_CHANGED", function()
     xiv.Character.apply()
 end)
 for _, event in ipairs({ "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_LEVEL_CHANGED" }) do
-    xiv.on(event, score.apply)
+    xiv.on(event, function()
+        innate = {}
+        score.apply()
+        C_Timer.After(score.SETTLE, function()
+            innate = {}
+            score.apply()
+        end)
+    end)
 end

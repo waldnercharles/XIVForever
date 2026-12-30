@@ -3575,12 +3575,12 @@ add({ key = "characterScore", tab = "appearance", section = "Gear Score", kind =
     text = tr("The number beside your character in the Character window and in the gear set list."),
     values = {
         { value = "score", label = tr("Gear score"),
-            text = tr("How good your gear is for your talents, on the item level scale. At 60 it carries the stats that gear made for them has at item level 60.") },
+            text = tr("How good your gear is for your role. Ten points are worth one item level of gear made for it.") },
         { value = "level", label = STAT_AVERAGE_ITEM_LEVEL, text = tr("The average level of what you wear, whatever its stats.") },
     } })
-add({ key = xiv.GearChoice.key(xiv.GearChoice.class()), tab = "appearance", section = "Gear Score", kind = "choice", label = tr("Stat weights"),
+add({ key = xiv.GearChoice.key(xiv.GearChoice.class()), tab = "appearance", section = "Gear Score", kind = "choice", label = tr("Gear score role"),
     apply = function() xiv.GearScore.apply() end, values = function() return xiv.GearChoice.values() end,
-    text = tr("How much each stat counts in your gear score. The built-in weights come from the WoWSims Forever simulator at level 60; below it Stamina and Spirit count too. Every class keeps its own choice. With Pawn, its scales are listed as well.") })
+    text = tr("Decides how much each stat counts. The weights for each role come from the WoWSims Forever simulator at level 60; below it Stamina and Spirit count too. Every class keeps its own choice. With Pawn, its scales are listed as well.") })
 add({ key = "gearTip", tab = "appearance", section = "Gear Score", kind = "toggle", label = tr("Gear score in tooltips"),
     text = tr("XIV+: an item's tooltip shows how much your gear score would change if you wore it.") })
 add({ key = "gearMarks", tab = "appearance", section = "Gear Score", kind = "toggle", label = tr("Upgrade arrows"),
@@ -3589,9 +3589,9 @@ add({ key = "gearMarks", tab = "appearance", section = "Gear Score", kind = "tog
 for _, stat in ipairs(xiv.GearChoice.statsOf(xiv.GearChoice.class())) do
     add({ key = xiv.GearChoice.statKey(xiv.GearChoice.class(), stat), tab = "appearance", section = "Gear Score", kind = "range",
         label = xiv.GearChoice.label(stat), min = 0, max = xiv.GearChoice.MOST, format = xiv.GearChoice.written, menuOnly = true,
-        hidden = function() return not xiv.GearChoice.owns() end, start = function() return xiv.GearChoice.usual(stat) end,
+        away = function() return not xiv.GearChoice.owns() end, start = function() return xiv.GearChoice.usual(stat) end,
         apply = function() xiv.GearScore.apply() end,
-        text = tr("How much one point counts, or 1% where the name says so. The default is what it counts for your talents, with your best attribute at 1.") })
+        text = tr("How much one point counts, or 1% where the name says so. The default is what it counts for your role, with your best attribute at 1.") })
 end
 
 local SCREEN_TIP = tr(" Shows a sample banner as you change it.")
@@ -4072,7 +4072,7 @@ function schema.forTab(tab)
     local rows = {}
     local section = nil
     for _, entry in ipairs(schema.list) do
-        if entry.tab == tab and not (entry.hidden and entry.hidden()) then
+        if entry.tab == tab and not (entry.away and entry.away()) then
             if entry.section ~= section then
                 section = entry.section
                 rows[#rows + 1] = { section = section }

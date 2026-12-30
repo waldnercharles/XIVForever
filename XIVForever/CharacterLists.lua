@@ -11,6 +11,8 @@ lists.SET = { top = 32, height = 28, pitch = 28, spare = 480,
     mark = { x = 0, width = 25, height = 28 }, lost = { x = -1, y = 0, size = 28 }, number = { x = 48, size = 23 }, icon = { x = 54, y = 2, size = 24 },
     name = { x = 90, size = 14, width = 160 }, star = { x = 252, y = 2, size = 24 }, level = { x = 274, size = 14 },
     band = { x = 80, width = 288 }, edit = { x = 316, y = 2, size = 24 }, cross = { x = 342, y = 2, size = 24 } }
+lists.BEST = { bottom = 480, height = 28, head = 26, icon = { x = 54, y = 3, size = 22 }, roles = { tank = "tankRole", healer = "healerRole", melee = "meleeRole",
+    ranged = "rangedRole", magic = "magicRole" } }
 lists.BAND = { lit = 214 / 255, chosen = 0.45 }
 lists.FOOT = { line = 484, y = 492, width = 119, pitch = 124 }
 lists.COUNT = { x = 364, y = 11 }
@@ -24,6 +26,7 @@ local relay = nil
 local sets, titles = nil, nil
 local rows = {}
 local handles = {}
+local offers = {}
 
 local function paintBand(row)
     local art = rows[row]
@@ -102,6 +105,53 @@ local function newHandle(index)
     return handle
 end
 
+local function newOffer(index)
+    local L, B, button = lists.SET, lists.BEST, CreateFrame("Button", nil, sets.frame)
+    button:SetSize(lists.WIDTH, B.height)
+    local offer = { button = button, key = nil, band = W.band(button, 1, W.GOLD_BAND), icon = W.figure(button, "ARTWORK", "meleeRole"),
+        name = W.text(button, "LEFT", L.name.size, lists.CREAM), star = W.figure(button, "ARTWORK", "star"), level = W.text(button, "LEFT", L.level.size, lists.CREAM) }
+    W.layoutBand(offer.band, button, L.band.x, 0, L.band.width, B.height)
+    W.showBand(offer.band, false)
+    W.put(offer.icon, button, B.icon.x, B.icon.y, B.icon.size, B.icon.size)
+    W.put(offer.star, button, L.star.x, L.star.y, L.star.size, L.star.size)
+    offer.name:SetPoint("LEFT", button, "LEFT", L.name.x, 0)
+    offer.name:SetWidth(L.name.width)
+    offer.level:SetPoint("LEFT", button, "LEFT", L.level.x, 0)
+    button:SetScript("OnEnter", function()
+        W.showBand(offer.band, true)
+    end)
+    button:SetScript("OnLeave", function()
+        W.showBand(offer.band, false)
+    end)
+    button:SetScript("OnClick", function()
+        xiv.BestGear.open(button, offer.key)
+    end)
+    return offer
+end
+
+local function arrangeOffers()
+    local B, plans, shown = lists.BEST, xiv.GearChoice.plans(), {}
+    local top = B.bottom - #plans * B.height
+    xiv.CharacterStats.placeHeading(sets.best, sets.frame, "spark", tr("Recommended Gear"), 0, top - B.head, lists.WIDTH)
+    for index, plan in ipairs(plans) do
+        offers[index] = offers[index] or newOffer(index)
+        local offer, points = offers[index], xiv.GearBest.find(plan.builds[1]).points
+        offer.key = plan.key
+        offer.button:SetPoint("TOPLEFT", sets.frame, "TOPLEFT", 0, -(top + (index - 1) * B.height))
+        W.setFigure(offer.icon, B.roles[plan.role])
+        offer.name:SetText(plan.name)
+        if offer.name:IsTruncated() then
+            offer.name:SetText(plan.set)
+        end
+        offer.level:SetText(points and math.floor(points) or "")
+        shown[index] = offer.button
+    end
+    for index, offer in ipairs(offers) do
+        offer.button:SetShown(index <= #plans)
+    end
+    return shown
+end
+
 local function levelOf(id)
     if xiv.setting("characterScore") ~= "level" then
         return math.floor(xiv.GearScore.ofSet(id) or 0)
@@ -153,7 +203,11 @@ local function arrangeSets()
     xiv.GlowText.set(sets.count, #found .. "/" .. MAX_EQUIPMENT_SETS_PER_PLAYER)
     showHandles(found)
     if sets.frame:IsVisible() then
-        relay({ unpack(handles, 1, #found) }, { sets.pane.NewSet }, found)
+        local list = { unpack(handles, 1, #found) }
+        for _, button in ipairs(arrangeOffers()) do
+            list[#list + 1] = button
+        end
+        relay(list, { sets.pane.NewSet }, found)
     end
 end
 
@@ -190,6 +244,7 @@ local function dressSets(host)
     pane.ScrollBar:EnableMouse(false)
     pane.ScrollBox:EnableMouseWheel(false)
     W.layoutLine(W.line(sets.frame, "BORDER"), sets.frame, 0, F.line, lists.WIDTH, 1)
+    sets.best = xiv.CharacterStats.newHeading(sets.frame)
     sets.count = G.newCount(sets.frame)
     sets.count.fs:SetPoint("RIGHT", sets.frame, "TOPLEFT", lists.COUNT.x, -lists.COUNT.y)
 

@@ -5,7 +5,7 @@ local tr = xiv.text
 local choice = {}
 xiv.GearChoice = choice
 
-choice.TALENTS = "talents"
+choice.AUTO = "auto"
 choice.OWN = "own"
 choice.PAWN = "pawn:"
 choice.USUAL = "usual"
@@ -13,6 +13,13 @@ choice.FULL = 60
 choice.EARLY = { Stamina = 0.4, Spirit = 0.2, RangedDps = 3.5 }
 choice.DRY = { WARRIOR = true, ROGUE = true }
 choice.WANDS = { PRIEST = true, MAGE = true, WARLOCK = true }
+choice.ROLES = {
+    { key = "tank", label = tr("Tank"), set = tr("Tank"), procs = "MeleeProcs", power = "AttackPower" },
+    { key = "healer", label = tr("Healer"), set = tr("Healer") },
+    { key = "melee", label = tr("Melee DPS"), set = xiv.sense("Melee DPS", "set"), procs = "MeleeProcs", power = "AttackPower" },
+    { key = "ranged", label = tr("Physical Ranged DPS"), set = tr("Ranged DPS"), procs = "RangedProcs", power = "RangedAttackPower" },
+    { key = "magic", label = tr("Magical Ranged DPS"), set = tr("Magic DPS"), procs = "SpellProcs", power = "SpellDamage" },
+}
 choice.TOP = { "Strength", "Agility", "HealingPower", "SpellDamage" }
 choice.STATS = { "Strength", "Agility", "Stamina", "Intellect", "Spirit", "AttackPower", "RangedAttackPower", "MainHandDps", "OffHandDps", "RangedDps",
     "SpellDamage", "HealingPower", "ArcaneDamage", "FireDamage", "FrostDamage", "HolyDamage", "NatureDamage", "ShadowDamage", "SpellPiercing",
@@ -43,8 +50,10 @@ choice.SPOKEN = {
 choice.TICKS = { { count = 20, step = 0.05 }, { count = 16, step = 0.25 }, { count = 25, step = 1 } }
 choice.MOST = 61
 choice.LEAST = 0.04
+choice.LONGEST = 16
 
 local class = select(2, UnitClass("player"))
+local roles = {}
 local seen, held = nil, nil
 local asked, given = nil, nil
 
@@ -103,7 +112,7 @@ function choice.statKey(name, stat)
 end
 
 for name in pairs(xiv.GEAR_BUILDS) do
-    xiv.DEFAULTS[choice.key(name)] = choice.TALENTS
+    xiv.DEFAULTS[choice.key(name)] = choice.AUTO
     for _, stat in ipairs(choice.STATS) do
         xiv.DEFAULTS[choice.statKey(name, stat)] = choice.USUAL
     end
@@ -139,44 +148,59 @@ function choice.early(name, build)
     return stats
 end
 
-local function treeOf(line)
-    for _, group in ipairs((xiv.talentTrees())) do
-        if group.skillLineID == line then
-            return group.displayName
-        end
-    end
-    return nil
-end
-
-function choice.nameOf(build)
-    local tree, spell = build.line and treeOf(build.line), build.spell and C_Spell.GetSpellName(build.spell)
-    if tree and spell then
-        return tree .. " (" .. spell .. ")"
-    end
-    return tree or spell or build.key
+for _, role in ipairs(choice.ROLES) do
+    roles[role.key] = role
 end
 
 local function ready(build)
     local grown, marks = UnitLevel("player") >= choice.FULL, xiv.GEAR_CURVES[class][build.key]
-    return { name = choice.nameOf(build), stats = grown and build.stats or choice.early(class, build), marks = marks[grown and "full" or "early"] }
+    return { role = build.role, name = roles[build.role].label, stats = grown and build.stats or choice.early(class, build),
+        marks = marks[grown and "full" or "early"], cap = build.cap }
 end
 
-local function signature(stats)
+local function signature(build)
     local names = {}
-    for name in pairs(stats) do
+    for name in pairs(build.stats) do
         names[#names + 1] = name
     end
     table.sort(names)
     for index, name in ipairs(names) do
-        names[index] = name .. string.format("%.4g", stats[name])
+        names[index] = name .. string.format("%.4g", build.stats[name])
     end
     return table.concat(names)
+end
+
+local function signed(list)
+    for _, build in ipairs(list) do
+        build.key = signature(build)
+    end
+    return list
+end
+
+local function spentIn(line)
+    for _, tree in ipairs(xiv.talentPoints()) do
+        if tree.line == line then
+            return tree.spent
+        end
+    end
+    return 0
+end
+
+local function buildFor(role)
+    local best, most = nil, -1
+    for _, build in ipairs(xiv.GEAR_BUILDS[class]) do
+        local spent = spentIn(build.line) + (build.first and 0.5 or 0)
+        if build.role == role and spent > most then
+            best, most = build, spent
+        end
+    end
+    return best
 end
 
 local function findTalents()
     local line, list, first = xiv.talentLine(), {}, nil
     for _, build in ipairs(xiv.GEAR_BUILDS[class]) do
-        if line and build.line == line then
+        if line and build.line == line and not build.other then
             list[#list + 1] = ready(build)
         end
         first = build.first and build or first
@@ -193,6 +217,17 @@ end
 
 function choice.usual(stat)
     return choice.tickOf(shown(byTalents()[1].stats, stat))
+end
+
+local function lend(name, stats)
+    local model = byTalents()[1]
+    local role, cap = roles[model.role], model.cap
+    if cap then
+        local power, hit = stats[role.power] or 0, stats.HitRating or 0
+        stats[role.procs] = model.stats[role.procs] * power / model.stats[role.power]
+        cap = { at = cap.at, spell = cap.spell, past = (cap.past or 0) * hit / model.stats.HitRating }
+    end
+    return { role = model.role, name = name, stats = stats, cap = cap }
 end
 
 function choice.fromPawn(values)
@@ -222,7 +257,7 @@ end
 local function ofPawn(name)
     for _, scale in ipairs(pawnScales()) do
         if scale.Name == name then
-            return { { name = scale.LocalizedName, stats = choice.fromPawn(PawnGetAllStatValues(name)) } }
+            return { lend(scale.LocalizedName, choice.fromPawn(PawnGetAllStatValues(name))) }
         end
     end
     return nil
@@ -234,46 +269,77 @@ local function owned()
         local tick = xiv.db()[choice.statKey(class, stat)] or choice.usual(stat)
         stats[stat] = choice.weightAt(tick) / (choice.PERCENT[stat] or 1)
     end
-    return { { name = tr("Your own"), stats = stats } }
+    return { lend(tr("Your own"), stats) }
 end
 
-local function chosen()
+local function special()
     local value = xiv.setting(choice.key(class))
     if value == choice.OWN then
         return owned()
     end
-    if string.sub(value, 1, #choice.PAWN) == choice.PAWN then
-        return ofPawn(string.sub(value, #choice.PAWN + 1)) or byTalents()
-    end
-    for _, build in ipairs(xiv.GEAR_BUILDS[class]) do
-        if build.key == value then
-            return { ready(build) }
-        end
-    end
-    return byTalents()
+    return string.sub(value, 1, #choice.PAWN) == choice.PAWN and ofPawn(string.sub(value, #choice.PAWN + 1)) or nil
+end
+
+local function chosen()
+    local build = buildFor(xiv.setting(choice.key(class)))
+    return special() or build and { ready(build) } or byTalents()
 end
 
 function choice.current()
     if seen ~= GetTime() then
-        seen, held = GetTime(), chosen()
-        for _, build in ipairs(held) do
-            build.key = signature(build.stats)
-        end
+        seen, held = GetTime(), signed(chosen())
     end
     return held
 end
 
+local function classRoles()
+    local list = {}
+    for _, role in ipairs(choice.ROLES) do
+        if buildFor(role.key) then
+            list[#list + 1] = role
+        end
+    end
+    return list
+end
+
+local function setName(build)
+    return strlenutf8(build.name) <= choice.LONGEST and build.name or roles[build.role].set
+end
+
+function choice.plans()
+    local list, own = {}, special()
+    if own then
+        list[1] = { key = "special", name = own[1].name, set = setName(own[1]), role = own[1].role, builds = signed(own) }
+    end
+    for _, role in ipairs(classRoles()) do
+        list[#list + 1] = { key = role.key, name = role.label, set = role.set, role = role.key, builds = signed({ ready(buildFor(role.key)) }) }
+    end
+    if #list == 1 then
+        list[1].set = UnitClass("player")
+    end
+    return list
+end
+
+function choice.named(name)
+    for _, plan in ipairs(choice.plans()) do
+        if plan.set == name then
+            return plan.builds
+        end
+    end
+    return nil
+end
+
 function choice.values()
-    local list = { { value = choice.TALENTS, label = tr("Your talents"), text = class == "DRUID"
-        and tr("The weights for the tree with the most points. Feral takes cat or bear, whichever suits your gear better.")
-        or tr("The weights for the tree with the most points.") } }
-    for _, build in ipairs(xiv.GEAR_BUILDS[class]) do
-        list[#list + 1] = { value = build.key, label = choice.nameOf(build) }
+    local list = { { value = choice.AUTO, label = tr("Automatic"), text = class == "DRUID"
+        and tr("The role of the talent tree with the most points. Feral takes tank or melee, whichever suits your gear better.")
+        or tr("The role of the talent tree with the most points.") } }
+    for _, role in ipairs(classRoles()) do
+        list[#list + 1] = { value = role.key, label = role.label }
     end
     for _, scale in ipairs(pawnScales()) do
         list[#list + 1] = { value = choice.PAWN .. scale.Name, label = "Pawn: " .. scale.LocalizedName }
     end
     list[#list + 1] = { value = choice.OWN, label = tr("Your own"),
-        text = tr("Your own numbers. Set them in the rows below this one in XIV Forever's settings window. They start from the weights for your talents.") }
+        text = tr("Your own numbers. Set them in the rows below this one in XIV Forever's settings window. They start from the weights for your role.") }
     return list
 end

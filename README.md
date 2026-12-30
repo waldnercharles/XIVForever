@@ -153,7 +153,7 @@ for t in tests/*_test.lua; do luajit "$t" XIVForever; done
 
 <h3 align="center"><a id="credits" href="#credits"><img src="docs/readme/header-credits.svg" alt="Credits" width="100%"></a></h3>
 
-Most of the sounds and fonts come from [MojiTheMonk/FFXIV_UI](https://github.com/MojiTheMonk/FFXIV_UI), and the game art from [XIVAPI](https://v2.xivapi.com).
+Most of the sounds and fonts come from [MojiTheMonk/FFXIV_UI](https://github.com/MojiTheMonk/FFXIV_UI), and the game art from [XIVAPI](https://v2.xivapi.com). The gear score's stat weights and item data come from [WoWSims Forever](https://github.com/wowsims/forever).
 
 XIV Forever is available in English, German, French, Spanish, Brazilian Portuguese, Russian, Korean and Chinese. AI was used to assist in translating.
 

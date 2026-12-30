@@ -5,18 +5,9 @@ import re
 import subprocess
 import sys
 
-STATS = {
-    "Strength": 0, "Agility": 1, "Stamina": 2, "Intellect": 3, "HealingPower": 4, "SpellDamage": 5, "ArcaneDamage": 6,
-    "FireDamage": 7, "FrostDamage": 8, "HolyDamage": 9, "NatureDamage": 10, "ShadowDamage": 11, "SpellPiercing": 12,
-    "Spirit": 13, "AttackPower": 14, "RangedAttackPower": 15, "HitRating": 17, "CritRating": 18, "HasteRating": 19,
-    "ArmorPenetration": 20, "ExpertiseRating": 21, "DefenseRating": 22, "BlockRating": 23, "BlockValue": 24,
-    "DodgeRating": 25, "ParryRating": 26, "Armor": 27, "MP5": 31, "HP5": 39,
-}
-SCHOOLS = ("ArcaneDamage", "FireDamage", "FrostDamage", "HolyDamage", "NatureDamage", "ShadowDamage")
-HANDS = ("MainHandDps", "OffHandDps", "RangedDps")
-LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl"
-SPEED = "z"
-BONUS_ARMOR = 28
+import gear_effects as effects
+from gear_stats import HANDS, LETTERS, NAMES, SCHOOLS, SPEED, STATS, group_of, number, stats_of
+
 RANGED_SPEED, MELEE_SPEED, LONG_SPEED = 2.8, 2.6, 3.4
 SHARE = 10000
 
@@ -33,10 +24,12 @@ CLASSES = {
     "WARLOCK": (1, {DAGGER, HELD, SWORD}, {STAFF}, {WAND}, False),
     "DRUID": (2, {DAGGER, FIST, MACE, HELD}, {MACE, STAFF}, {IDOL}, False),
 }
-ARMOR = {1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 2, 12: 2}
-WEAPON, RANGED = 13, 14
 MAIN_HAND, ONE_HAND, OFF_HAND, TWO_HAND = 1, 2, 3, 4
-CAT, BEAR, SMITE, HOLY_SHOCK = 768, 5487, 585, 20473
+TANK, HEALER, MELEE, RANGED, MAGIC = "tank", "healer", "melee", "ranged", "magic"
+ATTACKS = {TANK: ("AttackPower", "MeleeProcs"), MELEE: ("AttackPower", "MeleeProcs"), RANGED: ("RangedAttackPower", "RangedProcs"),
+           MAGIC: ("SpellDamage", "SpellProcs")}
+MELEE_CAP, SPELL_CAP, SHADOW_CAP, FROST_CAP = 8, 16, 10, 13
+MEASURED = json.loads(pathlib.Path(__file__).with_name("gear_measured.json").read_text())
 FIRST = {"WARRIOR": "arms", "PALADIN": "retribution", "HUNTER": "beasts", "ROGUE": "combat", "PRIEST": "shadow", "SHAMAN": "enhancement",
          "MAGE": "frost", "WARLOCK": "affliction", "DRUID": "cat"}
 
@@ -62,8 +55,42 @@ def without(table, *names):
     return {name: value for name, value in table.items() if name not in names}
 
 
-def scaled(table, factor):
-    return {name: value * factor for name, value in table.items()}
+def trial(*names):
+    return mean(*(MEASURED[name]["weights"] for name in names))
+
+
+def hit(names, points):
+    found = [MEASURED[name]["hits"][str(point)] for name in names for point in points]
+    return sum(found) / len(found)
+
+
+def finished(role, table, names, cap, both=False):
+    if role == HEALER:
+        return table, None
+    ref, procs = ATTACKS[role]
+    per = table[ref] / trial(*names)[ref]
+    table = {**table, procs: per}
+    if cap == MELEE_CAP:
+        table["HitRating"] = per * hit(names, (4, 6))
+        return table, {"at": cap, "past": per * hit(names, (11, 16, 22)) if both else 0}
+    table["HitRating"] = per * hit(names, [point for point in (4, 8, 12) if point < cap])
+    return table, {"at": cap, "spell": True}
+
+
+def caster(*names):
+    found = trial(*names)
+    kept = ("Intellect", "Spirit", "MP5", "CritRating", "HasteRating", "SpellPiercing", "SpellDamage", *SCHOOLS)
+    return {name: max(0, found.get(name, 0)) / found["SpellDamage"] for name in kept}
+
+
+def shield(wall):
+    guard, knight = trial("ProtectionWarrior-0"), trial("Protection-0")
+    per = wall["AttackPower"] / guard["AttackPower"]
+    table = dict(wall)
+    for name in ("AttackPower", "Strength", "Agility", "Intellect", "SpellDamage", "HolyDamage", "CritRating", "HasteRating", "ExpertiseRating",
+                 "ArmorPenetration", "BlockValue", "MainHandDps"):
+        table[name] = max(0, wall.get(name, 0) - per * guard.get(name, 0)) + per * knight.get(name, 0)
+    return table
 
 
 def builds(repo):
@@ -79,60 +106,46 @@ def builds(repo):
         table["MainHandDps"] = table.get("MainHandDps", 0) + table.get("MainHandAverageHit", 0) * speed
         return table
 
-    turret, melee = shoot(hunter["TurretEpWeights"], LONG_SPEED), shoot(hunter["MeleeEpWeights"], MELEE_SPEED)
-    casters = [without(table, *SCHOOLS) for table in (shadow["ShadowEpWeights"], storm["DefaultEpWeights"], moon["DefaultEpWeights"])]
-    caster = mean(*casters)
+    turret, weave = shoot(hunter["TurretEpWeights"], LONG_SPEED), shoot(hunter["MeleeEpWeights"], MELEE_SPEED)
     disc = mean(healer["DiscSingleTargetEpWeights"], healer["DiscRaidHealingEpWeights"])
     light = mean(healer["HolySingleTargetEpWeights"], healer["HolyRaidHealingEpWeights"])
-    mender = mean(disc, light)
-    wall, sword = guard["PreBiSBalancedEpWeights"], knight["UnsealedWrathEpWeights"]
-    threat = scaled({name: sword[name] for name in ("SpellDamage", "HolyDamage", "Intellect")}, wall["AttackPower"] / sword["AttackPower"])
+    mender, wall = mean(disc, light), guard["PreBiSBalancedEpWeights"]
 
-    def school(*names):
-        return {**caster, **{name: 1 / len(names) for name in names}}
+    def row(key, line, role, table, names=(), cap=MELEE_CAP, both=False, other=False):
+        table, limit = finished(role, table, names, cap, both)
+        return {"key": key, "line": line, "role": role, "stats": table, "cap": limit, "other": other}
 
     return {
-        "WARRIOR": [("arms", 26, None, warrior["PreBiSArmsEpWeights"]), ("fury", 256, None, warrior["PreBiSFuryEpWeights"]),
-                    ("protection", 257, None, wall)],
-        "PALADIN": [("holy", 594, None, without(mender, "Spirit")), ("protection", 267, None, {**wall, **threat}),
-                    ("retribution", 184, None, sword), ("shock", None, HOLY_SHOCK, knight["HolyShockEpWeights"])],
-        "HUNTER": [("beasts", 50, None, turret), ("marksmanship", 163, None, turret), ("survival", 51, None, mean(turret, melee))],
-        "ROGUE": [("assassination", 253, None, rogue["EP_PRESET_ASSASSINATION"]), ("combat", 38, None, rogue["EP_PRESET_COMBAT_SINISTER"]),
-                  ("subtlety", 39, None, rogue["EP_PRESET_SUBTLETY"])],
-        "PRIEST": [("discipline", 613, None, disc), ("holy", 56, None, light), ("shadow", 78, None, shadow["ShadowEpWeights"]),
-                   ("smite", None, SMITE, shadow["SmiteEpWeights"])],
-        "SHAMAN": [("elemental", 375, None, storm["DefaultEpWeights"]), ("enhancement", 373, None, blades["PreRaidEpWeights"]),
-                   ("restoration", 374, None, without(mender, "Spirit"))],
-        "MAGE": [("arcane", 237, None, school("ArcaneDamage")), ("fire", 8, None, school("FireDamage")), ("frost", 6, None, school("FrostDamage"))],
-        "WARLOCK": [("affliction", 355, None, school("ShadowDamage")), ("demonology", 354, None, school("ShadowDamage", "FireDamage")),
-                    ("destruction", 593, None, school("ShadowDamage", "FireDamage"))],
-        "DRUID": [("balance", 574, None, moon["DefaultEpWeights"]), ("cat", 134, CAT, cat["CatEp"]), ("bear", 134, BEAR, bear["BearEp"]),
-                  ("restoration", 573, None, mender)],
+        "WARRIOR": [row("arms", 26, MELEE, warrior["PreBiSArmsEpWeights"], ("DpsWarrior-0-Arms",)),
+                    row("fury", 256, MELEE, warrior["PreBiSFuryEpWeights"], ("DpsWarrior-0", "DpsWarrior-0-Fury2H"), both=True),
+                    row("protection", 257, TANK, wall, ("ProtectionWarrior-0", "ProtectionWarrior-0-Offensive"))],
+        "PALADIN": [row("holy", 594, HEALER, without(mender, "Spirit")), row("protection", 267, TANK, shield(wall), ("Protection-0",)),
+                    row("retribution", 184, MELEE, knight["UnsealedWrathEpWeights"], ("Retribution-0",)),
+                    row("shock", 594, MELEE, knight["HolyShockEpWeights"], ("Retribution-1",), other=True)],
+        "HUNTER": [row("beasts", 50, RANGED, turret, ("HunterPets-0",)), row("marksmanship", 163, RANGED, turret, ("Hunter-0",)),
+                   row("survival", 51, RANGED, mean(turret, weave), ("Hunter-0-SV",))],
+        "ROGUE": [row("assassination", 253, MELEE, rogue["EP_PRESET_ASSASSINATION"], ("Rogue-0", "Rogue-0-Mutilate"), both=True),
+                  row("combat", 38, MELEE, rogue["EP_PRESET_COMBAT_SINISTER"], ("Rogue-0-Combat SS",), both=True),
+                  row("subtlety", 39, MELEE, rogue["EP_PRESET_SUBTLETY"], ("Rogue-0", "Rogue-0-Combat SS", "Rogue-0-Mutilate"), both=True)],
+        "PRIEST": [row("discipline", 613, HEALER, disc), row("holy", 56, HEALER, light),
+                   row("shadow", 78, MAGIC, shadow["ShadowEpWeights"], ("ShadowPriest-0",), SHADOW_CAP),
+                   row("smite", 56, MAGIC, shadow["SmiteEpWeights"], ("ShadowPriest-0",), SPELL_CAP, other=True)],
+        "SHAMAN": [row("elemental", 375, MAGIC, storm["DefaultEpWeights"], ("Elemental-0",), SPELL_CAP),
+                   row("enhancement", 373, MELEE, blades["PreRaidEpWeights"], ("Enhancement-0",)),
+                   row("restoration", 374, HEALER, without(mender, "Spirit"))],
+        "MAGE": [row("arcane", 237, MAGIC, caster("Arcane-0"), ("Arcane-0",), SPELL_CAP), row("fire", 8, MAGIC, caster("Fire-0"), ("Fire-0",), SPELL_CAP),
+                 row("frost", 6, MAGIC, caster("Frost-0"), ("Frost-0",), FROST_CAP)],
+        "WARLOCK": [row("affliction", 355, MAGIC, caster("AfflictionWrack-0"), ("AfflictionWrack-0",), SPELL_CAP),
+                    row("demonology", 354, MAGIC, caster("DemonologyFireBrand-0", "DemonologyShadowBrand-0"),
+                        ("DemonologyFireBrand-0", "DemonologyShadowBrand-0"), SPELL_CAP),
+                    row("destruction", 593, MAGIC, caster("Destruction-0"), ("Destruction-0",), SPELL_CAP)],
+        "DRUID": [row("balance", 574, MAGIC, moon["DefaultEpWeights"], ("Balance-0",), SPELL_CAP),
+                  row("cat", 134, MELEE, cat["CatEp"], ("FeralCat-0", "FeralCat-0-Hybrid")), row("bear", 134, TANK, bear["BearEp"], ("FeralBear-0", "FeralBear-0-Hybrid")),
+                  row("restoration", 573, HEALER, mender)],
     }
 
 
 CLASS_IDS = {"WARRIOR": 1, "PALADIN": 2, "HUNTER": 3, "ROGUE": 4, "PRIEST": 5, "SHAMAN": 7, "MAGE": 8, "WARLOCK": 9, "DRUID": 11}
-
-
-def number(value):
-    return f"{value:.4g}"
-
-
-def stats_of(table):
-    table = dict(table)
-    table[STATS["Armor"]] = table.get(STATS["Armor"], 0) + table.pop(BONUS_ARMOR, 0)
-    return "".join(f"{LETTERS[at]}{number(table[key])}" for at, key in enumerate(STATS.values()) if table.get(key))
-
-
-def group_of(item):
-    kind = item.get("type")
-    if kind in ARMOR:
-        return f"{kind}.{item.get('armorType', 0)}"
-    if kind == WEAPON:
-        return f"h{item.get('handType')}.{item.get('weaponType')}"
-    if kind == RANGED:
-        return f"r{item.get('rangedWeaponType')}"
-    return None
 
 
 def suffixes(data):
@@ -140,7 +153,7 @@ def suffixes(data):
             for entry in data["randomSuffixes"]}
 
 
-def listed(items, endings):
+def listed(items, endings, found):
     groups, sets = collections.defaultdict(list), {}
     for item in items:
         group = group_of(item)
@@ -156,6 +169,7 @@ def listed(items, endings):
         body = stats_of({int(key): value for key, value in scaling.get("stats", {}).items()})
         if scaling.get("unroundedDps"):
             body += SPEED + f"{scaling['unroundedDps']:.1f}"
+        body += found[item["id"]]
         groups[group].append((scaling.get("ilvl", 0), text + ":" + body))
     return {group: " ".join(text for _, text in sorted(rows)) for group, rows in sorted(groups.items())}, sets
 
@@ -165,7 +179,7 @@ def members(values):
 
 
 def write_items(path, groups, sets, newline):
-    lines = ["local _, xiv = ...", "", "xiv.GEAR_STATS = { " + ", ".join(f'{LETTERS[at]} = "{name}"' for at, name in enumerate(STATS)) + " }",
+    lines = ["local _, xiv = ...", "", "xiv.GEAR_STATS = { " + ", ".join(f'{LETTERS[at]} = "{name}"' for at, name in enumerate(NAMES)) + " }",
              f'xiv.GEAR_SPEED = "{SPEED}"', "", "xiv.GEAR_CLASSES = {"]
     for name, (armor, held, long, ranged, both) in CLASSES.items():
         lines.append(f"    {name} = {{ id = {CLASS_IDS[name]}, armor = {armor}, held = {members(held)}, long = {members(long) if long else '{}'}, "
@@ -181,20 +195,27 @@ def write_weights(path, found, newline):
     lines = ["local _, xiv = ...", "", "xiv.GEAR_BUILDS = {"]
     for name, rows in found.items():
         lines.append(f"    {name} = {{")
-        for key, line, spell, weights in rows:
-            kept = [(stat, weights[stat]) for stat in (*STATS, *HANDS) if abs(weights.get(stat, 0)) >= 0.005]
-            place = "".join(f"{field} = {value}, " for field, value in (("line", line), ("spell", spell)) if value)
-            place += "first = true, " if key == FIRST[name] else ""
-            lines.append(f'        {{ key = "{key}", {place}stats = {{ ' + ", ".join(f"{stat} = {number(value)}" for stat, value in kept) + " } },")
+        for row in rows:
+            kept = [(stat, row["stats"][stat]) for stat in (*NAMES, *HANDS) if abs(row["stats"].get(stat, 0)) >= 0.005]
+            parts = [f'key = "{row["key"]}"', f'line = {row["line"]}', f'role = "{row["role"]}"']
+            parts += ["first = true"] if row["key"] == FIRST[name] else []
+            parts += ["other = true"] if row["other"] else []
+            if row["cap"]:
+                cap = [f'at = {row["cap"]["at"]}'] + (["spell = true"] if row["cap"].get("spell") else [f'past = {number(row["cap"]["past"])}'])
+                parts.append("cap = { " + ", ".join(cap) + " }")
+            lines.append(f'        {{ {", ".join(parts)}, stats = {{ ' + ", ".join(f"{stat} = {number(value)}" for stat, value in kept) + " } },")
         lines.append("    },")
     path.write_text("\n".join(lines + ["}", ""]), newline=newline)
 
 
 def main():
-    repo, addon = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    repo, folder, addon = (pathlib.Path(value) for value in sys.argv[1:4])
     data = [json.loads((repo / "assets/database" / name).read_text()) for name in ("db.json", "leftover_db.json")]
     newline = "\r\n" if b"\r\n" in (addon / "OwnActions.lua").read_bytes() else "\n"
-    groups, sets = listed([item for part in data for item in part["items"]], suffixes(data[0]))
+    items, tables = [item for part in data for item in part["items"]], effects.Tables(folder)
+    found = effects.of_items(tables, items)
+    effects.write(addon / "GearEffects.lua", tables, data, found, newline)
+    groups, sets = listed(items, suffixes(data[0]), found)
     write_items(addon / "GearItems.lua", groups, sets, newline)
     write_weights(addon / "GearWeights.lua", builds(repo), newline)
     subprocess.run(["luajit", str(pathlib.Path(__file__).with_name("gear_curves.lua")), str(addon)], check=True)

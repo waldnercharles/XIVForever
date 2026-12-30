@@ -58,7 +58,7 @@ local function writeName()
 end
 
 local function showShoulders()
-    G.showShoulders(skin, frame.TabIndicators:IsShown())
+    G.showShoulders(skin, frame.TabIndicators:IsShown() and not xiv.BestGear.shown())
 end
 
 local function dressPrompts()

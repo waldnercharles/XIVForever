@@ -154,7 +154,14 @@ CHARACTER_PARTS = [
     ("ListItemB", (0, 48, 96, 56), (0, 400)),
     ("ListItemB", (0, 0, 48, 48), (96, 400)),
     ("ListItemB", (48, 0, 48, 48), (144, 400)),
+    ("CharacterGearSet", (128, 0, 64, 64), (192, 400)),
+    ("CharacterBestEquipment", (0, 0, 72, 48), (260, 400)),
 ]
+KINDS = {"size": 40, "pitch": 42, "row": 12, "at": ((0, 466), (336, 400)),
+         "icons": (60102, 60110, 60105, 60124, 60132, None, 60125, 60126, 60134, 60129, 60131, 60128, 60130, 60135, 60133)}
+ROLES = {"size": 40, "icons": ((62581, (332, 355)), (62582, (374, 355)), (62584, (416, 355)), (62586, (458, 355)), (62587, (462, 400)))}
+PADS = {"from": 60126, "clear": (60110, 60124, 60132, 60126, 60134, 60129, 60131, 60128, 60130, 60135, 60133), "ink": (32, 33, 35), "grow": 1.5,
+        "rows": (9, 22), "body": 14, "sides": (((4, 14), (4, 11), 4), ((25, 35), (28, 35), 21)), "top": 10}
 PALE = (("Character", (480, 192, 32, 16)), (96, 372))
 BLANK = ("CharacterGearSet", (0, 0, 64, 64), 12, (16, 48))
 GLYPH_INK = (216, 198, 168)
@@ -401,6 +408,44 @@ def lettered(glyph, offset):
     return tile
 
 
+def bare_tile(icons):
+    size = KINDS["size"]
+    y, x = np.mgrid[0:size, 0:size]
+    u, v = (x - 19.5) / 20, (y - 19.5) / 20
+    basis = np.stack([np.ones_like(u), u, v, u * u, u * v, v * v, v ** 3], -1)
+    inside = (x >= 5) & (x <= 34) & (y >= 5) & (y <= 33)
+    light = (icons[..., 0] > 120) & (icons[..., 0] < 215) & inside
+    points = np.concatenate([basis[part] for part in light])
+    tile = np.sort(icons, axis=0)[len(icons) // 2]
+    for channel in range(3):
+        values = np.concatenate([icon[..., channel][part] for icon, part in zip(icons, light)])
+        tile[..., channel] = np.where(inside, basis @ np.linalg.lstsq(points, values, rcond=None)[0], tile[..., channel])
+    return Image.fromarray(np.clip(tile, 0, 255).astype(np.uint8), "RGBA")
+
+
+def shoulders():
+    tile = bare_tile(np.stack([np.asarray(icon(number)).astype(np.float64) for number in PADS["clear"]]))
+    dark = np.clip((150 - np.asarray(icon(PADS["from"])).astype(np.float64)[..., 0]) / 110, 0, 1)
+    top, bottom = PADS["rows"]
+    for whole, below, at in PADS["sides"]:
+        part = np.zeros((bottom - top, whole[1] - whole[0], 4))
+        part[..., :3] = PADS["ink"]
+        for row in range(top, bottom):
+            left, right = below if row >= PADS["body"] else whole
+            part[row - top, left - whole[0]:right - whole[0], 3] = dark[row, left:right] * 255
+        size = [round(side * PADS["grow"]) for side in (whole[1] - whole[0], bottom - top)]
+        tile.alpha_composite(Image.fromarray(part.astype(np.uint8), "RGBA").resize(size, Image.BICUBIC), (at, PADS["top"]))
+    return tile
+
+
+def kinds(sheet):
+    for index, number in enumerate(KINDS["icons"]):
+        x, y = KINDS["at"][index // KINDS["row"]]
+        sheet.alpha_composite(icon(number) if number else shoulders(), (x + index % KINDS["row"] * KINDS["pitch"], y))
+    for number, at in ROLES["icons"]:
+        sheet.alpha_composite(icon(number).resize((ROLES["size"], ROLES["size"]), Image.LANCZOS), at)
+
+
 def character(out):
     sheet = Image.new("RGBA", CHARACTER_SHEET, (0, 0, 0, 0))
     for source, box, at in CHARACTER_PARTS:
@@ -408,6 +453,7 @@ def character(out):
     sheet.alpha_composite(pale(), PALE[1])
     sheet.alpha_composite(lettered(person(), PERSON[2]), PERSON[1])
     sheet.alpha_composite(lettered(chocobo(), CHOCOBO[4]), CHOCOBO[3])
+    kinds(sheet)
     sheet.save(os.path.join(out, "Character.tga"), compression="tga_rle")
 
 

@@ -754,24 +754,29 @@ function xiv.talentTrees()
     return C_Traits.GetGroupDisplayInfoByTreeID(config.treeIDs[1]), configID
 end
 
-function xiv.talentLine()
+function xiv.talentPoints()
     local groups, configID = xiv.talentTrees()
     if not configID then
-        return nil
+        return {}
     end
 
-    local ids = {}
-    local lines = {}
+    local ids, lines, points = {}, {}, {}
     for i, group in ipairs(groups) do
         ids[i] = group.groupID
         lines[group.groupID] = group.skillLineID
     end
-
-    local best, most = nil, 0
     for _, info in ipairs(C_Traits.GetGroupCurrencyInfo(configID, ids)) do
         local currency = info.currencyInfos[1]
-        if currency and currency.spent > most then
-            best, most = lines[info.traitNodeGroupID], currency.spent
+        points[#points + 1] = { line = lines[info.traitNodeGroupID], spent = currency and currency.spent or 0 }
+    end
+    return points
+end
+
+function xiv.talentLine()
+    local best, most = nil, 0
+    for _, tree in ipairs(xiv.talentPoints()) do
+        if tree.spent > most then
+            best, most = tree.line, tree.spent
         end
     end
     return best
