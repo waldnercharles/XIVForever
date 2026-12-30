@@ -8,6 +8,7 @@ xiv.Ask = ask
 ask.BOX = { width = 400, side = 28, top = 22, bottom = 22, size = 14, leading = 0.28, level = 60 }
 ask.TEXT = { 1, 1, 1 }
 ask.NOTE = { size = 12, box = 16, gap = 6, height = 20, above = 14, color = { 0.8, 0.8, 0.8 }, lit = 0.35 }
+ask.ENTRY = { width = 320, height = 28, above = 14, pad = 6 }
 ask.BUTTON = { width = 140, gap = 32, above = 24 }
 
 ask.box = nil
@@ -22,12 +23,14 @@ local function padStyle()
 end
 
 local function finish(answer)
-    local asked, ticked = now, box.note.ticked
+    local asked, ticked, words = now, box.note.ticked, box.entry:GetText()
     cover:Hide()
     if asked.back and padStyle() then
         SmartNavigation:SetTargetButtonForFrame(asked.owner, asked.back)
     end
-    if answer then
+    if answer and asked.entry then
+        asked.yes(words)
+    elseif answer then
         asked.yes(ticked)
     end
 end
@@ -60,6 +63,24 @@ local function newNote()
     return note
 end
 
+local function newEntry()
+    local entry = CreateFrame("EditBox", nil, box.frame)
+    entry:SetAutoFocus(false)
+    entry:SetTextInsets(ask.ENTRY.pad, ask.ENTRY.pad, 0, 0)
+    box.field = G.dressField(entry)
+    entry:SetScript("OnEnterPressed", function()
+        finish(true)
+    end)
+    entry:SetScript("OnEscapePressed", entry.ClearFocus)
+    entry:SetScript("OnTextChanged", function(_, typed)
+        if typed and now.entry.fixed then
+            entry:SetText(now.entry.text)
+            entry:HighlightText()
+        end
+    end)
+    return entry
+end
+
 local function newButton(text, answer)
     local button = CreateFrame("Button", nil, box.frame)
     button:SetNormalFontObject("GameFontNormal")
@@ -74,10 +95,11 @@ end
 local function linkCursor()
     local D = SMART_NAV_INPUT_DIRECTION
     local note, yes, no = box.note.button, box.yes.button, box.no.button
-    local up = now.note and note or true
+    local up = now.entry and box.entry or now.note and note or true
     for _, link in ipairs({
         { note, D.UP, true }, { note, D.DOWN, yes }, { note, D.LEFT, true }, { note, D.RIGHT, true },
-        { yes, D.UP, up }, { yes, D.DOWN, true }, { yes, D.LEFT, true }, { yes, D.RIGHT, no },
+        { box.entry, D.UP, true }, { box.entry, D.DOWN, yes }, { box.entry, D.LEFT, true }, { box.entry, D.RIGHT, true },
+        { yes, D.UP, up }, { yes, D.DOWN, true }, { yes, D.LEFT, true }, { yes, D.RIGHT, no:IsShown() and no or true },
         { no, D.UP, up }, { no, D.DOWN, true }, { no, D.LEFT, yes }, { no, D.RIGHT, true },
     }) do
         G.steerCursor(link[1], link[2], link[3])
@@ -97,7 +119,7 @@ local function build()
 
     local frame = CreateFrame("Frame", nil, cover)
     frame:EnableMouse(true)
-    ask.box = { frame = frame, skin = G.dressPanel(frame, frame, {}), text = nil, note = nil, yes = nil, no = nil }
+    ask.box = { frame = frame, skin = G.dressPanel(frame, frame, {}), text = nil, note = nil, entry = nil, field = nil, yes = nil, no = nil }
     box = ask.box
     box.text = W.label(box.skin.face, "CENTER")
     box.text:SetWordWrap(true)
@@ -106,6 +128,7 @@ local function build()
     box.text:SetWidth(B.width - 2 * B.side)
     box.text:SetPoint("TOP", box.skin.face, "TOP", 0, -B.top)
     box.note = newNote()
+    box.entry = newEntry()
     box.yes = newButton(tr("Yes"), true)
     box.no = newButton(tr("No"), false)
 end
@@ -120,7 +143,7 @@ local function write(text)
 end
 
 local function arrange()
-    local B, N, K = ask.BOX, ask.NOTE, ask.BUTTON
+    local B, N, E, K = ask.BOX, ask.NOTE, ask.ENTRY, ask.BUTTON
     cover:SetParent(now.face)
     cover:SetAllPoints(now.face)
     cover:SetFrameLevel(now.face:GetFrameLevel() + B.level)
@@ -136,11 +159,19 @@ local function arrange()
         y = y + N.above + N.height
     end
 
+    box.entry:SetShown(now.entry ~= nil)
+    if now.entry then
+        G.putField(box.field, box.entry, box.frame, (B.width - E.width) / 2, y + E.above, E.width, E.height)
+        y = y + E.above + E.height
+    end
+
     y = y + K.above
+    local alone = now.words ~= nil and now.words.no == nil
+    box.no.button:SetShown(not alone)
     for index, skin in ipairs({ box.yes, box.no }) do
         G.layoutButton(skin, K.width)
         skin.button:ClearAllPoints()
-        skin.button:SetPoint("TOP", box.frame, "TOP", (index - 1.5) * (K.width + K.gap), -y)
+        skin.button:SetPoint("TOP", box.frame, "TOP", alone and 0 or (index - 1.5) * (K.width + K.gap), -y)
     end
 
     box.frame:ClearAllPoints()
@@ -160,8 +191,19 @@ function ask.open(question)
     now = question
     write(question.text)
     box.note.label:SetText(question.note or "")
+    box.yes.button:SetText(question.words and question.words.yes or tr("Yes"))
+    box.no.button:SetText(question.words and question.words.no or tr("No"))
     tick(false)
     arrange()
+    if question.entry then
+        box.entry:SetMaxLetters(question.entry.most or 0)
+        box.entry:SetText(question.entry.text)
+        box.entry:SetCursorPosition(0)
+        if not padStyle() or question.entry.focus then
+            box.entry:SetFocus()
+            box.entry:HighlightText()
+        end
+    end
     if padStyle() then
         linkCursor()
         SmartNavigation:RefreshButtonGroups(question.owner)

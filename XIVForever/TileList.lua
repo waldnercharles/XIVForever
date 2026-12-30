@@ -42,7 +42,7 @@ end
 
 local function newPart(sheet)
     local P = tileList.PART
-    local part = { text = W.text(sheet, "LEFT", P.size, xiv.Spellbook.GOLD), line = W.line(sheet, "BORDER") }
+    local part = { text = W.text(sheet, "LEFT", P.size, xiv.ClassBadge.GOLD), line = W.line(sheet, "BORDER") }
     W.tintSlices(part.line, 1, 1, 1, P.line.alpha)
     return part
 end

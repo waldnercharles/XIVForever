@@ -297,12 +297,13 @@ local function edge(skin, item)
     return slot.qualityColor(item.quality)
 end
 
-local function paintFresh(skin, fresh)
-    if fresh == skin.fresh:IsShown() then
+function slot.flash(button, on)
+    local skin = slot.skins[button]
+    if on == skin.fresh:IsShown() then
         return
     end
-    skin.fresh:SetShown(fresh)
-    if fresh then
+    skin.fresh:SetShown(on)
+    if on then
         skin.pulse:Play()
     else
         skin.pulse:Stop()
@@ -311,7 +312,7 @@ end
 
 function slot.paintNew(button)
     local skin = slot.skins[button]
-    paintFresh(skin, slot.item(button) ~= nil and xiv.setting("itemNew") and C_NewItems.IsNewItem(skin.bag, skin.id))
+    slot.flash(button, slot.item(button) ~= nil and xiv.setting("itemNew") and C_NewItems.IsNewItem(skin.bag, skin.id))
 end
 
 local function newCount(button)
@@ -346,14 +347,18 @@ local function paintCount(button, skin, item)
     writeCount(button, skin, count, count > 1 or item == nil and count > 0)
 end
 
-local function paintFrame(skin, filled, color)
-    skin.empty:SetShown(not filled)
-    skin.frame:SetShown(filled)
-    skin.lit:SetShown(filled)
+local function paintRing(skin, color)
     skin.ring:SetShown(color ~= nil)
     if color then
         skin.ring:SetVertexColor(color[1], color[2], color[3])
     end
+end
+
+local function paintFrame(skin, filled, color)
+    skin.empty:SetShown(not filled)
+    skin.frame:SetShown(filled)
+    skin.lit:SetShown(filled)
+    paintRing(skin, color)
 
     skin.icon:SetAlpha(filled and 1 or 0)
     if filled then
@@ -366,6 +371,13 @@ function slot.paintLoose(button, quality, count)
     local skin = slot.skins[button]
     paintFrame(skin, true, slot.qualityColor(quality))
     writeCount(button, skin, count, count > 1)
+end
+
+function slot.paintTile(button, color, alpha)
+    local skin = slot.skins[button]
+    paintFrame(skin, true, color)
+    skin.icon:SetAlpha(alpha)
+    skin.frame:SetAlpha(alpha)
 end
 
 function slot.paintUpgrade(button, link, only)

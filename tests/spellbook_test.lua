@@ -98,7 +98,7 @@ local ns = {
     ParameterBar = { LABELS = { hp = "HP", mp = "MP", tp = "TP" } },
     ItemSlot = { paintLoose = noop, parkKeys = noop, dress = noop },
     GameWindow = { free = function() return not fighting end },
-    Spellbook = { GOLD = {} },
+    ClassBadge = { GOLD = {} },
     ListView = {
         new = function(_, box) view.box = box return view end,
         fit = function(_, total) fitted = total end,

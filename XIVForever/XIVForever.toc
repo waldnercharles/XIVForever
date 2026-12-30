@@ -183,6 +183,7 @@ CharacterCurrency.lua
 CharacterPages.lua
 CharacterCursor.lua
 Character.lua
+ClassBadge.lua
 ClassSpells.lua
 SpellLessons.lua
 SpellTile.lua
@@ -192,4 +193,12 @@ OwnPage.lua
 SpellSearch.lua
 SpellFlyout.lua
 Spellbook.lua
+TalentMotion.lua
+TalentTile.lua
+TalentCode.lua
+TalentBuilds.lua
+RowMenu.lua
+BuildList.lua
+TalentPage.lua
+PlayerSpells.lua
 ControlGuide.lua

@@ -13,7 +13,7 @@ dialogs.ALERT = { width = 440, side = 68, size = 36, x = 40, least = 34 }
 dialogs.CROSS = { width = 424, side = 40 }
 dialogs.GAP = { text = 8, piece = 12, buttons = 24, line = 12, bar = 18 }
 dialogs.BUTTON = { width = 140, many = 120, gap = 32, tight = 12, pad = 16 }
-dialogs.GLYPH = { size = 19, gap = 5, row = 24, done = 0.3 }
+dialogs.GLYPH = { row = 24, done = 0.3 }
 dialogs.ENTRY = { width = 240, height = 28, pad = 8 }
 dialogs.ITEM = { gap = 10, width = 230 }
 
@@ -22,24 +22,13 @@ dialogs.labels = {}
 
 local W, G, S, M = xiv.Window, xiv.GameWindow, xiv.ItemSlot, xiv.MoneyField
 
-local function alignLabel(label)
-    local shift = label.key and label.key.frame:IsShown() and (label.wide + dialogs.GLYPH.gap) / 2 or 0
-    local text = label.button:GetFontString()
-    text:ClearAllPoints()
-    text:SetPoint("CENTER", label.button, "CENTER", shift, G.BUTTON.lift)
-    if label.key then
-        label.key.frame:ClearAllPoints()
-        label.key.frame:SetPoint("RIGHT", text, "LEFT", -dialogs.GLYPH.gap, 0)
-    end
-end
-
 local function dressIcons(dialog)
     for _, icon in pairs(dialog.gamepadIcons or {}) do
         local label = dialogs.labels[icon:GetParent()]
         if not label.key then
             label.key = G.newKey(icon, icon.mappedButtonKey)
         end
-        label.wide = G.fitKey(label.key, dialogs.GLYPH.size)
+        label.wide = G.fitKey(label.key, G.KEY.size)
     end
 end
 
@@ -180,7 +169,7 @@ local function measureButtons(skin)
     local B, list, widest = dialogs.BUTTON, {}, 0
     for _, label in ipairs(skin.buttons) do
         if label.button:IsShown() then
-            local glyph = label.key and label.wide + dialogs.GLYPH.gap or 0
+            local glyph = label.key and label.wide + G.KEY.gap or 0
             label.want = math.ceil(label.button:GetFontString():GetStringWidth() + glyph) + 2 * B.pad
             widest = math.max(widest, label.want)
             list[#list + 1] = label
@@ -206,7 +195,7 @@ local function putButtons(box, list)
         G.layoutButton(label.skin, list.each)
         label.button:ClearAllPoints()
         label.button:SetPoint("TOPLEFT", holder, "TOPLEFT", (index - 1) * (list.each + list.gap), 0)
-        alignLabel(label)
+        G.alignLabel(label)
     end
     box.y = box.y + G.BUTTON.h
 end
@@ -218,10 +207,10 @@ local function putExtra(box, skin)
     box.y = box.y + W.LINE_H
 
     local label = skin.extra
-    local glyph = label.key and label.wide + dialogs.GLYPH.gap or 0
+    local glyph = label.key and label.wide + G.KEY.gap or 0
     put(box, label.button, gap, G.BUTTON.h)
     G.layoutButton(label.skin, math.max(B.width, math.ceil(label.button:GetFontString():GetStringWidth() + glyph) + 2 * B.pad))
-    alignLabel(label)
+    G.alignLabel(label)
 end
 
 local function shape(dialog, list)
@@ -332,7 +321,7 @@ local function onIcon(icon)
         icon:Show()
         label.dialog:SetAlpha(1)
     end
-    alignLabel(label)
+    G.alignLabel(label)
 end
 
 local function onMoney(frame)

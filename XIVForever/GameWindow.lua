@@ -11,6 +11,7 @@ gameWindow.TITLE_LINE = { x = 10, y = 33 }
 gameWindow.BAR = { height = 24, left = 24, right = 16, text = 25, size = 12, color = { 0, 0, 0 }, file = "MailList", w = 512, h = 128,
     parts = { left = { 0, 48, 0, 48 }, middle = { 48, 432, 0, 48 }, right = { 432, 464, 0, 48 } } }
 gameWindow.SCREEN_GAP = 60
+gameWindow.PANEL_TOP = 116
 gameWindow.REACH = 80
 gameWindow.LEVEL = 0.5
 gameWindow.TAB = { height = 26, cap = 15, middle = 12, top = 41, text = 12, pad = 11, narrow = 30, icon = 22, color = { 1, 1, 1 }, off = 0.4,
@@ -24,6 +25,7 @@ gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 },
     palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
 gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
 gameWindow.BUTTON = { h = 28, size = 12, lift = 1.5, lit = 0.22, on = { 1, 1, 1 }, off = { 0.5, 0.5, 0.5 }, shade = 0.475, fade = 0.7 }
+gameWindow.KEY = { size = 19, gap = 5 }
 gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, edge = 4, level = 5, pad = 12, gap = 5, between = 12, dim = 0.5,
     rings = { { key = "glow", r = 0.5, a = 0.1 }, { key = "glow", r = 1.2, a = 0.5 } },
     palette = { core = { 240 / 255, 233 / 255, 218 / 255 }, glow = { 100 / 255, 82 / 255, 50 / 255 } } }
@@ -90,18 +92,22 @@ function gameWindow.dressJumps(frame)
     end
 end
 
-function gameWindow.dressPanel(frame, holder, hidden)
+function gameWindow.newSkin(frame, holder)
     local face = CreateFrame("Frame", nil, holder)
     face:SetAllPoints(frame)
     face:SetFrameLevel(frame:GetFrameLevel())
-    for _, part in ipairs(hidden) do
-        part:SetAlpha(0)
-    end
-    gameWindow.dressJumps(frame)
 
     local skin = { frame = frame, face = face, loose = false, window = W.frame(face, "BACKGROUND"), titleLine = nil, cross = nil, close = nil, title = nil }
     gameWindow.skins[frame] = skin
     return skin
+end
+
+function gameWindow.dressPanel(frame, holder, hidden)
+    for _, part in ipairs(hidden) do
+        part:SetAlpha(0)
+    end
+    gameWindow.dressJumps(frame)
+    return gameWindow.newSkin(frame, holder)
 end
 
 function gameWindow.addTitleLine(skin)
@@ -127,11 +133,15 @@ function gameWindow.frameArt(frame, kept)
     return hidden
 end
 
+function gameWindow.addTitle(skin)
+    skin.title = W.label(skin.face)
+    gameWindow.dressClose(skin, skin.frame.CloseButton)
+    gameWindow.keepFromCursor(skin.close)
+end
+
 function gameWindow.dress(frame, hidden)
     local skin = gameWindow.dressPanel(frame, frame, hidden)
-    skin.title = W.label(skin.face)
-    gameWindow.dressClose(skin, frame.CloseButton)
-    gameWindow.keepFromCursor(skin.close)
+    gameWindow.addTitle(skin)
     return skin
 end
 
@@ -241,7 +251,9 @@ end
 
 function gameWindow.rescale(frame, prefix)
     if gameWindow.free(frame) then
-        frame:SetScale(fitted(prefix, frame:GetHeight()))
+        local height = frame:GetHeight()
+        local largest = (UIParent:GetHeight() - gameWindow.SCREEN_GAP) / (height + gameWindow.PANEL_TOP)
+        frame:SetScale(math.min(fitted(prefix, height), math.max(1, largest)))
     end
 end
 
@@ -737,6 +749,40 @@ function gameWindow.layoutButton(skin, width)
     skin.button:SetSize(width, height)
     W.layoutSlices(skin.art, skin.button, 0, 0, width, height, 1)
     W.layoutSlices(skin.glow, skin.button, 0, 0, width, height, 1)
+end
+
+function gameWindow.alignLabel(label)
+    local K = gameWindow.KEY
+    local shift = label.key and label.key.frame:IsShown() and (label.wide + K.gap) / 2 or 0
+    local text = label.button:GetFontString()
+    text:ClearAllPoints()
+    text:SetPoint("CENTER", label.button, "CENTER", shift, gameWindow.BUTTON.lift)
+    if label.key then
+        label.key.frame:ClearAllPoints()
+        label.key.frame:SetPoint("RIGHT", text, "LEFT", -K.gap, 0)
+    end
+end
+
+function gameWindow.holdKey(icon, button)
+    xiv.park(icon.LoadBarGlow, xiv.hiddenParent)
+    local key, light = gameWindow.newKey(icon, icon.mappedButtonKey), CreateFrame("Frame", nil, button)
+    light:SetAllPoints(button)
+    light:SetAlpha(0)
+
+    local rise = light:CreateAnimationGroup()
+    local fade = rise:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0)
+    fade:SetToAlpha(1)
+    icon.HoldAnim:HookScript("OnPlay", function()
+        fade:SetDuration(icon.HoldAnim.LoadBarAnim:GetDuration())
+        rise:Play()
+    end)
+    for _, script in ipairs({ "OnStop", "OnFinished" }) do
+        icon.HoldAnim:HookScript(script, function()
+            rise:Stop()
+        end)
+    end
+    return key, light
 end
 
 function gameWindow.layoutSearch(skin, box, rounds)

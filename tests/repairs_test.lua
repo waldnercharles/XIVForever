@@ -20,7 +20,8 @@ local function newObject(kind, parent)
 end
 
 for _, name in ipairs({ "SetColorTexture", "SetTexCoord", "SetTexture", "EnableMouse", "SetNormalFontObject", "SetFrameLevel", "SetHeight",
-    "RegisterForClicks", "SetAllPoints", "SetBlendMode", "SetAlpha", "SetParent", "EnableMouseWheel", "SetWordWrap", "SetSpacing" }) do
+    "RegisterForClicks", "SetAllPoints", "SetBlendMode", "SetAlpha", "SetParent", "EnableMouseWheel", "SetWordWrap", "SetSpacing",
+    "SetAutoFocus", "SetTextInsets" }) do
     methods[name] = noop
 end
 function methods:CreateTexture() return newObject("Texture", self) end
@@ -48,6 +49,7 @@ function methods:SetShown(shown) self.shown = shown and true or false end
 function methods:IsShown() return self.shown end
 function methods:SetEnabled(on) self.enabled = on end
 function methods:SetText(text) self.text = text end
+function methods:GetText() return self.text end
 function methods:SetTextColor(r, g, b) self.color = { r, g, b } end
 function methods:SetScript(name, fn) self.scripts[name] = fn end
 
@@ -166,7 +168,7 @@ local ns = {
         item = function(parent) return newObject("Texture", parent) end, thumb = noop,
         layoutThumb = function(_, _, _, _, _, _, part, along) thumb = { part = part, along = along } end }, { __index = any }),
     GameWindow = { addTitleLine = noop, BUTTON = { lit = 0.2, h = 28, on = { 1, 1, 1 } }, SCREEN_GAP = 60, layoutPanel = noop, dressPanel = function(panel) return { frame = panel, face = panel } end,
-        dressClose = noop, dressRound = noop, newPurse = noop, paintPurse = noop, layout = noop, layoutButton = noop,
+        dressField = noop, dressClose = noop, dressRound = noop, newPurse = noop, paintPurse = noop, layout = noop, layoutButton = noop,
         dressButton = function(button) return { button = button } end,
         movePrompts = function(_, face) prompts = face end,
         steerCursor = function(button, way, target)

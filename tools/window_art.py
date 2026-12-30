@@ -172,6 +172,11 @@ SPELL_TILE = ("ActionMenu2", (0, 0, 56, 56), (0, 0))
 SPELL_ARROW = ("ActionMenu", (56, 80, 26, 48), (12, 60))
 SPELL_WALL = ("WindowA_Line", (0, 0, 64, 8), (0, 60))
 SPELL_BAR = ("BgParts", (2, 130, 64, 64), 12, 100, (60, 0))
+TALENT_SHEET = (128, 128)
+TALENT_LINK = ((52, 228, 40, 16), (0, 0), (104, 0))
+TALENT_SPARK = ((56, 120, 48, 48), (52, 0))
+TALENT_FRAME = ((0, 56, 56, 56), 5, (0, 52))
+TALENT_FADE = {"size": 256, "width": 882, "height": 506, "left": 34, "right": 34, "top": 66, "bottom": 86}
 CHOCOBO = (62144, 0.13, 46, (256, 288), (9, 7))
 
 
@@ -480,6 +485,36 @@ def spells(out):
     sheet.save(os.path.join(out, "Spells.tga"), compression="tga_rle")
 
 
+def talents(out):
+    sheet, art = Image.new("RGBA", TALENT_SHEET, (0, 0, 0, 0)), fetch(ULD % "Buddy")
+    box, across, down = TALENT_LINK
+    link = crop(art, box)
+    sheet.paste(link, across)
+    sheet.paste(link.transpose(Image.ROTATE_270), down)
+    box, at = TALENT_SPARK
+    sheet.paste(crop(art, box), at)
+    box, edge, at = TALENT_FRAME
+    frame = crop(art, box)
+    left, top, right, bottom = frame.getchannel("A").point(lambda a: 255 if a > 128 else 0).getbbox()
+    frame.paste((0, 0, 0, 0), (left + edge - 2, top + edge - 2, right - edge + 2, bottom - edge + 2))
+    sheet.paste(frame, at)
+    sheet.save(os.path.join(out, "Talents.tga"), compression="tga_rle")
+
+
+def ramp(length, near, far):
+    at = (np.arange(TALENT_FADE["size"]) + 0.5) / TALENT_FADE["size"] * length
+    edge = np.clip(np.minimum(at / near, (length - at) / far), 0, 1)
+    return edge * edge * (3 - 2 * edge)
+
+
+def fade(out):
+    F = TALENT_FADE
+    alpha = np.outer(ramp(F["height"], F["top"], F["bottom"]), ramp(F["width"], F["left"], F["right"]))
+    mask = np.full((F["size"], F["size"], 4), 255, np.uint8)
+    mask[..., 3] = np.round(alpha * 255)
+    Image.fromarray(mask).save(os.path.join(out, "TalentFade.tga"), compression="tga_rle")
+
+
 def dashes(out):
     x, y, width, height = DASH
     dash = np.asarray(crop(fetch(ULD % "Lines"), (x, y, width, height))).astype(np.float32)
@@ -503,6 +538,8 @@ def bake(media):
     character(out)
     glyphs(out)
     spells(out)
+    talents(out)
+    fade(out)
     dashes(out)
     window = {}
     for piece in PIECES:

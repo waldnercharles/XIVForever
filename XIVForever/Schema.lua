@@ -3466,22 +3466,32 @@ add({ key = "spellbook", tab = "appearance", section = "Windows", kind = "choice
         { value = "game", label = tr("Default"), text = tr("The game's own spellbook.") },
     } })
 add({ key = "spellbookColumns", tab = "appearance", section = "Windows", kind = "choice", label = tr("Spellbook: Columns"),
-    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.Spellbook.apply() end,
+    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.PlayerSpells.apply() end,
     text = tr("How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too.", SPELLBOOK_COMPACT_VIEW),
     values = {
         { value = "three", label = tr("Three"), text = tr("As wide as XIV's window.") },
         { value = "two", label = tr("Two"), text = tr("A narrower window that scrolls more.") },
     } })
 add({ key = "spellbookIcons", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Spellbook: Category icons"),
-    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.Spellbook.apply() end,
+    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.PlayerSpells.apply() end,
     text = tr("Show an icon beside each category on the left.") })
 add({ key = "spellbookLessons", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Spellbook: Unlearned spells"),
-    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.Spellbook.apply() end,
+    needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.PlayerSpells.apply() end,
     text = tr("List the next rank or spell you can learn below the ones you know, with its level. A gold level means you can learn it now.") })
 add({ key = "spellbookScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Spellbook: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Spellbook.needs() end,
-    apply = function() xiv.Spellbook.apply() end,
+    apply = function() xiv.PlayerSpells.apply() end,
     text = tr("How big the spellbook is. A window too tall for your screen shrinks to fit.") })
+add({ key = "talents", tab = "appearance", section = "Windows", kind = "choice", label = tr("Talents"),
+    text = tr("Your talents, and the talents of players you inspect. A change shows after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("WoW's talent paintings in an XIV window: three trees side by side, and builds you can save and load.") },
+        { value = "game", label = tr("Default"), text = tr("The game's own talents window.") },
+    } })
+add({ key = "talentsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Talents: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.TalentPage.needs() end,
+    apply = function() xiv.PlayerSpells.apply() end,
+    text = tr("How big the talents window is. A window too tall for your screen shrinks to fit.") })
 add({ key = "trade", tab = "appearance", section = "Windows", kind = "choice", label = tr("Trade"),
     text = tr("The window where you trade with another player. A change shows after /reload."),
     values = {
