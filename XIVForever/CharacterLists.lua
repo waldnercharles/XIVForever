@@ -17,6 +17,7 @@ lists.COUNT = { x = 364, y = 11 }
 lists.TITLE = { top = 26, height = 440, right = 14, bar = 8, size = 12, text = 27, check = { x = 2, y = 3, width = 20, height = 16 }, band = { x = 20, height = 22 } }
 lists.NAKED = { [INVSLOT_BODY] = true, [INVSLOT_TABARD] = true }
 lists.WORN = 16
+lists.BOTH_HANDS = Enum.InventoryType.Index2HweaponType
 
 local W, G, S = xiv.Window, xiv.GameWindow, xiv.ItemSlot
 local relay = nil
@@ -105,7 +106,8 @@ local function levelOf(id)
     local sum = 0
     for slot, item in pairs(C_EquipmentSet.GetItemIDs(id)) do
         if not lists.NAKED[slot] and item > 0 then
-            sum = sum + (C_Item.GetDetailedItemLevelInfo(item) or 0)
+            local hands = C_Item.GetItemInventoryTypeByID(item) == lists.BOTH_HANDS and 2 or 1
+            sum = sum + hands * (C_Item.GetDetailedItemLevelInfo(item) or 0)
         end
     end
     return math.floor(sum / lists.WORN)
