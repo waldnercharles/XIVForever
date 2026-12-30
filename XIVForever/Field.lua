@@ -3,7 +3,7 @@ local _, xiv = ...
 local field = {}
 xiv.Field = field
 
-field.TEXT = { size = 12, color = { 1, 1, 1 }, hint = { 0.6, 0.59, 0.55 } }
+field.TEXT = { size = 12, drop = 0.75, color = { 1, 1, 1 }, hint = { 0.64, 0.63, 0.63 } }
 field.LENS = { left = 6, w = 16, h = 16, gap = 3, shade = 1, middle = 15 / 32 }
 field.CLEAR = { room = 22, icon = 10, right = 6, inset = 3 }
 field.SEARCH = { width = 150, height = 20, y = 10 }
@@ -28,8 +28,8 @@ function field.face(path)
     return face
 end
 
-function field.textTop(face, rows, height)
-    return round(height / 2 - round(face.rise * rows) + face.cap * rows / 2) - 0.5
+function field.textTop(face, rows, height, drop)
+    return round(height / 2 + drop - round(face.rise * rows) + face.cap * rows / 2) - 0.5
 end
 
 function field.plate(box, holder)
@@ -60,7 +60,7 @@ end
 local function drawText(f, x, y, width, height)
     local p, box, hint = f.p, f.box, f.box.Instructions
     local rows = round(field.TEXT.size * p)
-    local top = field.textTop(field.face(W.FONT), rows, height)
+    local top = field.textTop(field.face(W.FONT), rows, height, field.TEXT.drop * p)
     local left, right = round(f.left * p) - 0.5, round(f.right * p)
     box:SetTextInsets(x + left / p, box:GetWidth() - x - (width - right) / p, y + top / p, box:GetHeight() - y - (top + rows) / p)
     if hint then

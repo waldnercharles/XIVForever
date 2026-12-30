@@ -183,7 +183,7 @@ window.SECTIONS_W = 256
 window.INNER = 8
 window.FONT = xiv.wordFont("AxisRegular.ttf")
 window.FONT_TITLE = xiv.wordFont("TrumpGothicMedium.ttf")
-window.DESCENT = { body = 0.08, title = 0.17 }
+window.DESCENT = { body = 0.08, title = 0.17, digits = 0.26 }
 window.TITLE = { size = 23, x = 6.5, base = 24.6, face = "title", color = { 0.8, 0.8, 0.8 } }
 window.HEAD = {
     cap = 10, height = 28, disc = { x = 12.3, y = 13.8 },

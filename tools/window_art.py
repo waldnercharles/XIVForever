@@ -175,7 +175,7 @@ SPELL_BAR = ("BgParts", (2, 130, 64, 64), 12, 100, (60, 0))
 TALENT_SHEET = (128, 128)
 TALENT_LINK = ((52, 228, 40, 16), (0, 0), (104, 0))
 TALENT_SPARK = ((56, 120, 48, 48), (52, 0))
-TALENT_FADE = {"size": 256, "width": 882, "height": 474, "left": 16, "right": 16, "top": 44, "bottom": 26}
+TALENT_FADE = {"size": 256, "width": 882, "height": 460, "left": 16, "right": 16, "top": 34, "bottom": 26}
 CHOCOBO = (62144, 0.13, 46, (256, 288), (9, 7))
 
 

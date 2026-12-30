@@ -8,13 +8,13 @@ xiv.TalentPage = page
 page.PREFIX = "talents"
 page.FOOTER = "classTalentsFrameFooter"
 page.SEARCH_FOOTER = "TalentsFrameSearchBoxFooterinputLegend"
-page.SIZE = { width = 900, height = 591, bare = 524 }
-page.ART = { x = 9, top = 60, bare = 37, width = 882, height = 474, strip = 50 }
+page.SIZE = { width = 900, height = 577, bare = 510 }
+page.ART = { x = 9, top = 60, bare = 37, width = 882, height = 460, strip = 36 }
 page.FADE = xiv.MEDIA .. "Textures\\Window\\TalentFade"
 page.TABS = { left = 18, right = 882, overlap = 5, top = 41 }
 page.CHECK = { width = 17, height = 14 }
-page.HEAD = { y = 25, size = 25, count = 15, right = 214, gap = 8, color = { 0.93, 0.93, 0.93 } }
-page.FOOT = { line = 534, y = 557.5, spark = 24, x = 18, text = 45, size = 14, gap = 10, drop = 1.5, left = { 0.62, 1, 0.45 },
+page.HEAD = { base = 31, size = 25, count = 15, right = 214, gap = 8, color = { 0.93, 0.93, 0.93 } }
+page.FOOT = { line = 520, y = 543.5, spark = 24, x = 18, text = 45, size = 14, gap = 10, drop = 1.5, left = { 0.62, 1, 0.45 },
     builds = { x = 822, width = 120 } }
 page.APPLY = { width = 170, pad = 16, gap = 14, lit = 0.6 }
 page.OWN_KEYS = { [GAMEPAD_TALENT_ADD_POINT] = true, [GAMEPAD_TALENT_REMOVE_POINT] = true, [GAMEPAD_TALENT_APPLY] = true }
@@ -73,10 +73,9 @@ end
 local function newHead(index)
     local H = page.HEAD
     local x = T.TREE.x + (index - 1) * T.TREE.pitch
-    local head = { name = W.text(body, "LEFT", H.size, H.color, W.FONT_TITLE),
+    local head = { x = x, name = W.text(body, "LEFT", H.size, H.color, W.FONT_TITLE),
         count = W.text(body, "RIGHT", H.count, B.CREAM, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf") }
-    head.name:SetPoint("LEFT", body, "TOPLEFT", x, -H.y)
-    head.count:SetPoint("RIGHT", body, "TOPLEFT", x + H.right, -H.y)
+    W.base(head.count, body, x + H.right, H.base, H.count, "BOTTOMRIGHT", "digits")
     return head
 end
 
@@ -90,7 +89,9 @@ local function writeHeads()
         head.count:SetText(header.Text:GetText())
         head.name:SetText(header.displayInfo.displayName)
         head.name:SetTextScale(1)
-        head.name:SetTextScale(math.min(1, (H.right - H.gap - head.count:GetStringWidth()) / head.name:GetUnboundedStringWidth()))
+        local k = math.min(1, (H.right - H.gap - head.count:GetStringWidth()) / head.name:GetUnboundedStringWidth())
+        head.name:SetTextScale(k)
+        W.base(head.name, body, head.x, H.base, H.size * k, "BOTTOMLEFT", "title")
     end
 end
 

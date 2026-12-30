@@ -88,7 +88,7 @@ local function measure(name, f, left, top)
     local rows = math.floor(F.TEXT.size * p + 0.5)
     local typed = down + box.insets.top * p
     near(name .. ": typed text is one line", box:GetHeight() * p - (box.insets.top + box.insets.bottom) * p, rows, 0.02)
-    near(name .. ": typed capitals", capitals(typed, rows, face), middle, 0.76)
+    near(name .. ": typed capitals sit just below the middle", capitals(typed, rows, face), middle + 0.75 * p, 0.76)
 
     if box.Instructions then
         local hint = box.Instructions

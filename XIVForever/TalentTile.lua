@@ -4,7 +4,7 @@ local tile = {}
 xiv.TalentTile = tile
 
 tile.GRID = { left = { 1020, 5020, 9080 }, top = 2130, step = 600 }
-tile.TREE = { x = 38, y = 62, pitch = 294, step = 58 }
+tile.TREE = { x = 38, y = 48, pitch = 294, step = 58 }
 tile.RANK = { size = 13, x = -4, y = 3, layer = 5, face = xiv.wordFont("AxisMedium.ttf"),
     rings = { { key = "shade", r = 1, a = 0.75 }, { key = "shade", r = 2, a = 0.22 } },
     shade = { height = 20, alpha = 0.7 } }
