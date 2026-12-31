@@ -60,6 +60,7 @@ end
 local shaped = {}
 local asks, gameArea = 0, 0.6
 GetQuestPOIBlobCount = function(id) return shaped[id] or 0 end
+GetQuestUiMapID = function() return _G.questHome or 1426 end
 
 CreateFrame = function(kind, name, parent)
     local o = newObject()
@@ -70,6 +71,12 @@ CreateFrame = function(kind, name, parent)
         function o:DrawBlob(id, on) assert(self.ui and on) self.drawn = id end
         function o:UpdateMouseOverTooltip(x, y)
             asks = asks + 1
+            local ground = _G.gameGround
+            if ground then
+                local map = XIVForeverMaps[self.ui]
+                local north, west = map.north - y * map.height, map.west - x * map.width
+                return self.shown and north < ground[1] and north > ground[2] and west < ground[3] and west > ground[4] and self.drawn or nil
+            end
             return self.shown and x > 0.4 and x < gameArea and y > 0.4 and y < 0.5 and self.drawn or nil
         end
     end
@@ -1984,6 +1991,50 @@ do
         window.show(1426)
         rest(30)
         check("Always drawn keeps the zones around as clear as yours", not page.shroud.shown and pageFor(1426).frame.shown and #window.around == 1)
+        do
+            local areas, maps, far = ns.QuestAreas, XIVForeverMaps, XIVForeverMaps[1429]
+            local nearer = setmetatable({ top = -5500, north = -5400 }, { __index = far })
+            maps[1429], ns.WorldMap.neighbours, _G.gameGround = nearer, {}, { -5700, -6100, 300, -300 }
+            local function drawnIn(id)
+                local found = {}
+                for _, view in ipairs(window.shadeViews) do
+                    local patch = view.held[id]
+                    if view.how ~= "off" and patch and patch.shown then found[#found + 1] = view.ui end
+                end
+                return #found, found[1]
+            end
+            local function look(home, shapes)
+                _G.questHome, XIVForeverDB.mapShapes = home, shapes
+                fire("QUEST_LOG_UPDATE")
+                areas.forget()
+                window.show(1426)
+                window.flyTo(1024, 1400, 0.5)
+                rest(60)
+                ns.finishAreas()
+            end
+            shaped[101] = 1
+            look(1426, "game")
+            local count, ui = drawnIn(101)
+            local shapes = areas.known[101].shapes
+            check("an area two zones' maps both hold is drawn once, by the quest's own zone", count == 1 and ui == 1426
+                and shapes[1426].traced and shapes[1429].traced and shapes[1429].within[1426])
+            look(1429, "game")
+            count, ui = drawnIn(101)
+            check("whichever that is", count == 1 and ui == 1429)
+            look(0, "game")
+            count = drawnIn(101)
+            check("or by one of them when the game can't say", count == 1)
+            areas.cache[101][1429] = nil
+            look(1429, "spawns")
+            count, ui = drawnIn(101)
+            check("QuestieDB's spots go before the game's area from the next zone", count == 1 and ui == 1426
+                and not areas.known[101].shapes[1426].traced and areas.known[101].shapes[1429].traced)
+            maps[1429], ns.WorldMap.neighbours, _G.gameGround, _G.questHome, shaped[101] = far, {}, nil, nil, nil
+            XIVForeverDB.mapShapes = nil
+            areas.forget()
+            window.show(1426)
+            rest(30)
+        end
         XIVForeverDB.mapBeyond = "hide"
         window.reframe()
         page = pageFor(1426)

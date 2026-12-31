@@ -146,7 +146,7 @@ end
 local function newShape(ui, loops)
     local shape = { ui = ui, loops = loops, normals = {}, points = 0, bands = xiv.Outline.bands(loops, xiv.Outline.FILL_FIT),
         left = math.huge, top = math.huge, right = -math.huge, bottom = -math.huge,
-        done = nil, traced = false, unsure = false, samples = nil, blobs = 0 }
+        done = nil, traced = false, unsure = false, samples = nil, blobs = 0, within = {} }
     for index, loop in ipairs(loops) do
         shape.normals[index] = slant(loop)
         shape.points = shape.points + #loop / 2
@@ -199,6 +199,24 @@ local function aim(id, ui, zone)
     end, left, top, right, bottom
 end
 
+local function holds(near, loops)
+    local left, top = xiv.PaperMap.texel(near.zone, 0, 0)
+    local right, bottom = xiv.PaperMap.texel(near.zone, 1, 1)
+    left, right = near.x + left * near.scale, near.x + right * near.scale
+    top, bottom = near.y + top * near.scale, near.y + bottom * near.scale
+    for _, loop in ipairs(loops) do
+        local x, y = 0, 0
+        for at = 1, #loop, 2 do
+            x, y = x + loop[at], y + loop[at + 1]
+        end
+        x, y = 2 * x / #loop, 2 * y / #loop
+        if x < left or x > right or y < top or y > bottom then
+            return false
+        end
+    end
+    return true
+end
+
 local function rest()
     areas.probe:DrawNone()
     areas.probe:Hide()
@@ -233,6 +251,9 @@ local function fromGame(id, ui, zone)
     local shape = newShape(ui, loops)
     shape.traced, shape.blobs, shape.samples = true, blobs, sample(shape, inside)
     rest()
+    for _, near in ipairs(xiv.WorldMap.around(ui)) do
+        shape.within[near.ui] = holds(near, loops)
+    end
     return shape
 end
 
@@ -263,8 +284,32 @@ local function progress(id)
     return done
 end
 
+local function before(quest, ui, other)
+    if not quest.shapes[ui].traced or ui == quest.home then
+        return true
+    end
+    return other ~= quest.home and ui < other
+end
+
+local function drawnBeside(view, quest)
+    local shape = quest.shapes[view.ui]
+    if shape == nil or not shape.traced then
+        return false
+    end
+    for _, beside in ipairs(areas.views) do
+        local ui = beside.ui
+        if beside.layer == view.layer and beside.how ~= "off" and shape.within[ui] then
+            local other = quest.shapes[ui]
+            if other and other.points > 0 and before(quest, ui, view.ui) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 local function lookFor(view, quest)
-    if view.how == "off" then
+    if view.how == "off" or drawnBeside(view, quest) then
         return nil
     elseif quest.id == view.id then
         return areas.PICKED
@@ -423,7 +468,8 @@ local function readLog()
     for _, id in ipairs(ids) do
         breathe()
         if C_QuestLog.GetLogIndexForQuestID(id) and not C_QuestLog.IsComplete(id) then
-            local quest = areas.known[id] or { id = id, done = 0, tracked = false, places = nil, shapes = {} }
+            local quest = areas.known[id] or { id = id, home = nil, done = 0, tracked = false, places = nil, shapes = {} }
+            quest.home = GetQuestUiMapID(id, true)
             quest.done, quest.tracked = progress(id), C_QuestLog.GetQuestWatchType(id) ~= nil
             quests[#quests + 1], known[id] = quest, quest
         end
@@ -463,6 +509,7 @@ local function build(quest, ui)
         if shape.points == 0 and view.ui == ui and view.held[id] then
             free(view, id)
         end
+        arrange(view)
     end
 end
 
