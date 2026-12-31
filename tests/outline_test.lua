@@ -116,6 +116,13 @@ for at = 1, #loops[1], 2 do
 end
 check("its sides stay where they are", flat < 0.3)
 check("and its corners come out round", sharpest(loops[1]) < 25 and not inside(loops, 402, 302) and inside(loops, 412, 312))
+local function sliver(x, y)
+    local across, along = math.cos(0.9), math.sin(0.9)
+    return (x - 1500) ^ 2 + (y - 900) ^ 2 < 90000
+        or (math.abs((x - 500) * across + (y - 500) * along) < 20 and math.abs((y - 500) * across - (x - 500) * along) < 5)
+end
+loops = outline.within(sliver, 0, 0, 2283, 1522)
+check("a sliver too thin to outline is left out", #loops == 1 and #loops[1] > 4)
 check("none is none", #outline.within(function() return false end, 0, 0, 2283, 1522) == 0)
 
 if failed then

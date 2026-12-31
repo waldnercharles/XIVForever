@@ -306,7 +306,10 @@ local function finish(loops, left, top, cell, spread)
             outline.breathe()
             local soft = soften(even, spread / step)
             outline.breathe()
-            out[#out + 1] = thin(soft, outline.FIT)
+            local slim = thin(soft, outline.FIT)
+            if #slim > 4 then
+                out[#out + 1] = slim
+            end
             outline.breathe()
         end
     end
