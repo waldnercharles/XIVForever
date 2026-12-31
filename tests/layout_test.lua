@@ -6,6 +6,7 @@ local function newObject()
     function o:Show() self.shown = true end
     function o:IsVisible() return self.shown end
     function o:Hide() self.shown = false end
+    function o:IsShown() return self.shown end
     function o:SetScale(v) self.scale = v end
     function o:SetAllPoints() end
     function o:SetAlpha(v) self.alpha = v end
@@ -164,6 +165,73 @@ check("a hidden element is left as it is", L.shells.param.alpha == 1)
 bars.shown = true
 L.yieldTo(nil)
 check("closing the band brings everything back", L.shells.param.alpha == 1 and L.shells.jobGauge.alpha == 1)
+
+local STEP, LINE = 28, 38
+local function place(point)
+    return L.settle(point, 6 * STEP, LINE, 2 * LINE)
+end
+local function obstacle(left, top, width, height, scale, above, below)
+    local region = newObject()
+    region.scale = scale
+    region.rect = { left / scale, (1080 - top - height) / scale, width / scale, height / scale }
+    L.obstruct(region, nil, above, below)
+    return region
+end
+local x, y, room = place("TOPRIGHT")
+check("with nothing around, a bar takes the corner and has the whole width", x == L.EDGE and y == L.EDGE
+    and room == 1920 - 2 * L.EDGE)
+
+local map = obstacle(1667, 69.5, 206.4, 230, 0.8)
+local server = obstacle(1586, 25, 320, 24, 0.8)
+local targetBar = obstacle(778, 96, 434, 7, 1, 18, 43)
+local targetOfTarget = obstacle(1255, 96, 146, 6, 1, 18)
+local focus = obstacle(1478, 178, 191, 8, 1, 18)
+local guide = obstacle(4, 10, 332, 280, 1)
+local party = obstacle(24, 300, 240, 340, 1)
+local chat = obstacle(35, 1080 - 170, 430, 120, 1, 28)
+local hotbar = obstacle(660, 860, 600, 130, 1)
+
+x, y, room = place("TOPRIGHT")
+check("top right, it lands under the server info bar and left of the minimap", near(x, 1920 - 1667 + 24) and near(y, 25 + 24 + 24))
+check("a focus bar below doesn't push it away, and target of target ends its rows", near(room, 1920 - 1401 - 24 - x))
+targetOfTarget.shown = false
+x, y, room = place("TOPRIGHT")
+check("without target of target they reach the target bar", near(room, 1920 - 1212 - 24 - x))
+targetOfTarget.shown = true
+server.shown = false
+x, y = place("TOPRIGHT")
+check("without the server info bar it goes up beside the minimap", near(x, 277) and y == L.EDGE)
+server.shown = true
+server.rect = { 1406 / 0.8, server.rect[2], 500 / 0.8, 30 }
+x, y = place("TOPRIGHT")
+check("however long that bar is, it stays under it", near(x, 277) and near(y, 73))
+
+x, y, room = place("TOPLEFT")
+check("top left, it lands right of the control guide and stops before the target bar", near(x, 360) and y == L.EDGE
+    and near(room, 778 - 24 - 360))
+guide.shown = false
+x, y = place("TOPLEFT")
+check("or in the corner without the guide", x == L.EDGE and y == L.EDGE)
+guide.shown = true
+
+x, y, room = place("BOTTOMLEFT")
+check("bottom left, it sits above the chat and its tabs", x == L.EDGE and near(y, 170 + 28 + 24))
+x, y, room = place("BOTTOMRIGHT")
+check("bottom right, it takes the corner and stops before the hotbar", x == L.EDGE and y == L.EDGE
+    and near(room, 1920 - 1260 - 24 - 24))
+
+screen = { 1280, 720 }
+map.rect, server.rect = { 1027 / 0.8, (720 - 299.5) / 0.8, 258, 287.5 }, { 946 / 0.8, (720 - 49) / 0.8, 400, 30 }
+targetBar.rect, targetOfTarget.rect = { 458, 617, 434, 7 }, { 935, 618, 146, 6 }
+focus.shown, guide.shown = false, false
+x, y, room = place("TOPRIGHT")
+check("on a small screen it goes under the target bar and its statuses rather than over them", near(x, 277)
+    and near(y, 96 + 7 + 43 + 24) and room > 6 * STEP)
+screen = { 1920, 1080 }
+
+local runs = 0
+L.whenMoved(function() runs = runs + 1 end)
+check("watching for moves costs nothing until something moves", runs == 0)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

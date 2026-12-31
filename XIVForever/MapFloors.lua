@@ -75,7 +75,7 @@ local function gather(map, x, y, reach, rooms)
         local dx, dy, out = places[at + 1] - x, places[at + 2] - y, places[at + 5] + reach
         if dx * dx + dy * dy < out * out then
             for index = places[at + 6], places[at + 7] do
-                if not (rooms and every[index].cave) then
+                if not (rooms and (every[index].cave or #every[index].doors == 0)) then
                     found[#found + 1] = newEntry(map, at, index)
                 end
             end
@@ -123,7 +123,7 @@ local function enter(map, x, y)
         local north, west = inside(entry, x, y)
         local height, door = nearestDoor(entry.plan, north, west)
         local floor, level = floorAt(entry.plan, north, west, height, nil)
-        if floor and door < distance then
+        if floor and (best == nil or door < distance) then
             best, distance = { entry = entry, floor = floor }, door
             floors.height = level
         end

@@ -34,6 +34,9 @@ inventory.SYMBOLS = { [0x1] = "arrows", [0x2] = "bullets", [0x4] = "shard", [0x8
 inventory.TOKENS_GAP = 2
 inventory.FIND = "PADBACK"
 inventory.LEAVE = "PAD2"
+inventory.SEARCH_FOOTER = "ContainerFrameBagItemSearchBoxFooterinputLegend"
+inventory.COG = { key = "PADFORWARD", button = "XIVForeverBagsSettings",
+    macro = "/click InputFunctionBindingButton_" .. GAMEPAD_FACE_TOP .. " LeftButton 1" }
 inventory.TAB_HIDDEN = { "icon", "Count", "FreeSlots", "searchOverlay", "ItemContextOverlay" }
 
 local W, G, S, groups, cursor = xiv.Window, xiv.GameWindow, xiv.ItemSlot, xiv.ItemGroups, xiv.SlotCursor
@@ -52,6 +55,7 @@ local here = 0
 local marked = nil
 local regrouping = false
 local spot = nil
+local cogFrom = nil
 
 local function padStyle()
     return InputUtil.IsGamepadUIEnabled()
@@ -485,11 +489,18 @@ local function idleHint(label)
     return label == CONTEXT_ACTION_LABEL_MANAGE_BAG and keyTab:IsHighlightLocked()
 end
 
+local function cogOpens()
+    return not CursorHasItem() and not MerchantFrame:IsShown() and not frame.PortraitButton:IsMenuOpen()
+end
+
 local function reviseHints(entries)
     local store, list = cursor.storeHint(), {}
     for _, entry in ipairs(entries) do
         if entry.keys[1] == inventory.LEAVE then
             list[#list + 1] = { keys = { inventory.FIND }, text = SEARCH, dim = false }
+            if not xiv.Binds.inFight then
+                list[#list + 1] = { keys = { inventory.COG.key }, text = SETTINGS, dim = not cogOpens() }
+            end
         end
         if not idleHint(entry.text) and not (store and entry.keys[1] == cursor.KEY) then
             list[#list + 1] = entry
@@ -504,8 +515,73 @@ end
 local function dressPrompts()
     if padStyle() and not skin.prompted and frame.gamepadFooter.inputLegend then
         skin.prompted = true
-        cursor.watch(G.dressPrompts(skin, frame.gamepadFooter.inputLegend, reviseHints))
+        local relay = G.dressPrompts(skin, frame.gamepadFooter.inputLegend, reviseHints)
+        cursor.watch(relay)
+        xiv.on("PLAYER_REGEN_DISABLED", relay)
+        G.dressOverPrompts(skin, frame[inventory.SEARCH_FOOTER])
     end
+end
+
+local function restingSlot()
+    local button = SmartNavigation.currentButton
+    local dressed = S.skins[button]
+    if dressed and dressed.bag and dressed.face == skin.face and button:IsVisible() then
+        return button
+    end
+    for _, slot in ipairs(openSlots()) do
+        if slot:IsShown() then
+            return slot
+        end
+    end
+    return nil
+end
+
+local function aimCog(button)
+    if not cogOpens() then
+        button:SetAttribute("macrotext", "")
+        xiv.Sounds.blocked()
+        return
+    end
+
+    local cog, D = frame.PortraitButton, SMART_NAV_INPUT_DIRECTION
+    cogFrom = restingSlot()
+    G.steerCursor(cog, D.UP, cogFrom)
+    G.steerCursor(cog, D.DOWN, cogFrom)
+    G.steerCursor(cog, D.LEFT, cogFrom)
+    G.steerCursor(cog, D.RIGHT, cogFrom)
+    SmartNavigation:SetTargetButtonForFrame(frame, cog)
+    button:SetAttribute("macrotext", inventory.COG.macro)
+end
+
+local function leaveCog()
+    local slot = cogFrom
+    cogFrom = nil
+    if slot and frame:IsShown() and not InCombatLockdown() then
+        SmartNavigation:SetTargetButtonForFrame(frame, slot)
+    end
+end
+
+local function setupCog()
+    local C = inventory.COG
+    local button = CreateFrame("Button", C.button, UIParent, "SecureActionButtonTemplate")
+    button:RegisterForClicks("AnyDown")
+    button:SetAttribute("useOnKeyDown", true)
+    button:SetAttribute("type", "macro")
+    button:SetScript("PreClick", aimCog)
+
+    local keys = {}
+    for _, variant in ipairs(xiv.Pad.allVariants(C.key)) do
+        keys[variant] = C.button
+    end
+    hooksecurefunc(frame, "FocusGamepad", function()
+        xiv.Binds.claim(xiv.Binds.BAGS_SETTINGS, keys, false, true, false, true)
+    end)
+    hooksecurefunc(frame, "UnfocusGamepad", function()
+        xiv.Binds.release(xiv.Binds.BAGS_SETTINGS)
+    end)
+    hooksecurefunc(frame.PortraitButton, "OnMenuClosed", function()
+        C_Timer.After(0, leaveCog)
+    end)
 end
 
 local function guardCursor()
@@ -585,6 +661,7 @@ function inventory.setup()
     dress()
     cursor.setup()
     guardCursor()
+    setupCog()
     frame:HookScript("OnShow", dressPrompts)
 
     hooksecurefunc(frame, "UpdateItemLayout", arrange)

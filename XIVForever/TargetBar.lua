@@ -51,6 +51,7 @@ targetBar.CAP = 0.36
 targetBar.CAP_TOP = 0.15
 
 targetBar.BAR = { w = 434, h = 7 }
+targetBar.NAME_RISE = 18
 targetBar.TEXT = { x = 2.5, y = 2.2, levelGap = 4, nameGap = 2, percentGap = 6 }
 targetBar.MARK = { size = 13, gap = 5 }
 targetBar.CAST = { w = 190, h = 7, nameX = 1.5, nameY = -12.2 }
@@ -1256,6 +1257,16 @@ end
 function targetBar.focusShows()
     return xiv.setting("focusBar") and xiv.setting("targetBar") == "ffxiv"
 end
+
+local function obstruct(view, shows, below)
+    xiv.Layout.obstruct(view.holder, shows, targetBar.NAME_RISE, below)
+    xiv.Layout.obstruct(view.tot.gauge.frame, function()
+        return shows() and xiv.setting(view.layout.totKey)
+    end, targetBar.NAME_RISE)
+end
+
+obstruct(target, targetBar.shows, targetBar.SLOT.y + targetBar.SLOT.h)
+obstruct(focus, targetBar.focusShows, 0)
 
 local function standIn(what, want)
     local api = xiv.daylight()

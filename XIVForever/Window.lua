@@ -184,6 +184,7 @@ window.INNER = 8
 window.FONT = xiv.wordFont("AxisRegular.ttf")
 window.FONT_TITLE = xiv.wordFont("TrumpGothicMedium.ttf")
 window.DESCENT = { body = 0.08, title = 0.17, digits = 0.26 }
+window.TAG = { size = 14, height = 24, pad = 8, over = 4, color = { 1, 1, 1 } }
 window.TITLE = { size = 23, x = 6.5, base = 24.6, face = "title", color = { 0.8, 0.8, 0.8 } }
 window.HEAD = {
     cap = 10, height = 28, disc = { x = 12.3, y = 13.8 },
@@ -591,6 +592,28 @@ function window.text(parent, justify, size, color, path)
     window.font(label, size, path)
     window.ink(label, color)
     return label
+end
+
+function window.newTag(parent, level)
+    local T, tag = window.TAG, { frame = window.child("Frame", parent) }
+    tag.frame:SetFrameLevel(parent:GetFrameLevel() + level)
+    tag.frame:SetClampedToScreen(true)
+    tag.frame:SetClampRectInsets(-T.over, T.over, 0, 0)
+    tag.back = window.name(tag.frame, "BACKGROUND")
+    tag.label = window.text(tag.frame, "CENTER", T.size, T.color)
+    tag.label:SetPoint("CENTER")
+    return tag
+end
+
+function window.showTag(tag, text, point, beside, relative, x, y)
+    local T = window.TAG
+    tag.label:SetText(text)
+    local width = tag.label:GetStringWidth() + 2 * T.pad
+    tag.frame:SetSize(width, T.height)
+    tag.frame:ClearAllPoints()
+    tag.frame:SetPoint(point, beside, relative, x, y)
+    window.layoutInset(tag.back, tag.frame, -T.over, 0, width + 2 * T.over, T.height, 1)
+    tag.frame:Show()
 end
 
 function window.write(label, parent, spec, text, x, y)

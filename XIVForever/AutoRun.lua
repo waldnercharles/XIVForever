@@ -5,7 +5,8 @@ xiv.AutoRun = run
 
 run.KEY = "PADLSHOULDER"
 run.ACTION = "autoRun"
-run.COMMAND = "TOGGLEAUTORUN"
+run.START = "STARTAUTORUN"
+run.STOP = "STOPAUTORUN"
 run.CVAR = "GamePadStickAxisButtons"
 run.HOLD = "XIVForeverL1Hold"
 run.REST = 0.15
@@ -19,6 +20,9 @@ run.seen = nil
 run.stopper = CreateFrame("Frame", "XIVForeverAutoRunStop")
 run.undo = CreateFrame("Frame", "XIVForeverAutoRunUndo")
 run.armed = false
+run.kept = CreateFrame("Frame", "XIVForeverAutoRunKept")
+run.rested = false
+run.stick = 1
 
 local MOVING = [[
     if not self:GetAttribute("xiv-on") then
@@ -45,7 +49,7 @@ local MOVING = [[
 local BIND_L1 = [[
     local key = self:GetAttribute("xiv-key")
     if self:RunAttribute("xiv-moving") then
-        self:SetBinding(false, key, "TOGGLEAUTORUN")
+        self:SetBinding(false, key, "STARTAUTORUN")
         return
     end
     local hold = self:GetAttribute("xiv-hold")
@@ -83,7 +87,7 @@ local PUSH_RUN = [[
     local prefix = PlayerInCombat() and "xiv-fight-" or "xiv-calm-"
     for n = 1, self:GetAttribute("xiv-ndir") do
         if self:GetAttribute(prefix .. n) then
-            push:SetBinding(true, self:GetAttribute("xiv-dir-key-" .. n), "TOGGLEAUTORUN")
+            push:SetBinding(true, self:GetAttribute("xiv-dir-key-" .. n), "STARTAUTORUN")
         end
     end
 ]]
@@ -265,7 +269,7 @@ function run.steer()
         return
     end
     if run.on and xiv.GameSettings.autoRunning then
-        SetOverrideBinding(run.stopper, false, run.KEY, run.COMMAND)
+        SetOverrideBinding(run.stopper, false, run.KEY, run.STOP)
         return
     end
     ClearOverrideBindings(run.stopper)
@@ -292,7 +296,8 @@ function run.apply()
     header:SetAttribute("xiv-l1-on", nil)
     header:SetAttribute("xiv-hold", hold and run.HOLD or nil)
     header:SetAttribute("xiv-on", on and 1 or nil)
-    header:SetAttribute("xiv-move-stick", moveStick())
+    run.stick = moveStick()
+    header:SetAttribute("xiv-move-stick", run.stick)
     header:SetAttribute("xiv-l1-index", xiv.Pad.index(run.KEY) or 0)
     if on then
         for _, direction in ipairs(xiv.Pad.MOVE_STICK) do
@@ -316,9 +321,9 @@ local function disarm()
     ClearOverrideBindings(run.undo)
 end
 
-local function arm()
+local function arm(command)
     for _, key in ipairs(xiv.Pad.allVariants(xiv.Pad.SET_KEY)) do
-        SetOverrideBinding(run.undo, true, key, run.COMMAND)
+        SetOverrideBinding(run.undo, true, key, command)
     end
     run.armed = true
     run.undo:Show()
@@ -332,16 +337,30 @@ local function watch()
     disarm()
 end
 
-function run.toggled()
+local function follow()
     local state = C_GamePad.GetDeviceMappedState()
-    if run.armed then
-        disarm()
-        if state and state.buttons[xiv.Pad.index(xiv.Pad.SET_KEY)] then
-            xiv.Crossbar.openLayer()
-            xiv.Log.add("autorun", "R1 undid L1's toggle")
-        end
+    local stick = state and state.sticks[run.stick]
+    if not stick then
         return
     end
+    if stick.len < run.REST then
+        run.rested = true
+    elseif run.rested and stick.len >= run.PUSH then
+        run.kept:Hide()
+    end
+end
+
+local function undone()
+    disarm()
+    local state = C_GamePad.GetDeviceMappedState()
+    if state and state.buttons[xiv.Pad.index(xiv.Pad.SET_KEY)] then
+        xiv.Crossbar.openLayer()
+        xiv.Log.add("autorun", "R1 undid L1")
+    end
+end
+
+local function offerUndo(command)
+    local state = C_GamePad.GetDeviceMappedState()
     if not run.on or not state or InCombatLockdown() or not xiv.Crossbar.opensLayer() then
         return
     end
@@ -349,13 +368,42 @@ function run.toggled()
     local buttons = state.buttons
     if buttons[xiv.Pad.index(run.KEY)] and not buttons[xiv.Pad.index(xiv.Pad.SET_KEY)]
         and not buttons[xiv.Pad.index(xiv.Pad.LEFT_TRIGGER)] and not buttons[xiv.Pad.index(xiv.Pad.RIGHT_TRIGGER)] then
-        arm()
+        arm(command)
+    end
+end
+
+function run.started()
+    xiv.Log.add("autorun", "started")
+    local kept = run.kept:IsShown()
+    run.rested = false
+    run.kept:Show()
+    if run.armed then
+        undone()
+    elseif not kept then
+        offerUndo(run.STOP)
+    end
+end
+
+function run.stopped()
+    xiv.Log.add("autorun", "stopped")
+    run.kept:Hide()
+    if run.armed then
+        undone()
+    else
+        offerUndo(run.START)
     end
 end
 
 run.undo:Hide()
 run.undo:SetScript("OnUpdate", watch)
-hooksecurefunc("ToggleAutoRun", run.toggled)
+run.kept:Hide()
+run.kept:SetScript("OnUpdate", follow)
+hooksecurefunc("StartAutoRun", run.started)
+hooksecurefunc("StopAutoRun", run.stopped)
+
+xiv.on("PLAYER_STOPPED_MOVING", function()
+    run.kept:Hide()
+end)
 
 xiv.on("PLAYER_REGEN_DISABLED", function()
     ClearOverrideBindings(run.stopper)

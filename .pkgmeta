@@ -1,5 +1,9 @@
 package-as: XIVForever
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 move-folders:
   XIVForever/XIVForever: XIVForever
   XIVForever/!XIVForever_Menus: "!XIVForever_Menus"

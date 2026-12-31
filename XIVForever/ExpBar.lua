@@ -393,6 +393,8 @@ function expBar.shows()
     return xiv.setting("expBar") == "ffxiv"
 end
 
+xiv.Layout.obstruct(holder, expBar.shows)
+
 function expBar.refresh()
     local on = expBar.shows()
     expBar.on = on

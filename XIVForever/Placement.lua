@@ -98,7 +98,7 @@ local function placeable(id)
         return false
     end
     local info = C_SpellBook.GetSpellBookItemInfo(slot, bank)
-    if not info or info.isPassive or info.itemType ~= Enum.SpellBookItemType.Spell then
+    if not info or info.isPassive or info.itemType ~= Enum.SpellBookItemType.Spell or not info.skillLineIndex then
         return false
     end
     local line = C_SpellBook.GetSpellBookSkillLineInfo(info.skillLineIndex)

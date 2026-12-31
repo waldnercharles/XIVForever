@@ -15,8 +15,20 @@ time = function() return now end
 securecallfunction = function(fn, ...) return fn(...) end
 InCombatLockdown = function() return combat end
 UnitAffectingCombat = function() return fighting end
-IsInInstance = function() return inInstance, inInstance and "party" or "none" end
-GetInstanceInfo = function() return zoneText, inInstance and "party" or "none", 1, "Normal", 5, 0, false, 36 end
+local instance = { kind = "party", title = "Deadmines", map = 36, difficulty = 1 }
+IsInInstance = function() return inInstance, inInstance and instance.kind or "none" end
+GetInstanceInfo = function()
+    if not inInstance or instance.loading then
+        return "Eastern Kingdoms", "none", 0, "", 0, 0, false, 0
+    end
+    return instance.title, instance.kind, instance.difficulty, "Normal", 5, 0, false, instance.map
+end
+local raidLock = { asked = 0 }
+RequestRaidInfo = function() raidLock.asked = raidLock.asked + 1 end
+C_RaidLocks = { IsEncounterComplete = function(map, id, difficulty)
+    assert(map == 409 and difficulty == 9)
+    return raidLock[id] == true
+end }
 GetRealZoneText = function() return zoneText end
 IsShiftKeyDown = function() return shift end
 local chatOpen, linked = false, nil
@@ -368,34 +380,10 @@ Polestar.Dungeons = {
     HandIn = planned("handin"),
     GuideTo = function(key) dungeonCalls[#dungeonCalls + 1] = "goto " .. key return true end,
     Open = function(key) dungeonCalls[#dungeonCalls + 1] = "open " .. key return true end,
-    Get = function(key) for _, d in ipairs(dungeonList) do if d.key == key then return d end end end,
-    Bosses = function(key)
-        if key == "molten" then
-            local list = {}
-            for order, name in ipairs({ "Lucifron", "Magmadar", "Gehennas", "Garr", "Shazzrah", "Baron Geddon",
-                "Golemagg the Incinerator", "Sulfuron Harbinger", "Majordomo Executus", "Ragnaros" }) do
-                list[order] = { order = order, name = name, encounter = 10 + order }
-            end
-            return list
-        end
-        assert(key == "deadmines")
-        return {
-            { order = 1, name = "Rhahk'Zor", encounter = 1 },
-            { order = 2, name = "Sneed's Shredder", encounter = 2 },
-            { order = 3, name = "Gilnid", encounter = 3 },
-            { order = 4, name = "Mr. Smite", encounter = 4 },
-            { order = 5, name = "Edwin VanCleef", encounter = 5 },
-            { order = 6, name = "Captain Greenskin", role = "rare" },
-        }
-    end,
 }
-local runKey, killed, runQuests, runEntered = nil, {}, {}, nil
+local runQuests = {}
 local runListeners = {}
-Polestar.Dungeons.Run = {
-    Key = function() return runKey end,
-    Model = function() return runKey and #runQuests > 0 and { key = runKey, quests = runQuests } or nil end,
-}
-Polestar.CharState = function() return { dungeonRun = { key = runKey, dead = killed, entered = runEntered } } end
+Polestar.Dungeons.Run = { Model = function() return #runQuests > 0 and { quests = runQuests } or nil end }
 CreateFrame("Frame", "PolestarDungeonTracker")
 Polestar.UI.DungeonTracker = { Refresh = function() PolestarDungeonTracker:Show() end }
 Polestar.On = function(event, fn) runListeners[event] = fn end
@@ -479,7 +467,13 @@ ns.MenuView = {
     },
 }
 load("NpcArt.lua")
+load("Holidays.lua")
 load("QuestMarks.lua")
+ns.BOSSES = { [36] = { 101, 102, 103, 104, 105 }, [409] = { 201, 202, 203, 204, 205, 206, 207, 208, 209, 210 } }
+ns.BOSS_NAMES = { [101] = "Rhahk'Zor", [102] = "Sneed's Shredder", [103] = "Gilnid", [104] = "Mr. Smite",
+    [105] = "Edwin VanCleef", [201] = "Lucifron", [202] = "Magmadar", [203] = "Gehennas", [204] = "Garr",
+    [205] = "Shazzrah", [206] = "Baron Geddon", [207] = "Golemagg the Incinerator", [208] = "Sulfuron Harbinger",
+    [209] = "Majordomo Executus", [210] = "Ragnaros" }
 load("DutyList.lua")
 load("Background.lua")
 load("QuestFacts.lua")
@@ -487,7 +481,8 @@ load("Route.lua")
 load("Window.lua")
 load("HudMenu.lua")
 local mapUp = false
-ns.MapWindow = { waiting = function() return mapUp end }
+ns.MapWindow = { waiting = function() return mapUp end, openLog = function(id) ns.logged = id end }
+ns.MapCommand = { ours = function() return ns.oursUp == true end }
 load("DutyNav.lua")
 load("QuestProgress.lua")
 
@@ -959,36 +954,59 @@ inInstance = true
 zoneText = "The Deadmines"
 settle()
 local block = duty.live.block
-check("inside a dungeon Polestar doesn't know, Duty Information and the dungeon's name open the list",
+check("inside a dungeon, Duty Information, the dungeon's name and its bosses open the list",
     block.header.text.fs.text == "Duty Information" and block.header.text.fs.shown and block.icon.shown
-    and block.name.text.fs.text == "The Deadmines" and block.used == 0 and block.rule.shown)
+    and block.name.text.fs.text == "The Deadmines" and block.used == 5 and block.rule.shown
+    and block.rows[1].text.fs.text == "Defeat Rhahk'Zor: 0/1" and block.rows[2].text.fs.text == "???")
+instance.map = 2875
+settle()
+check("one with no boss list shows its name alone", block.name.text.fs.text == "The Deadmines" and block.used == 0
+    and block.rule.shown)
+instance.map = 36
 check("Polestar's own dungeon tracker steps aside while it shows", not PolestarDungeonTracker.shown)
 Polestar.UI.DungeonTracker.Refresh()
 check("and stays aside when Polestar refreshes it", not PolestarDungeonTracker.shown)
 
+local function defeat(...)
+    for _, order in ipairs({ ... }) do
+        local id = ns.BOSSES[instance.map][order]
+        fire("ENCOUNTER_END", id, ns.BOSS_NAMES[id], instance.difficulty, 5, 1)
+    end
+    run(0.2)
+end
+local function startOver()
+    fire("ENCOUNTER_START", ns.BOSSES[instance.map][1], "", instance.difficulty, 5)
+    run(0.2)
+end
+
 XIVForeverDB.dutyDungeonBosses = "last"
-runKey = "deadmines"
-killed[1] = true
-dungeonList[2].name = "Deadmines"
+fire("ENCOUNTER_END", 101, "Rhahk'Zor", 1, 5, 0)
+run(0.2)
+check("a wipe defeats nobody", block.rows[1].text.fs.text == "Defeat Rhahk'Zor: 0/1")
+defeat(1)
 quests[104] = { index = 9, title = "Red Silk Bandanas", zone = "Westfall", level = 17, distance = 50,
     steps = { { "6/10 Red Silk Bandana", false } } }
+settle()
+check("a dungeon's quest filed under another zone stays out while untracked", rows[1].title.fs.text ~= "Red Silk Bandanas")
+quests[104].zone = "Deadmines"
+settle()
+check("one filed under the dungeon comes first, tracked or not", rows[1].title.fs.text == "Red Silk Bandanas")
+quests[104].zone = "Westfall"
 runQuests[1] = { id = 104 }
 runListeners.DUNGEON_RUN_CHANGED("deadmines")
 run(0.2)
 local objectives = block.rows
-check("in Polestar's run, Last defeated lists the bosses in order: the dead one checked off, the next named, the rest ???",
+check("Last defeated lists the bosses in order: the dead one checked off, the next named, the rest ???",
     block.used == 5 and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 1/1"
     and objectives[2].text.fs.text == "Defeat Sneed's Shredder: 0/1" and objectives[3].text.fs.text == "???"
     and objectives[5].text.fs.text == "???" and not objectives[6])
-check("the game's name for the dungeon wins over Polestar's", block.name.text.fs.text == "The Deadmines")
-dungeonList[2].name = "The Deadmines"
 check("a defeated boss dims with a check and a full pale bar", near(objectives[1].chip.coords[1], 32 / 256)
     and objectives[1].text.fs.color[4] == duty.DONE and objectives[1].track.shown and objectives[1].fill.shown
     and objectives[1].fill.alpha == duty.RUN.filled and objectives[1].fill.vertex == nil)
 check("the next boss has the arrow chip and an empty bar", near(objectives[2].chip.coords[1], 0)
     and objectives[2].track.shown and not objectives[2].fill.shown)
 check("??? keeps its chip but has no bar", objectives[3].chip.shown and not objectives[3].track.shown)
-check("the dungeon's quests come first, tracked or not", rows[1].title.fs.text == "Red Silk Bandanas")
+check("so does one Polestar knows is for the dungeon", rows[1].title.fs.text == "Red Silk Bandanas")
 
 local named, first, between = A.scaled(duty.RUN.named), A.scaled(duty.PITCH.first), A.scaled(duty.PITCH.step)
 local headerY = -duty.ASCENT * titleSize
@@ -1010,9 +1028,7 @@ check("a faint rule under the bosses, then the quests", near(block.rule.points.R
     and near(rows[1].title.fs.points.TOPRIGHT.y, ruleY - A.scaled(duty.RUN.rule.over) - duty.CAP * titleSize
         + duty.ASCENT * titleSize))
 
-killed[2] = true
-fire("ENCOUNTER_END", 2, "Sneed's Shredder", 1, 5, 1)
-run(0.2)
+defeat(2)
 local ghost = block.ghost
 local slotY = nameY - first
 local tall = frame.height
@@ -1045,67 +1061,65 @@ local function leaveDone()
     duty.animator.scripts.OnUpdate()
 end
 
-killed[4] = true
-settle()
-check("a boss killed out of order shows checked in its place", block.used == 3
-    and objectives[1].text.fs.text == "Defeat Gilnid: 0/1" and objectives[2].text.fs.text == "Defeat Mr. Smite: 1/1"
-    and objectives[3].text.fs.text == "???" and ghost.text.fs.text == "Defeat Sneed's Shredder: 1/1")
+defeat(4)
+check("skip a boss and the list moves on: the next is the first one alive after your last kill", block.used == 3
+    and objectives[1].text.fs.text == "???" and objectives[2].text.fs.text == "Defeat Mr. Smite: 1/1"
+    and objectives[3].text.fs.text == "Defeat Edwin VanCleef: 0/1" and ghost.text.fs.text == "Defeat Sneed's Shredder: 1/1")
 leaveDone()
 
 local most = duty.RUN.most
 duty.RUN.most = 2
 settle()
 check("with more bosses than fit, the ??? rows go first", block.used == 2
-    and objectives[1].text.fs.text == "Defeat Gilnid: 0/1" and objectives[2].text.fs.text == "Defeat Mr. Smite: 1/1"
-    and not objectives[3].text.fs.shown)
-killed[3], killed[5] = true, true
-settle()
-check("with every boss down only the last one stays", block.used == 1
-    and objectives[1].text.fs.text == "Defeat Edwin VanCleef: 1/1")
+    and objectives[1].text.fs.text == "Defeat Mr. Smite: 1/1"
+    and objectives[2].text.fs.text == "Defeat Edwin VanCleef: 0/1" and not objectives[3].text.fs.shown)
+defeat(5)
+check("past the last boss, one you skipped is next again", block.used == 2
+    and objectives[1].text.fs.text == "Defeat Gilnid: 0/1" and objectives[2].text.fs.text == "Defeat Edwin VanCleef: 1/1")
 check("a row that wasn't there before fades in", objectives[1].text.fs.color[4] == 0)
 leaveDone()
+defeat(3)
+check("with every boss down only your last kill stays", block.used == 1
+    and objectives[1].text.fs.text == "Defeat Gilnid: 1/1")
+leaveDone()
 duty.RUN.most = most
-for order = 1, 5 do killed[order] = nil end
-settle()
-check("when Polestar starts the run over, so do the bosses", block.used == 5
+startOver()
+check("pulling a boss that's already down starts the run over", block.used == 5
     and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 0/1" and duty.leaving.at == nil)
 
 XIVForeverDB.dutyDungeonBosses = "progress"
-killed[1] = true
-settle()
+defeat(1)
 local fill = objectives[1].fill
 check("Progress shows a Duty Progress count, then the next boss", block.used == 2
     and objectives[1].text.fs.text == "Duty Progress: 1/5" and objectives[2].text.fs.text == "Defeat Sneed's Shredder: 0/1"
     and not objectives[3].text.fs.shown and near(objectives[1].chip.coords[1], 0))
 check("its bar fills from the left by the share defeated", fill.shown and near(fill.width, bar / 5)
     and near(fill.points.LEFT.x, textRight - bar))
-killed[2] = true
-fire("ENCOUNTER_END", 2, "Sneed's Shredder", 1, 5, 1)
-run(0.2)
+defeat(2)
 check("a boss falling changes the count and the next boss at once", objectives[1].text.fs.text == "Duty Progress: 2/5"
     and objectives[2].text.fs.text == "Defeat Gilnid: 0/1" and duty.leaving.at == nil and not duty.animator.shown
     and not ghost.text.fs.shown and near(fill.width, 2 * bar / 5))
-killed[4] = true
-settle()
+defeat(4)
 check("a boss killed out of order counts without a row of its own", block.used == 2
-    and objectives[1].text.fs.text == "Duty Progress: 3/5" and objectives[2].text.fs.text == "Defeat Gilnid: 0/1")
-killed[3], killed[5] = true, true
-settle()
+    and objectives[1].text.fs.text == "Duty Progress: 3/5"
+    and objectives[2].text.fs.text == "Defeat Edwin VanCleef: 0/1")
+defeat(3, 5)
 check("with every boss down only the full count stays, checked", block.used == 1
     and objectives[1].text.fs.text == "Duty Progress: 5/5" and near(objectives[1].chip.coords[1], 32 / 256)
     and near(fill.width, bar))
 
 XIVForeverDB.dutyDungeonBosses = nil
-killed[3], killed[5] = nil, nil
-settle()
+startOver()
+defeat(1, 2, 4)
 check("Every boss, a dungeon's default, keeps the defeated ones in order, dimmed and checked", block.used == 5
     and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 1/1" and objectives[2].text.fs.text == "Defeat Sneed's Shredder: 1/1"
-    and objectives[3].text.fs.text == "Defeat Gilnid: 0/1" and objectives[4].text.fs.text == "Defeat Mr. Smite: 1/1"
-    and objectives[5].text.fs.text == "???" and objectives[1].text.fs.color[4] == duty.DONE)
+    and objectives[3].text.fs.text == "???" and objectives[4].text.fs.text == "Defeat Mr. Smite: 1/1"
+    and objectives[5].text.fs.text == "Defeat Edwin VanCleef: 0/1" and objectives[1].text.fs.color[4] == duty.DONE)
 duty.RUN.most = 2
 settle()
 check("with more than fit, the ??? rows go, then the earliest defeated", block.used == 2
-    and objectives[1].text.fs.text == "Defeat Gilnid: 0/1" and objectives[2].text.fs.text == "Defeat Mr. Smite: 1/1")
+    and objectives[1].text.fs.text == "Defeat Mr. Smite: 1/1"
+    and objectives[2].text.fs.text == "Defeat Edwin VanCleef: 0/1")
 duty.RUN.most = most
 
 XIVForeverDB.dutyDungeonBosses = "count"
@@ -1120,17 +1134,15 @@ duty.RUN.listed = listed
 
 XIVForeverDB.dutyDungeonBosses = "last"
 settle()
-killed[3] = true
-settle()
+defeat(3)
 check("Last defeated slides the one before away", duty.leaving.at ~= nil and duty.animator.shown and ghost.text.fs.shown)
 XIVForeverDB.dutyDungeonBosses = nil
 settle()
 check("and switching away mid-slide stops it at once", duty.leaving.at == nil and not duty.animator.shown
     and not ghost.text.fs.shown)
-for order = 1, 5 do killed[order] = nil end
-settle()
 
-runKey = "molten"
+check("a dungeon asks for no raid lock", raidLock.asked == 0)
+instance = { kind = "raid", title = "Molten Core", map = 409, difficulty = 9 }
 zoneText = "Molten Core"
 settle()
 check("in a raid, Bosses in raids applies, with Progress its default", block.name.text.fs.text == "Molten Core"
@@ -1143,19 +1155,29 @@ check("each setting holds for its own kind of duty", block.used == duty.RUN.most
     and objectives[1].text.fs.text == "Defeat Lucifron: 0/1" and objectives[2].text.fs.text == "???")
 XIVForeverDB.dutyRaidBosses = nil
 XIVForeverDB.dutyDungeonBosses = nil
-runKey = "deadmines"
+check("a raid asks the game for its lock once", raidLock.asked == 1)
+fire("BOSS_KILL", 203, "Gehennas")
+run(0.2)
+check("the game's boss kill message counts too", objectives[1].text.fs.text == "Duty Progress: 1/10")
+raidLock[201], raidLock[202] = true, true
+fire("UPDATE_INSTANCE_INFO")
+run(0.2)
+check("bosses the raid lock says are down count, killed with you or not", objectives[1].text.fs.text == "Duty Progress: 3/10"
+    and objectives[2].text.fs.text == "Defeat Garr: 0/1")
+instance = { kind = "party", title = "Deadmines", map = 36, difficulty = 1 }
 zoneText = "The Deadmines"
 settle()
+check("another instance starts its own run", block.rows[1].text.fs.text == "Defeat Rhahk'Zor: 0/1")
 
 local startedAt = server
-runEntered = server - 754
+server = server + 754
 XIVForeverDB.dutyTimer = true
 settle()
 local timing = duty.RUN.timer
 local timer = block.timer.text.fs
 local timerSize = A.scaled(timing.size)
 local timerY = nameY - A.scaled(timing.below)
-check("XIV+ Elapsed time: a clock under the name, counting from Polestar's start", block.timed and timer.shown
+check("XIV+ Elapsed time: a clock under the name, counting from when you came in", block.timed and timer.shown
     and timer.text == "12:34" and timer.size == timing.size and near(timer.points.TOPRIGHT.x, textRight)
     and near(timer.points.TOPRIGHT.y, timerY + duty.ASCENT * timerSize))
 local lift = duty.CAP * timerSize / 2 - duty.ASCENT * timerSize + timer:GetHeight() / 2
@@ -1175,12 +1197,8 @@ check("and moves the clock", timer.text == "12:35")
 settle()
 check("refreshing keeps the one ticker", #ticking == made and duty.ticker == ticker)
 local own = XIVForeverCharDB.dutyRun
-check("it keeps its own start for the dungeon too", own.map == 36 and own.entered == startedAt and own.left == nil)
-runEntered = nil
-settle()
-check("and counts from it without Polestar's", timer.text == "0:01")
-
-runKey = nil
+check("the start is kept with the character", own.map == 36 and own.entered == startedAt and own.left == nil)
+defeat(1)
 inInstance = false
 zoneText = "Elwynn Forest"
 settle()
@@ -1188,13 +1206,22 @@ check("leaving notes when and stops the ticker", own.left == server and ticker.c
 check("Polestar's tracker comes back once the duty goes", PolestarDungeonTracker.shown)
 server = server + 600
 inInstance = true
+instance.loading = true
+settle()
+check("a loading screen halfway in doesn't start another run", XIVForeverCharDB.dutyRun == own and own.left ~= nil)
+instance.loading = nil
 zoneText = "The Deadmines"
 settle()
-check("coming back within the hour keeps the time", XIVForeverCharDB.dutyRun == own and own.left == nil
-    and timer.text == "10:01" and duty.ticker ~= nil)
+check("coming back within the hour keeps the time and the bosses", XIVForeverCharDB.dutyRun == own and own.left == nil
+    and timer.text == "22:35" and duty.ticker ~= nil and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 1/1")
+fire("PLAYER_LOGOUT")
+check("logging out inside notes when", own.left == server)
+settle()
+check("and logging back in there goes on", XIVForeverCharDB.dutyRun == own and own.left == nil)
 fire("CHAT_MSG_SYSTEM", "The Deadmines has been reset.")
 settle()
-check("the game's reset message starts it again", XIVForeverCharDB.dutyRun ~= own and timer.text == "0:00")
+check("the game's reset message starts it again, bosses and all", XIVForeverCharDB.dutyRun ~= own and timer.text == "0:00"
+    and objectives[1].text.fs.text == "Defeat Rhahk'Zor: 0/1")
 own = XIVForeverCharDB.dutyRun
 inInstance = false
 settle()
@@ -1207,19 +1234,19 @@ XIVForeverDB.dutyTimer = nil
 settle()
 check("Elapsed time off drops the clock and its ticker", not block.timed and not timer.shown and not block.clock.shown
     and not block.dungeon.shown and last.cancelled and duty.ticker == nil)
-runKey = "deadmines"
-settle()
 
 XIVForeverDB.dutyInstance = "hide"
 settle()
 check("In dungeons: Hide hides the duty too", not frame.shown)
+defeat(2)
 XIVForeverDB.dutyInstance = nil
+settle()
+check("but the bosses still count while it's hidden", objectives[2].text.fs.text == "Defeat Sneed's Shredder: 1/1")
 XIVForeverDB.dutyDungeon = false
 settle()
 check("Duty information off drops it and the untracked dungeon quests", not block.header.text.fs.shown
     and not objectives[1].text.fs.shown and not block.rule.shown and rows[1].title.fs.text ~= "Red Silk Bandanas")
 XIVForeverDB.dutyDungeon = nil
-runKey = nil
 inInstance = false
 zoneText = "Elwynn Forest"
 runQuests[1] = nil
@@ -1552,6 +1579,23 @@ press("XIVForeverDutyMenuLog")
 check("its entries do what they say, then the cursor is back on the list", opened == nil and not menu.isOpen()
     and header:GetAttribute("xiv-mode") == "list" and header.bindings.PAD1 == "XIVForeverDutyLog"
     and header:GetAttribute("xiv-menu-log") == nil and fired[#fired] == "accept")
+ns.oursUp = true
+ns.DutyNav.refresh()
+check("with our map in charge, A on a quest goes to our map, without the game's quest log", header.bindings.PAD1 == "XIVForeverDutyMap")
+opened = nil
+_G.XIVForeverDutyMap.scripts.OnClick(_G.XIVForeverDutyMap)
+check("and opens that quest there", ns.logged == 101 and opened == nil and header:GetAttribute("xiv-mode") == "list")
+press("XIVForeverDutySub")
+press("XIVForeverDutyMenuDown")
+check("Open in the quest log is a plain entry then", menu.stack[1].items[2].label == "Open in the quest log"
+    and header.bindings.PAD1 == "XIVForeverDutyMenuConfirm")
+ns.logged = nil
+press("XIVForeverDutyMenuConfirm")
+check("and opens our map as well", ns.logged == 101 and opened == nil and not menu.isOpen())
+ns.oursUp = false
+ns.DutyNav.refresh()
+check("and back with the game's map, A takes the game's route again", header.bindings.PAD1 == "XIVForeverDutyLog")
+
 press("XIVForeverDutySub")
 press("XIVForeverDutyCancel")
 check("B closes the menu first", not menu.isOpen() and header:GetAttribute("xiv-mode") == "list")
@@ -1692,6 +1736,7 @@ combat = false
 press("XIVForeverDutyCancel")
 check("B leaves the list and gives the buttons back", header:GetAttribute("xiv-mode") == nil and next(header.bindings) == nil
     and not C.hand.shown and fired[#fired] == "leaveHud")
+check("and the hand can still be placed once more in the frame it left", pcall(duty.pointer.scripts.OnUpdate))
 press("XIVForeverDutyOpen")
 press("XIVForeverDutyOpen")
 check("HUD Select again leaves too, with its own sound each time", header:GetAttribute("xiv-mode") == nil

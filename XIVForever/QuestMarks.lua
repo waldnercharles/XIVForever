@@ -14,7 +14,9 @@ marks.RANK = { report = 6, next = 5, offer = 4, again = 3 }
 marks.LOCKED_RANK = { report = 2, offer = 1, again = 1 }
 marks.CLASS_SORTS = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
     "DEATHKNIGHT", "MONK" }
-marks.LOG_EVENTS = { "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }
+marks.LOG_EVENTS = { "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP",
+    "SKILL_LINES_CHANGED" }
+marks.PATHS = { [202] = { 20219, 20222 } }
 
 marks.db = nil
 marks.classSorts = {}
@@ -55,6 +57,7 @@ local function connect()
         marks.classSorts[sorts[class]] = true
     end
     marks.allClasses = lib.Enum.classKeys.ALL_CLASSES
+    xiv.Holidays.connect(sorts)
 end
 
 local function readPlayer()
@@ -167,7 +170,63 @@ local function given(id)
     return id ~= nil and id ~= 0
 end
 
-local function barred(Q, id)
+local function known(spell)
+    return C_SpellBook.IsSpellKnown(spell)
+end
+
+local function skilled(need)
+    local line = C_SkillInfo.GetSkillLineInfoByID(need[1])
+    return line ~= nil and line.rank >= need[2]
+end
+
+local function standing(faction)
+    local data = C_Reputation.GetFactionDataByID(faction)
+    return data and data.currentStanding
+end
+
+local function trained(spell)
+    if spell < 0 then
+        return not known(-spell)
+    end
+    return known(spell)
+end
+
+local function onPath(specialization)
+    local paths = marks.PATHS[specialization]
+    if paths then
+        return not any(paths, known)
+    end
+    return known(specialization)
+end
+
+local function able(Q, id)
+    local skill = Q.requiredSkill(id)
+    if skill and not skilled(skill) then
+        return false
+    end
+
+    local least, most = Q.requiredMinRep(id), Q.requiredMaxRep(id)
+    if least then
+        local now = standing(least[1])
+        if now == nil or now < least[2] then
+            return false
+        end
+    end
+    if most then
+        local now = standing(most[1])
+        if now == nil or now >= most[2] then
+            return false
+        end
+    end
+
+    local spell, specialization = Q.requiredSpell(id), Q.requiredSpecialization(id)
+    if given(spell) and not trained(spell) or given(specialization) and not onPath(specialization) then
+        return false
+    end
+    return not Q.requiredRanks(id)
+end
+
+local function barred(Q, id, ui)
     local me = marks.me
     local races = Q.requiredRaces(id)
     if races and races ~= 0 and not hasBit(races, marks.db.Enum.raceMaskById[me.race]) then
@@ -177,8 +236,7 @@ local function barred(Q, id)
     if classes and classes ~= 0 and not hasBit(classes, 2 ^ (me.class - 1)) then
         return true
     end
-    if Q.requiredSkill(id) or Q.requiredMinRep(id) or Q.requiredMaxRep(id) or Q.requiredRanks(id)
-        or given(Q.requiredSpell(id)) or given(Q.requiredSpecialization(id)) then
+    if not xiv.Holidays.open(id, Q.zoneOrSort(id), ui) or not able(Q, id) then
         return true
     end
     local parent = Q.parentQuest(id)
@@ -264,12 +322,12 @@ local function trivial(Q, id, need)
     return level > 0 and level < marks.me.level - UnitQuestTrivialLevelRange("player")
 end
 
-local function offered(id)
+local function offered(id, ui)
     if finished(id) then
         return nil
     end
     local Q = marks.db.Quest
-    if barred(Q, id) or awaited(Q, id) then
+    if barred(Q, id, ui) or awaited(Q, id) then
         return nil
     end
     local me = marks.me
@@ -486,6 +544,9 @@ local function flush()
     marks.due = false
     readPlayer()
     readLog()
+    if marks.db then
+        xiv.Holidays.read()
+    end
     for _, fn in ipairs(marks.watchers) do
         fn()
     end
@@ -503,6 +564,17 @@ end
 for _, event in ipairs(marks.LOG_EVENTS) do
     xiv.on(event, queue)
 end
+
+xiv.on("PLAYER_ENTERING_WORLD", function(_, login, reload)
+    if marks.db and (login or reload) then
+        xiv.Holidays.ask()
+    end
+end)
+
+xiv.on("CALENDAR_UPDATE_EVENT_LIST", function()
+    xiv.Holidays.expire()
+    queue()
+end)
 
 xiv.on("UNIT_QUEST_LOG_CHANGED", function(_, unit)
     if unit == "player" then

@@ -1,0 +1,427 @@
+WARRIOR 26
+Charge: pull
+Taunt: lost
+Mocking Blow: lost
+Intercept: beyond 8
+Bloodrage: rage under 30
+Death Wish: boss
+Sweeping Strikes: enemies 2
+Whirlwind: enemies 2
+Victory Rush
+Overpower
+Slam [Improved Slam]
+Mortal Strike
+Execute
+Battle Shout: you lack
+Rend: target lacks
+Spearing Strike
+Cleave: enemies 2, rage 30
+Heroic Strike: rage 50
+Heroic Strike: unlearned Mortal Strike
+
+WARRIOR 256
+Charge: pull
+Taunt: lost
+Mocking Blow: lost
+Intercept: beyond 8
+Bloodrage: rage under 30
+Death Wish: boss
+Sweeping Strikes: enemies 2
+Whirlwind: enemies 2
+Victory Rush
+Overpower
+Spearing Strike
+Whirlwind
+Execute
+Battle Shout: you lack
+Cleave: enemies 2, rage 25
+Bloodthirst
+Rend: target lacks
+Heroic Strike: rage 35
+Heroic Strike: unlearned Bloodthirst
+Reckless Swings: short
+
+WARRIOR 257
+Charge: pull
+Shield Wall: your health under 25
+Last Stand: your health under 35
+Taunt: lost
+Mocking Blow: lost
+Challenging Shout: lost, enemies 3
+Bloodrage: rage under 20
+Thunder Clap: enemies 3
+Execute
+Revenge
+Shield Slam
+Shield Block: on you, rage 40
+Thunder Clap: target lacks left 6
+Sunder Armor: target lacks 5 left 10
+Demoralizing Shout: target lacks left 6
+Battle Shout: you lack
+Cleave: enemies 2, rage 40
+Heroic Strike: rage 30
+Heroic Strike: unlearned Shield Slam
+Sunder Armor
+
+PALADIN 184
+Seal of Righteousness: pull, you none
+Judgement
+Hammer of Wrath
+Holy Strike
+Seal of Command: you lack, you have Echo of Righteousness
+Seal of Righteousness: you lack, you have Echo of Command 3
+Seal of Command: you none
+Seal of Righteousness: you none
+Consecration: enemies 3
+Consecration: mana 40
+Exorcism: mana 10
+
+PALADIN 267
+Seal of Righteousness: pull, you none
+Righteous Fury: you lack
+Lay on Hands: your health under 15
+Judgement: lost, you have Seal of Fury
+Seal of Fury: lost, you lack
+Judgement
+Swift Judgement
+Seal of Fury: you none
+Seal of Righteousness: you none
+Consecration: mana 10
+Holy Shock
+Holy Shield
+Holy Strike
+Hammer of Wrath
+Exorcism: mana 10
+
+PALADIN 594
+Seal of Righteousness: pull, you none
+Judgement
+Consecration: mana 60
+Seal of Righteousness: you none
+Holy Strike
+Holy Shock: mana 40
+Hammer of Wrath
+Exorcism: mana 40
+
+PALADIN heal
+Lay on Hands: health under 12
+Holy Shock: health under 40
+Holy Light: fits, health under 60
+Flash of Light: fits
+Holy Light: fits
+Flash of Light: health under 50
+Holy Light: health under 50
+
+HUNTER 163
+Hunter's Mark: pull, target lacks
+Hunter's Mark: target lacks
+Feign Death: on you, group
+Aspect of the Hawk: you none
+Rapid Fire: boss
+Volley: enemies 4
+Multi-Shot: enemies 2
+Serpent Sting: target none
+Summon Hawk
+Arcane Shot
+Aimed Shot
+Multi-Shot
+Sniper Shot
+Raptor Strike
+Strider Kick
+Mongoose Bite
+Immolation Trap: within 5
+Wing Clip: target lacks, on you
+
+HUNTER 50
+Hunter's Mark: pull, target lacks
+Hunter's Mark: target lacks
+Feign Death: on you, group
+Aspect of the Hawk: you none
+Bestial Wrath: boss
+Rapid Fire: boss
+Volley: enemies 4
+Multi-Shot: enemies 2
+Serpent Sting: target none
+Summon Hawk
+Arcane Shot
+Aimed Shot
+Multi-Shot
+Sniper Shot
+Raptor Strike
+Strider Kick
+Mongoose Bite
+Immolation Trap: within 5
+Wing Clip: target lacks, on you
+
+HUNTER 51
+Hunter's Mark: pull, target lacks
+Hunter's Mark: target lacks
+Feign Death: on you, group
+Aspect of the Hawk: you none
+Rapid Fire: boss
+Explosive Trap: enemies 2, within 10
+Volley: enemies 5
+Raptor Strike
+Strider Kick
+Mongoose Bite
+Immolation Trap: within 5
+Multi-Shot: enemies 2
+Serpent Sting: target none
+Summon Hawk
+Arcane Shot
+Multi-Shot
+Wing Clip: target lacks, on you
+
+ROGUE 38
+Garrote: pull
+Evasion: your health under 35, on you
+Feint: on you, group
+Eviscerate: kills, points 1
+Eviscerate: points 3, dying 6
+Garrote: target lacks
+Adrenaline Rush: boss, energy under 50
+Blade Flurry: enemies 2
+Riposte
+Shank: energy under 80
+Rupture: target lacks, points 5
+Eviscerate: points 5
+Ghostly Strike
+Hemorrhage
+Sinister Strike
+
+ROGUE 253
+Garrote: pull
+Evasion: your health under 35, on you
+Feint: on you, group
+Eviscerate: kills, points 1
+Eviscerate: points 3, dying 6
+Garrote: target lacks
+Shank: energy under 80
+Death Mark: points 4
+Rupture: target lacks, points 4
+Cold Blood: points 5
+Eviscerate: points 5
+Mutilate
+Hemorrhage
+Sinister Strike
+
+ROGUE 39
+Garrote: pull
+Evasion: your health under 35, on you
+Feint: on you, group
+Eviscerate: kills, points 1
+Eviscerate: points 3, dying 6
+Garrote: target lacks
+Shank: energy under 80
+Premeditation
+Rupture: target lacks, points 4
+Eviscerate: points 5
+Ghostly Strike
+Hemorrhage
+Sinister Strike
+
+PRIEST 78
+Shadowform: you lack
+Fade: on you, group
+Shadow Word: Death: kills
+Shadow Word: Pain: target lacks
+Vampiric Touch: target lacks
+Devouring Plague: target lacks
+Mind Blast
+Shadow Word: Death: your health 50
+Starshards
+Mind Flay
+Smite
+
+PRIEST 613
+Fade: on you, group
+Shadow Word: Pain: target lacks
+Penance
+Holy Fire: target lacks
+Mind Blast
+Smite
+
+PRIEST 56
+Fade: on you, group
+Shadow Word: Pain: target lacks
+Holy Fire: target lacks
+Mind Blast
+Smite
+
+PRIEST heal
+Desperate Prayer: your health under 30
+Power Word: Shield: target lacks Weakened Soul, health under 35
+Penance: health under 50
+Flash Heal: fits, health under 50
+Greater Heal: fits
+Heal: fits
+Flash Heal: fits
+Lesser Heal: fits
+Renew: target lacks, health under 90
+Flash Heal: health under 50
+Lesser Heal: health under 60
+
+SHAMAN 375
+Earth Shock: kills
+Strength of Earth Totem: you none, elite
+Magma Totem: you none, enemies 3
+Searing Totem: you none, elite
+Mana Spring Totem: you none, elite
+Chain Lightning
+Fire Nova: enemies 2
+Flame Shock: target lacks
+Lightning Bolt
+
+SHAMAN 373
+Lightning Bolt: pull
+Water Shield: you none
+Lightning Shield: you none
+Windfury Totem: you none, elite
+Strength of Earth Totem: you none, elite
+Mana Spring Totem: you none, elite
+Magma Totem: you none, enemies 2
+Searing Totem: you none, elite
+Fire Nova: enemies 2
+Flame Shock: target lacks
+Stormstrike
+Lightning Bolt: you have Maelstrom Weapon 5
+Earth Shock
+Fire Nova
+
+SHAMAN 374
+Flame Shock: target lacks
+Chain Lightning
+Lightning Bolt
+
+SHAMAN heal
+Riptide: target lacks, health under 80
+Lesser Healing Wave: fits, health under 50
+Healing Wave: fits
+Lesser Healing Wave: fits
+Lesser Healing Wave: health under 50
+Healing Wave: health under 50
+
+MAGE 237
+Evocation: mana under 10
+Fire Blast: kills
+Arcane Power: boss
+Arcane Missiles: you have Missile Barrage
+Presence of Mind: boss
+Arcane Wrath
+Fire Blast
+Arcane Blast
+Arcane Missiles
+Fireball
+Frostbolt
+
+MAGE 8
+Evocation: mana under 10
+Fire Blast: kills
+Combustion: boss
+Pyroblast: you have Heating Up 3
+Fire Blast
+Scorch [Improved Scorch]: target lacks Fire Vulnerability 5 left 5
+Blast Wave: enemies 3
+Flamestrike: enemies 4
+Fireball
+Scorch
+
+MAGE 6
+Evocation: mana under 10
+Fire Blast: kills
+Cone of Cold: enemies 3
+Blizzard: enemies 3
+Cone of Cold: target has Winter's Chill 5
+Ice Lance: you have Fingers of Frost
+Ice Barrier: you lack
+Frostbolt
+
+WARLOCK 355
+Life Tap: short, your health 50
+Amplify Curse: boss
+Bane of Doom: boss, target none
+Corruption: target lacks
+Bane of Agony: target none
+Siphon Life: target lacks
+Immolate: target lacks
+Shadow Bolt: you have Shadow Trance
+Wrack
+Shadow Bolt
+
+WARLOCK 354
+Life Tap: short, your health 50
+Menace: lost
+Demonic Howl: lost, enemies 3
+Bane of Doom: boss, target none
+Searing Pain [Demonic Brand]: target lacks Demonic Brand
+Hellfire: enemies 3
+Bane of Agony: target none
+Immolate: target lacks
+Corruption: target lacks
+Soul Fire: you have Decimation
+Shadow Bolt
+
+WARLOCK 593
+Life Tap: short, your health 50
+Shadowburn: kills
+Bane of Doom: boss, target none
+Hellfire: enemies 3
+Bane of Agony: target none
+Immolate: target lacks
+Corruption: target lacks
+Conflagrate
+Shadowburn
+Incinerate
+Shadow Bolt
+
+DRUID 574
+Barkskin: your health under 50, on you
+Innervate: mana under 20
+Hurricane: enemies 5
+Moonfire: target lacks
+Insect Swarm: target lacks
+Starfire: you have Eclipse
+Wrath
+
+DRUID 134
+Ravage: pull
+Survival Instincts: your health under 25
+Frenzied Regeneration: your health under 30
+Barkskin: your health under 50, on you
+Growl: lost
+Challenging Roar: lost, enemies 3
+Feral Charge (Bear): beyond 8
+Ferocious Bite: kills, points 1
+Ferocious Bite: points 3, dying 6
+Faerie Fire: target lacks
+Ferocious Bite: points 5, target has Rip
+Shifting Power: short
+Shred: you have Clearcasting
+Rip: points 5, target lacks
+Rake: target lacks
+Shred [Shredding Attacks]
+Claw
+Demoralizing Roar: target lacks left 6
+Primal Bite
+Lacerate: target lacks 5, enemies 2
+Swipe: enemies 3
+Lacerate
+Maul: rage 25
+Maul: unlearned Swipe
+Swipe
+Moonfire: target lacks
+Wrath
+
+DRUID 573
+Moonfire: target lacks
+Insect Swarm: target lacks
+Wrath
+
+DRUID heal
+Swiftmend: target has Rejuvenation, health under 50
+Regrowth: target lacks, health under 50
+Healing Touch: fits
+Nourish: fits
+Regrowth: fits
+Rejuvenation: target lacks, health under 90
+Healing Touch: health under 50

@@ -3,7 +3,7 @@ local _, xiv = ...
 local cursor = {}
 xiv.SlotCursor = cursor
 
-cursor.NAME = { size = 14, height = 24, pad = 8, over = 4, gap = 2, level = 40, color = { 1, 1, 1 } }
+cursor.NAME = { gap = 2, level = 40 }
 cursor.TIP = { gap = 4, room = 300, hand = 34 }
 cursor.KEY = "PAD3"
 cursor.STORE = "XIVForeverStoreButton"
@@ -28,20 +28,6 @@ local function current()
     return nil
 end
 
-local function newName(face)
-    local N = cursor.NAME
-    local name = { frame = W.child("Frame", face) }
-    name.frame:SetFrameLevel(face:GetFrameLevel() + N.level)
-    name.frame:SetClampedToScreen(true)
-    name.frame:SetClampRectInsets(-N.over, N.over, 0, 0)
-    name.back = W.name(name.frame, "BACKGROUND")
-    name.label = W.label(name.frame, "CENTER")
-    name.label:SetPoint("CENTER")
-    W.font(name.label, N.size)
-    name.label:SetTextColor(N.color[1], N.color[2], N.color[3])
-    return name
-end
-
 local function showName(button, skin, item)
     for face, name in pairs(names) do
         name.frame:Hide()
@@ -53,16 +39,10 @@ local function showName(button, skin, item)
 
     local N, name = cursor.NAME, names[skin.face]
     if not name then
-        name = newName(skin.face)
+        name = W.newTag(skin.face, N.level)
         names[skin.face] = name
     end
-    name.label:SetText(item.itemName)
-    local width = name.label:GetStringWidth() + 2 * N.pad
-    name.frame:SetSize(width, N.height)
-    name.frame:ClearAllPoints()
-    name.frame:SetPoint("BOTTOM", button, "TOP", 0, N.gap)
-    W.layoutInset(name.back, name.frame, -N.over, 0, width + 2 * N.over, N.height, 1)
-    name.frame:Show()
+    W.showTag(name, item.itemName, "BOTTOM", button, "TOP", 0, N.gap)
     xiv.ItemGroups.dodge(skin.face, name.frame)
 end
 

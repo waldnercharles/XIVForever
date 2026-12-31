@@ -166,6 +166,8 @@ C_Traits = {
 }
 IsInInstance = function() return false, "none" end
 UnitGroupRolesAssigned = function() return "NONE" end
+C_Item = C_Item or {}
+C_Item.RequestLoadItemDataByID = function() end
 IsInRaid = function() return inRaid end
 UIErrorsFrame = { AddMessage = function(_, text) errorText = text end }
 GetRaidRosterInfo = function(index)
@@ -330,7 +332,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
 end
 GetLocale = function() return "enUS" end
 ns.OwnActions = { at = function() return nil end, displace = function() end, stopDrag = function() end }
-for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Party.lua", "Crossbar.lua", "DispelSpells.lua", "Dispels.lua", "GameSettings.lua", "Weapon.lua", "PartyNav.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Party.lua", "Crossbar.lua", "AuraLights.lua", "DispelSpells.lua", "Dispels.lua", "ComboLists.lua", "ComboBook.lua", "Hidden.lua", "TargetHealth.lua", "Hits.lua", "Talents.lua", "Combos.lua", "ComboEditor.lua", "GameSettings.lua", "Weapon.lua", "PartyNav.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end

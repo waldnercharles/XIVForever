@@ -50,7 +50,7 @@ mapWindow.PLAYER_LIFT = 2.7
 mapWindow.AXIS = "%s: %d"
 mapWindow.SHADE = { x = 1, y = 20, width = 306, height = 105 }
 mapWindow.CLOSE = { x = 10.3, y = 10.3, ring = 18, size = 28 }
-mapWindow.GRIP = { x = 4.2, y = 5.1, hit = 22, least = 0.5, most = 1.5 }
+mapWindow.GRIP = { x = 4.2, y = 5.1, hit = 22, least = 0.5, most = 1.5, speed = 0.6 }
 mapWindow.MOVER = { body = 20, log = 50 }
 mapWindow.BAND = { rise = 21, height = 31, out = 6, size = 14, color = { 222 / 255, 246 / 255, 1 } }
 mapWindow.TOOL_X = 13.8
@@ -70,6 +70,8 @@ mapWindow.TOOLS = {
     { key = "closer", part = "zoomIn", y = 202.3, label = tr("Zoom In"), shaded = true },
     { key = "farther", part = "zoomOut", y = 304.2, label = tr("Zoom Out"), shaded = true },
 }
+mapWindow.GRIP_STOP = #mapWindow.TOOLS + 1
+mapWindow.TAG = { gap = 6, over = 2, level = 2 }
 mapWindow.TRACK = { top = 212, height = 84, inset = 6 }
 mapWindow.HAND = 24
 mapWindow.HAND_X = 3
@@ -126,9 +128,11 @@ mapWindow.HINTS = {
     home = { key = "PADRSTICK", label = tr("Center on You") },
     read = { key = "PADRSTICKAXIS", label = tr("Scroll") },
     move = { key = "DIRPAD", label = tr("Choose") },
+    size = { key = "PADLSTICKAXIS", label = tr("Resize") },
     back = { key = "PAD2", label = tr("Back") },
     switch = { hud = true, label = tr("Switch") },
     more = { key = "PADLSHOULDER", label = tr("More") },
+    options = { key = "PAD3", label = tr("Menu") },
 }
 mapWindow.HINT_SETS = {
     all = { "scroll", "zoom", "closer", "zones", "flag", "menu", "quests", "tools", "details", "home", "switch" },
@@ -138,7 +142,9 @@ mapWindow.HINT_SETS = {
     picked = { "select", "menu", "flag", "more" },
     place = { "open", "flag", "more" },
     landmark = { "way", "flag", "more" },
+    dungeon = { "way", "options", "flag", "more" },
     tool = { "press", "choose", "back" },
+    grip = { "size", "choose", "back" },
     reading = { "press", "read", "move", "back" },
 }
 mapWindow.HINT_MOST = 11
@@ -151,6 +157,8 @@ mapWindow.EXIT_GAP = 10
 mapWindow.EXIT_BELOW = 34
 mapWindow.EXIT_BACK = 40
 mapWindow.STAIRS_DROP = 14
+mapWindow.DOOR_DROP = 11
+mapWindow.DOOR_SPACE = mapWindow.LABEL_GAP + 1
 mapWindow.PLACE_FIELDS = 3
 mapWindow.EXIT_FIELDS = 5
 
@@ -201,6 +209,8 @@ mapWindow.active = false
 mapWindow.stillAt = nil
 mapWindow.aimed = nil
 mapWindow.tool = nil
+mapWindow.hovered = nil
+mapWindow.stretching = false
 mapWindow.released = false
 mapWindow.gameFocus = false
 mapWindow.backTarget = nil
@@ -466,13 +476,40 @@ local function hideTip(owner)
     end
 end
 
-local function tipped(button, text)
+local function nameTool()
+    local T, tag, index = mapWindow.TAG, mapWindow.tag, mapWindow.hovered or mapWindow.tool
+    if index == nil then
+        if tag then
+            tag.frame:Hide()
+        end
+        return
+    end
+
+    if tag == nil then
+        tag = xiv.Window.newTag(corners, T.level)
+        mapWindow.tag = tag
+    end
+    if index == mapWindow.GRIP_STOP then
+        xiv.Window.showTag(tag, tr("Resize"), "BOTTOMRIGHT", mapWindow.gripButton, "TOPRIGHT", 0, T.over)
+    else
+        xiv.Window.showTag(tag, mapWindow.TOOLS[index].label, "LEFT", mapWindow.toolButtons[index], "RIGHT", T.gap, 0)
+    end
+end
+
+function mapWindow.nameOnHover(button, index)
+    local function leave()
+        if mapWindow.hovered == index then
+            mapWindow.hovered = nil
+            nameTool()
+        end
+    end
+
     button:SetScript("OnEnter", function()
-        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        GameTooltip:SetText(text)
-        GameTooltip:Show()
+        mapWindow.hovered = index
+        nameTool()
     end)
-    button:SetScript("OnLeave", hideTip)
+    button:SetScript("OnLeave", leave)
+    button:SetScript("OnHide", leave)
 end
 
 local function piece(button, layer, part, scale)
@@ -496,7 +533,7 @@ local function newTool(spec, index)
     button.glow:SetAlpha(mapWindow.TOOL_GLOW)
     button.on = piece(button, "OVERLAY", "toolOn")
     button.on:Hide()
-    tipped(button, spec.label)
+    mapWindow.nameOnHover(button, index)
     button:SetScript("OnClick", function()
         mapWindow.press(index)
     end)
@@ -525,13 +562,14 @@ end
 local function placeToolHand()
     local index = mapWindow.tool
     if mapWindow.hand == nil then
-        mapWindow.hand = xiv.Window.hand(tools, mapWindow.HAND, 2)
+        mapWindow.hand = xiv.Window.hand(corners, mapWindow.HAND, 2)
     end
     mapWindow.hand:SetShown(index ~= nil)
     if index then
         mapWindow.hand:ClearAllPoints()
-        mapWindow.hand:SetPoint("RIGHT", body, "TOPLEFT", mapWindow.HAND_X, -mapWindow.TOOLS[index].y)
+        mapWindow.hand:SetPoint("RIGHT", toolButtons[index] or mapWindow.gripButton, "CENTER", mapWindow.HAND_X - mapWindow.TOOL_X, 0)
     end
+    nameTool()
 end
 
 local function drawTools()
@@ -692,7 +730,7 @@ do
     grip:SetPoint("CENTER", root, "BOTTOMRIGHT", -mapWindow.GRIP.x, mapWindow.GRIP.y)
     grip:SetSize(mapWindow.GRIP.hit, mapWindow.GRIP.hit)
     piece(grip, "ARTWORK", "grip")
-    tipped(grip, tr("Resize"))
+    mapWindow.nameOnHover(grip, mapWindow.GRIP_STOP)
     mapWindow.gripButton = grip
 
     local function screenCursor()
@@ -714,6 +752,12 @@ do
         xiv.store("mapX", math.floor(mapWindow.x + 0.5))
         xiv.store("mapY", math.floor(mapWindow.y + 0.5))
         xiv.QuestPage.draw()
+    end
+
+    local function keepSize(size, x, y)
+        mapWindow.placeAt(size / 100, x, y)
+        xiv.store("mapScale", size)
+        keepPlace()
     end
 
     grip:SetScript("OnMouseDown", function()
@@ -741,11 +785,30 @@ do
         mapWindow.grip = nil
         if held then
             local size = math.floor(root:GetScale() * 100 + 0.5)
-            mapWindow.placeAt(size / 100, held.left + root:GetWidth() * size / 200, held.top - root:GetHeight() * size / 200)
-            xiv.store("mapScale", size)
-            keepPlace()
+            keepSize(size, held.left + root:GetWidth() * size / 200, held.top - root:GetHeight() * size / 200)
         end
     end)
+
+    function mapWindow.endStretch()
+        if mapWindow.stretching then
+            mapWindow.stretching = false
+            keepSize(math.floor(root:GetScale() * 100 + 0.5), mapWindow.x, mapWindow.y)
+        end
+    end
+
+    function mapWindow.stretch(x, y, elapsed)
+        local grow = math.abs(x) > math.abs(y) and x or -y
+        if grow == 0 then
+            mapWindow.endStretch()
+            return
+        end
+
+        local G = mapWindow.GRIP
+        local scale = root:GetScale() * math.exp(grow * G.speed * elapsed)
+        scale = math.max(G.least, math.min(G.most, mapWindow.roomScale(root:GetWidth(), root:GetHeight()), scale))
+        mapWindow.stretching = true
+        mapWindow.placeAt(scale, mapWindow.x, mapWindow.y)
+    end
 
     local function newMover()
         local mover = CreateFrame("Frame", nil, corners)
@@ -900,7 +963,7 @@ local function labelSize(label)
     if label.land then
         return mapWindow.LAND_SIZE * xiv.setting("mapPlaceSize") / 100
     end
-    if label.exit then
+    if label.exit or label.door then
         local size = mapWindow.world and mapWindow.WORLD_SIZE or mapWindow.EXIT_SIZE
         return size * xiv.setting("mapExitSize") / 100
     end
@@ -908,7 +971,7 @@ local function labelSize(label)
 end
 
 local function labelFont(label)
-    if not label.exit and xiv.loadFont(mapWindow.PLACE_FONT) then
+    if not label.exit and not label.door and xiv.loadFont(mapWindow.PLACE_FONT) then
         return mapWindow.PLACE_FONT
     end
     return paper.FONT
@@ -996,7 +1059,7 @@ local function takeLabel(x, y)
     end
     label.x, label.y = x, y
     label.arrowX, label.arrowY = x, y
-    label.exit, label.ui, label.land, label.near = false, nil, nil, nil
+    label.exit, label.door, label.ui, label.land, label.near = false, false, nil, nil, nil
     label.point, label.on, label.drop = "CENTER", nil, 0
     return label
 end
@@ -1029,6 +1092,28 @@ local function addStairs(ui, x, y)
     label.exit, label.ui = true, ui
     label.point, label.drop = "TOP", mapWindow.STAIRS_DROP
     setLabel(label, xiv.DungeonMap.floorName(ui), mapWindow.EXIT_COLORS)
+end
+
+function mapWindow.nameDoors(list, named)
+    local entrances, first = xiv.Entrances, mapWindow.labelCount + 1
+    for at = 1, #list, entrances.FIELDS do
+        local kind, id = list[at], list[at + 1]
+        if entrances.instance(kind) and not named[id] then
+            named[id] = true
+            local name = entrances.name(kind, id)
+            named[name] = true
+            local label = takeLabel(paper.texel(mapWindow.zone, list[at + 2], list[at + 3]))
+            label.door, label.ui = true, entrances.map(kind, id)
+            label.point, label.drop = "TOP", mapWindow.DOOR_DROP
+            for index = first, mapWindow.labelCount - 1 do
+                local other = mapWindow.labels[index]
+                if other.x == label.x and other.y == label.y then
+                    label.drop = other.drop + labelSize(other) + mapWindow.DOOR_SPACE
+                end
+            end
+            setLabel(label, name, mapWindow.EXIT_COLORS)
+        end
+    end
 end
 
 local function loadWorldLabels(sheet)
@@ -1085,9 +1170,15 @@ local function loadZoneLabels(ui)
     for at = 1, #links, xiv.DungeonMap.LINK_FIELDS do
         addStairs(links[at], links[at + 1], links[at + 2])
     end
+    local named = {}
+    if xiv.setting("mapIcons") and xiv.setting("mapDungeons") then
+        local listed, learned = xiv.Entrances.lists(ui)
+        mapWindow.nameDoors(listed, named)
+        mapWindow.nameDoors(learned, named)
+    end
     for at = 1, #places, mapWindow.PLACE_FIELDS do
         local name = paper.areaName(places[at])
-        if name ~= nil and name ~= "" then
+        if name ~= nil and name ~= "" and not named[name] then
             addPlace(name, places[at + 1], places[at + 2], nil)
         end
     end
@@ -1175,7 +1266,7 @@ local function declutter()
         local label = mapWindow.labels[index]
         local x, y, w, h = labelBox(label)
         local near = label.near
-        local free = label.exit and exits or not label.exit and (near and near.room or room) > 0
+        local free = label.door or label.exit and exits or not label.exit and (near and near.room or room) > 0
         if mapWindow.world then
             free = (label.land ~= nil) == lands
         end
@@ -1191,7 +1282,7 @@ local function declutter()
             kept[#kept + 1] = { x, y, w, h }
             if near then
                 near.room = near.room - 1
-            elseif not label.exit then
+            elseif not label.exit and not label.door then
                 room = room - 1
             end
         end
@@ -1415,6 +1506,11 @@ function mapWindow.assignShades(ui)
     end
     mine = mine or spareShade(used)
     for _, near in ipairs(mapWindow.around) do
+        if mine == nil and near.shade then
+            mine, near.shade = near.shade, nil
+        end
+    end
+    for _, near in ipairs(mapWindow.around) do
         if near.inView and near.shade == nil then
             near.shade = spareShade(used)
         end
@@ -1630,6 +1726,7 @@ end
 local function placePages()
     if mapWindow.zone.dungeon then
         mapWindow.ground.frame:Hide()
+        mapWindow.city.frame:Hide()
         worldPage.frame:Hide()
         xiv.DungeonMap.place(mapWindow.dungeonSheet, mapWindow.ui, mapWindow.zone, mapWindow.cx, mapWindow.cy, mapWindow.zoom)
         xiv.MapFocus.place(mapWindow.pages, look, zoneFit())
@@ -2037,6 +2134,8 @@ local function hintSet()
     local sets, aimed = mapWindow.HINT_SETS, mapWindow.aimed
     if mapWindow.reading then
         return sets.reading
+    elseif mapWindow.tool == mapWindow.GRIP_STOP then
+        return sets.grip
     elseif mapWindow.tool then
         return sets.tool
     elseif xiv.setting("mapHints") == "all" or mapWindow.hintsHeld then
@@ -2046,7 +2145,7 @@ local function hintSet()
     elseif aimed == nil then
         return mapWindow.zone.floors and sets.floors or sets.map
     elseif aimed.landmark then
-        return sets.landmark
+        return aimed.entrance and xiv.Entrances.map(aimed.entrance, aimed.from) and sets.dungeon or sets.landmark
     elseif aimed.id == nil then
         return sets.place
     elseif aimed.id == mapWindow.picked then
@@ -2490,7 +2589,7 @@ local function namedAt(x, y)
                 return label
             end
             local dx, dy = label.arrowX * mapWindow.zoom - x, label.arrowY * mapWindow.zoom - y
-            if mapWindow.world == nil and dx * dx + dy * dy < E.reach * E.reach then
+            if mapWindow.world == nil and not label.door and dx * dx + dy * dy < E.reach * E.reach then
                 return label
             end
         end
@@ -2651,6 +2750,9 @@ local function steer(elapsed)
     if mapWindow.reading then
         xiv.QuestPage.turn(-zoom * elapsed)
         zoom = 0
+    elseif mapWindow.tool == mapWindow.GRIP_STOP then
+        mapWindow.stretch(panX, panY, elapsed)
+        panX, panY = 0, 0
     end
     if panX == 0 and panY == 0 and zoom == 0 then
         aimAt(mapWindow.cx, mapWindow.cy, true)
@@ -2760,6 +2862,10 @@ function mapWindow.floorMenu(anchor)
 end
 
 local function questMenu()
+    if mapWindow.aimed and mapWindow.aimed.entrance then
+        openMenu(mapWindow.aimed, xiv.MapMarks.menu(mapWindow.aimed), false)
+        return
+    end
     local id, anchor = mapWindow.picked, openers[2]
     if mapWindow.aimed and mapWindow.aimed.id then
         id = mapWindow.aimed.id
@@ -2799,6 +2905,7 @@ function mapWindow.applyTools()
     placePins()
     loadAreas()
     placeAreas()
+    loadLabels()
     placeLabels()
     syncEscape()
 end
@@ -2850,7 +2957,8 @@ local function selectTool(index)
     if mapWindow.reading then
         mapWindow.read(false)
     end
-    mapWindow.tool = index
+    mapWindow.endStretch()
+    mapWindow.tool, mapWindow.hovered = index, nil
     xiv.Sounds.cursor()
     placeToolHand()
     drawHints()
@@ -2860,6 +2968,8 @@ local function act()
     local aimed = mapWindow.aimed
     if mapWindow.reading then
         xiv.QuestPage.confirm()
+    elseif mapWindow.tool == mapWindow.GRIP_STOP then
+        selectTool(nil)
     elseif mapWindow.tool then
         mapWindow.press(mapWindow.tool)
     elseif mapWindow.picked and (mapWindow.listed or (aimed and aimed.id == mapWindow.picked)) then
@@ -2917,7 +3027,7 @@ local function step(delta)
         xiv.QuestPage.move(0, delta)
         return
     elseif mapWindow.tool then
-        selectTool((mapWindow.tool - 1 + delta) % #mapWindow.TOOLS + 1)
+        selectTool((mapWindow.tool - 1 + delta) % mapWindow.GRIP_STOP + 1)
         return
     end
     stepQuest(delta)
@@ -3026,6 +3136,7 @@ local function setActive(on)
     xiv.Binds.release(mapWindow.BACK_CLAIM)
     xiv.Binds.release(mapWindow.CLAIM)
     aim(nil)
+    mapWindow.endStretch()
     mapWindow.tool = nil
     mapWindow.hintsHeld = false
     if mapWindow.reading then
@@ -3393,14 +3504,57 @@ function mapWindow.restyle()
     end
 end
 
+function mapWindow.letGo()
+    return mapWindow.released and xiv.GameSettings.gamepad() and not xiv.Binds.inFight
+end
+
 function mapWindow.toggle()
     if not root:IsShown() then
         mapWindow.open()
-    elseif mapWindow.released and xiv.GameSettings.gamepad() and not xiv.Binds.inFight then
+    elseif mapWindow.letGo() then
         mapWindow.focus()
     else
         root:Hide()
     end
+end
+
+function mapWindow.openLog(id)
+    if not xiv.setting("mapLog") then
+        xiv.store("mapLog", true)
+        mapWindow.relayout()
+    end
+    if not root:IsShown() then
+        mapWindow.open()
+    elseif mapWindow.letGo() then
+        mapWindow.focus()
+    end
+    if not root:IsShown() then
+        return
+    end
+
+    if mapWindow.tool then
+        selectTool(nil)
+    end
+    local quest = id
+    if quest == nil and mapWindow.picked == nil then
+        quest = xiv.MapLog.quests()[1]
+    end
+    if quest then
+        mapWindow.pick(quest)
+    end
+    mapWindow.listed = mapWindow.picked ~= nil
+    if id then
+        mapWindow.select(id, xiv.GameSettings.gamepad() and not xiv.Binds.inFight)
+    end
+    mapWindow.redrawHints()
+end
+
+function mapWindow.toggleLog()
+    if root:IsShown() and mapWindow.listed and not mapWindow.letGo() then
+        root:Hide()
+        return
+    end
+    mapWindow.openLog()
 end
 
 xiv.watchFonts(function(path)

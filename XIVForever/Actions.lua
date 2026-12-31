@@ -88,7 +88,7 @@ actions.GAME_MAP = minimap("ZoneTextButton")
 
 actions.LIST = {
     { key = "autoRun", tab = "movement", label = tr("Auto-run"), command = "TOGGLEAUTORUN",
-        help = tr("Run forward until you press it again or move. On L1 alone, L1 starts it while you push the left stick, and so does pushing the stick while you hold L1; standing still, L1 keeps its other uses. Out of a fight, L1 also stops it.") },
+        help = tr("Run forward until you press it again or move. On L1 alone, L1 starts it while you push the left stick, and so does pushing the stick while you hold L1; standing still, L1 keeps its other uses. Out of a fight, L1 also stops it once you let go of the stick.") },
     { key = "stance", tab = "movement", label = tr("Draw/Sheathe Weapon"), menu = tr("Stance"), run = function() ToggleSheath() end, command = "TOGGLESHEATH",
         help = tr("Sheathe or draw your weapon.") },
     { key = "stanceMount", tab = "movement", label = tr("Draw/Sheathe Weapon or Dismount"),

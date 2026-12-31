@@ -107,8 +107,9 @@ xiv.DEFAULTS = {
     xhbLabelSize = 100,
     xhbRecastStyle = "ffxiv",
     xhbProcStyle = "ants",
-    xhbSuggest = "off",
-    hekiliHide = true,
+    xhbCombo = false,
+    xhbComboBehind = "auto",
+    xhbComboMoving = true,
     xhbFlashBlue = true,
     xhbRefusedFlash = false,
     xhbDispel = true,
@@ -313,7 +314,10 @@ xiv.DEFAULTS = {
     mapRooms = true,
     mapOffers = true,
     mapServices = true,
+    mapDungeons = true,
+    mapCaves = true,
     mapPartyClass = false,
+    minimapPartyDots = false,
     mapRoute = true,
     mapRouteButtons = false,
     mapFly = true,
@@ -409,22 +413,33 @@ xiv.DEFAULTS = {
     focusTotSpot = "below",
     focusLength = 100,
     statusInfo = "ffxiv",
+    statusSpot = "TOPRIGHT",
     statusAt = "TOPRIGHT",
-    statusX = -350,
+    statusX = -280,
     statusY = -70,
     statusScale = 100,
     statusAlpha = 0,
     statusSplit = "single",
-    statusDebuffsAt = "TOPRIGHT",
-    statusDebuffsX = -350,
-    statusDebuffsY = -120,
-    statusDebuffsScale = 100,
-    statusDebuffsAlpha = 0,
+    statusRowSpot = "top",
+    statusRowAt = "TOP",
+    statusRowX = 0,
+    statusRowY = -42,
+    statusRowScale = 100,
+    statusRowAlpha = 0,
+    statusRowLength = 20,
+    statusRowGap = 1,
+    statusOtherSpot = "under",
     statusOtherAt = "TOPRIGHT",
-    statusOtherX = -350,
-    statusOtherY = -170,
+    statusOtherX = -280,
+    statusOtherY = -120,
     statusOtherScale = 100,
     statusOtherAlpha = 0,
+    statusDebuffsSpot = "under",
+    statusDebuffsAt = "TOPRIGHT",
+    statusDebuffsX = -280,
+    statusDebuffsY = -170,
+    statusDebuffsScale = 100,
+    statusDebuffsAlpha = 0,
     statusEdges = "plus",
     statusPerRow = 30,
     statusGap = 5,
@@ -595,7 +610,7 @@ xiv.DEFAULTS = {
     expGains = false,
     expRepFlash = false,
 }
-xiv.SETTINGS_VERSION = 6
+xiv.SETTINGS_VERSION = 8
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -660,6 +675,16 @@ xiv.FORMER_DEFAULTS = {
     {
         partyPets = "none",
     },
+    {},
+    {},
+}
+xiv.STATUS_PLACES_VERSION = 8
+xiv.STATUS_OWN_PLACE = "own"
+xiv.STATUS_UNDER_BUFFS = "under"
+xiv.FORMER_STATUS_PLACES = {
+    status = { x = -350, y = -70 },
+    statusDebuffs = { x = -350, y = -120 },
+    statusOther = { x = -350, y = -170 },
 }
 xiv.QUIET_AFTER_LOGIN = 3
 
@@ -696,22 +721,45 @@ function xiv.store(key, value)
     xiv.db()[key] = value
 end
 
+local function keepStatusPlaces(db)
+    for prefix, former in pairs(xiv.FORMER_STATUS_PLACES) do
+        local atKey, xKey, yKey = prefix .. "At", prefix .. "X", prefix .. "Y"
+        local size = (db[prefix .. "Scale"] or 100) / 100
+        local x, y = db[xKey], db[yKey]
+        local moved = (db[atKey] or xiv.DEFAULTS[atKey]) ~= xiv.DEFAULTS[atKey]
+            or x and x ~= former.x * size or y and y ~= former.y * size
+        if moved or db.statusFill == "left" then
+            db[xKey], db[yKey] = x or former.x, y or former.y
+            db[prefix .. "Spot"] = xiv.STATUS_OWN_PLACE
+        else
+            db[xKey], db[yKey] = nil, nil
+        end
+    end
+end
+
 function xiv.dropDefaults()
     local db = xiv.db()
     local from = db.settingsVersion or 0
     if from == xiv.SETTINGS_VERSION then
         return
     end
-    for key, value in pairs(db) do
-        if value == xiv.DEFAULTS[key] then
-            db[key] = nil
-        end
+    if db.xhbSuggest == "hekili" then
+        db.xhbCombo = true
     end
+    db.xhbSuggest, db.hekiliHide = nil, nil
     for version = from + 1, xiv.SETTINGS_VERSION do
+        if version == xiv.STATUS_PLACES_VERSION then
+            keepStatusPlaces(db)
+        end
         for key, old in pairs(xiv.FORMER_DEFAULTS[version]) do
             if db[key] == old then
                 db[key] = nil
             end
+        end
+    end
+    for key, value in pairs(db) do
+        if value == xiv.DEFAULTS[key] then
+            db[key] = nil
         end
     end
     db.settingsVersion = xiv.SETTINGS_VERSION
@@ -755,6 +803,11 @@ function xiv.talentTrees()
         return {}, nil
     end
     return C_Traits.GetGroupDisplayInfoByTreeID(config.treeIDs[1]), configID
+end
+
+function xiv.talentLines()
+    local groups = xiv.talentTrees()
+    return groups
 end
 
 function xiv.talentPoints()

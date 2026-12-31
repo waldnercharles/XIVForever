@@ -5,8 +5,6 @@ xiv.Dispels = dispels
 
 dispels.UNITS = { "target", "softfriend", "player", "party1", "party2", "party3", "party4" }
 dispels.FILTER = { help = "HARMFUL|RAID", harm = "HELPFUL" }
-dispels.OFFSCREEN = -40
-dispels.REACH = 20000
 dispels.groups = {}
 dispels.groupOf = {}
 dispels.found = {}
@@ -42,25 +40,8 @@ local LOOK = [[
     self:SetAttribute("state-xivlook", "tick")
 ]]
 
-local function cover(button)
-    button:EnableMouse(false)
-    local reach = dispels.REACH
-    local sheet = CreateFrame("Frame", nil, button, "SecureFrameTemplate")
-    sheet:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -reach, reach)
-    sheet:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", reach, -reach)
-end
-
 local function newLight(frame, unit, side, kind)
-    local holder = CreateFrame("Frame", nil, UIParent, "SecureFrameTemplate")
-    holder:SetSize(1, 1)
-    holder:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", dispels.OFFSCREEN, dispels.OFFSCREEN)
-
-    local container = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate, SecureFrameTemplate")
-    container:SetSize(1, 1)
-    container:SetPoint("CENTER", holder, "CENTER", 0, 0)
-    container:SetUnit(unit)
-    container:AddAuraSlot("dispel", dispels.FILTER[side], { templateNames = { "SecureFrameTemplate" },
-        candidateFilters = { includeDispelTypes = { [kind] = true } }, initializeFrame = cover })
+    local holder, container = xiv.AuraLights.new(unit, dispels.FILTER[side], { includeDispelTypes = { [kind] = true } }, 1)
 
     local index = #dispels.lights + 1
     dispels.lights[index] = container

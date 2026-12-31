@@ -547,6 +547,7 @@ local function buildCamera()
     zoom.taken = false
     zoom:SetScript("OnUpdate", zoomCamera)
     zoom:SetScript("OnGamepadStick", zoomStick)
+    zoom:EnableGamePadStick(false)
     keybinds.zoom = zoom
 
     local behind = CreateFrame("Button", "XIVForeverLookBehind", UIParent)

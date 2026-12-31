@@ -89,7 +89,7 @@ local function hasSchool(mask, index)
     return bit.band(mask, bit.lshift(1, index - 1)) ~= 0
 end
 
-local function power(school)
+function dots.power(school)
     local best = 0
     for index = 2, dots.SCHOOLS do
         if hasSchool(school, index) then
@@ -99,7 +99,7 @@ local function power(school)
     return best
 end
 
-local function critShare(school)
+function dots.critShare(school)
     if school == dots.PHYSICAL then
         return (xiv.ask(GetCritChance) or 0) / 100 * (dots.CRIT.melee - 1)
     end
@@ -118,7 +118,7 @@ local function sizeOf(spell, points)
         level = math.min(level, spell.maxLevel)
     end
     local grown = spell.perLevel * math.max(0, level - spell.baseLevel)
-    return spell.tick + spell.perPoint * points + grown + spell.power * power(spell.school)
+    return spell.tick + spell.perPoint * points + grown + spell.power * dots.power(spell.school)
 end
 
 local function ramp(dot, index)
@@ -266,9 +266,9 @@ local function confirm(pending)
     if spell.hit == 0 then
         return
     end
-    local hit = spell.hit + spell.hitPower * power(spell.school)
+    local hit = spell.hit + spell.hitPower * dots.power(spell.school)
     local t = tallyOf(spell)
-    t.hits = t.hits + hit * (1 + critShare(spell.school))
+    t.hits = t.hits + hit * (1 + dots.critShare(spell.school))
 end
 
 function dots.onCast(guid, spellID)
@@ -567,17 +567,23 @@ function dots.learn(tally, totals)
     end
 end
 
-local function readMeter(tally, tries)
+local function readMeter(done, tries)
     if InCombatLockdown() then
         return
     end
     local ok, totals = pcall(meterTotals)
     if ok and totals then
-        dots.learn(tally, totals)
+        done(totals)
         return
     end
     if tries > 0 then
-        C_Timer.After(dots.LEARN.wait, function() readMeter(tally, tries - 1) end)
+        C_Timer.After(dots.LEARN.wait, function() readMeter(done, tries - 1) end)
+    end
+end
+
+function dots.afterFight(done)
+    if C_DamageMeter then
+        C_Timer.After(dots.LEARN.wait, function() readMeter(done, dots.LEARN.tries) end)
     end
 end
 
@@ -596,10 +602,10 @@ function dots.fightOver()
     local tally = dots.tally
     dots.tally = {}
     dots.forget()
-    if next(tally) == nil or not C_DamageMeter then
+    if next(tally) == nil then
         return
     end
-    C_Timer.After(dots.LEARN.wait, function() readMeter(tally, dots.LEARN.tries) end)
+    dots.afterFight(function(totals) dots.learn(tally, totals) end)
 end
 
 function dots.plateGone(unit)

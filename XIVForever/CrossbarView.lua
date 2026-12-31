@@ -32,6 +32,9 @@ view.RECAST_LARGE = 0.52
 view.COUNT_FONT = 0.34
 view.HELP_ROWS = { 1.46, 0.97, 0.97, 0.49 }
 view.HELP_SPREAD = { 0, -0.25, 0.25, 0 }
+view.HELP_LINES = { { 1, 5 }, { 2, 3, 6, 7 }, { 4, 8 } }
+view.HELP_GAP = 0.5
+view.helpBlocks = { at = {}, count = {} }
 view.HELP_PILL_H = 0.75
 view.HELP_PILL_PAD = 0.9
 view.GUIDE_PIECE = 0.27
@@ -124,7 +127,9 @@ view.pushed = {}
 view.pressSlot = nil
 view.pressAt = 0
 view.onBar = {}
+view.heals = {}
 view.suggested = nil
+view.exact = nil
 view.away = false
 view.ticker = nil
 view.queued = false
@@ -514,7 +519,8 @@ local function hideAlert(slot)
 end
 
 local function colorOf(slot)
-    if (view.suggested and slot.spellName == view.suggested) or xiv.Dispels.lit(slot.spell) then
+    if view.suggested and slot.combo == view.suggested and (not view.exact or slot.spell == view.exact)
+        or xiv.Dispels.lit(slot.spell) then
         return "blue"
     end
     if slot.proc then
@@ -997,6 +1003,7 @@ function view.build()
         R = CreateFrame("Frame", "XIVForeverWXHBRight", root),
     }
     xiv.Layout.add("xhb", root)
+    xiv.Layout.obstruct(root)
     xiv.Layout.add("xhbWXL", view.tops.L)
     xiv.Layout.add("xhbWXR", view.tops.R)
     makeGroup(view, "mainL", "main", "L", main)
@@ -1277,18 +1284,19 @@ function view.updateTints()
 end
 
 local function suggest()
-    local onBar = view.onBar
+    local onBar, heals = view.onBar, view.heals
     wipe(onBar)
+    wipe(heals)
     for _, slot in ipairs(view.slots) do
-        if slot.filled and slot.spellName then
-            onBar[slot.spellName] = true
+        if slot.combo then
+            onBar[slot.combo] = slot.spell
+            heals[slot.spell] = xiv.HEAL_SPELLS[slot.spell] and true
         end
     end
-    view.suggested = xiv.Suggestions.first(onBar)
+    view.suggested, view.exact = xiv.Combos.next(onBar, heals)
 end
 
 local function applyLights()
-    suggest()
     local glow = xiv.setting("xhbProcStyle") == "glow"
     for _, slot in ipairs(view.slots) do
         local color = slot.filled and colorOf(slot) or nil
@@ -1340,9 +1348,10 @@ function view.refreshSlots()
         slot.current:SetShown(filled and isCurrent(action))
         local spell = filled and actionSpell(action) or nil
         slot.spell = spell
-        slot.spellName = spell and C_Spell.GetSpellName(spell) or (filled and not own and slot.name or nil)
+        slot.combo = spell and xiv.Combos.keyOf[spell] or nil
         slot.proc = spell ~= nil and style ~= "off" and xiv.Procs.lit(spell)
     end
+    suggest()
     applyLights()
 end
 
@@ -1360,6 +1369,17 @@ function view.refreshLights()
         return
     end
     applyLights()
+end
+
+function view.relight()
+    if not view.root or not view.root:IsShown() then
+        return
+    end
+    local suggested, exact = view.suggested, view.exact
+    suggest()
+    if view.suggested ~= suggested or view.exact ~= exact then
+        applyLights()
+    end
 end
 
 function view.queue()
@@ -1387,9 +1407,43 @@ local function stopTicker()
     end
 end
 
+local function spreadNames(help, row, gap)
+    local at, count, blocks = view.helpBlocks.at, view.helpBlocks.count, 0
+    local offset, before = 0, nil
+    for _, index in ipairs(row) do
+        local line = help[index]
+        if line.width then
+            if before then
+                offset = offset + (before.width + line.width) / 2 + gap
+            end
+            line.offset, before = offset, line
+
+            blocks = blocks + 1
+            at[blocks], count[blocks] = line.x - offset, 1
+            while blocks > 1 and at[blocks] < at[blocks - 1] do
+                local both = count[blocks - 1] + count[blocks]
+                at[blocks - 1] = (at[blocks - 1] * count[blocks - 1] + at[blocks] * count[blocks]) / both
+                count[blocks - 1] = both
+                blocks = blocks - 1
+            end
+        end
+    end
+
+    local block, used = 1, 0
+    for _, index in ipairs(row) do
+        local line = help[index]
+        if line.width then
+            if used == count[block] then
+                block, used = block + 1, 0
+            end
+            used = used + 1
+            line.x = at[block] + line.offset
+        end
+    end
+end
+
 local function setHelp(group, g, on, guide)
     local frame = group.helpFrame
-    local low, high = math.huge, -math.huge
     for index, line in ipairs(group.help) do
         local slot = group.slots[index]
         local spot = group.spot[index <= 4 and 1 or 2]
@@ -1397,16 +1451,26 @@ local function setHelp(group, g, on, guide)
         line.text:SetText(name or "")
         line.text:SetShown(name ~= nil)
         showThree(line.pill, name ~= nil)
+        line.width = nil
         if name then
-            local corner = (index - 1) % 4 + 1
             local outward = spot == 1 and -g.diamondW / 2 or g.diamondW / 2
-            local x = group.centers[spot] + outward + view.HELP_SPREAD[corner] * group.width
-            local y = view.HELP_ROWS[corner] * g.size
-            local width = line.text:GetStringWidth() + g.size * view.HELP_PILL_PAD * 2
+            line.x = group.centers[spot] + outward + view.HELP_SPREAD[(index - 1) % 4 + 1] * group.width
+            line.width = line.text:GetStringWidth()
+        end
+    end
+    for _, row in ipairs(view.HELP_LINES) do
+        spreadNames(group.help, row, g.size * view.HELP_GAP)
+    end
+
+    local low, high = math.huge, -math.huge
+    for index, line in ipairs(group.help) do
+        if line.width then
+            local y = view.HELP_ROWS[(index - 1) % 4 + 1] * g.size
+            local width = line.width + g.size * view.HELP_PILL_PAD * 2
             local height = g.size * view.HELP_PILL_H
-            local left = x - width / 2
+            local left = line.x - width / 2
             line.text:ClearAllPoints()
-            line.text:SetPoint("CENTER", frame, "TOPLEFT", x, y)
+            line.text:SetPoint("CENTER", frame, "TOPLEFT", line.x, y)
             layoutThree(line.pill, frame, left, -y - height / 2, width, height)
             low = math.min(low, left)
             high = math.max(high, left + width)

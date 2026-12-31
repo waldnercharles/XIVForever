@@ -91,7 +91,11 @@ function Minimap:SetZoom(level) self.zoom = level end
 function Minimap:GetZoomLevels() return 6 end
 function Minimap:GetNumChildren() return #self.children end
 function Minimap:GetChildren() return unpack(self.children) end
-function Minimap:SetIgnoreParentAlpha(on) self.loud = on end
+function Minimap:SetParent(to) self.parent = to end
+function Minimap:SetIconScale(size) self.icons = size end
+function Minimap:EnableMouse(on) self.mouse = on end
+function Minimap:SetAlpha(alpha) self.faded = alpha == 0 end
+SetCVar = function(name, value) Minimap[name] = value end
 IsIndoors = function() return XIVForeverIndoors == true end
 IsFalling = function() return false end
 Enum = Enum or {}
@@ -153,7 +157,13 @@ C_Map.GetUserWaypointPositionForMap = function(ui)
 end
 local tracks = { { name = "Find Herbs", active = false }, { name = "Mailbox", active = true, texture = "Mailbox" } }
 C_Minimap = { GetNumTrackingTypes = function() return #tracks end, GetTrackingInfo = function(index) return tracks[index] end,
-    SetTracking = function(index, on) tracks[index].active = on end }
+    SetTracking = function(index, on) tracks[index].active = on end,
+    SetDrawGroundTextures = function(on) Minimap.ground = on end, SetIgnoreRotateMinimap = function(on) Minimap.north = on end,
+    SetMinimapInsetInfo = function(_, _, far) Minimap.rim = far end, ClearMinimapInsetInfo = function() Minimap.rim = nil end,
+    GetViewRadius = function()
+        local radii = IsIndoors() and { 150, 120, 90, 60, 40, 25 } or { 700 / 3, 200, 500 / 3, 400 / 3, 100, 200 / 3 }
+        return radii[Minimap.zoom + 1]
+    end }
 local called = nil
 AddonCompartmentFrame = { registeredAddons = { { text = "|cffe6b85cOpen|rMap", func = function(_, mouse) called = mouse.buttonName end } } }
 local icon = { dataObject = { OnClick = function(_, button) called = "Hekili " .. button end } }
@@ -329,8 +339,17 @@ load("MapFloors.lua")
 load("MapGround.lua")
 DUNGEONS = "Dungeons"
 ns.instance = 0
-GetInstanceInfo = function() return "", "none", 0, "", 0, 0, false, ns.instance end
+GetInstanceInfo = function() return ns.instanceName or "", ns.instanceType or "none", 0, "", 0, 0, false, ns.instance end
 load("DungeonMap.lua")
+hooksecurefunc = function(owner, name, fn)
+    local before = owner[name]
+    owner[name] = function(...) before(...) fn(...) end
+end
+C_SummonInfo = { ConfirmSummon = function() end }
+IsPartyLFG = function() return ns.partyLFG == true end
+load("EntranceList.lua")
+ns.realEntrances, ns.ENTRANCE_LIST = ns.ENTRANCE_LIST, { [1] = { 1, 90, 0.5, 0.5, 2, 409, 0.5, 0.5 } }
+load("Entrances.lua")
 load("Background.lua")
 load("Outline.lua")
 load("QuestAreas.lua")
@@ -338,6 +357,7 @@ load("Money.lua")
 load("Journal.lua")
 load("QuestFacts.lua")
 load("Route.lua")
+load("Tracking.lua")
 load("Minimap.lua")
 load("MapFocus.lua")
 load("MapWindow.lua")
@@ -414,8 +434,11 @@ XIVForeverMaps = { [1426] = { map = 0, top = -3341.667, left = 1441.667, span = 
 frame(0.016)
 check("with a map for the zone, the paper minimap shows", root.shown)
 check("and the game's minimap goes see-through", MinimapCluster.alpha == 0)
-check("lying under ours at the ring's size, for its quest arrow ignores that and other addons hang from it", Minimap.points.CENTER.rel == root
-    and near(Minimap.scale * 198, 2 * minimap.COVER))
+check("all but its marks: herbs, ore and what else you track lie over our ground at our scale, north up", Minimap.parent == minimap.disc
+    and minimap.disc.strata == "LOW" and Minimap.level == 1 + minimap.LEVELS.tracks and minimap.beam.level < Minimap.level
+    and Minimap.ground == false and Minimap.north == true and Minimap.zoom == 3 and near(Minimap.scale * 99 * 1.15, 400 / 3) and Minimap.mouse == false)
+check("while other addons' minimap buttons and the arrows at the rim stay out of it", Minimap.faded and Minimap.rim == ns.Tracking.AWAY)
+check("as large as ever, with the game's arrow under our marker", near(Minimap.icons * Minimap.scale, minimap.TRACKS.icons) and minimap.plug.shown)
 local function corner()
     local at, scale = root.points.CENTER, root.scale
     return (at.x + minimap.REACH.x) * scale, (at.y + minimap.REACH.y) * scale
@@ -589,7 +612,21 @@ local before = XIVForeverDB.minimapZoom
 minimap.zoomBy(minimap.ZOOM_STEP)
 check("zooming in stores the zoom", XIVForeverDB.minimapZoom == 125 and before == nil)
 for _ = 1, 20 do minimap.zoomBy(minimap.ZOOM_STEP) end
-check("and stops at the closest zoom", XIVForeverDB.minimapZoom == 300)
+check("and stops where the game's marks would no longer fit", XIVForeverDB.minimapZoom == 241)
+XIVForeverDB.minimapZoom = 300
+do
+    minimap.tick(0.016)
+    local T = minimap.TRACKS
+    check("the ring zooms in no closer than the game's marks can follow without leaving it", Minimap.zoom == 5
+        and near(Minimap.scale * 99, T.most) and near(Minimap.icons * Minimap.scale, T.icons))
+    minimap.zoomBy(1.25)
+    check("so zooming in stops there", XIVForeverDB.minimapZoom == 241)
+    minimap.zoomBy(0.8)
+    check("and zooming out starts there", XIVForeverDB.minimapZoom == 193)
+    XIVForeverDB.minimapZoom = 50
+    minimap.tick(0.016)
+    check("zoomed out, they reach the ring", Minimap.zoom == 0 and near(Minimap.scale * 99 * 2.3, 700 / 3))
+end
 XIVForeverDB.minimapZoom = nil
 
 frame(0.016)
@@ -599,14 +636,15 @@ check("coordinates show under the ring", readout(minimap.coords) == string.forma
 XIVForeverDB.minimapPaper = false
 frame(0.016)
 check("turning it off brings the game's minimap back", not root.shown and MinimapCluster.alpha == 1
-    and Minimap.points.CENTER.rel == MinimapCluster and Minimap.scale == 1)
+    and Minimap.points.CENTER.rel == MinimapCluster and Minimap.scale == 1 and Minimap.parent == MinimapCluster and Minimap.ground == true
+    and Minimap.north == false and Minimap.zoom == 2 and Minimap.icons == 1 and Minimap.mouse == true)
 fight, Minimap.guarded = true, true
 XIVForeverDB.minimapPaper = nil
 frame(0.016)
-check("in a fight, a protected one only goes see-through", MinimapCluster.alpha == 0 and Minimap.points.CENTER ~= nil)
+check("in a fight, a protected one only goes see-through", MinimapCluster.alpha == 0 and Minimap.parent == MinimapCluster)
 fight, Minimap.guarded = false, nil
 frame(0.016)
-check("and leaves once the fight is over", Minimap.points.CENTER.rel == root)
+check("and leaves once the fight is over", Minimap.parent == minimap.disc)
 XIVForeverDB.minimapPaper = false
 frame(0.016)
 XIVForeverDB.minimapPaper = nil
@@ -622,8 +660,8 @@ check("in an instance with no position, the game's minimap comes back if you lik
     badge.alpha, Minimap.children = 0.7, { badge }
     XIVForeverDB.minimapGame = nil
     frame(0.016)
-    check("or it shows inside our ring, the cluster around it still see-through", root.shown and Minimap.loud and MinimapCluster.alpha == 0
-        and Minimap.points.CENTER.rel == root and near(Minimap.scale * 198, 2 * minimap.COVER))
+    check("or it shows inside our ring, the cluster around it still see-through", root.shown and Minimap.ground == true and Minimap.north == false
+        and MinimapCluster.alpha == 0 and Minimap.parent == minimap.disc and near(Minimap.scale * 198, 2 * minimap.COVER))
     check("in the paper's colours and grain", minimap.sheen.shown and minimap.sheen.rock ~= nil and minimap.sheen.tone.texture == minimap.GAME.tone
         and minimap.sheen.grain.texture == "Interface\\AddOns\\XIVForever_Maps\\Ground\\grain")
     check("without our ground, coordinates or quest marks", not minimap.ground.frame.shown and not minimap.coords.frame.shown
@@ -646,19 +684,23 @@ check("in an instance with no position, the game's minimap comes back if you lik
     position[1] = -5600
     frame(0.016)
     check("back outside, north is up again and the game keeps its own setting", temps.rotateMinimap == nil and minimap.letters.N.shown
-        and not minimap.plug.shown)
-    check("back outside, everything returns to its place", badge.alpha == 0.7 and late.alpha == 1 and Minimap.zoom == 2 and not Minimap.loud
+        and Minimap.north == true)
+    check("back outside, our ground returns under the game's marks", Minimap.ground == false and Minimap.zoom == 3 and badge.alpha == 0
         and not minimap.sheen.shown and minimap.ground.frame.shown and minimap.coords.frame.shown and minimap.marker.shown
-        and near(Minimap.scale * 198, 2 * minimap.COVER))
+        and near(Minimap.scale * 99 * 1.15, 400 / 3))
+    XIVForeverDB.minimapPaper = false
+    frame(0.016)
+    check("turned off, the other addons' buttons are back too", badge.alpha == 0.7 and late.alpha == 1)
+    XIVForeverDB.minimapPaper = nil
     position[1] = nil
     fight, Minimap.guarded = true, true
     frame(0.016)
     fight, Minimap.guarded = false, nil
     frame(0.016)
-    check("entering in a fight waits for its end", Minimap.loud)
+    check("entering in a fight waits for its end", Minimap.parent == minimap.disc and minimap.sheen.shown)
     XIVForeverDB.minimapPaper = false
     frame(0.016)
-    check("turning the paper minimap off in there gives the game's back whole", not root.shown and MinimapCluster.alpha == 1 and not Minimap.loud
+    check("turning the paper minimap off in there gives the game's back whole", not root.shown and MinimapCluster.alpha == 1
         and Minimap.scale == 1 and Minimap.points.CENTER.rel == MinimapCluster and badge.alpha == 0.7)
     XIVForeverDB.minimapPaper = nil
     position[1] = -5600
@@ -921,6 +963,26 @@ do
     shine(9)
     check("and one that never does stops waiting", shiner.scripts.OnUpdate == nil)
     now = was
+    local around, layers = window.around, {}
+    window.around = {}
+    for index, layer in ipairs(window.shadeViews) do
+        layers[index] = layer.ui
+        layer.ui = 9000 + index
+        window.around[index] = { ui = 9000 + index, inView = true }
+    end
+    window.assignShades(8999)
+    local kept = 0
+    for _, near in ipairs(window.around) do
+        if near.shade and near.shade ~= window.shades then
+            kept = kept + 1
+        end
+    end
+    check("when the neighbors hold every layer, the zone in front takes one", window.shades ~= nil and kept == window.NEAR.shades - 1)
+    window.around = around
+    for index, layer in ipairs(window.shadeViews) do
+        layer.ui = layers[index]
+    end
+    redo()
     XIVForeverDB.mapAreas = "all"
     window.picked = picked
     redo()
@@ -1366,6 +1428,42 @@ window.pick(window.pins[2].id)
 local press = window.padButtons
 press.PADDLEFT.scripts.OnClick(press.PADDLEFT)
 check("D-pad left puts the hand on the tools down the map's left", window.tool == 1 and window.hand.shown)
+check("with the tool's name beside it", window.tag.frame.shown and window.tag.label.text == "World Map")
+do
+    local journal, grip = window.toolButtons[5], window.gripButton
+    journal.scripts.OnEnter(journal)
+    check("the pointer over another tool names that one", window.tag.label.text == "Journal")
+    journal.scripts.OnLeave(journal)
+    check("and the name goes back to the hand's when it leaves", window.tag.label.text == "World Map")
+
+    press.PADDUP.scripts.OnClick(press.PADDUP)
+    check("up from the first tool goes to the gold corner", window.tool == window.GRIP_STOP and window.tag.label.text == "Resize"
+        and window.hand.points.RIGHT.rel == grip)
+    local cx, cy = window.cx, window.cy
+    window.STICKS.Movement.y = -1
+    for _ = 1, 20 do
+        map.scripts.OnUpdate(map, 0.016)
+    end
+    window.STICKS.Movement.y = 0
+    local grown = map.scale
+    check("the left stick down makes the map bigger, and doesn't scroll it", grown > 1 and window.cx == cx and window.cy == cy
+        and XIVForeverDB.mapScale == nil)
+    map.scripts.OnUpdate(map, 0.016)
+    check("letting go keeps the size", XIVForeverDB.mapScale == math.floor(grown * 100 + 0.5) and near(map.scale, XIVForeverDB.mapScale / 100))
+    window.STICKS.Movement.x = -1
+    for _ = 1, 300 do
+        map.scripts.OnUpdate(map, 0.016)
+    end
+    window.STICKS.Movement.x = 0
+    check("to the left makes it smaller, down to the least", near(map.scale, window.GRIP.least))
+    press.PAD1.scripts.OnClick(press.PAD1)
+    check("A leaves the corner and keeps the size", window.tool == nil and XIVForeverDB.mapScale == window.GRIP.least * 100
+        and not window.tag.frame.shown and not window.hand.shown)
+    XIVForeverDB.mapScale, XIVForeverDB.mapX, XIVForeverDB.mapY = nil, nil, nil
+    window.relayout()
+    press.PADDLEFT.scripts.OnClick(press.PADDLEFT)
+end
+press.PADDUP.scripts.OnClick(press.PADDUP)
 press.PADDUP.scripts.OnClick(press.PADDUP)
 press.PADDUP.scripts.OnClick(press.PADDUP)
 press.PADDUP.scripts.OnClick(press.PADDUP)
@@ -1927,6 +2025,14 @@ do
         window.STICKS.Camera.y = 0
         rest(60)
         check("and zooming in over it brings it back the same way", came ~= nil and came < 0.3 and window.ui == 1455 and window.city.frame.alpha == 1)
+        XIVForeverMaps[-36] = { map = 36, dungeon = 1581, top = 391, left = -144, span = 1024, floor = 0, grid = "0000011001100000" }
+        window.show(-36)
+        rest(2)
+        check("a dungeon's map opened from the city hides the city", window.ui == -36 and not window.city.frame.shown)
+        window.show(1455)
+        rest(2)
+        check("and going back shows it again", window.ui == 1455 and window.city.frame.shown and window.city.frame.alpha == 1)
+        XIVForeverMaps[-36] = nil
         XIVForeverMaps[1455] = nil
         ns.WorldMap.neighbours = {}
 
@@ -2053,6 +2159,14 @@ do
         and not minimap.marks[2].arrow.shown)
     local mine = minimap.marks[3].icon.coords
     check("and tells them from the ones you have", mine[1] ~= offered.icon.coords[1])
+    local rise, south = offered.icon.points.CENTER.y, position[1]
+    position[1] = south - (90 - rise) * minimap.yards
+    minimap.tick(0.016)
+    check("they reach as far as the game's own, so ours always covers them", offered.icon.shown and near(offered.icon.points.CENTER.y, 90))
+    position[1] = south - (minimap.dots + 1 - rise) * minimap.yards
+    minimap.tick(0.016)
+    check("and end where the game's do", not offered.icon.shown)
+    position[1] = south
     XIVForeverDB.minimapOffers = false
     minimap.refresh()
     now = now + 1
@@ -2092,6 +2206,121 @@ do
     check("and A sets a waypoint there", waypoint ~= nil and near(waypoint.x, 0.3) and near(waypoint.y, 0.3) and led == true)
     route.stop()
     check("without a quest to its name", waypoint == nil and ns.DutyList.waypoint == nil)
+
+    ;(function()
+        local entrances, tip = ns.Entrances, {}
+        local offers = marks.count
+        local drawn = { map = 90, dungeon = 1590, top = 391, left = -144, span = 1024, floor = 0, grid = "0000011001100000" }
+        GameTooltip.AddDoubleLine = function(_, left, right) tip[#tip + 1] = left .. "/" .. right end
+        XIVForeverMaps[-90], XIVForeverMaps[-409] = drawn, { map = 409, dungeon = 1409, top = 391, left = -144, span = 1024, floor = 0, grid = "0000011001100000" }
+        ns.ENTRANCE_LIST[1426] = { 1, 90, 0.7, 0.4, 1, 90, 0.8, 0.45, 2, 409, 0.7, 0.4, 3, 1133, 0.2, 0.2, 4, 0, 0.9, 0.2, 3, 1134, 0.7005, 0.4 }
+        local function named(name)
+            for index = 1, window.labelCount do
+                local label = window.labels[index]
+                if label.door and label.text.text == name then return label end
+            end
+        end
+        local whole, labels = 1016 / 1850, XIVForeverMapLabels
+        XIVForeverMapLabels = { [1426] = { exits = {}, places = { 1590, 600, 600, 131, 300, 1500 } } }
+
+        window.flyTo(1024, 1024, whole)
+        window.applyTools()
+        tick()
+        local door, second, raid, cave, mine, inside = unpack(marks.marks, offers + 1, offers + 6)
+        check("dungeon and raid entrances join the marks", marks.count == offers + 6 and door.shown and second.shown and door.icon.texture:find("Map$")
+            and near(door.width, 24) and near(door.icon.coords[1], 856 / 1024))
+        check("two behind one door share a mark", not raid.shown and door.near[1] == raid)
+        check("caves wait until you zoom in", not cave.shown and not mine.shown and not inside.shown and #door.near == 1)
+        local gnome, core = named("Area 1590"), named("Area 1409")
+        check("each dungeon has its name under its first mark, clickable to its map", gnome and gnome.ui == -90 and gnome.free and gnome.text.shown and near(gnome.x, door.x))
+        check("instead of a place's name saying it twice", window.labelCount == 3 and window.labels[3].text.text == "Kharanos")
+        check("and names at one door stack, both in sight", core and core.ui == -409 and core.drop > gnome.drop and core.free and core.text.shown)
+
+        window.flyTo(1024, 1024, whole * 2)
+        tick()
+        check("then they show, smaller, but not at a dungeon's own door", cave.shown and mine.shown and cave.width < door.width and not inside.shown and door.near[2] == inside)
+        marks.enter(door)
+        check("the tip names all of it", table.concat(tip, " ") == "Area 1590/Dungeon Area 1409/Raid Area 1134/Cave")
+        tip = {}
+        marks.enter(cave)
+        marks.enter(mine)
+        check("a cave without a name is just a mine", table.concat(tip, " ") == "Area 1133/Cave Mine/")
+
+        local before = #menus
+        window.flyTo(door.x, door.y, whole * 2)
+        tick()
+        tick()
+        check("the crosshair finds the entrance", window.aimed == door and hinted() == "Go Here, Menu, Waypoint, More")
+        hit("PAD3")
+        local items = menus[#menus]
+        check("its menu has the way there and the maps inside", #menus == before + 1 and #items == 3 and items[1].label == "Go Here"
+            and items[2].label == "Map of Area 1590" and items[3].label == "Map of Area 1409")
+        items[1].run()
+        check("the way there leads to the door", waypoint ~= nil and near(waypoint.x, 0.7) and near(waypoint.y, 0.4))
+        route.stop()
+        items[2].run()
+        check("and the map opens", window.ui == -90)
+        check("with no marks of the zone's in there", marks.count == 0)
+        window.show(1426)
+        window.flyTo(cave.x, cave.y, whole * 2)
+        tick()
+        tick()
+        check("a cave has no map to open", window.aimed.entrance == 3 and hinted() == "Go Here, Waypoint, More")
+
+        XIVForeverDB.mapDungeons = false
+        window.applyTools()
+        check("dungeons can be turned off, names and all", marks.count == offers + 3 and named("Area 1590") == nil)
+        XIVForeverDB.mapDungeons, XIVForeverDB.mapCaves = nil, false
+        window.applyTools()
+        check("and so can caves", marks.count == offers + 3 and named("Area 1590") ~= nil)
+        XIVForeverDB.mapCaves, XIVForeverDB.mapIcons = nil, false
+        window.applyTools()
+        check("the eye button hides both", marks.count == 0 and named("Area 1590") == nil)
+        XIVForeverDB.mapIcons = nil
+
+        local home = { position[1], position[2] }
+        local function travel(id, kind, summoned)
+            position[1], position[2] = zone.north - 0.6 * zone.height, zone.west - 0.3 * zone.width
+            fire("LOADING_SCREEN_ENABLED")
+            position[1] = nil
+            fire("PLAYER_LEAVING_WORLD")
+            if summoned then C_SummonInfo.ConfirmSummon() end
+            ns.instance, ns.instanceType, ns.instanceName = id, kind, "The Tainted Scar"
+            fire("PLAYER_ENTERING_WORLD")
+            local saved = XIVForeverDB.entrances and XIVForeverDB.entrances[id]
+            fire("PLAYER_LEAVING_WORLD")
+            ns.instance, ns.instanceType, ns.instanceName = 0, nil, nil
+            position[1], position[2] = home[1], home[2]
+            fire("PLAYER_ENTERING_WORLD")
+            return saved
+        end
+        check("a summon into an unknown dungeon says nothing about its door", travel(2789, "party", true) == nil)
+        ns.partyLFG = true
+        check("nor does the group finder", travel(2789, "party") == nil)
+        ns.partyLFG = nil
+        check("nor a battleground, nor a dungeon already listed", travel(30, "pvp") == nil and travel(90, "party") == nil)
+        local found = travel(2789, "party")
+        check("walking into one does", found and found.ui == 1426 and near(found.u, 0.3) and near(found.v, 0.6) and found.kind == 1)
+        window.applyTools()
+        local last, name = marks.marks[marks.count], named("The Tainted Scar")
+        check("from then on it's on the map, by the name the game gave it", last.entrance == 1 and last.from == 2789 and near(last.u, 0.3)
+            and name ~= nil and name.ui == nil and #marks.menu(last) == 1)
+
+        XIVForeverMapLabels = labels
+        XIVForeverDB.entrances, ns.ENTRANCE_LIST[1426], entrances.learned = nil, nil, {}
+        XIVForeverMaps[-90], XIVForeverMaps[-409], GameTooltip.AddDoubleLine = nil, nil, nil
+        window.applyTools()
+
+        local count, sound = 0, true
+        for ui, list in pairs(ns.realEntrances) do
+            for at = 1, #list, entrances.FIELDS do
+                count = count + 1
+                sound = sound and entrances.LABELS[list[at]] and list[at + 2] > 0 and list[at + 2] < 1 and list[at + 3] > 0 and list[at + 3] < 1
+                    and (list[at + 1] > 0 or not entrances.instance(list[at])) and #list % entrances.FIELDS == 0
+            end
+        end
+        check("the list that ships is sound", sound and count > 150)
+    end)()
 
     XIVForeverDB.mapLog = false
     window.relayout()
@@ -2211,6 +2440,36 @@ do
     check("off, there are none", not quest.ui.frame.shown and not quest.available())
     XIVForeverDB.mapDetails = "below"
     L.draw()
+
+    shut()
+    window.picked = nil
+    window.toggleLog()
+    tick()
+    check("the quest log opens the map with its quests under the D-pad and A", map.shown and window.active and window.listed
+        and window.picked ~= nil and L.dock.hand.shown and not window.reading)
+    window.toggleLog()
+    check("and closes it again", not map.shown)
+    map.scripts.OnHide(map)
+    window.openLog(102)
+    tick()
+    check("a quest opened from the Duty List shows its details, ready to scroll", map.shown and window.picked == 102 and window.listed
+        and window.reading and quest.ui.frame.shown and quest.spec.id == 102)
+    hit("PAD2")
+    check("B goes back to the list, still on that quest", not window.reading and map.shown and window.listed)
+    hit("PAD2")
+    map.scripts.OnHide(map)
+    check("and B again closes the map", not map.shown)
+    window.toggle()
+    tick()
+    window.release()
+    window.toggleLog()
+    tick()
+    check("with the map open but let go, the quest log takes it back up", map.shown and window.active and window.listed)
+    XIVForeverDB.mapLog = false
+    window.relayout()
+    window.openLog()
+    check("and it brings the Journal back when that was hidden", ns.setting("mapLog") and L.dock.shown)
+    window.pick(101)
 
     local db = ns.QuestMarks.db
     ns.QuestMarks.db = nil
@@ -2561,6 +2820,21 @@ end)()
     x, y = at(afar.mark)
     check("one farther away waits at the rim, a blue chevron pointing their way", afar.mark.icon.shown and afar.mark.arrow.shown
         and near(x, 0) and near(y, -80) and near(afar.mark.arrow.points.CENTER.y, -98) and near(math.abs(afar.mark.arrow.rotation), math.pi))
+    group.spots.party2 = { px - 100, py, 0, 0 }
+    frame(0.016)
+    x, y = at(afar.mark)
+    check("not until the game's own dot ends, so the two never part", afar.mark.icon.shown and not afar.mark.arrow.shown
+        and near(y, -100 * yard) and minimap.dots > 100 * yard)
+    ns.store("minimapPartyDots", true)
+    party.gather()
+    frame(0.016)
+    check("or the game's dots stand alone", not beside.mark.icon.shown and not afar.mark.icon.shown and not beside.mark.arrow.shown)
+    group.spots.party2 = { px - 900, py, 0, 0 }
+    frame(0.016)
+    check("a chevron still points at whoever is past them", afar.mark.arrow.shown and not afar.mark.icon.shown)
+    ns.store("minimapPartyDots", false)
+    party.gather()
+    frame(0.016)
     check("on another continent they're nowhere", not abroad.mark.icon.shown and not abroad.mark.arrow.shown)
     check("nor where the game keeps their place to itself", not unknown.mark.icon.shown and not unknown.mark.arrow.shown)
 

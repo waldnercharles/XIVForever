@@ -11,6 +11,7 @@ local worldMap = xiv.WorldMap
 mapParty.EVENTS = { "GROUP_ROSTER_UPDATE", "UNIT_CONNECTION", "PLAYER_ENTERING_WORLD" }
 mapParty.AIM = 13
 mapParty.CROWD = 9
+mapParty.RING = 28
 mapParty.XIV = { mate = "mate", ally = "ally", chevron = "mateChevron" }
 mapParty.CLASS = { mate = "paleMate", ally = "paleAlly", chevron = "paleChevron" }
 
@@ -85,7 +86,8 @@ local function paint(mate, own)
     local part = own and look.mate or look.ally
     paper.art(mate.pin.icon, part)
     paper.fit(mate.pin, part)
-    minimap.dress(mate.mark.icon, part)
+    paper.art(mate.mark.icon, part)
+    mate.mark.icon:SetSize(mapParty.RING, mapParty.RING)
     minimap.dress(mate.mark.arrow, look.chevron)
     mate.pin.icon:SetVertexColor(mate.r, mate.g, mate.b)
     mate.mark.icon:SetVertexColor(mate.r, mate.g, mate.b)
@@ -99,7 +101,7 @@ local function take(unit, own)
         mate = newMate()
         mapParty.mates[mapParty.count] = mate
     end
-    mate.unit, mate.mark.tracked = unit, own
+    mate.unit, mate.mark.tracked, mate.mark.plain = unit, own, xiv.setting("minimapPartyDots")
     paint(mate, own)
 end
 
@@ -192,7 +194,7 @@ function mapParty.follow(zone, px, py, scale)
         local mark = mate.mark
         mark.x, mark.y = locate(mate.unit, zone)
         if mark.x then
-            minimap.placeMark(mark, px, py, scale)
+            minimap.placeMark(mark, px, py, scale, minimap.reach)
         else
             minimap.hideMark(mark)
         end

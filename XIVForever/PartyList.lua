@@ -1226,6 +1226,8 @@ function partyList.shows()
     return xiv.setting("partyList") == "ffxiv"
 end
 
+xiv.Layout.obstruct(holder, partyList.shows)
+
 function partyList.skipsPets()
     return partyList.shows() and partyList.petCount() > 0 and xiv.setting("partyPetSkip")
 end

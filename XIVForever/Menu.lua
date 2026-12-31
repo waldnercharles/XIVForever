@@ -18,6 +18,7 @@ menu.CAPTURE_TIME = 6
 menu.CAPTURE_HINT = tr("Hold the buttons, then let go of one")
 menu.PICKER_MIN = 5
 menu.SETS = 8
+menu.STEP_SLOTS = 3
 menu.RESTORE_PASSES = 4
 menu.GROUPS = {}
 menu.TAB_GROUPS = {}
@@ -86,6 +87,7 @@ menu.state = {
     ask = nil,
     picker = nil,
     capture = nil,
+    moving = nil,
     hold = nil,
     tryDown = nil,
     focus = false,
@@ -225,6 +227,7 @@ end
 
 local function restoreRow()
     local state = menu.state
+    xiv.ComboEditor.forget()
     local rows = menu.rows()
     local store = saved()
     local wanted = store.rows[tabKey()]
@@ -241,6 +244,20 @@ local function restoreRow()
     state.first = store.first[tabKey()] or 1
     state.follow = true
     keepVisible(rows)
+end
+
+function menu.select(id)
+    local state = menu.state
+    local rows = menu.rows()
+    for index, row in ipairs(rows) do
+        if row.entry and row.entry.id == id then
+            state.selected = index
+            state.follow = true
+            keepVisible(rows)
+            return
+        end
+    end
+    error(id)
 end
 
 local function valueText(entry, value)
@@ -320,8 +337,9 @@ local function itemFor(item, selected)
         local note, changed = entry.login(entry)
         out.login = note and changed and menu.LOGIN_TAG or nil
     end
-    if entry.kind == "sets" then
+    if entry.kind == "sets" or entry.kind == "step" then
         out.slot = selected and menu.state.slot or nil
+        out.moving = selected and menu.state.moving ~= nil
     end
     if entry.kind == "chord" then
         out.cells = xiv.Controls.cells(entry.chord)
@@ -336,6 +354,14 @@ local function itemFor(item, selected)
 end
 
 local function detailFor(entry)
+    local picker = menu.state.picker
+    if picker and picker.choose then
+        local item = picker.items[picker.index]
+        return { title = picker.title, text = picker.text, values = item.text and { { label = item.label, text = item.text, current = true } } or {} }
+    end
+    if entry.detail then
+        return entry.detail()
+    end
     local value = schema.get(entry)
     local detail = { title = entry.label, values = {}, sample = entry.sample }
     if entry.kind == "choice" then
@@ -387,6 +413,9 @@ local function verb(entry)
     if entry.kind == "chord" then
         return tr("Set button")
     end
+    if entry.kind == "step" then
+        return menu.state.slot > 1 and tr("Set condition") or tr("Edit step")
+    end
     if entry.kind == "sets" then
         return hasSet(schema.get(entry), menu.state.slot) and tr("Untick") or tr("Tick")
     end
@@ -407,18 +436,34 @@ local function slotLabel(entry)
     if entry.kind == "sets" then
         return tr("Hotbar")
     end
+    if entry.kind == "step" then
+        return tr("Condition")
+    end
     return tr("Change")
 end
 
 local function hasSlots(entry)
-    return entry.kind == "chord" or entry.kind == "sets"
+    return entry.kind == "chord" or entry.kind == "sets" or entry.kind == "step"
 end
 
 local function canReset(entry)
     if entry.kind == "chord" then
         return xiv.Controls.cells(entry.chord)[menu.state.slot] ~= ""
     end
-    return entry.key ~= nil and schema.get(entry) ~= schema.default(entry)
+    if entry.kind == "step" then
+        return entry.clears(menu.state.slot)
+    end
+    return (entry.key ~= nil or entry.read ~= nil) and schema.get(entry) ~= schema.default(entry)
+end
+
+local function clearLabel(entry)
+    if entry.kind == "chord" or entry.kind == "step" and menu.state.slot > 1 then
+        return tr("Clear")
+    end
+    if entry.kind == "step" then
+        return entry.step.hide and tr("Turn on") or tr("Turn off")
+    end
+    return tr("Reset")
 end
 
 local function dirty()
@@ -445,7 +490,7 @@ local function pickerHints()
         hints[#hints + 1] = { keys = { "DIRPADHORIZONTAL" }, label = tr("Jump") }
     end
     hints[#hints + 1] = { keys = { "PAD1" }, label = tr("Choose") }
-    hints[#hints + 1] = { keys = { "PAD2" }, label = tr("Cancel") }
+    hints[#hints + 1] = { keys = { "PAD2" }, label = picker.back and tr("Back") or tr("Cancel") }
     return playHint(hints, picker.entry)
 end
 
@@ -488,11 +533,11 @@ local function pageHints(entry, changed)
         left[#left + 1] = { keys = { "PAD1" }, label = action }
     end
     left[#left + 1] = { keys = { "PAD2" }, label = tr("Back") }
-    left[#left + 1] = { keys = { "PAD3" }, label = entry.kind == "chord" and tr("Clear") or tr("Reset"), dim = not canReset(entry) }
+    left[#left + 1] = { keys = { "PAD3" }, label = clearLabel(entry), dim = not canReset(entry) }
     left[#left + 1] = { keys = { "PAD4" }, label = tr("Apply"), dim = not changed }
     playHint(left, entry)
 
-    local right = tabHint({ { keys = { "PADBACK" }, label = tr("Try in game") } })
+    local right = tabHint(schema.TABS[menu.state.tab].listed and {} or { { keys = { "PADBACK" }, label = tr("Try in game") } })
     right[#right + 1] = { keys = { "PADLTRIGGER", "PADRTRIGGER" }, label = tr("Heading") }
     return left, right
 end
@@ -511,6 +556,13 @@ local function windowHints(entry, changed)
     end
     if state.picker then
         return pickerHints(), {}
+    end
+    if state.moving then
+        return {
+            { keys = { "DIRPADVERTICAL" }, label = tr("Move the step") },
+            { keys = { "PAD1" }, label = tr("Keep") },
+            { keys = { "PAD2" }, label = tr("Cancel") },
+        }, {}
     end
     if state.area == "column" then
         return columnHints(changed)
@@ -827,6 +879,12 @@ local function windowHelp(entry)
     if state.area == "footer" then
         return menu.BUTTON_HELP[state.button]
     end
+    if state.picker and state.picker.choose then
+        return state.picker.help
+    end
+    if state.moving then
+        return tr("When several steps are ready, the highest one lights.")
+    end
     return schema.text(entry)
 end
 
@@ -857,7 +915,7 @@ local function renderWindow(jump)
 
     local entry = selectedEntry(rows)
     local detail = detailFor(entry)
-    detail.text = view.renderHelp(windowHelp(entry))
+    detail.text = view.renderHelp(windowHelp(entry)) or detail.text
     view.renderDetail(detail)
     view.renderFooter(windowHints(entry, changed))
     view.renderButtons(changed, state.area == "footer" and not state.ask and state.button or nil)
@@ -865,8 +923,8 @@ local function renderWindow(jump)
     local logout = state.ask ~= nil and state.ask.logout
     bindSecure(logout and menu.LOGOUT or nil, logout and view.ask.buttons[1] or nil)
     if state.picker then
-        view.renderPicker("list", state.picker, view.listLeft + view.controlLeft, view.selectedTop + view.ROW / 2 + 30,
-            view.controlWidth, view.LIST_BOTTOM)
+        local x, width = view.pickerPlace(entry, state.slot)
+        view.renderPicker("list", state.picker, x, view.selectedTop + view.ROW / 2 + 30, width, view.LIST_BOTTOM)
     else
         view.renderPicker("list", nil)
     end
@@ -996,7 +1054,9 @@ local function resetTab()
             defaults[entry.key] = schema.default(entry)
         end
     end
-    if restore(entries, defaults) then
+    local reset = schema.TABS[menu.state.tab].reset
+    local emptied = reset ~= nil and reset()
+    if restore(entries, defaults) or emptied then
         xiv.Sounds.accept()
         return
     end
@@ -1228,8 +1288,10 @@ local function move(step)
     if not index then
         return false
     end
+    if rows[index].entry.kind ~= "step" or rows[state.selected].entry.kind ~= "step" then
+        state.slot = 1
+    end
     state.selected = index
-    state.slot = 1
     keepVisible(rows)
     xiv.Sounds.cursor()
     return true
@@ -1268,6 +1330,25 @@ local function section(step)
     return false
 end
 
+local function firstShown(items, index)
+    return math.max(1, math.min(index - math.floor(view.PICK_VISIBLE / 2), #items - view.PICK_VISIBLE + 1))
+end
+
+local function openMenu(entry, spec, back)
+    local state = menu.state
+    local index = 1
+    local grouped = false
+    for i, item in ipairs(spec.items) do
+        if item.current then
+            index = i
+        end
+        grouped = grouped or item.group ~= spec.items[1].group
+    end
+    state.picker = { entry = entry, items = spec.items, index = index, first = firstShown(spec.items, index), grouped = grouped,
+        title = spec.title, text = spec.text, help = spec.help, choose = spec.choose, back = back }
+    state.hold = nil
+end
+
 local function openPicker(entry)
     local state = menu.state
     local list = schema.values(entry)
@@ -1283,8 +1364,7 @@ local function openPicker(entry)
         end
         grouped = grouped or item.group ~= nil
     end
-    local first = math.max(1, math.min(index - math.floor(view.PICK_VISIBLE / 2), #items - view.PICK_VISIBLE + 1))
-    state.picker = { entry = entry, items = items, index = index, first = first, grouped = grouped }
+    state.picker = { entry = entry, items = items, index = index, first = firstShown(items, index), grouped = grouped }
     state.hold = nil
 end
 
@@ -1347,6 +1427,13 @@ local function pickerChoose()
     local picker = state.picker
     local item = picker.items[picker.index]
     state.picker = nil
+    if picker.choose then
+        local further = picker.choose(item.value)
+        if further then
+            openMenu(picker.entry, further, picker)
+        end
+        return
+    end
     if item then
         schema.set(picker.entry, item.value)
     end
@@ -1368,6 +1455,9 @@ local function change(entry, step)
     end
     if entry.kind == "sets" then
         return moveSlot(math.max(1, math.min(menu.SETS, menu.state.slot + step)))
+    end
+    if entry.kind == "step" then
+        return moveSlot(math.max(1, math.min(menu.STEP_SLOTS, menu.state.slot + step)))
     end
     if not stepped(entry) then
         blocked()
@@ -1391,6 +1481,15 @@ local function reset(entry)
         end
         xiv.Controls.assign(entry.chord, menu.state.slot, "")
         schema.apply(entry)
+        xiv.Sounds.back()
+        return
+    end
+    if entry.kind == "step" then
+        if not canReset(entry) then
+            blocked()
+            return
+        end
+        entry.clear(menu.state.slot)
         xiv.Sounds.back()
         return
     end
@@ -1520,6 +1619,9 @@ local function activate(entry)
     if entry.kind == "toggle" then
         schema.set(entry, not schema.get(entry))
         xiv.Sounds.accept()
+    elseif entry.menu then
+        openMenu(entry, entry.menu(menu.state.slot))
+        xiv.Sounds.accept()
     elseif entry.kind == "action" and entry.ask and menu.state.mode == "window" then
         confirmAction(entry)
     elseif entry.kind == "action" and entry.ask then
@@ -1591,7 +1693,7 @@ local function pickerPress(action)
         pickerChoose()
         xiv.Sounds.accept()
     elseif action == "back" then
-        state.picker = nil
+        state.picker = state.picker.back
         xiv.Sounds.back()
     elseif action == "play" then
         play(state.picker.entry, state.picker.items[state.picker.index].value)
@@ -1679,6 +1781,47 @@ local function columnPress(action)
     menu.render(jump)
 end
 
+function menu.startMove(part, index, was, back)
+    menu.state.moving = { part = part, index = index, was = was, back = back }
+    menu.state.slot = 1
+end
+
+local function stopMove(keep)
+    local moving = menu.state.moving
+    menu.state.moving = nil
+    if keep then
+        xiv.Sounds.accept()
+        return
+    end
+    schema.put(schema.byKey.comboBook, moving.was)
+    menu.select(moving.back)
+    xiv.Sounds.back()
+end
+
+local function movePress(action)
+    local moving = menu.state.moving
+    if action == "up" or action == "down" then
+        local part, index = xiv.ComboEditor.shift(moving.part, moving.index, action == "up" and -1 or 1)
+        if part then
+            moving.part, moving.index = part, index
+            xiv.Sounds.cursor()
+        else
+            blocked()
+        end
+    elseif action == "activate" then
+        stopMove(true)
+    elseif action == "back" then
+        stopMove(false)
+    elseif action == "close" then
+        stopMove(false)
+        leaveWindow("closed")
+        return
+    else
+        blocked()
+    end
+    menu.render()
+end
+
 local function pagePress(action, repeated)
     local state = menu.state
     local entry = selectedEntry(menu.rows())
@@ -1689,7 +1832,7 @@ local function pagePress(action, repeated)
         end
     elseif action == "down" then
         moveDown(repeated)
-    elseif action == "left" and not stepped(entry) and not hasSlots(entry) then
+    elseif action == "left" and (entry.kind == "step" and state.slot == 1 or not stepped(entry) and not hasSlots(entry)) then
         state.area = "column"
         xiv.Sounds.back()
     elseif action == "left" then
@@ -1757,6 +1900,8 @@ local function windowPress(action, repeated)
     local state = menu.state
     if state.ask then
         askPress(action)
+    elseif state.moving then
+        movePress(action)
     elseif state.area == "column" then
         columnPress(action)
     elseif state.area == "footer" then
@@ -2003,6 +2148,10 @@ function menu.tryIt()
     if state.mode ~= "window" or state.area ~= "page" or state.ask or InCombatLockdown() then
         return
     end
+    if schema.TABS[state.tab].listed then
+        blocked()
+        return
+    end
     remember()
     state.mode = "try"
     state.focus = false
@@ -2225,20 +2374,31 @@ local function onView(action, value, amount)
         end
         return
     end
+    if state.moving then
+        if action == "click" or action == "back" then
+            stopMove(action == "click")
+            menu.render()
+        elseif action == "wheel" then
+            menu.press(value > 0 and "up" or "down", true)
+        end
+        return
+    end
     if action == "hover" or action == "click" then
         local index = state.first + value - 1
-        local same = index == state.selected and state.area == "page"
-        if action == "hover" and (same or state.area ~= "page") then
-            return
-        end
-
         local entry = menu.rows()[index].entry
         if not entry then
             return
         end
 
+        local on = index == state.selected and state.area == "page"
+        local slot = entry.kind == "step" and (amount or 1) or on and state.slot or 1
+        local same = on and slot == state.slot
+        if action == "hover" and (same or state.area ~= "page") then
+            return
+        end
+
         if not same then
-            state.slot = 1
+            state.slot = slot
             xiv.Sounds.cursor()
         end
         state.selected = index
@@ -2314,6 +2474,7 @@ local function onHidden()
     state.mode = "closed"
     state.picker = nil
     state.capture = nil
+    state.moving = nil
     state.hold = nil
     state.tryDown = nil
     state.focus = false
@@ -2494,6 +2655,7 @@ function menu.close()
     end
     state.mode = "closed"
     state.picker = nil
+    state.moving = nil
     state.hold = nil
     state.tryDown = nil
     state.focus = false

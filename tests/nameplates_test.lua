@@ -339,6 +339,7 @@ ns.PartyList = { ATLAS = "PartyList", ATLAS_SIZE = 512, CELLS = { PRIEST = { 256
     SHIELD = { 1, 0.77, 0.08 }, HEAL = { 0.47, 0.9, 0.59, 0.59 } }
 load("NamePlateGlyphs.lua")
 load("NpcArt.lua")
+ns.Holidays = { connect = function() end, expire = function() end, read = function() end, open = function() return true end }
 load("QuestMarks.lua")
 load("NpcTitles.lua")
 load("Nameplates.lua")

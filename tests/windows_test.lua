@@ -122,10 +122,13 @@ local function game(kind, parent, keys)
     return frame
 end
 
-local made = {}
-function CreateFrame(kind, _, parent)
+local made, named = {}, {}
+function CreateFrame(kind, name, parent)
     local frame = newObject(kind, parent)
     made[#made + 1] = frame
+    if name then
+        named[name] = frame
+    end
     return setmetatable(frame, { __index = getmetatable(frame).__index })
 end
 function CreateFont() return newObject("Font") end
@@ -153,6 +156,7 @@ CONTEXT_ACTION_LABEL_COLLAPSE, CONTEXT_ACTION_LABEL_EXPAND, CONTEXT_ACTION_LABEL
 BANK, EMPTY, DEPOSIT, WITHDRAW = "Bank", "Empty", "Deposit", "Withdraw"
 BAG_FILTER_EQUIPMENT, BAG_FILTER_CONSUMABLES, BAG_FILTER_QUEST_ITEMS, BAG_FILTER_JUNK = "Equipment", "Consumables", "Quest", "Junk"
 ACTION_LABEL_SELECT, FRAME_ACTION_BACK, FRAME_ACTION_CLOSE = "Select", "Back", "Close"
+SEARCH, SETTINGS, GAMEPAD_FACE_TOP = "Search", "Settings", "PAD4"
 ContainerFrameItemButton_CalculateItemTooltipAnchors = noop
 function tAppendAll(list, more)
     for _, value in ipairs(more) do
@@ -248,6 +252,7 @@ local settings = { bags = "ffxiv", bagsLayout = "all", bank = "ffxiv", bagsScale
     itemQuality = false, itemQuest = false, itemNew = false }
 local login, events, labels, symbols = {}, {}, {}, {}
 local footers = {}
+local claims, blockedSounds = {}, 0
 local better = nil
 local ns = {
     MEDIA = "",
@@ -275,18 +280,32 @@ local ns = {
             footers[#footers + 1] = value
         end },
     Money = { text = tostring, signed = tostring },
+    Binds = { BAGS_SETTINGS = "bags-settings", inFight = false, claim = function(name, keys, combat, calm, command, force)
+            claims[name] = { keys = keys, combat = combat, calm = calm, command = command, force = force }
+        end, release = function(name) claims[name] = nil end },
+    Pad = { allVariants = function(key) return { key, "SHIFT-" .. key } end },
+    Sounds = { blocked = function() blockedSounds = blockedSounds + 1 end },
     Window = setmetatable({ CLOSE = 28, child = function(kind, parent)
             return CreateFrame(kind, nil, parent)
         end, label = function(parent)
             local label = newObject("FontString", parent)
             labels[#labels + 1] = label
             return label
+        end, newTag = function(parent)
+            local tag = { frame = CreateFrame("Frame", nil, parent) }
+            tag.label = newObject("FontString", tag.frame)
+            labels[#labels + 1] = tag.label
+            return tag
+        end, showTag = function(tag, text)
+            tag.label:SetText(text)
+            tag.frame:Show()
         end, symbol = function() return newObject("Texture") end,
         setSymbol = function(_, name) symbols[1] = name end,
         TILE = 48, ICON = 40, FIELD_PAD = 4, FIELD_CAP = 10, FONT = "AxisRegular.ttf", item = function() return newObject("Texture") end,
         field = function() return { newObject("Texture") } end,
         icon = function() return newObject("Texture") end, close = function() return newObject("Texture") end }, { __index = any }),
-    MenuView = { PARTS = { tab = {} }, draw = setmetatable({ setGlyph = function() return 20 end }, { __index = any }) },
+    MenuView = { PARTS = { tab = {} }, draw = setmetatable({ setGlyph = function() return 20 end,
+        makeGlyph = function() return { width = 20 } end }, { __index = any }) },
 }
 
 local FACE = { "NineSlice", "Bg", "PortraitContainer", "TitleContainer", "CountContainer", "MoneyFrame", "FrameGlow", "CloseButton",
@@ -310,6 +329,29 @@ for bag = 0, 2 do
         buttons[bag][id] = button
     end
 end
+bags.FocusGamepad, bags.UnfocusGamepad = noop, noop
+local cogOpen = false
+assign(bags.PortraitButton, "IsMenuOpen", function() return cogOpen end)
+assign(bags.PortraitButton, "OnMenuClosed", noop)
+MerchantFrame = game("Frame")
+MerchantFrame:Hide()
+local function legend(...)
+    local made = game("Frame", bags)
+    made.promptContainerFrame = newObject("Frame", made)
+    made.promptFramesAddOrder, made.promptFrames = {}, {}
+    made.ApplyDefaultPromptPositioning = noop
+    for index, entry in ipairs({ ... }) do
+        local label = newObject("Frame")
+        assign(label, "FontString", newObject("FontString"))
+        label.FontString:SetText(entry[2])
+        made.promptFramesAddOrder[index] = entry[2]
+        made.promptFrames[entry[2]] = { IsShown = function() return true end, ControlDescText = label,
+            InputIcons = { { mappedButtonKey = entry[1] } } }
+    end
+    return made
+end
+bags.gamepadFooter = { inputLegend = legend({ "PAD1", "Use" }, { "PAD2", "Close" }) }
+bags.ContainerFrameBagItemSearchBoxFooterinputLegend = legend({ "PAD1", "Search" }, { "PAD2", "Back" })
 function bags.EnumerateValidItems()
     local list = {}
     for bag = 0, 2 do
@@ -650,6 +692,51 @@ eq("X takes from the bank", ns.SlotCursor.storeHint().text, "Withdraw")
 BankFrame:Hide()
 BankFrame._.scripts.OnHide(BankFrame)
 eq("closing the bank gives X back", bound, nil)
+
+local function hinted(fn)
+    local from = #footers
+    fn()
+    return table.concat(footers, " ", from + 1)
+end
+local searchLegend, cog = bags.ContainerFrameBagItemSearchBoxFooterinputLegend, bags.PortraitButton
+eq("our hints under the bags, then the search bar's own", hinted(function() bags._.scripts.OnShow(bags) end),
+    "Use Search Settings Close Search Back")
+eq("the game's hints for the search bar are gone", searchLegend.promptContainerFrame:GetAlpha(), 0)
+eq("the search bar's hints follow the game's", hinted(function() searchLegend:ApplyDefaultPromptPositioning() end), "Search Back")
+
+local openCog = named.XIVForeverBagsSettings
+bags:FocusGamepad()
+local claim = claims["bags-settings"]
+check("Start is ours while the bags have the cursor", claim and claim.keys.PADFORWARD == "XIVForeverBagsSettings"
+    and claim.keys["SHIFT-PADFORWARD"] == "XIVForeverBagsSettings" and claim.calm and claim.force and not claim.combat and not claim.command)
+SmartNavigation:SelectButton(buttons[0][2])
+openCog._.scripts.PreClick(openCog)
+eq("Start puts the cursor on the cog", start, cog)
+eq("then presses the game's own Y", openCog._.macrotext, "/click InputFunctionBindingButton_PAD4 LeftButton 1")
+eq("every way off the cog leads back to the slot", jumps[cog].UP == buttons[0][2] and jumps[cog].DOWN == buttons[0][2]
+    and jumps[cog].LEFT == buttons[0][2] and jumps[cog].RIGHT, buttons[0][2])
+cog:OnMenuClosed()
+eq("closing the menu goes back to the slot", start, buttons[0][2])
+start = nil
+cog:OnMenuClosed()
+eq("a menu opened with the mouse leaves the cursor alone", start, nil)
+hand = true
+openCog._.scripts.PreClick(openCog)
+check("with an item in hand, Start does nothing but say so", start == nil and openCog._.macrotext == "" and blockedSounds == 1)
+hand = false
+MerchantFrame:Show()
+openCog._.scripts.PreClick(openCog)
+check("nor at a merchant", start == nil and openCog._.macrotext == "" and blockedSounds == 2)
+MerchantFrame:Hide()
+SmartNavigation:SelectButton(GamepadBagBar.BagButtonArray[1])
+openCog._.scripts.PreClick(openCog)
+cog:OnMenuClosed()
+eq("from a tab, the menu leads back to the first slot", start, buttons[0][1])
+ns.Binds.inFight = true
+eq("no Settings hint in a fight", hinted(function() fire("PLAYER_REGEN_DISABLED") end), "Use Search Close")
+ns.Binds.inFight = false
+bags:UnfocusGamepad()
+eq("Start is the main menu's again afterwards", claims["bags-settings"], nil)
 
 local tip = newObject("GameTooltip")
 TooltipComparisonManager = { tooltip = tip, AnchorShoppingTooltips = noop }

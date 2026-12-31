@@ -106,9 +106,11 @@ XIVForeverMapFloors = {
         north = 60, west = 80, rows = 60, cols = 80, step = 2, rise = 0.5, low = -10, doors = { 0, 70, -10 }, stairs = {}, levels = { grid(60, 80, flat(5)) } },
     { cave = false, cell = 0.25, floors = { { 6, 1024, 1024, 0, 0, 40, 40, 5, 5 } },
         north = 5, west = 5, rows = 5, cols = 5, step = 2, rise = 0.5, low = 0, doors = { 0, 4, 0 }, stairs = {}, levels = { grid(5, 5, flat(1)) } },
+    { cave = false, cell = 0.25, floors = { { 7, 1024, 1024, 0, 0, 40, 40, 5, 5 }, { 7, 1024, 1024, 40, 0, 40, 40, 5, 5 } },
+        north = 5, west = 5, rows = 5, cols = 5, step = 2, rise = 0.5, low = 0, doors = {}, stairs = {}, levels = { grid(5, 5, flat(1)), grid(5, 5, flat(9)) } },
 }
 local turn = math.pi / 2
-XIVForeverMapPlaces = { [0] = { 1000, 2000, turn, 1, 30, 1, 1, 5000, 5000, 0, 1, 130, 2, 2, 1040, 2000, 0, 2, 20, 3, 3, 9000, 9000, 0, 1, 10, 3, 3 } }
+XIVForeverMapPlaces = { [0] = { 1000, 2000, turn, 1, 30, 1, 1, 5000, 5000, 0, 1, 130, 2, 2, 1040, 2000, 0, 2, 20, 3, 3, 9000, 9000, 0, 1, 10, 3, 3, 7000, 3000, 0, 1, 10, 4, 4 } }
 
 local function stand(north, west)
     at = { 0, 1000 - west, 2000 + north }
@@ -221,6 +223,13 @@ floors.watch()
 for _ = 1, 200 do floors.fade(v, 0.016) end
 check("and goes when you leave", #drawn(v) == 0 and not v.veil.shown and #v.free == 1)
 check("caves don't show from outside, however close", #drawn(view(0.3, 5000, 5000)) == 0)
+check("nor do halls without a door of their own", #drawn(view(0.3, 7000, 3000)) == 0)
+indoors = true
+at = { 0, 7000, 3000 }
+floors.watch()
+check("but once you're down there you see the lowest floor", floors.here.entry.plan == XIVForeverMapFloors[4] and floors.here.floor == 1 and #drawn(view(1, 7000, 3000)) == 1)
+indoors = false
+floors.watch()
 v = view(0.3)
 floors.drop(v)
 check("letting go of a map hides its rooms", next(v.sheets) == nil and #v.free == 2 and not v.free[1].shown)

@@ -115,6 +115,11 @@ view.LABEL_X = 52
 view.DOT_X = 26
 view.LABEL_GAP = 24
 view.CONTROL_END = 16
+view.STEP_NUMBER = 48
+view.STEP_ICON = 84
+view.STEP_NAME = 118
+view.STEP_FIELDS = 460
+view.STEP_GAP = 16
 view.SCROLL_GAP = 26
 view.PANEL_PAD = 40
 view.DETAIL_TITLE_Y = 34
@@ -821,6 +826,42 @@ local function layoutBinding(c, parent, item, x, cy, width)
     end
 end
 
+local function stepField(slot)
+    local width = (view.controlLeft + view.controlWidth - view.STEP_FIELDS - view.STEP_GAP) / 2
+    return view.STEP_FIELDS + (slot - 2) * (width + view.STEP_GAP), width
+end
+
+function view.pickerPlace(entry, slot)
+    if entry.kind ~= "step" then
+        return view.listLeft + view.controlLeft, view.controlWidth
+    end
+    if slot == 1 then
+        return view.listLeft + view.STEP_NAME, view.controlWidth
+    end
+    local x, width = stepField(slot)
+    return view.listLeft + x, width
+end
+
+local function layoutStep(c, parent, item, cy)
+    local cells = item.entry.cells
+    for index, bind in ipairs(c.binds) do
+        local x, width = stepField(index + 1)
+        layoutThree(bind.field, parent, x, cy - view.FIELD_BODY, width, 48)
+        showThree(bind.field, true)
+        bind.text:SetJustifyH("CENTER")
+        fitValue(bind.text, cells[index] or index == 1 and tr("Always") or "-", width - 32)
+        color(bind.text, cells[index] and view.TEXT or view.MUTED)
+        placeCenter(bind.text, parent, x + width / 2, cy - view.TEXT_LIFT)
+        bind.text:Show()
+    end
+    if item.moving then
+        showRing(c, parent, view.RING_X, cy, view.STEP_FIELDS - 3 * view.RING_X, true)
+    elseif item.slot and item.slot > 1 then
+        local x, width = stepField(item.slot)
+        showRing(c, parent, x, cy, width, true)
+    end
+end
+
 local function layoutSets(c, parent, item, x, cy, width)
     local cell = width / #c.sets
     local value = tostring(item.value or "")
@@ -1002,6 +1043,28 @@ local function makeArrowHit(row, arrow, step)
     return hit
 end
 
+local function makeFieldHit(row, slot)
+    local bind = row.control.binds[slot - 1]
+    local hit = CreateFrame("Button", nil, row)
+    hit:SetPoint("LEFT", bind.field.left, "LEFT")
+    hit:SetPoint("RIGHT", bind.field.right, "RIGHT")
+    hit:SetHeight(view.BAR_HIT)
+    hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    hit.index = row.index
+    hit:SetScript("OnEnter", function(self)
+        view.hoverRow = self.index
+        if view.pointerMoved() then
+            emit("hover", self.index, slot)
+        end
+    end)
+    hit:SetScript("OnLeave", leaveRow)
+    hit:SetScript("OnClick", function(self, mouse)
+        emit(mouse == "RightButton" and "back" or "click", self.index, slot)
+    end)
+    hit:Hide()
+    return hit
+end
+
 local function makeRow(parent, index)
     local row = CreateFrame("Button", nil, parent)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1016,6 +1079,9 @@ local function makeRow(parent, index)
     row.bar = makeBar(row)
     row.back = makeArrowHit(row, row.control.prev, -1)
     row.forward = makeArrowHit(row, row.control.next, 1)
+    row.number = text(row, view.FONT_BODY, view.VALUE_SIZE, view.GOLD, "RIGHT")
+    row.icon = makeIcon(row)
+    row.fields = { makeFieldHit(row, 2), makeFieldHit(row, 3) }
     row:SetScript("OnEnter", enterRow)
     row:SetScript("OnLeave", leaveRow)
     row:SetScript("OnClick", function(self, mouse)
@@ -2095,9 +2161,31 @@ local function renderHeading(row, item, width)
     showThree(row.rule, true)
 end
 
+local function renderStep(row, item)
+    local cy = view.ROW / 2
+    local entry = item.entry
+    row:SetAlpha(1)
+    row.number:SetText(entry.index)
+    placeRight(row.number, row, view.STEP_NUMBER, cy - view.TEXT_LIFT)
+    row.number:Show()
+    xiv.JobIcons.paint(row.icon, entry.icon)
+    xiv.JobIcons.desaturate(row.icon, item.off ~= nil)
+    placeCenter(row.icon, row, view.STEP_ICON, cy)
+    xiv.JobIcons.show(row.icon, true)
+    fitLabel(row.label, entry.label, view.STEP_FIELDS - view.STEP_NAME - view.STEP_GAP)
+    color(row.label, item.off and view.MUTED or view.TEXT)
+    placeLeft(row.label, row, view.STEP_NAME, cy)
+    row.label:Show()
+    layoutStep(row.control, row, item, cy)
+    row.bar:Hide()
+    row.back:Hide()
+    row.forward:Hide()
+end
+
 local function renderSetting(row, item)
     local cy = view.ROW / 2
     row:SetAlpha(item.off and view.OFF_ALPHA or 1)
+    color(row.label, view.TEXT)
     local room = view.controlLeft - view.LABEL_X - view.LABEL_GAP
     local tag = item.was and tr("was %1", item.was) or item.login
     if tag then
@@ -2131,7 +2219,12 @@ function view.renderRows(items, jump)
         row.label:Hide()
         row.was:Hide()
         row.dot:Hide()
+        row.number:Hide()
+        xiv.JobIcons.show(row.icon, false)
         hideControl(row.control)
+        local step = item ~= nil and item.entry ~= nil and item.entry.kind == "step"
+        row.fields[1]:SetShown(step)
+        row.fields[2]:SetShown(step)
         if not item then
             row:Hide()
         else
@@ -2144,7 +2237,11 @@ function view.renderRows(items, jump)
             if item.section then
                 renderHeading(row, item, width)
             else
-                renderSetting(row, item)
+                if step then
+                    renderStep(row, item)
+                else
+                    renderSetting(row, item)
+                end
                 if item.selected then
                     selected = index
                     view.selectedTop = y
@@ -2500,6 +2597,8 @@ function view.renderPicker(which, picker, x, y, width, flipAt, up)
             row.label:SetWidth(width - view.PICK_TEXT_ROOM)
             placeCenter(row.dot, row, width - 50, view.PICK_ROW_H / 2)
             row.label:SetText(item.label)
+            color(row.label, item.dim and view.MUTED or view.TEXT)
+            xiv.JobIcons.desaturate(row.icon, item.dim == true)
             local mark = markWidth(item)
             local indent = mark > 0 and mark + view.SWATCH_GAP or 0
             placeLeft(row.label, row, 22 + indent, view.PICK_ROW_H / 2 - view.TEXT_LIFT)

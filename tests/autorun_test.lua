@@ -35,6 +35,7 @@ local function newFrame(name)
     function frame:SetScript(script, fn) self.refs[script] = fn end
     function frame:Show() self.shown = true end
     function frame:Hide() self.shown = false end
+    function frame:IsShown() return self.shown end
     function frame:Execute(body) runAs(self, body) end
     if name then
         _G[name] = frame
@@ -231,16 +232,16 @@ check("the stick's directions become keys for the session", temp.GamePadStickAxi
 check("L1 keeps its usual job while the stick is centred", l1() == nil)
 
 stick("PADLSTICKRIGHT", true)
-check("pushing right makes L1 Auto-run, under any other binding", l1() == "TOGGLEAUTORUN" and overrides.XIVForeverAutoRun.PADLSHOULDER.priority == false)
+check("pushing right makes L1 Auto-run, under any other binding", l1() == "STARTAUTORUN" and overrides.XIVForeverAutoRun.PADLSHOULDER.priority == false)
 stick("PADLSTICKRIGHT", false)
 check("letting go gives L1 back", l1() == nil)
 stick("PADLSTICKDOWN", true)
-check("pulling back counts too, since you turn to face the stick", l1() == "TOGGLEAUTORUN")
+check("pulling back counts too, since you turn to face the stick", l1() == "STARTAUTORUN")
 stick("PADLSTICKDOWN", false)
 stick("PADLSTICKUP", true)
 stick("PADLSTICKRIGHT", true)
 stick("PADLSTICKUP", false)
-check("a diagonal keeps it while one of its directions is held", l1() == "TOGGLEAUTORUN")
+check("a diagonal keeps it while one of its directions is held", l1() == "STARTAUTORUN")
 stick("PADLSTICKRIGHT", false)
 check("and drops it once both are let go", l1() == nil)
 check("the log says when the stick's keys arrive and what L1 does", logged[#logged] == "autorun: PADLSTICKRIGHT up, L1 ")
@@ -254,7 +255,7 @@ stick("PADLSTICKDOWN", true)
 check("and so does a backward push", l1() == nil)
 stick("PADLSTICKDOWN", false)
 stick("PADLSTICKUP", true)
-check("forward still counts", l1() == "TOGGLEAUTORUN")
+check("forward still counts", l1() == "STARTAUTORUN")
 stick("PADLSTICKUP", false)
 
 XIVForeverDB.gameMoveAngle = 0
@@ -266,7 +267,7 @@ check("in a fight, the fight's strafe angle decides", l1() == nil)
 stick("PADLSTICKRIGHT", false)
 inFight = false
 stick("PADLSTICKRIGHT", true)
-check("and out of it, the usual one", l1() == "TOGGLEAUTORUN")
+check("and out of it, the usual one", l1() == "STARTAUTORUN")
 stick("PADLSTICKRIGHT", false)
 XIVForeverDB.gameMoveAngleCombat = nil
 
@@ -276,14 +277,14 @@ stick("PADLSTICKRIGHT", true)
 check("with game settings left to the game, its own strafe angle decides: 115 strafes sideways", l1() == nil)
 stick("PADLSTICKRIGHT", false)
 stick("PADLSTICKDOWN", true)
-check("and turns you around backwards", l1() == "TOGGLEAUTORUN")
+check("and turns you around backwards", l1() == "STARTAUTORUN")
 stick("PADLSTICKDOWN", false)
 ns.GameSettings.managed = function() return true end
 run.angles()
 
 ns.GameSettings.autoRunning = true
 run.steer()
-check("while auto-running out of a fight, L1 alone stops it", bound("XIVForeverAutoRunStop", "PADLSHOULDER") == "TOGGLEAUTORUN"
+check("while auto-running out of a fight, L1 alone stops it", bound("XIVForeverAutoRunStop", "PADLSHOULDER") == "STOPAUTORUN"
     and overrides.XIVForeverAutoRunStop.PADLSHOULDER.priority == false)
 fire("PLAYER_REGEN_DISABLED")
 combat = true
@@ -292,7 +293,7 @@ run.steer()
 check("and nothing changes it during the fight", bound("XIVForeverAutoRunStop", "PADLSHOULDER") == nil)
 combat = false
 fire("PLAYER_REGEN_ENABLED")
-check("after the fight it comes back if you're still running", bound("XIVForeverAutoRunStop", "PADLSHOULDER") == "TOGGLEAUTORUN")
+check("after the fight it comes back if you're still running", bound("XIVForeverAutoRunStop", "PADLSHOULDER") == "STOPAUTORUN")
 ns.GameSettings.autoRunning = false
 run.steer()
 check("stopping gives L1 back", bound("XIVForeverAutoRunStop", "PADLSHOULDER") == nil)
@@ -302,41 +303,86 @@ local function undo(key)
 end
 
 ns.Pad.SET_KEY, ns.Pad.LEFT_TRIGGER, ns.Pad.RIGHT_TRIGGER = "PADRSHOULDER", "PADLTRIGGER", "PADRTRIGGER"
+local function follow()
+    if run.kept.shown then
+        run.kept.refs.OnUpdate(run.kept)
+    end
+end
+local function start() secureHooks.StartAutoRun() end
+local function stop() secureHooks.StopAutoRun() end
+local function stand() fire("PLAYER_STOPPED_MOVING") end
+
 pad.buttons[9] = true
-secureHooks.ToggleAutoRun()
-check("when L1 toggles Auto-run, R1 in the same press toggles it back, over the crossbar's R1",
-    undo("PADRSHOULDER") == "TOGGLEAUTORUN" and undo("SHIFT-PADRSHOULDER") == "TOGGLEAUTORUN"
+stick("PADLSTICKUP", true)
+start()
+check("when L1 starts Auto-run, R1 in the same press stops it, over the crossbar's R1",
+    undo("PADRSHOULDER") == "STOPAUTORUN" and undo("SHIFT-PADRSHOULDER") == "STOPAUTORUN"
     and overrides.XIVForeverAutoRunUndo.PADRSHOULDER.priority == true and run.undo.shown)
 pad.buttons[10] = true
-secureHooks.ToggleAutoRun()
-check("R1's toggle gives R1 back and opens the L1 + R1 layer instead", undo("PADRSHOULDER") == nil and not run.undo.shown
+stop()
+check("which gives R1 back and opens the L1 + R1 layer instead", undo("PADRSHOULDER") == nil and not run.undo.shown
     and not run.armed and opened == 1)
 pad.buttons[10] = nil
 
-secureHooks.ToggleAutoRun()
+start()
 pad.buttons[9] = nil
 run.undo.refs.OnUpdate(run.undo)
 check("letting go of L1 first gives R1 back untouched", undo("PADRSHOULDER") == nil and not run.undo.shown and opened == 1)
+follow()
+pad.buttons[9] = true
+start()
+check("once L1 has started it, L1 + R1 leaves it running: R1 goes straight to the layer", undo("PADRSHOULDER") == nil and not run.armed)
+stick("PADLSTICKUP", false)
+follow()
+start()
+check("with the stick let go as well", undo("PADRSHOULDER") == nil and run.kept.shown)
+follow()
+stick("PADLSTICKUP", true)
+follow()
+check("pushing the stick again ends Auto-run", not run.kept.shown)
+start()
+check("so the next L1 starts it again, and R1 can stop it", undo("PADRSHOULDER") == "STOPAUTORUN")
+stop()
 
-pad.buttons[9], pad.buttons[10] = true, true
-secureHooks.ToggleAutoRun()
-check("a toggle with R1 already down leaves R1 alone", undo("PADRSHOULDER") == nil)
+start()
+pad.buttons[9] = nil
+run.undo.refs.OnUpdate(run.undo)
+stick("PADLSTICKUP", false)
+follow()
+pad.buttons[9] = true
+stop()
+check("when L1 stops Auto-run, R1 in the same press starts it again", undo("PADRSHOULDER") == "STARTAUTORUN")
+pad.buttons[10] = true
+start()
+check("and opens the layer too, with Auto-run on", undo("PADRSHOULDER") == nil and opened == 2 and run.kept.shown)
+pad.buttons[10] = nil
+stand()
+check("standing still ends it", not run.kept.shown)
+
+pad.buttons[10] = true
+start()
+check("a start with R1 already down leaves R1 alone", undo("PADRSHOULDER") == nil)
+stand()
 pad.buttons[10], pad.buttons[12] = nil, true
-secureHooks.ToggleAutoRun()
+start()
 check("and so does one with a trigger held, where R1 cycles targets", undo("PADRSHOULDER") == nil)
+stand()
 pad.buttons[12] = nil
 ns.Crossbar.ready = false
-secureHooks.ToggleAutoRun()
+start()
 check("and one where L1 + R1 opens no layer", undo("PADRSHOULDER") == nil)
+stand()
 ns.Crossbar.ready = true
 combat = true
-secureHooks.ToggleAutoRun()
+start()
 check("and one in a fight, where bindings can't change", undo("PADRSHOULDER") == nil)
+stand()
 combat = false
 
-secureHooks.ToggleAutoRun()
+start()
 fire("PLAYER_REGEN_DISABLED")
 check("a fight starting mid-press gives R1 back", undo("PADRSHOULDER") == nil and not run.armed and not run.undo.shown)
+stand()
 pad.buttons[9] = nil
 
 combat = true
@@ -366,7 +412,7 @@ stick("PADLSTICKUP", true)
 check("moving while L1 is held leaves L1 alone until you let go", l1() == "CLICK XIVForeverL1Hold")
 hold(false)
 check("letting go takes the chords back off and makes L1 Auto-run, since you're moving",
-    bound("XIVForeverAutoRun", "PADBACK") == nil and bound("XIVForeverAutoRun", "PADRSHOULDER") == nil and l1() == "TOGGLEAUTORUN"
+    bound("XIVForeverAutoRun", "PADBACK") == nil and bound("XIVForeverAutoRun", "PADRSHOULDER") == nil and l1() == "STARTAUTORUN"
     and l1Seen[#l1Seen] == false)
 stick("PADLSTICKUP", false)
 check("stopping gives L1 back to the shortcuts", l1() == "CLICK XIVForeverL1Hold")
@@ -375,7 +421,7 @@ check("and the check while you move ends", tick() and not tick())
 stick("PADLSTICKLEFT", true)
 pushed.PADLSTICKLEFT = nil
 lean()
-check("a stick key that never comes back up leaves L1 on Auto-run for a moment", l1() == "TOGGLEAUTORUN")
+check("a stick key that never comes back up leaves L1 on Auto-run for a moment", l1() == "STARTAUTORUN")
 tick()
 check("until the next check sees the stick centred", l1() == "CLICK XIVForeverL1Hold" and not tick())
 
@@ -383,10 +429,10 @@ stick("PADLSTICKUP", true)
 pad.buttons[9] = true
 tick()
 check("L1 pressed while moving starts Auto-run and still holds the shortcuts a moment later",
-    l1() == "TOGGLEAUTORUN" and bound("XIVForeverAutoRun", "PADBACK") == "TOGGLEUI" and l1Seen[#l1Seen] == true)
+    l1() == "STARTAUTORUN" and bound("XIVForeverAutoRun", "PADBACK") == "TOGGLEUI" and l1Seen[#l1Seen] == true)
 stick("PADLSTICKUP", false)
 tick()
-check("stopping while L1 is still down keeps the shortcuts and leaves L1 alone", l1() == "TOGGLEAUTORUN"
+check("stopping while L1 is still down keeps the shortcuts and leaves L1 alone", l1() == "STARTAUTORUN"
     and bound("XIVForeverAutoRun", "PADRSHOULDER") == "CLICK XIVForeverDo_stanceMount")
 pad.buttons[9] = nil
 tick()
@@ -395,8 +441,8 @@ check("letting go of L1 takes them off and gives L1 back", bound("XIVForeverAuto
 
 hold(true)
 check("holding L1 standing still makes a push on the stick Auto-run, as L1 + left stick does",
-    bound("XIVForeverAutoRunPush", "PADLSTICKUP") == "TOGGLEAUTORUN" and overrides.XIVForeverAutoRunPush.PADLSTICKUP.priority == true
-    and bound("XIVForeverAutoRunPush", "PADLSTICKRIGHT") == "TOGGLEAUTORUN")
+    bound("XIVForeverAutoRunPush", "PADLSTICKUP") == "STARTAUTORUN" and overrides.XIVForeverAutoRunPush.PADLSTICKUP.priority == true
+    and bound("XIVForeverAutoRunPush", "PADLSTICKRIGHT") == "STARTAUTORUN")
 hold(false)
 check("and letting go gives the stick back", overrides.XIVForeverAutoRunPush == nil)
 

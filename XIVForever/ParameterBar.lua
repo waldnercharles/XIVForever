@@ -983,6 +983,8 @@ function paramBar.shows()
     return xiv.setting("paramBar") == "ffxiv"
 end
 
+xiv.Layout.obstruct(holder, paramBar.shows)
+
 function paramBar.valueRight(on)
     local tp = live.gauges.tp
     if tp.valueRight == on then

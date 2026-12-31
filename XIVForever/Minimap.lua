@@ -41,10 +41,12 @@ minimap.ICON_COORDS = { 0.08, 0.92, 0.08, 0.92 }
 minimap.COVER = 110
 minimap.YARDS = { wild = 1.15, town = 0.6, cave = 0.6, room = 0.3 }
 minimap.EASE = 5
-minimap.LEVELS = { ground = 2, city = 10, areas = 12, route = 14, decor = 16 }
+minimap.LEVELS = { ground = 2, city = 10, areas = 12, route = 14, beam = 15, tracks = 16, decor = 17 }
 minimap.LAYERS = { marks = -4, party = -2 }
-minimap.GAME = { radii = { 150, 120, 90, 60, 40, 25 }, radius = 70, grain = 0.42, rock = { 160 / 255, 138 / 255, 80 / 255 },
-    tone = xiv.MEDIA .. "Textures\\MapFloor", plain = -1, cols = 8, rows = 8, plug = { size = 13, y = 0, color = { 229 / 255, 224 / 255, 186 / 255 } } }
+minimap.TRACKS = { most = 140, icons = 1.11 }
+minimap.PLUG = { size = 13, color = { 229 / 255, 224 / 255, 186 / 255 } }
+minimap.GAME = { radius = 70, grain = 0.42, rock = { 160 / 255, 138 / 255, 80 / 255 },
+    tone = xiv.MEDIA .. "Textures\\MapFloor", plain = -1, cols = 8, rows = 8 }
 minimap.AREA_EDGE = 0.75
 minimap.MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
@@ -53,9 +55,11 @@ minimap.yards = nil
 minimap.cityAlpha = 0
 minimap.eased = 0
 minimap.held = nil
-minimap.bare = nil
-minimap.spot = nil
-minimap.full = nil
+minimap.bare = false
+minimap.stepped = nil
+minimap.step = nil
+minimap.dots = 0
+minimap.reach = minimap.MARK.reach
 minimap.sunMinute = nil
 minimap.marks = {}
 minimap.markCount = 0
@@ -72,7 +76,9 @@ minimap.root = root
 
 local disc = CreateFrame("Frame", nil, root)
 disc:SetPoint("CENTER")
+disc:SetFrameStrata("LOW")
 disc:EnableMouseWheel(true)
+minimap.disc = disc
 
 local mask = disc:CreateMaskTexture()
 mask:SetTexture(minimap.MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -83,6 +89,7 @@ minimap.city = xiv.MapGround.newCity(disc, root:GetFrameLevel() + minimap.LEVELS
 
 local sheen = CreateFrame("Frame", nil, disc)
 sheen:SetAllPoints()
+sheen:SetFrameStrata("MEDIUM")
 sheen:SetFrameLevel(root:GetFrameLevel() + minimap.LEVELS.ground)
 sheen:Hide()
 minimap.sheen = sheen
@@ -91,11 +98,16 @@ local areaLayer = CreateFrame("Frame", nil, disc)
 areaLayer:SetAllPoints()
 areaLayer:SetFrameLevel(root:GetFrameLevel() + minimap.LEVELS.areas)
 
+local beam = CreateFrame("Frame", nil, disc)
+beam:SetAllPoints()
+beam:SetFrameLevel(root:GetFrameLevel() + minimap.LEVELS.beam)
+minimap.beam = beam
+
 local decor = CreateFrame("Frame", nil, root)
 decor:SetAllPoints()
 decor:SetFrameLevel(root:GetFrameLevel() + minimap.LEVELS.decor)
 
-local cone = decor:CreateTexture(nil, "BORDER")
+local cone = beam:CreateTexture(nil, "BORDER")
 paper.art(cone, "cone")
 cone:AddMaskTexture(mask)
 paper.loose(cone)
@@ -117,10 +129,9 @@ paper.loose(marker)
 local plug = decor:CreateTexture(nil, "OVERLAY", nil, -1)
 minimap.plug = plug
 plug:SetTexture(minimap.MASK)
-plug:SetPoint("CENTER", 0, minimap.GAME.plug.y)
-plug:SetSize(minimap.GAME.plug.size, minimap.GAME.plug.size)
-plug:SetVertexColor(unpack(minimap.GAME.plug.color))
-plug:Hide()
+plug:SetPoint("CENTER")
+plug:SetSize(minimap.PLUG.size, minimap.PLUG.size)
+plug:SetVertexColor(unpack(minimap.PLUG.color))
 
 local letters = {}
 minimap.letters = letters
@@ -138,6 +149,12 @@ local area = CreateFrame("Frame", nil, root)
 area:SetPoint("TOP")
 area:SetPoint("BOTTOM", root, "CENTER", 0, -minimap.BOTTOM)
 minimap.area = area
+xiv.Layout.obstruct(area, function()
+    return root:IsShown()
+end)
+xiv.Layout.obstruct(MinimapCluster, function(cluster)
+    return cluster:IsShown() and not root:IsShown()
+end)
 
 local function zoomButton(part, step)
     local button = CreateFrame("Button", nil, decor)
@@ -330,6 +347,7 @@ local function showRoot(on)
         root:SetShown(on)
         xiv.DutyList.layout()
         xiv.ServerInfo.place()
+        xiv.Layout.touch()
     end
 end
 
@@ -338,7 +356,11 @@ function minimap.zoom()
 end
 
 function minimap.zoomBy(step)
-    local zoom = math.max(minimap.ZOOM_MIN, math.min(minimap.ZOOM_MAX, minimap.zoom() * step))
+    local top = minimap.ZOOM_MAX
+    if minimap.yards then
+        top = math.min(top, minimap.yards / xiv.Tracking.closest(minimap.TRACKS.most))
+    end
+    local zoom = math.max(minimap.ZOOM_MIN, math.min(top, math.min(top, minimap.zoom()) * step))
     xiv.store("minimapZoom", math.floor(zoom * 100 + 0.5))
 end
 
@@ -481,12 +503,12 @@ local function readQuests(ui, zone)
     end
 end
 
-function minimap.placeMark(mark, px, py, scale)
+function minimap.placeMark(mark, px, py, scale, reach)
     local M = minimap.MARK
     local dx, dy = (mark.x - px) * scale, (mark.y - py) * scale
     local distance = math.sqrt(dx * dx + dy * dy)
-    local away = distance > M.reach
-    mark.icon:SetShown(mark.tracked or not away)
+    local away = distance > reach
+    mark.icon:SetShown(not mark.plain and (mark.tracked or not away))
     mark.arrow:SetShown(mark.tracked and away)
     if away and mark.tracked then
         dx, dy = dx / distance, dy / distance
@@ -501,29 +523,14 @@ end
 
 local function placeMarks(px, py, scale)
     for index = 1, minimap.markCount do
-        minimap.placeMark(minimap.marks[index], px, py, scale)
+        minimap.placeMark(minimap.marks[index], px, py, scale, minimap.reach)
     end
-end
-
-local function fitGame()
-    local width = Minimap:GetWidth() * Minimap:GetParent():GetEffectiveScale()
-    Minimap:SetScale(2 * minimap.COVER * root:GetEffectiveScale() / width)
-end
-
-local function reachable()
-    return not (InCombatLockdown() and Minimap:IsProtected())
 end
 
 local function hideGame()
     if minimap.held == nil then
         minimap.held = MinimapCluster:GetAlpha()
         MinimapCluster:SetAlpha(0)
-    end
-    if minimap.spot == nil and reachable() then
-        minimap.spot, minimap.full = { Minimap:GetPoint(1) }, Minimap:GetScale()
-        fitGame()
-        Minimap:ClearAllPoints()
-        Minimap:SetPoint("CENTER", root, "CENTER")
     end
 end
 
@@ -532,12 +539,7 @@ local function showGame()
         MinimapCluster:SetAlpha(minimap.held)
         minimap.held = nil
     end
-    if minimap.spot ~= nil and reachable() then
-        Minimap:SetScale(minimap.full)
-        Minimap:ClearAllPoints()
-        Minimap:SetPoint(unpack(minimap.spot, 1, 5))
-        minimap.spot = nil
-    end
+    xiv.Tracking.release()
 end
 
 local function dressSheen()
@@ -582,46 +584,17 @@ local function turnGame(on)
     for _, glyph in pairs(letters) do
         glyph:SetShown(not on)
     end
-    plug:SetShown(on)
-end
-
-local function hush()
-    local bare = minimap.bare
-    if Minimap:GetNumChildren() == bare.count then
-        return
-    end
-    bare.count = Minimap:GetNumChildren()
-    for _, child in ipairs({ Minimap:GetChildren() }) do
-        if bare.children[child] == nil then
-            bare.children[child] = child:GetAlpha()
-            child:SetAlpha(0)
-        end
-    end
 end
 
 local function stepFor(zoom)
-    local G = minimap.GAME
-    local want, best, level = G.radius / zoom, math.huge, 0
-    for index = 1, math.min(#G.radii, Minimap:GetZoomLevels()) do
-        local off = math.abs(math.log(G.radii[index] / want))
+    local want, best, level = minimap.GAME.radius / zoom, math.huge, 0
+    for index, radius in ipairs(xiv.Tracking.INSIDE) do
+        local off = math.abs(math.log(radius / want))
         if off < best then
             best, level = off, index - 1
         end
     end
     return level
-end
-
-local function zoomGame()
-    local bare, inside, zoom = minimap.bare, IsIndoors() == true, minimap.zoom()
-    if bare.kept[inside] == nil then
-        bare.kept[inside] = Minimap:GetZoom()
-    end
-    if bare.zoom ~= zoom then
-        bare.zoom, bare.level = zoom, stepFor(zoom)
-    end
-    if Minimap:GetZoom() ~= bare.level then
-        Minimap:SetZoom(bare.level)
-    end
 end
 
 local function showPaper(on)
@@ -630,6 +603,7 @@ local function showPaper(on)
     xiv.MapRoute.ring:SetShown(on)
     coords.frame:SetShown(on)
     sheen:SetShown(not on)
+    beam:SetFrameStrata(on and "LOW" or "MEDIUM")
     if not on then
         minimap.city.frame:Hide()
         for index = 1, minimap.markCount do
@@ -641,40 +615,44 @@ local function showPaper(on)
 end
 
 local function bareGame()
-    if minimap.bare == nil and reachable() then
-        minimap.bare = { children = {}, count = 0, kept = {}, zoom = nil, level = nil }
-        Minimap:SetIgnoreParentAlpha(true)
+    if not xiv.Tracking.hold(disc, root:GetFrameLevel() + minimap.LEVELS.tracks, true) then
+        return
+    end
+    if not minimap.bare then
+        minimap.bare = true
         if sheen.rock == nil then
             dressSheen()
         end
         showPaper(false)
         turnGame(true)
     end
-    if minimap.bare then
-        toneGame()
-        hush()
-        zoomGame()
+    if minimap.stepped ~= minimap.zoom() then
+        minimap.stepped = minimap.zoom()
+        minimap.step = stepFor(minimap.stepped)
     end
+    xiv.Tracking.step(minimap.step)
+    xiv.Tracking.seat(minimap.COVER, minimap.TRACKS.icons)
+    toneGame()
 end
 
 local function coverGame()
-    if minimap.bare ~= nil and reachable() then
-        for child, alpha in pairs(minimap.bare.children) do
-            child:SetAlpha(alpha)
-        end
+    if minimap.bare then
+        minimap.bare = false
         turnGame(false)
-        local kept = minimap.bare.kept[IsIndoors() == true]
-        if kept then
-            Minimap:SetZoom(kept)
-        end
-        Minimap:SetIgnoreParentAlpha(false)
-        minimap.bare = nil
         showPaper(true)
+    end
+end
+
+local function placeTracks(yards)
+    if xiv.Tracking.hold(disc, root:GetFrameLevel() + minimap.LEVELS.tracks, false) then
+        minimap.dots = xiv.Tracking.follow(yards, minimap.TRACKS.most, minimap.TRACKS.icons)
+        minimap.reach = math.max(minimap.MARK.reach, math.min(minimap.MARK.arrow, minimap.dots))
     end
 end
 
 local function placeMarker(facing)
     marker:SetShown(facing ~= nil)
+    plug:SetShown(facing ~= nil)
     cone:SetShown(facing ~= nil)
     if facing then
         marker:SetRotation(facing)
@@ -727,13 +705,14 @@ local function update()
     end
     local u, v = paper.uv(zone, x, y)
     local px, py = u * paper.ZONE_PX, v * paper.ZONE_PX
-    local yards = minimap.yards / minimap.zoom()
+    local yards = math.max(minimap.yards / minimap.zoom(), xiv.Tracking.closest(minimap.TRACKS.most))
     local scale = zone.span / paper.ZONE_PX / yards
     xiv.MapGround.place(minimap.ground, zone.map, x, y, yards, disc:GetWidth(), disc:GetHeight())
     xiv.MapGround.fade(minimap.ground, minimap.eased - before)
     placeCity(px, py, scale)
     xiv.QuestAreas.place(minimap.shades, -px * scale, py * scale, scale, disc:GetWidth(), disc:GetHeight())
     xiv.MapRoute.follow(zone, px, py, scale)
+    placeTracks(yards)
     placeMarks(px, py, scale)
     xiv.MapParty.follow(zone, px, py, scale)
 
@@ -750,9 +729,6 @@ local ticker = CreateFrame("Frame")
 
 function minimap.refresh()
     minimap.layout()
-    if minimap.spot ~= nil and reachable() then
-        fitGame()
-    end
     minimap.stale = true
     xiv.ServerInfo.place()
     ticker:SetScript("OnUpdate", update)

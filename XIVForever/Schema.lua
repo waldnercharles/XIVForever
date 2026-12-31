@@ -54,6 +54,10 @@ schema.TABS = {
         help = tr("Turn on the cross hotbar and choose how it looks, responds and changes sets.") },
     { key = "custom", page = tr("Hotbar Settings"), label = tr("Custom"),
         help = tr("Set up expanded hold, the W cross hotbar and which sets you cycle through.") },
+    { key = "combos", page = tr("Hotbar Settings"), label = tr("Combos"), listed = true,
+        help = tr("Choose which abilities light up in a fight, in what order and when."),
+        rows = function(rows) xiv.ComboEditor.addRows(rows) end,
+        reset = function() return xiv.ComboEditor.reset() end },
     { key = "sounds", page = tr("Sound Settings"), label = tr("General"),
         help = tr("Turn XIV Forever's sounds on or off and choose the sounds of its menus.") },
     { key = "moments", page = tr("Sound Settings"), label = tr("Moments"),
@@ -195,8 +199,9 @@ schema.SAMPLES = {
     ["Focus target bar"] = targetSample,
     ["Your status effects"] = statusSample,
     ["Status icons"] = statusSample,
-    ["Enfeeblements"] = statusSample,
+    ["Status row"] = statusSample,
     ["Other effects"] = statusSample,
+    ["Enfeeblements"] = statusSample,
     ["Party list"] = partySample,
     ["Party status effects"] = partySample,
     ["Class icons"] = partySample,
@@ -242,8 +247,9 @@ schema.ELEMENTS = {
     ["Focus target bar"] = { "focus" },
     ["Your status effects"] = { "status" },
     ["Status icons"] = { "status" },
-    ["Enfeeblements"] = { "statusDebuffs" },
+    ["Status row"] = { "statusRow" },
     ["Other effects"] = { "statusOther" },
+    ["Enfeeblements"] = { "statusDebuffs" },
     ["Party list"] = { "party" },
     ["Party status effects"] = { "party" },
     ["Class icons"] = { "party" },
@@ -755,31 +761,21 @@ add({ key = "xhbProcStyle", tab = "display", section = "Hotbar Highlights", kind
         { value = "off", label = tr("Off"), text = tr("No highlight.") },
     } })
 
-add({ key = "xhbSuggest", tab = "display", section = "Hotbar Highlights", kind = "choice",
-    label = tr("Suggestions from"), apply = function()
-        xiv.Suggestions.apply()
-        xiv.Suggestions.hideHekili()
-        viewChanged()
-    end,
-    text = tr("XIV+: in fights, lights the action a rotation helper suggests next with blue marching ants. It wins over a proc on the same slot."),
-    values = {
-        { value = "off", label = tr("Off"), text = tr("No suggestions.") },
-        { value = "hekili", label = tr("Hekili"), text = tr("Hekili Forever's Primary display. Needs Hekili Forever installed.") },
+add({ key = "xhbCombo", tab = "combos", section = "Combo Lights", kind = "toggle", label = tr("Combo lights."),
+    combat = true, apply = crossbarChanged,
+    text = tr("XIV+: in fights, lights the action to use next with blue marching ants, from a priority list for your class and talents. It only lights buttons and never presses one for you. It wins over a proc on the same slot.") })
+add({ key = "xhbComboBehind", tab = "combos", section = "Combo Lights", kind = "choice", label = tr("Attacks from behind"),
+    combat = true, apply = crossbarChanged, needs = offUnless("xhbCombo", tr("combo lights")),
+    text = tr("When Shred, Backstab and other attacks from behind may light. The game doesn't tell addons where you stand."), values = {
+        { value = "auto", label = tr("Automatic"), text = tr("Skipped while the target is attacking you, and for a moment after the game says you must be behind it.") },
+        { value = "always", label = tr("Always"), text = tr("Lights them wherever you stand.") },
+        { value = "never", label = tr("Never"), text = tr("Leaves them out.") },
     } })
-add({ key = "hekiliHide", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = tr("Hide Hekili."),
-    apply = function()
-        xiv.Suggestions.hideHekili()
-    end,
-    needs = function()
-        if rawget(_G, "Hekili") == nil then
-            return tr("Needs Hekili Forever.")
-        end
-        if xiv.setting("xhbSuggest") ~= "hekili" then
-            return tr("Only while suggestions come from Hekili.")
-        end
-        return nil
-    end,
-    text = tr("While suggestions come from Hekili, its own icons, minimap button and pop-up messages hide, so its picks show only on your hotbar. Off gives Hekili its own settings back.") })
+add({ key = "xhbComboMoving", tab = "combos", section = "Combo Lights", kind = "toggle", label = tr("Skip cast times while moving."),
+    combat = true, apply = crossbarChanged, needs = offUnless("xhbCombo", tr("combo lights")),
+    text = tr("While you move, lights something you can use right away before a spell you'd have to stand still for. Turn it off to see what comes next once you stop.") })
+add({ key = "comboBook", tab = "combos", section = "Combo Lights", kind = "hidden", label = tr("Combos"), hidden = true, menuOnly = true,
+    apply = crossbarChanged })
 add({ key = "xhbDispel", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = tr("Smart dispels."),
     combat = true, apply = crossbarChanged,
     text = tr("XIV+: a dispel lights blue while you, your party or your target has something it removes, and greys out while nobody does. A press goes to your target first, then your soft target, then you, then your party. Purge and Dispel Magic also light for a buff on an enemy you target.") })
@@ -1330,9 +1326,9 @@ add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice"
     end })
 
 schema.SIZES = { "xhbScale", "xhbWXLScale", "xhbWXRScale", "paramScale", "expScale", "restedSize", "castBarScale",
-    "jobGaugeScale", "statusScale", "statusDebuffsScale", "statusOtherScale", "targetScale", "focusScale", "partyScale",
-    "dutyScale", "progressScale", "talkScale", "guideScale", "bannerSize", "bannerZoneSize", "countdownSize",
-    "obtainedSize" }
+    "jobGaugeScale", "statusScale", "statusRowScale", "statusOtherScale", "statusDebuffsScale", "targetScale",
+    "focusScale", "partyScale", "dutyScale", "progressScale", "talkScale", "guideScale", "bannerSize",
+    "bannerZoneSize", "countdownSize", "obtainedSize" }
 schema.SIZED = {}
 schema.PLACES = {}
 schema.PLACED = {}
@@ -1889,7 +1885,7 @@ duty({ key = "dutyInstance", kind = "choice", label = tr("In dungeons"),
         { value = "hide", label = tr("Hide"), text = tr("No list inside.") },
     } })
 duty({ key = "dutyDungeon", kind = "toggle", label = tr("Duty information"), sample = dungeonSample,
-    text = tr("Inside a dungeon or raid, the list opens with its name and the bosses to defeat. The dungeon's quests come next, tracked or not. The bosses and quests come from Polestar, and Polestar's own dungeon tracker steps aside while this shows; without Polestar, only the name shows.") })
+    text = tr("Inside a dungeon or raid, the list opens with its name and the bosses to defeat. The dungeon's quests come next, tracked or not. Polestar's own dungeon tracker steps aside while this shows.") })
 local BOSS_STYLES = {
     { value = "progress", label = tr("Progress"), text = tr("How many bosses you've defeated, with a bar, and the next one to defeat. Defeated bosses leave the list. The original shows its alliance raids this way.") },
     { value = "count", label = tr("By count"), text = tr("Every boss where there are six or fewer, Progress where there are more, as the original splits its duties.") },
@@ -2202,6 +2198,43 @@ end
 
 local needsStatusInfo = offWhileDefault("statusInfo", tr("Your status effects"))
 
+local function needsArrangement(wanted, reason)
+    return function()
+        local off = needsStatusInfo()
+        if off or wanted[xiv.setting("statusSplit")] then
+            return off
+        end
+        return reason
+    end
+end
+
+local STATUS_NEEDS = {
+    bars = needsArrangement({ single = true, split = true }, tr("Not while Layout under Status is One row.")),
+    row = needsArrangement({ row = true }, tr("Only while Layout under Status is One row.")),
+    split = needsArrangement({ split = true }, tr("Only while Layout under Status is Split into 3 groups.")),
+}
+
+function STATUS_NEEDS.inOneRow()
+    return xiv.setting("statusSplit") == "row"
+end
+
+function STATUS_NEEDS.whileOwn(needs, owns)
+    return function()
+        local off = needs()
+        if off or owns() then
+            return off
+        end
+        return tr("Only while Attach to on HUD Layout is Custom.")
+    end
+end
+
+STATUS_NEEDS.own = STATUS_NEEDS.whileOwn(STATUS_NEEDS.bars, function()
+    return xiv.StatusInfo.ownPlaces() > 0
+end)
+STATUS_NEEDS.ownRow = STATUS_NEEDS.whileOwn(STATUS_NEEDS.row, function()
+    return xiv.setting("statusRowSpot") == xiv.STATUS_OWN_PLACE
+end)
+
 local STATUS_TIP = tr(" Shows samples for a few seconds; try it in game to see them in place.")
 local STATUS_SECTION = "Your status effects"
 local ICON_SECTION = "Status icons"
@@ -2229,60 +2262,100 @@ status({ key = "statusInfo", section = STATUS_SECTION, kind = "choice", label = 
         { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever status bar and hides the game's buffs.") },
         { value = "game", label = tr("Default"), text = tr("Leaves your buff and debuff frames as they are.") },
     } })
-placeRows(bar, { tab = "hudCharacter", apply = statusShow, tip = STATUS_TIP }, "status", tr("the status bar"), 5, 2)
-bar({ key = "statusScale", tab = "hudCharacter", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5, format = percent,
-    text = tr("The size of the bar and its statuses.") })
-bar({ key = "statusAlpha", tab = "hudCharacter", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1, format = plain,
-    text = tr("How see-through the bar is. 100 is invisible.") })
-bar({ key = "statusSplit", kind = "choice", label = tr("Layout"),
-    text = tr("Whether your statuses share one bar or split into three you can place apart."),
-    values = {
-        { value = "single", label = tr("Single element"), text = tr("Buffs, weapon enchants and debuffs share one bar, with debuffs on a row of their own.") },
-        { value = "split", label = tr("Split into 3 groups"), text = tr("Enhancements, enfeeblements and other effects each get a bar of their own, as in the original. Other effects are food, elixirs, flasks, world buffs and weapon enchants. Move, size and fade each bar under HUD Layout.") },
-    } })
 
-local function needsSplit()
-    local off = needsStatusInfo()
-    if off then
-        return off
+local STATUS_SPOTS = {
+    main = {},
+    others = { { value = xiv.STATUS_UNDER_BUFFS, label = tr("Your buffs"),
+        text = tr("Sits right by the bar with your buffs, and closes up while a bar between them is empty.") } },
+    row = {
+        { value = "top", label = tr("Top corners"), text = tr("Buffs start in the top left corner and debuffs in the top right.") },
+        { value = "bottom", label = tr("Bottom corners"), text = tr("Buffs start in the bottom left corner and debuffs in the bottom right.") },
+    },
+}
+for _, point in ipairs(L.POINTS) do
+    local side = L.SIDES[point.value]
+    if side[1] ~= 0 and side[2] ~= 0 then
+        table.insert(STATUS_SPOTS.main, point)
+        table.insert(STATUS_SPOTS.others, point)
     end
-    if xiv.setting("statusSplit") ~= "split" then
-        return tr("Only while Layout under Status is Split into 3 groups.")
-    end
-    return nil
+end
+for _, spots in pairs(STATUS_SPOTS) do
+    table.insert(spots, { value = xiv.STATUS_OWN_PLACE, label = tr("Custom"),
+        text = tr("Stays where Move, Anchor, Horizontal and Vertical below put it.") })
 end
 
-local STATUS_PARTS = {
-    { prefix = "statusDebuffs", section = "Enfeeblements", name = tr("the enfeeblements bar"),
-        size = tr("The size of the bar holding your debuffs.") },
-    { prefix = "statusOther", section = "Other effects", name = tr("the other effects bar"),
-        size = tr("The size of the bar holding your food, elixirs, flasks, world buffs and weapon enchants.") },
-}
+function STATUS_SPOTS.rows(add, needs, prefix, name, values, text)
+    local spot = prefix .. "Spot"
+    add({ key = spot, tab = "hudCharacter", needs = needs, kind = "choice", label = tr("Attach to"), values = values,
+        apply = function(value)
+            if value == xiv.STATUS_OWN_PLACE and values ~= STATUS_SPOTS.row then
+                xiv.StatusInfo.takeOwnPlace(prefix)
+            end
+            statusShow()
+        end,
+        text = text or tr("Attaches %1 to a corner of the screen, where it keeps clear of the minimap, the control guide, the target bar and the rest of your HUD. If one of them moves, so does the bar. Custom keeps it where you put it.", name) })
+    placeRows(add, { tab = "hudCharacter", apply = statusShow, tip = STATUS_TIP, needs = function()
+        local off = needs()
+        if off or xiv.setting(spot) == xiv.STATUS_OWN_PLACE then
+            return off
+        end
+        return tr("Only while Attach to is Custom.")
+    end }, prefix, name, 5, 2)
+end
 
-for _, part in ipairs(STATUS_PARTS) do
+STATUS_SPOTS.rows(bar, STATUS_NEEDS.bars, "status", tr("the status bar"), STATUS_SPOTS.main)
+bar({ key = "statusScale", tab = "hudCharacter", needs = STATUS_NEEDS.bars, kind = "range", label = tr("Element Size"),
+    min = 50, max = 200, step = 5, format = percent, text = tr("The size of the bar and its statuses.") })
+bar({ key = "statusAlpha", tab = "hudCharacter", needs = STATUS_NEEDS.bars, kind = "range", label = tr("Transparency"),
+    min = 0, max = 100, step = 1, format = plain, text = tr("How see-through the bar is. 100 is invisible.") })
+bar({ key = "statusSplit", kind = "choice", label = tr("Layout"),
+    text = tr("Whether your statuses share one bar, start from both sides of the screen, or split into three bars you can place apart."),
+    values = {
+        { value = "single", label = tr("Single element"), text = tr("Buffs, weapon enchants and debuffs share one bar, with debuffs on a row of their own.") },
+        { value = "row", label = tr("One row"), text = tr("Buffs start in the top left corner and debuffs in the top right, with the icons closer together. Under Status row on HUD Layout, they can start from the bottom instead, or share one row above the target bar, as in the original.") },
+        { value = "split", label = tr("Split into 3 groups"), text = tr("Enhancements, other effects and enfeeblements each get a bar of their own, as in the original. Other effects are food, elixirs, flasks, world buffs and weapon enchants. The bars stack, and close up when one is empty. On HUD Layout, Attach to gives each its own corner.") },
+    } })
+
+for _, part in ipairs({
+    { prefix = "statusRow", section = "Status row", needs = STATUS_NEEDS.row, name = tr("the status row"),
+        size = tr("The size of the row and its statuses."), spots = STATUS_SPOTS.row,
+        spotText = tr("Where the row starts from. In the corners, both ends keep clear of the minimap, the control guide, the target bar and the rest of your HUD. Custom is one row in one place: above the target bar, as in the original, until you move it.") },
+    { prefix = "statusOther", section = "Other effects", needs = STATUS_NEEDS.split, name = tr("the other effects bar"),
+        size = tr("The size of the bar holding your food, elixirs, flasks, world buffs and weapon enchants."),
+        spots = STATUS_SPOTS.others },
+    { prefix = "statusDebuffs", section = "Enfeeblements", needs = STATUS_NEEDS.split, name = tr("the enfeeblements bar"),
+        size = tr("The size of the bar holding your debuffs."), spots = STATUS_SPOTS.others },
+}) do
     local function partRow(entry)
         entry.section = part.section
-        entry.needs = needsSplit
+        entry.needs = entry.needs or part.needs
         entry.tab = "hudCharacter"
         return status(entry)
     end
-    placeRows(partRow, { apply = statusShow, tip = STATUS_TIP }, part.prefix, part.name, 5, 2)
+    STATUS_SPOTS.rows(partRow, part.needs, part.prefix, part.name, part.spots, part.spotText)
     partRow({ key = part.prefix .. "Scale", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5,
         format = percent, text = part.size })
     partRow({ key = part.prefix .. "Alpha", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1,
         format = plain, text = tr("How see-through the bar is. 100 is invisible.") })
 end
 
-bar({ key = "statusPerRow", kind = "range", label = tr("Icons per row"), min = 1, max = 40, step = 1, format = plain,
-    text = tr("How many statuses fit on a row before the next row starts. This sets the bar's width. Debuffs always start a row of their own. Split into 3 groups, each bar takes this width.") })
-bar({ key = "statusGap", kind = "range", label = tr("Icon spacing"), min = 0, max = 20, step = 1, format = pixels,
-    text = tr("The gap between statuses in a row.") })
+bar({ key = "statusRowLength", needs = STATUS_NEEDS.ownRow, kind = "range", label = tr("Row length"), min = 10, max = 40,
+    step = 1, format = plain,
+    text = tr("How many statuses fit across the one row. Debuffs get two fifths of it, and buffs the rest; more of either start a second row. The original fits 20.") })
+bar({ key = "statusPerRow", needs = STATUS_NEEDS.bars, kind = "range", label = tr("Icons per row"), min = 1, max = 40,
+    step = 1, format = plain,
+    text = tr("How many statuses fit on a row before the next row starts. Debuffs always start a row of their own. Attached to a corner, a row ends sooner where it would run into something.") })
+bar({ key = "statusGap", needs = STATUS_NEEDS.bars, away = STATUS_NEEDS.inOneRow, kind = "range", label = tr("Icon spacing"), min = 0,
+    max = 20, step = 1, format = pixels, text = tr("The gap between statuses in a row.") })
+bar({ key = "statusRowGap", needs = STATUS_NEEDS.row, away = function() return not STATUS_NEEDS.inOneRow() end, kind = "range",
+    label = tr("Icon spacing (One row)"), min = 0, max = 20, step = 1, format = pixels,
+    text = tr("The gap between statuses in the one row. The original's is 1.") })
 bar({ key = "statusLine", kind = "range", label = tr("Row spacing"), min = 0, max = 30, step = 1, format = pixels,
     text = tr("The gap between one row and the next. The timers hang into it, so a small gap lets them touch the row below.") })
-bar({ key = "statusFill", kind = "choice", label = tr("Fill from"),
-    text = tr("Which end of the bar statuses start from. The bar stays where it is."),
+bar({ key = "statusFill", needs = STATUS_NEEDS.own, kind = "choice", label = tr("Fill from"),
+    text = tr("Which end of the bar statuses start from. The bar stays where it is. In a corner of the screen, they start from the corner."),
     values = {
-        { value = "right", label = tr("Right"), text = tr("Statuses start at the right end and run leftward, as in the original.") },
+        { value = "right", label = tr("Right"), text = tr("Statuses start at the right end and run leftward.") },
         { value = "left", label = tr("Left"), text = tr("Statuses start at the left end and run rightward. Set Icons per row to bring the left end closer.") },
     } })
 bar({ key = "statusSort", kind = "choice", label = tr("Order"),
@@ -2857,7 +2930,7 @@ add({ key = "minimapGame", tab = "appearance", section = "Map Settings", kind = 
     text = tr("Where the zone's map can't follow you, such as in dungeons, the gold ring shows the ground around you in the map's colors. The way you face is always up there. Off brings the game's minimap back.") })
 add({ key = "minimapZoom", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Zoom"), min = 50, max = 300,
     step = 5, format = percent, apply = function() xiv.Minimap.refresh() end,
-    text = tr("How close the minimap shows the ground. The mouse wheel and the + and − buttons change it too.") })
+    text = tr("How close the minimap shows the ground. The mouse wheel and the + and − buttons change it too. Outdoors it stops at about 240%, and in some cities at about 125%.") })
 add({ key = "minimapScale", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Minimap size"), min = 50,
     max = 150, step = 5, format = percent, apply = function() xiv.Minimap.refresh() end,
     text = tr("The size of the minimap, its letters and buttons, and the coordinates under it. 100% is as large as the game's own minimap. It stays in the top right corner; the Duty List moves down to clear it.") })
@@ -2896,7 +2969,7 @@ add({ id = "mapCenter", tab = "appearance", section = "Map Settings", kind = "ac
     text = tr("Puts the map back in the middle of your screen. Drag it by the strip along its top, or by the Journal's title, to move it.") })
 add({ key = "mapIcons", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Map icons"),
     apply = function() xiv.MapWindow.applyTools() end,
-    text = tr("Marks your quests on the map and shades where they are done, along with the quests you can take and the services below. The eye button on the map's left does the same.") })
+    text = tr("Marks your quests on the map and shades where they are done, along with the quests you can take, the services and the entrances below. The eye button on the map's left does the same.") })
 add({ key = "mapAreas", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Quest areas"),
     apply = function() xiv.MapWindow.applyTools() end,
     text = tr("Shades where your unfinished quests are done on the map."),
@@ -2945,9 +3018,30 @@ add({ key = "mapServices", tab = "appearance", section = "Map Settings", kind = 
         return nil
     end,
     text = tr("Marks flight masters, inns, banks, auctioneers, battlemasters and repairs on the zone's map. Where they stand too close together, one stands for the rest until you zoom in, and its tip names them all.") })
+add({ key = "mapDungeons", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Dungeon entrances"),
+    apply = function() xiv.MapWindow.applyTools() end,
+    needs = function()
+        return not xiv.setting("mapIcons") and tr("Only while Map icons is on.") or nil
+    end,
+    text = tr("Marks the way into each dungeon and raid, with its name. Click the name, or use the mark's menu with a controller, for the map inside. A few newer ones show up after your first visit.") })
+add({ key = "mapCaves", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Caves and mines"),
+    apply = function() xiv.MapWindow.applyTools() end,
+    needs = function()
+        return not xiv.setting("mapIcons") and tr("Only while Map icons is on.") or nil
+    end,
+    text = tr("Marks the mouths of caves, mines and crypts once you zoom in. Point at one for its name; click it, or press A with a controller, to head there.") })
 add({ key = "mapPartyClass", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Party in class colors"),
     apply = function() xiv.MapParty.gather() end,
     text = tr("XIV+: marks each party member on the map and the minimap in their class color. Off keeps XIV's colors.") })
+add({ key = "minimapPartyDots", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("The game's party dots"),
+    apply = function() xiv.MapParty.gather() end,
+    needs = function()
+        if not xiv.setting("minimapPaper") then
+            return tr("Only while Minimap is on.")
+        end
+        return nil
+    end,
+    text = tr("XIV+: party members show on the minimap as the game's own dots. An arrow at the ring still points to anyone farther away.") })
 add({ key = "mapRoute", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("PathLab's route"),
     apply = function() xiv.MapRoute.redraw() end,
     needs = function()
@@ -2992,7 +3086,7 @@ add({ key = "mapLand", tab = "appearance", section = "Map Settings", kind = "cho
     apply = function() xiv.MapWindow.reframe() end,
     text = tr("How the ground you can walk on is colored, on the map and the minimap."),
     values = {
-        { value = "full", label = tr("Full"), text = tr("What's there, in XIV's colors: yellow grass, warm sand, and lavender snow, rock and roads.") },
+        { value = "full", label = tr("Full"), text = tr("What's there, in XIV's colors: yellow grass, warm sand, and lavender snow and rock.") },
         { value = "soft", label = tr("Soft"), text = tr("The same colors at about half strength.") },
         { value = "even", label = tr("Even"), text = tr("One pale yellow everywhere.") },
     } })
@@ -3968,6 +4062,9 @@ function schema.text(entry)
 end
 
 function schema.get(entry)
+    if entry.read then
+        return entry.read()
+    end
     if not entry.key then
         return nil
     end
@@ -4046,8 +4143,12 @@ function schema.apply(entry, value)
 end
 
 function schema.put(entry, value)
-    if not entry.key or schema.get(entry) == value then
+    if schema.get(entry) == value or not entry.key and not entry.write then
         return false
+    end
+    if entry.write then
+        entry.write(value)
+        return true
     end
     local setting = xiv.Options and xiv.Options.settings[entry.key]
     if setting then
@@ -4084,12 +4185,17 @@ function schema.forTab(tab)
     local rows = {}
     local section = nil
     for _, entry in ipairs(schema.list) do
-        if entry.tab == tab and not (entry.away and entry.away()) then
+        if entry.tab == tab and not entry.hidden and not (entry.away and entry.away()) then
             if entry.section ~= section then
                 section = entry.section
                 rows[#rows + 1] = { section = section }
             end
             rows[#rows + 1] = { entry = entry }
+        end
+    end
+    for _, known in ipairs(schema.TABS) do
+        if known.key == tab and known.rows then
+            known.rows(rows)
         end
     end
     return rows

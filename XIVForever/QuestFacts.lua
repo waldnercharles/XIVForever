@@ -145,7 +145,7 @@ function facts.givers(ui)
     local quests, known = facts.ready and facts.quests[ui] or {}, {}
     for at = 1, #quests, facts.QUEST_FIELDS do
         local id, from = quests[at], quests[at + 3]
-        local state, locked = xiv.QuestMarks.offered(id)
+        local state, locked = xiv.QuestMarks.offered(id, ui)
         if state and not locked then
             local giver = known[from]
             if giver == nil then

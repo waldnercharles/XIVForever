@@ -27,7 +27,8 @@ guard.SNIPPET = [[
 function guard.active()
     local binds = xiv.Binds
     local claim = binds.claims["menu-open"]
-    return claim ~= nil and claim.keys[guard.KEY] ~= nil and binds.stepped[guard.KEY] == nil and not binds.inFight
+    return claim ~= nil and claim.keys[guard.KEY] ~= nil and binds.stepped[guard.KEY] == nil
+        and binds.holders[guard.KEY] ~= binds.BAGS_SETTINGS and not binds.inFight
 end
 
 function guard.refresh()

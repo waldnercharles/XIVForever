@@ -1210,6 +1210,7 @@ function crossbar.build()
     header:HookScript("OnAttributeChanged", onAttribute)
     SecureHandlerSetFrameRef(xiv.Keybinds.select, "xiv-crossbar", header)
     xiv.Dispels.build(header)
+    xiv.Combos.build()
     crossbar.built = true
     return true
 end
@@ -1377,6 +1378,7 @@ function crossbar.configure()
     header:SetAttribute("xiv-sheathed-custom", xiv.setting("xhbSheathedCustom") and 1 or 0)
     crossbar.configureCycle()
     xiv.Dispels.apply()
+    xiv.Combos.apply()
     xiv.Pad.forget()
     header:SetAttribute("xiv-lt-index", xiv.Pad.index(xiv.Pad.LEFT_TRIGGER) or 0)
     header:SetAttribute("xiv-rt-index", xiv.Pad.index(xiv.Pad.RIGHT_TRIGGER) or 0)

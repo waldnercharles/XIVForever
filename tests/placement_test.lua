@@ -18,8 +18,9 @@ local SPELLS = {
     [6117] = { name = "Mage Armor", rank = "Rank 1", passive = true },
     [5019] = { name = "Shoot", rank = "" },
     [9999] = { name = "Slow Fall", rank = "", uncached = true },
+    [3599] = { name = "Searing Totem", rank = "Rank 1", loose = true },
 }
-local book = { 116, 205, 837, 7322, 133, 2136, 1953, 6117, 9999 }
+local book = { 116, 205, 837, 7322, 133, 2136, 1953, 6117, 9999, 3599 }
 
 GetTime = function() return now end
 InCombatLockdown = function() return combat end
@@ -40,14 +41,15 @@ C_ActionBar = { IsHighestSpellRank = function(id) return id ~= 116 and id ~= 205
 Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 }, SpellBookItemType = { Spell = 1, Flyout = 2 } }
 C_SpellBook = {
     GetNumSpellBookSkillLines = function() return 1 end,
-    GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #book, isGuild = false, shouldHide = false } end,
+    GetSpellBookSkillLineInfo = function(line) assert(line) return { itemIndexOffset = 0, numSpellBookItems = #book, isGuild = false, shouldHide = false } end,
     FindSpellBookSlotForSpell = function(id)
         for slot, known in ipairs(book) do if known == id then return slot, 0 end end
         return nil
     end,
     GetSpellBookItemInfo = function(slot)
         local id = book[slot]
-        return { spellID = id, name = SPELLS[id].name, isPassive = SPELLS[id].passive or false, itemType = 1, skillLineIndex = 1 }
+        return { spellID = id, name = SPELLS[id].name, isPassive = SPELLS[id].passive or false, itemType = 1,
+            skillLineIndex = not SPELLS[id].loose and 1 or nil }
     end,
 }
 local events = {}
@@ -138,6 +140,9 @@ fire("LEARNED_SPELL_IN_SKILL_LINE", 6117)
 fire("LEARNED_SPELL_IN_SKILL_LINE", 5019)
 run(3)
 check("passives and Shoot are skipped", actions[157] == nil)
+fire("LEARNED_SPELL_IN_SKILL_LINE", 3599)
+run(3)
+check("so is a spell that belongs to no spellbook tab", actions[157] == nil)
 actions[158] = nil
 fire("LEARNED_SPELL_IN_SKILL_LINE", 133)
 actions[105] = nil

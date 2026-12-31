@@ -20,6 +20,7 @@ binds.LENDS = { bare = true }
 binds.owner = CreateFrame("Frame", "XIVForeverBindOwner", UIParent, "SecureHandlerBaseTemplate")
 binds.FOCUS_KEY = "PADBACK"
 binds.FOCUS = "TOGGLEUIFOCUS"
+binds.BAGS_SETTINGS = "bags-settings"
 binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden" }
 
 binds.owner:SetAttribute("xiv-return", [[

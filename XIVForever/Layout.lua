@@ -7,6 +7,8 @@ xiv.Layout = layout
 
 layout.UI_HEIGHT = 768
 layout.CLEAR_GAP = 12
+layout.EDGE = 24
+layout.CORNER_GAP = 24
 layout.TEXEL = 0.5
 layout.VERSION = 3
 layout.POINTS = {
@@ -41,6 +43,7 @@ end
 
 layout.frames = {}
 layout.shells = {}
+layout.obstacles = {}
 
 function layout.pixels(frame)
     local _, height = GetPhysicalScreenSize()
@@ -69,10 +72,25 @@ function layout.scale(prefix)
     return k
 end
 
+local mover = CreateFrame("Frame")
+mover:Hide()
+
+function layout.touch()
+    mover:Show()
+end
+
+function layout.whenMoved(run)
+    mover:SetScript("OnUpdate", function()
+        mover:Hide()
+        run()
+    end)
+end
+
 function layout.anchor(frame, prefix, k)
     local point = xiv.setting(prefix .. "At")
     frame:ClearAllPoints()
     frame:SetPoint(point, UIParent, point, xiv.setting(prefix .. "X") / k, xiv.setting(prefix .. "Y") / k)
+    layout.touch()
 end
 
 function layout.place(frame, prefix)
@@ -180,6 +198,80 @@ function layout.clearOf(frame, prefix, obstacle)
     local drop = top - oBottom * o + layout.CLEAR_GAP
     local point = xiv.setting(prefix .. "At")
     frame:SetPoint(point, UIParent, point, xiv.setting(prefix .. "X") / k, (xiv.setting(prefix .. "Y") - drop) / k)
+end
+
+function layout.obstruct(region, counts, above, below)
+    layout.obstacles[#layout.obstacles + 1] = { region = region, counts = counts or region.IsShown, above = above or 0,
+        below = below or 0 }
+end
+
+local found = { [0] = { far = layout.EDGE, top = layout.EDGE } }
+
+local function findObstacles(point)
+    local side = layout.SIDES[point]
+    local wide, high = UIParent:GetWidth(), UIParent:GetHeight()
+    local scale = UIParent:GetEffectiveScale()
+    local edge, gap = layout.EDGE, layout.CORNER_GAP
+
+    local count = 0
+    for _, obstacle in ipairs(layout.obstacles) do
+        local region = obstacle.region
+        local left, bottom, width, height = region:GetRect()
+        if left and obstacle.counts(region) then
+            local k = region:GetEffectiveScale() / scale
+            left, bottom = left * k, (bottom - obstacle.below) * k
+            width, height = width * k, (height + obstacle.above + obstacle.below) * k
+
+            obstacle.near = (side[1] < 0 and left or wide - left - width) - gap
+            obstacle.far = math.max(edge, obstacle.near + width + 2 * gap)
+            obstacle.low = (side[2] < 0 and bottom or high - bottom - height) - gap
+            obstacle.top = math.max(edge, obstacle.low + height + 2 * gap)
+
+            count = count + 1
+            found[count] = obstacle
+        end
+    end
+    return count
+end
+
+local function isFree(count, x, y, w, h)
+    for i = 1, count do
+        local o = found[i]
+        if x < o.far and x + w > o.near and y < o.top and y + h > o.low then
+            return false
+        end
+    end
+    return true
+end
+
+local function roomAt(count, x, y, least, band)
+    local far = UIParent:GetWidth() - layout.EDGE
+    for i = 1, count do
+        local o = found[i]
+        if y < o.top and y + band > o.low and o.near - x >= least then
+            far = math.min(far, o.near)
+        end
+    end
+    return far - x
+end
+
+function layout.settle(point, least, line, band)
+    local count = findObstacles(point)
+    local lastX = UIParent:GetWidth() - layout.EDGE - least
+    local lastY = UIParent:GetHeight() - layout.EDGE - line
+
+    local bestX, bestY, best = layout.EDGE, layout.EDGE, math.huge
+    for i = 0, count do
+        local x = found[i].far
+        for j = 0, count do
+            local y = found[j].top
+            local cost = x * x + 4 * y * y
+            if cost < best and x <= lastX and y <= lastY and isFree(count, x, y, least, line) then
+                bestX, bestY, best = x, y, cost
+            end
+        end
+    end
+    return bestX, bestY, roomAt(count, bestX, bestY, least, band)
 end
 
 local function pointOf(left, bottom, width, height, point)

@@ -67,6 +67,7 @@ local function newObject(kind, name)
         self.text = t
     end
     function o:GetText() return self.text end
+    function o:SetTextColor(r, g, b) self.ink = { r, g, b } end
     function o:GetName() return self.name end
     function o:GetStringWidth() return #(tostring(self.text or "")) * 9 end
     function o:GetStringHeight() return 20 end
@@ -116,6 +117,12 @@ C_KeyBindings.ActivateBindingContext = function() C_KeyBindings.active = true en
 C_Spell = C_Spell or {}
 C_Spell.GetSpellName = C_Spell.GetSpellName or function(id) return "Spell " .. id end
 C_Spell.GetSpellTexture = C_Spell.GetSpellTexture or function(id) return id end
+C_Spell.IsSpellHarmful = function(id) return id ~= 11426 and id ~= 12051 end
+C_Spell.IsSpellHelpful = function(id) return not C_Spell.IsSpellHarmful(id) end
+local learned, bars = {}, {}
+C_SpellBook = { IsSpellKnown = function(id) return learned[id] == true end }
+GetActionInfo = function(slot) if bars[slot] then return "spell", bars[slot], "spell" end end
+UnitGUID = function() return "Player-1" end
 InCombatLockdown = function() return combat end
 securecallfunction = function(fn, ...) return fn(...) end
 hooksecurefunc = function(a, b, c)
@@ -233,7 +240,7 @@ UnitIsGroupLeader = function() return leader end
 UnitIsGroupAssistant = function() return false end
 BuffFrame = { HasActiveAura = function() return true end, SetGamepadFocus = function() return true end }
 DebuffFrame = { HasActiveAura = function() return false end }
-C_Item = { GetItemCount = function() return 1 end }
+C_Item = { GetItemCount = function() return 1 end, RequestLoadItemDataByID = function() end }
 C_StorePublic = { IsEnabled = function() return false end }
 C_CatalogShop = { IsShop2Enabled = function() return false end }
 EditModeManagerFrame = { CanEnterEditMode = function() return true end }
@@ -407,8 +414,10 @@ ns.PartyList = { note = function() return nil end, changed = function() end, pre
 ns.Nameplates = { note = function() return nil end, refresh = function() end, daylight = function() return false end,
     GROUPS = {}, sample = function() return nil end }
 ns.WorldNames = { loginNote = function() return nil end, refresh = function() end }
+local ownPlaces, detached = 0, {}
 ns.StatusInfo = { note = function() return nil end, changed = function() end, preview = function() end,
-    repaint = function() end,
+    repaint = function() end, ownPlaces = function() return ownPlaces end,
+    takeOwnPlace = function(prefix) detached[#detached + 1] = prefix end,
     sample = function(stage)
         sampled = stage
         stageSample = stageSample or CreateFrame("Frame", nil, stage)
@@ -431,8 +440,14 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         return targetSample, 1
     end }
 ns.OwnActions = { at = function() return nil end, displace = function() end, stopDrag = function() end }
-for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "AuraLights.lua", "DispelSpells.lua", "Dispels.lua", "ComboLists.lua", "ComboBook.lua", "Hidden.lua", "TargetHealth.lua", "Hits.lua", "Talents.lua", "Combos.lua", "ComboEditor.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
+end
+load("Placement.lua")
+ns.talentLine = function() return 6 end
+ns.talentLines = function()
+    return { { skillLineID = 237, displayName = "Arcane", icon = 1 }, { skillLineID = 8, displayName = "Fire", icon = 2 },
+        { skillLineID = 6, displayName = "Frost", icon = 3 } }
 end
 local crossbarSampled, crossbarSample = nil, nil
 function ns.CrossbarView.sample(stage, state)
@@ -852,6 +867,10 @@ check("X puts back the default hotbars", ns.setting("xhbSheathedSets") == "128")
 tap("down")
 check("a new row starts on its first part again", menu.state.slot == 1)
 
+tap("nextTab")
+local combosTab = assert(loadfile((arg[0]:gsub("menu_test", "combo_editor"))))
+combosTab({ ns = ns, menu = menu, schema = schema, view = view, tap = tap, check = check, selected = selected, onTab = onTab,
+    footer = footer, learned = learned, bars = bars, bumps = function() return bumps end })
 tap("nextTab")
 check("R1 wraps within Hotbar Settings, back to Display", onTab("display") and selected().key == "xhbCooldownText")
 check("Display holds the lock and Masque", schema.byKey.xhbLock.tab == "display" and schema.byKey.xhbMasque.tab == "display")
@@ -2110,6 +2129,51 @@ check("letting go ends the drag", ns.setting("xhbTapTicks") == 2)
 schema.set(schema.byKey.xhbTapTicks, schema.byKey.xhbTapTicks.default)
 menu.close()
 tick(0.2)
+
+local byKey = schema.byKey
+local statusMove
+for _, entry in ipairs(schema.list) do
+    if entry.id == "statusMove" then statusMove = entry end
+end
+local function optionsOf(key)
+    local list = {}
+    for _, item in ipairs(schema.values(byKey[key])) do list[#list + 1] = item.value end
+    return table.concat(list, ",")
+end
+check("the status bar attaches to a corner or keeps a place of its own",
+    optionsOf("statusSpot") == "TOPLEFT,TOPRIGHT,BOTTOMLEFT,BOTTOMRIGHT,own" and schema.get(byKey.statusSpot) == "TOPRIGHT")
+check("and the other two can also stay with your buffs",
+    optionsOf("statusDebuffsSpot") == "under,TOPLEFT,TOPRIGHT,BOTTOMLEFT,BOTTOMRIGHT,own"
+    and optionsOf("statusOtherSpot") == optionsOf("statusDebuffsSpot"))
+check("in a corner its place rows and Fill from say why they are off", byKey.statusX.needs() ~= nil
+    and statusMove.needs() ~= nil and byKey.statusFill.needs() ~= nil and byKey.statusSpot.needs() == nil)
+schema.set(byKey.statusSpot, "own")
+ownPlaces = 1
+check("Custom takes the place it has now and turns them on", detached[1] == "status" and byKey.statusX.needs() == nil
+    and statusMove.needs() == nil and byKey.statusFill.needs() == nil)
+schema.set(byKey.statusSpot, "TOPLEFT")
+check("a corner takes nothing", #detached == 1 and byKey.statusX.needs() ~= nil)
+ns.store("statusSpot", nil)
+ownPlaces = 0
+local function spacingRows()
+    local list = {}
+    for _, row in ipairs(schema.forTab("status")) do
+        if row.entry and row.entry.key:find("Gap") then list[#list + 1] = row.entry.key end
+    end
+    return table.concat(list, ",")
+end
+check("Icon spacing is one row, whatever the layout", spacingRows() == "statusGap" and byKey.statusGap.needs() == nil)
+ns.store("statusSplit", "row")
+check("and One row has its own", spacingRows() == "statusRowGap" and byKey.statusRowGap.needs() == nil
+    and byKey.statusSpot.needs() ~= nil)
+check("One row starts from the top corners, the bottom ones or a place of its own", optionsOf("statusRowSpot") == "top,bottom,own"
+    and schema.get(byKey.statusRowSpot) == "top" and byKey.statusRowSpot.needs() == nil
+    and byKey.statusRowX.needs() ~= nil and byKey.statusRowLength.needs() ~= nil)
+schema.set(byKey.statusRowSpot, "own")
+check("which goes back above the target bar", #detached == 1 and byKey.statusRowX.needs() == nil
+    and byKey.statusRowLength.needs() == nil and schema.get(byKey.statusRowY) == -42)
+ns.store("statusRowSpot", nil)
+ns.store("statusSplit", nil)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

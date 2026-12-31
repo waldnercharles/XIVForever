@@ -45,7 +45,6 @@ duty.RUN = {
     },
     leave = { time = 0.35, rise = 0.5, fade = 0.6 },
 }
-duty.NO_DEAD = {}
 duty.PILLS = { glow = { 64, 0, 80, 40 } }
 duty.PILL_CAP = 20
 duty.PILL_PAD = { x = 8, y = 3 }
@@ -79,7 +78,8 @@ duty.PERCENT = "^(%d+%%) (.+)$"
 duty.FRACTION = "(%d+)/(%d+)"
 duty.EVENTS = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_WATCH_UPDATE", "QUEST_ACCEPTED",
     "QUEST_REMOVED", "QUEST_TURNED_IN", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "SUPER_TRACKING_CHANGED",
-    "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE", "ENCOUNTER_END" }
+    "PLAYER_REGEN_DISABLED", "GROUP_ROSTER_UPDATE", "ENCOUNTER_END", "BOSS_KILL",
+    "UPDATE_INSTANCE_INFO" }
 duty.RUN_EVENT = "DUNGEON_RUN_CHANGED"
 duty.PROGRESS_EVENTS = { "QUEST_WATCH_UPDATE", "QUEST_ACCEPTED" }
 duty.DAYLIGHT = "tracker"
@@ -155,8 +155,9 @@ duty.sort = { here = false, last = false, mode = "game", frozen = nil }
 duty.navRows = {}
 duty.cursor = { row = nil, step = nil, part = nil, hand = nil, entry = nil, x = 0, y = 0, fromX = 0, fromY = 0, slideAt = 0 }
 duty.run = { shown = false, name = "", count = 0, rows = {}, questCount = 0, quests = {}, held = {}, entered = nil }
-duty.bosses = { key = nil, entered = nil, seen = {}, last = nil, shownLast = nil, shownText = nil, primed = false,
+duty.bosses = { own = nil, last = nil, shownLast = nil, shownText = nil, primed = false,
     shown = {} }
+duty.place = { kind = nil, name = nil, title = nil, map = nil, difficulty = 0 }
 duty.leaving = { at = nil, order = 0, text = "", done = true, counted = true, share = 1, fresh = {} }
 duty.blockShown = false
 duty.ticker = nil
@@ -302,9 +303,7 @@ local function onClick(hit, button)
             C_QuestLog.RemoveQuestWatch(id)
         end
     elseif IsControlKeyDown() then
-        if duty.canOpenLog() then
-            QuestMapFrame_OpenToQuestDetails(id)
-        end
+        duty.openLog(id)
     else
         duty.focus(id)
     end
@@ -1197,12 +1196,11 @@ end
 
 local function polestarRun()
     local polestar = rawget(_G, "Polestar")
-    if type(polestar) ~= "table" or type(polestar.CharState) ~= "function" or type(polestar.Dungeons) ~= "table" then
+    if type(polestar) ~= "table" or type(polestar.Dungeons) ~= "table" then
         return nil
     end
-    local D = polestar.Dungeons
-    if type(D.Run) ~= "table" or type(D.Run.Key) ~= "function" or type(D.Run.Model) ~= "function"
-        or type(D.Get) ~= "function" or type(D.Bosses) ~= "function" then
+    local run = polestar.Dungeons.Run
+    if type(run) ~= "table" or type(run.Model) ~= "function" then
         return nil
     end
     return polestar
@@ -1218,16 +1216,27 @@ local function addObjective(run, text, done, counted, order, share)
     row.text, row.done, row.counted, row.order, row.share = text, done, counted, order, share
 end
 
-local function noteKills(B, bosses, dead)
-    for _, boss in ipairs(bosses) do
-        local order = boss.order
-        if boss.role == nil and dead[order] and not B.seen[order] then
-            B.seen[order] = true
-            if B.primed or B.last == nil or order > B.last then
-                B.last = order
-            end
+local function lastKill(own, bosses)
+    local last = nil
+    for order, id in ipairs(bosses) do
+        if id == own.last then
+            return order
+        end
+        if own.dead[id] then
+            last = order
         end
     end
+    return last
+end
+
+local function nextBoss(dead, bosses, last)
+    for step = 0, #bosses - 1 do
+        local order = ((last or 0) + step) % #bosses + 1
+        if not dead[bosses[order]] then
+            return order
+        end
+    end
+    return nil
 end
 
 local function bossStyle(total, raid)
@@ -1254,18 +1263,15 @@ local function listLast(run, bosses, dead, upcoming)
     local R, B = duty.RUN, duty.bosses
     local hidden = R.most - (upcoming and 1 or 0) - (B.last and 1 or 0)
     local lastText = nil
-    for _, boss in ipairs(bosses) do
-        local order = boss.order
-        if boss.role == nil then
-            if order == B.last then
-                lastText = string.format(R.defeat, boss.name, 1)
-                addObjective(run, lastText, true, true, order, 1)
-            elseif order == upcoming then
-                addObjective(run, string.format(R.defeat, boss.name, 0), false, true, order, 0)
-            elseif not dead[order] and hidden > 0 then
-                hidden = hidden - 1
-                addObjective(run, R.hidden, false, false, order, 0)
-            end
+    for order, id in ipairs(bosses) do
+        if order == B.last then
+            lastText = string.format(R.defeat, xiv.BOSS_NAMES[id], 1)
+            addObjective(run, lastText, true, true, order, 1)
+        elseif order == upcoming then
+            addObjective(run, string.format(R.defeat, xiv.BOSS_NAMES[id], 0), false, true, order, 0)
+        elseif not dead[id] and hidden > 0 then
+            hidden = hidden - 1
+            addObjective(run, R.hidden, false, false, order, 0)
         end
     end
 
@@ -1288,16 +1294,11 @@ local function stopLeaving(B)
     B.shownLast, B.shownText, B.primed = B.last, nil, true
 end
 
-local function listProgress(run, bosses, upcoming, killed, total)
+local function listProgress(run, bosses, upcoming, killed)
     local R = duty.RUN
-    if total == 0 then
-        return
-    end
-    addObjective(run, string.format(R.progress, killed, total), upcoming == nil, true, 0, killed / total)
-    for _, boss in ipairs(bosses) do
-        if boss.order == upcoming then
-            addObjective(run, string.format(R.defeat, boss.name, 0), false, true, boss.order, 0)
-        end
+    addObjective(run, string.format(R.progress, killed, #bosses), upcoming == nil, true, 0, killed / #bosses)
+    if upcoming then
+        addObjective(run, string.format(R.defeat, xiv.BOSS_NAMES[bosses[upcoming]], 0), false, true, upcoming, 0)
     end
 end
 
@@ -1306,151 +1307,150 @@ local function listAll(run, bosses, dead, upcoming, killed)
     local room = R.most - (upcoming and 1 or 0)
     local skip = math.max(0, killed - room)
     local hidden = room - (killed - skip)
-    for _, boss in ipairs(bosses) do
-        local order = boss.order
-        if boss.role == nil then
-            if dead[order] then
-                if skip > 0 then
-                    skip = skip - 1
-                else
-                    addObjective(run, string.format(R.defeat, boss.name, 1), true, true, order, 1)
-                end
-            elseif order == upcoming then
-                addObjective(run, string.format(R.defeat, boss.name, 0), false, true, order, 0)
-            elseif hidden > 0 then
-                hidden = hidden - 1
-                addObjective(run, R.hidden, false, false, order, 0)
+    for order, id in ipairs(bosses) do
+        if dead[id] then
+            if skip > 0 then
+                skip = skip - 1
+            else
+                addObjective(run, string.format(R.defeat, xiv.BOSS_NAMES[id], 1), true, true, order, 1)
             end
+        elseif order == upcoming then
+            addObjective(run, string.format(R.defeat, xiv.BOSS_NAMES[id], 0), false, true, order, 0)
+        elseif hidden > 0 then
+            hidden = hidden - 1
+            addObjective(run, R.hidden, false, false, order, 0)
         end
     end
 end
 
-local function readBosses(run, polestar, key, raid)
+local function readRaidLock(own, bosses)
+    for _, id in ipairs(bosses) do
+        if xiv.ask(C_RaidLocks.IsEncounterComplete, own.map, id, duty.place.difficulty) then
+            own.dead[id] = true
+        end
+    end
+end
+
+local function readBosses(run, own, bosses)
     local B = duty.bosses
-    local state = polestar.CharState().dungeonRun
-    local current = state.key == key
-    local dead = current and state.dead or duty.NO_DEAD
-    local entered = current and state.entered or nil
-    if B.key ~= key or B.entered ~= entered or (B.last and not dead[B.last]) then
-        B.key, B.entered, B.last, B.shownLast, B.primed = key, entered, nil, nil, false
-        wipe(B.seen)
+    local raid = duty.place.kind == "raid"
+    if raid then
+        readRaidLock(own, bosses)
+    end
+    local dead = own.dead
+    if B.own ~= own then
+        B.own, B.shownLast, B.primed = own, nil, false
         wipe(B.shown)
     end
-    local bosses = polestar.Dungeons.Bosses(key)
-    noteKills(B, bosses, dead)
+    B.last = lastKill(own, bosses)
 
-    local upcoming, killed, total = nil, 0, 0
-    for _, boss in ipairs(bosses) do
-        if boss.role == nil then
-            total = total + 1
-            if dead[boss.order] then
-                killed = killed + 1
-            elseif upcoming == nil then
-                upcoming = boss.order
-            end
+    local upcoming, killed = nextBoss(dead, bosses, B.last), 0
+    for _, id in ipairs(bosses) do
+        if dead[id] then
+            killed = killed + 1
         end
     end
 
-    local style = bossStyle(total, raid)
+    local style = bossStyle(#bosses, raid)
     if style == "last" then
         listLast(run, bosses, dead, upcoming)
         return
     end
     stopLeaving(B)
     if style == "progress" then
-        listProgress(run, bosses, upcoming, killed, total)
+        listProgress(run, bosses, upcoming, killed)
     else
         listAll(run, bosses, dead, upcoming, killed)
     end
 end
 
-local function readRunQuests(run, polestar)
-    local model = polestar.Dungeons.Run.Model()
-    if not model then
+local function holdQuest(run, id)
+    if run.held[id] then
         return
     end
-    for _, quest in ipairs(model.quests) do
-        run.questCount = run.questCount + 1
-        run.quests[run.questCount] = quest.id
-        run.held[quest.id] = true
+    run.questCount = run.questCount + 1
+    run.quests[run.questCount] = id
+    run.held[id] = true
+end
+
+local function readRunQuests(run)
+    local polestar = polestarRun()
+    local model = polestar and polestar.Dungeons.Run.Model()
+    if model then
+        for _, quest in ipairs(model.quests) do
+            holdQuest(run, quest.id)
+        end
+    end
+
+    local place = duty.place
+    for _, id in ipairs(duty.logOrder) do
+        local zone = duty.info[id].zone
+        if zone == place.name or zone == place.title then
+            holdQuest(run, id)
+        end
     end
 end
 
-local function instanceName()
+local function readPlace()
+    local place = duty.place
+    place.kind, place.name, place.title, place.map = nil, nil, nil, nil
     local ok, inside, kind = pcall(IsInInstance)
     if not ok or xiv.isSecret(inside) or xiv.isSecret(kind) or not inside or not duty.RUN.kinds[kind] then
-        return nil
+        return
     end
-    return xiv.ask(GetRealZoneText)
+    place.kind, place.name = kind, xiv.ask(GetRealZoneText)
+
+    local found, title, within, difficulty, _, _, _, _, map = pcall(GetInstanceInfo)
+    if found and not xiv.isSecret(map) and within == kind then
+        place.title, place.difficulty, place.map = title, difficulty, map
+    end
 end
 
-local function instanceMap()
-    local ok, _, _, _, _, _, _, _, map = pcall(GetInstanceInfo)
-    if not ok or xiv.isSecret(map) then
-        return nil
-    end
-    return map
+local function startRun(map)
+    local own = { map = map, entered = GetServerTime(), dead = {} }
+    xiv.charDB().dutyRun = own
+    return own
 end
 
-local function ownStart(inside)
-    local db = xiv.charDB()
-    local own = db.dutyRun
-    local now = GetServerTime()
-    if not inside then
+local function trackRun()
+    readPlace()
+    local place, own, now = duty.place, xiv.charDB().dutyRun, GetServerTime()
+    if not place.kind then
         if own and not own.left then
             own.left = now
         end
         return nil
     end
-    local map = instanceMap()
-    if not map then
+    if not place.map then
         return nil
     end
-    if not own or own.map ~= map or (own.left and now - own.left > duty.RUN.timer.resume) then
-        own = { map = map, entered = now }
-        db.dutyRun = own
+    if not own or not own.dead or own.map ~= place.map or (own.left and now - own.left > duty.RUN.timer.resume) then
+        own = startRun(place.map)
+        if place.kind == "raid" then
+            RequestRaidInfo()
+        end
     end
     own.left = nil
-    return own.entered
-end
-
-local function startOf(polestar, key, inside)
-    if not xiv.setting("dutyTimer") then
-        return nil
-    end
-    local own = ownStart(inside)
-    local state = key and polestar.CharState().dungeonRun
-    if state and state.key == key and type(state.entered) == "number" then
-        return state.entered
-    end
     return own
 end
 
-local function readRun()
+local function readRun(own)
     local run = duty.run
     run.shown, run.count, run.questCount, run.entered = false, 0, 0, nil
-    for id in pairs(run.held) do
-        run.held[id] = nil
-    end
-    if not xiv.setting("dutyDungeon") then
+    wipe(run.held)
+    if not xiv.setting("dutyDungeon") or not duty.place.name then
         return
     end
 
-    local name = instanceName()
-    local polestar = polestarRun()
-    local key = polestar and polestar.Dungeons.Run.Key()
-    run.entered = startOf(polestar, key, name ~= nil)
-    if key then
-        local dungeon = polestar.Dungeons.Get(key)
-        run.shown, run.name = true, name or dungeon.name
-        readBosses(run, polestar, key, dungeon.kind == "raid")
-        readRunQuests(run, polestar)
-        return
+    run.shown, run.name = true, duty.place.name
+    if own then
+        run.entered = xiv.setting("dutyTimer") and own.entered or nil
+        local bosses = xiv.BOSSES[own.map]
+        if bosses then
+            readBosses(run, own, bosses)
+        end
     end
-
-    if name then
-        run.shown, run.name = true, name
-    end
+    readRunQuests(run)
 end
 
 local function travelText(seconds)
@@ -1911,6 +1911,14 @@ function duty.canOpenLog()
     return not InCombatLockdown() and not InputUtil.IsGamepadUIEnabled()
 end
 
+function duty.openLog(id)
+    if xiv.MapCommand.ours() then
+        xiv.MapWindow.openLog(id)
+    elseif duty.canOpenLog() then
+        QuestMapFrame_OpenToQuestDetails(id)
+    end
+end
+
 function duty.focus(id)
     local focused = C_SuperTrack.GetSuperTrackedQuestID()
     C_SuperTrack.SetSuperTrackedQuestID(focused == id and 0 or id)
@@ -2259,11 +2267,10 @@ function duty.menuFor(entry)
         duty.focus(id)
     end }
     waypointItem(items, id)
-    if not fight then
-        items[#items + 1] = { label = tr("Open in the quest log"), log = true, run = function()
-            if duty.canOpenLog() then
-                QuestMapFrame_OpenToQuestDetails(id)
-            end
+    local ours = xiv.MapCommand.ours()
+    if ours or not fight then
+        items[#items + 1] = { label = tr("Open in the quest log"), log = not ours, run = function()
+            duty.openLog(id)
         end }
     end
     if watched(id) then
@@ -2305,6 +2312,7 @@ end
 
 local hand = CreateFrame("Frame", nil, frame)
 hand:Hide()
+duty.pointer = hand
 
 local function pointHand()
     local C = duty.cursor
@@ -2339,7 +2347,7 @@ function duty.showCursor(entry, part)
     local row = duty.rowOf(entry)
     local moved = C.entry ~= nil and entry ~= nil
         and (C.entry.id ~= entry.id or C.entry.step ~= entry.step or C.part ~= part)
-    C.row, C.step, C.part = row, entry and entry.step, part
+    C.step, C.part = entry and entry.step, part
     C.entry = entry and { kind = entry.kind, id = entry.id, step = entry.step } or nil
     if not row then
         hand:Hide()
@@ -2348,6 +2356,7 @@ function duty.showCursor(entry, part)
         end
         return
     end
+    C.row = row
     if not C.hand then
         C.hand = xiv.Window.hand(frame, duty.HAND, 7)
     end
@@ -2438,6 +2447,7 @@ end
 
 function duty.refresh()
     duty.due = false
+    local own = trackRun()
     if not duty.shows() then
         duty.shown = 0
         duty.real = false
@@ -2450,7 +2460,7 @@ function duty.refresh()
     readLog()
     readSort()
     readTarget()
-    readRun()
+    readRun(own)
     duty.guided = guidedQuest()
     local here = GetRealZoneText()
     local count = pick(here)
@@ -2624,6 +2634,39 @@ xiv.on("CHAT_MSG_SYSTEM", function(_, message)
     end
     if string.match(message, duty.RESET) then
         xiv.charDB().dutyRun = nil
+    end
+end)
+
+xiv.on("ENCOUNTER_START", function(_, id)
+    local own = trackRun()
+    if own and own.dead[id] then
+        startRun(own.map)
+        queue()
+    end
+end)
+
+local function noteKill(id)
+    local own = trackRun()
+    if own then
+        own.dead[id] = true
+        own.last = id
+    end
+end
+
+xiv.on("BOSS_KILL", function(_, id)
+    noteKill(id)
+end)
+
+xiv.on("ENCOUNTER_END", function(_, id, _, _, _, success)
+    if success == 1 then
+        noteKill(id)
+    end
+end)
+
+xiv.on("PLAYER_LOGOUT", function()
+    local own = xiv.charDB().dutyRun
+    if own and not own.left then
+        own.left = GetServerTime()
     end
 end)
 

@@ -34,6 +34,7 @@ local function newObject(kind, name, parent)
     function o:SetAlpha(a) self.alpha = a end
     function o:SetAlphaFromBoolean(b, t, f) self.alphaFrom = { b, t, f } end
     function o:SetScale(s) self.scale = s end
+    function o:GetScale() return self.scale end
     function o:GetEffectiveScale()
         if self.parent then return (self.scale or 1) * self.parent:GetEffectiveScale() end
         return self.scale or 1
@@ -42,6 +43,9 @@ local function newObject(kind, name, parent)
     function o:GetRight() return 0 end
     function o:GetTop() return 0 end
     function o:GetCenter() return 0, self.centerY or 0 end
+    function o:GetRect()
+        if self.rect then return unpack(self.rect) end
+    end
     function o:GetPoint()
         for point, v in pairs(self.points) do return point, v[1], v[2], v[3], v[4] end
     end
@@ -87,6 +91,12 @@ local function newObject(kind, name, parent)
     function o:SetTimerDuration(d, interpolation, direction) self.timer = { d = d, direction = direction } end
     function o:SetMinMaxValues(a, b) self.min, self.max, self.timer = a, b, nil end
     function o:SetValue(v, ease) self.value, self.ease, self.timer = v, ease, nil end
+    function o:GetStatusBarTexture()
+        self.fill = self.fill or newObject("Texture", nil, self)
+        return self.fill
+    end
+    function o:SetOrientation(v) self.orientation = v end
+    function o:SetReverseFill(v) self.reverse = v end
     function o:CreateAnimationGroup()
         local g = newObject("AnimationGroup", nil, self)
         g.playing = false
@@ -146,6 +156,7 @@ CreateFrame = function(kind, name, parent, template)
         o.enchantOn = {}
         function o:SetItemEnchantmentEnabled(which, v) self.enchantOn[which] = v end
         function o:SetFlowLayoutMaximumLineSize(size) self.lineSize = size end
+        function o:SetFlowLayoutPadding(left, right, top, bottom) self.padding = { left, right, top, bottom } end
         function o:SetFlowLayoutAnchorPoint(point) self.flowAnchor = point end
         function o:SetFlowLayoutGrowthDirection(along, down) self.growth = { along, down } end
         function o:SetAuraGroupFilterString(key, filter) self.groups[key].filter = filter end
@@ -160,6 +171,7 @@ end
 UIParent = newObject("Frame", "UIParent")
 function UIParent:GetEffectiveScale() return 768 / 1080 end
 GetPhysicalScreenSize = function() return 1920, 1080 end
+function UIParent:GetWidth() return 1920 end
 function UIParent:GetHeight() return 1080 end
 GetTime = function() return now end
 fontsLoading = {}
@@ -285,12 +297,14 @@ load("Words.lua")
 load("Media.lua")
 load("Appearance.lua")
 load("Layout.lua")
+local mover = frames[#frames]
 ns.CastBar = { TEXT_COLOR = { 0.965, 0.949, 0.922 }, EDGE_COLOR = { 0.706, 0.592, 0.251 } }
 load("DotSpells.lua")
 load("Dots.lua")
 load("Trails.lua")
 load("TargetBar.lua")
 load("BuffCategories.lua")
+ChatFrame1 = newObject("Frame", "ChatFrame1", UIParent)
 load("StatusInfo.lua")
 
 local events = nil
@@ -845,7 +859,7 @@ check("no DoT shade while DoT damage left is off", panel.target.shade.value == 0
 XIVForeverDB.targetDots = true
 bar.sample(stage)
 check("DoT damage left darkens the sample's HP bar", panel.target.shade.value == bar.PANEL.dots
-    and panel.target.shade.max == 1 and panel.target.shade.points.TOPRIGHT.rel == panel.target.gauge.fill:GetStatusBarTexture())
+    and panel.target.shade.max == 1 and panel.target.shade.points.TOPRIGHT[1] == panel.target.gauge.fill:GetStatusBarTexture())
 XIVForeverDB.targetDots = false
 XIVForeverDB.targetTot, XIVForeverDB.targetStatuses, XIVForeverDB.focusBar = false, "debuffs", false
 root, zoom = bar.sample(stage)
@@ -954,9 +968,11 @@ check("debuffs start their own row below", mine.groups.debuffs.filter == "HARMFU
     and mine.groups.debuffs.options.layout.layoutIndex == info.DEBUFF_INDEX and mine.groups.debuffs.options.layout.forceNewLine == true
     and not mine.groups.buffs.options.layout.forceNewLine and not mine.enchantLayout.forceNewLine)
 local debuffLayout = mine.groups.debuffs.options.layout
-check("with room above them for the cleanse bar, in whole pixels", debuffLayout.groupLineSpacing == 7 + 6
+check("with room above them for the cleanse bar, in whole pixels", debuffLayout.groupLineSpacing == 6
     and near(debuffLayout.lineSpacing, debuffLayout.groupLineSpacing)
-    and mine.groups.buffs.options.layout.lineSpacing == bar.SLOT.line)
+    and near(debuffLayout.elementHeight, info.fit.h + bar.SLOT.line)
+    and mine.groups.buffs.options.layout.lineSpacing == 0
+    and near(mine.groups.buffs.options.layout.elementHeight, info.fit.h + bar.SLOT.line))
 check("statuses keep the same gap, on both bars", mine.groups.debuffs.options.layout.groupSpacing == nil
     and mine.enchantLayout.groupSpacing == nil and target.statuses.groups.debuffs.options.layout.groupSpacing == nil
     and mine.groups.debuffs.options.layout.elementSpacing == bar.SLOT.gap)
@@ -1064,8 +1080,8 @@ check("the game's buffs and debuffs are moved out of sight", BuffFrame.parent ==
     and info.veil.alpha == 0)
 check("and can't be hovered or right-clicked there", mouseOff(BuffFrame) and mouseOff(DebuffFrame)
     and not BuffFrame.CollapseAndExpandButton.mouse)
-check("it sits in the top right, under the server info bar and left of the minimap", info.holder.points.TOPRIGHT[2] == "TOPRIGHT"
-    and near(info.holder.points.TOPRIGHT[3], -350) and near(info.holder.points.TOPRIGHT[4], -70))
+check("with nothing in the way it sits in the top right corner", info.holder.points.TOPRIGHT[2] == "TOPRIGHT"
+    and near(info.holder.points.TOPRIGHT[3], -24) and near(info.holder.points.TOPRIGHT[4], -24))
 
 GamepadMode.FrameControlsManager.isUIFocused = true
 GamepadMode.FrameControlsManager.focusedFrame = BuffFrame
@@ -1076,6 +1092,7 @@ GamepadMode.FrameControlsManager.focusedFrame = nil
 registry["Gamepad.RefreshFrameFocus"]()
 check("and hides them again after", info.veil.alpha == 0 and mouseOff(BuffFrame))
 
+XIVForeverDB.statusSpot = "own"
 XIVForeverDB.statusX = -100
 XIVForeverDB.statusY = -200
 XIVForeverDB.statusScale = 150
@@ -1132,8 +1149,9 @@ XIVForeverDB.statusPerRow = nil
 XIVForeverDB.statusGap, XIVForeverDB.statusLine = 0, 12
 info.changed()
 check("Icon and row spacing reach the live groups and the samples", mine.groups.buffs.options.layout.elementSpacing == 0
-    and near(mine.groups.buffs.options.layout.lineSpacing, bar.snap(fit, 12))
-    and near(mine.groups.debuffs.options.layout.lineSpacing, bar.snap(fit, 12) + fit.cleanse)
+    and near(mine.groups.buffs.options.layout.elementHeight, fit.h + bar.snap(fit, 12))
+    and near(mine.groups.debuffs.options.layout.elementHeight, fit.h + bar.snap(fit, 12))
+    and near(mine.groups.debuffs.options.layout.lineSpacing, fit.cleanse)
     and near(sampleSlots[2].points.TOPRIGHT[3], -fit.w))
 XIVForeverDB.statusGap, XIVForeverDB.statusLine = nil, nil
 XIVForeverDB.statusFill = "left"
@@ -1142,6 +1160,7 @@ check("Fill from left starts statuses at the bar's left end and runs them rightw
     and mine.growth[1] == AnchorUtil.FlowDirection.Right and mine.points.TOPLEFT[2] == "TOPLEFT"
     and near(sampleSlots[2].points.TOPLEFT[3], pitch) and info.holder.points.TOPRIGHT ~= nil)
 XIVForeverDB.statusFill = nil
+XIVForeverDB.statusSpot = nil
 info.changed()
 check("and back", mine.flowAnchor == "TOPRIGHT" and mine.growth[1] == AnchorUtil.FlowDirection.Left)
 check("Order starts as the game's own", mine.groups.buffs.sort == AuraContainerSortMethod.Default
@@ -1232,11 +1251,11 @@ stageFrame:SetSize(2000, 1000)
 drawn, zoom = info.sample(stageFrame)
 check("a roomy stage magnifies it by whole steps, up to 3x", zoom == info.STAGE_ZOOM
     and near(drawn:GetEffectiveScale(), 3 * info.holder:GetEffectiveScale()))
-XIVForeverDB.statusFill = "left"
+XIVForeverDB.statusFill, XIVForeverDB.statusSpot = "left", "own"
 info.sample(stageFrame)
 check("filled from the left, it is inset from the stage's top left", drawn.points.TOPLEFT[2] == "TOPLEFT"
     and near(drawn.points.TOPLEFT[3] * drawn.scale, info.STAGE_PAD))
-XIVForeverDB.statusFill = nil
+XIVForeverDB.statusFill, XIVForeverDB.statusSpot = nil, nil
 XIVForeverDB.statusEdges = "xiv"
 info.sample(stageFrame)
 check("its edges follow the setting", not set.edges[1].shown)
@@ -1262,15 +1281,127 @@ check("Other holds them, enchants included", others.groups.effects.enabled
     and others.enchants[0] and others.enchants[2] and others.enchantLayout.layoutIndex == info.ENCHANT_INDEX)
 check("enfeeblements move to their own bar", not mine.groups.debuffs.enabled and not mine.groups["debuffs+"].enabled
     and harmful.groups.debuffs.enabled and not harmful.groups["debuffs+"].enabled
-    and harmful.groups.debuffs.slot.dispel ~= nil and not harmful.groups.debuffs.options.layout.forceNewLine)
-check("each bar has its own place, below the first", XIVForeverStatusDebuffs.points.TOPRIGHT[2] == "TOPRIGHT"
-    and near(XIVForeverStatusDebuffs.points.TOPRIGHT[4], -120) and near(XIVForeverStatusOther.points.TOPRIGHT[4], -170)
-    and near(info.holder.height, bar.SLOT.h))
+    and harmful.groups.debuffs.slot.dispel ~= nil)
+local P = info.PARTS
+local rowTall = fit.h + bar.snap(fit, bar.SLOT.line)
+check("the other bars hang one row apart: other effects, then enfeeblements with room for the cleanse bar",
+    P[2].holder == XIVForeverStatusOther and P[3].holder == XIVForeverStatusDebuffs
+    and P[2].holder.points.TOPRIGHT[1] == P[1].holder and near(P[2].holder.points.TOPRIGHT[4], -rowTall)
+    and P[3].holder.points.TOPRIGHT[1] == P[2].holder and near(P[3].holder.points.TOPRIGHT[4], -rowTall - fit.cleanse)
+    and near(info.holder.height, fit.h))
+local function under(region, part, lift)
+    local point = region.points.TOPRIGHT
+    return point[1] == part.meter:GetStatusBarTexture() and point[2] == "BOTTOMRIGHT" and near(point[4], lift)
+end
+check("their live statuses hang from the end of the bar above, however tall it is", under(others, P[1], 0)
+    and under(harmful, P[2], -fit.cleanse) and under(P[2].meter, P[1], info.CLOSED)
+    and P[1].meter.points.TOPRIGHT[1] == P[1].live and near(P[1].meter.points.TOPRIGHT[4], info.CLOSED))
+check("a container's height counts every row and one unit more, so an empty bar takes no room", mine.padding[4] == info.CLOSED
+    and P[1].meter.orientation == "VERTICAL" and P[1].meter.reverse and P[1].meter.min == 0
+    and near(P[1].meter.max, P[1].meter.height) and P[1].meter.height >= 2 * rowTall + info.CLOSED)
+mine.height, others.height = secret(rowTall + 1), secret(1)
+P[1].live.scripts.OnUpdate(P[1].live)
+check("each frame the bars ease toward those heights without reading them", P[1].meter.value == mine.height
+    and P[2].meter.value == others.height and P[1].meter.ease == Enum.StatusBarInterpolation.ExponentialEaseOut
+    and P[3].meter.value == 0)
+XIVForeverDB.statusOtherSpot = "own"
+info.changed()
+check("a bar with a place of its own goes there, and the one below hangs from the first", others.points.TOPRIGHT[1] == P[2].live
+    and P[2].holder.points.TOPRIGHT[1] == UIParent and near(P[2].holder.points.TOPRIGHT[3], -280)
+    and near(P[2].holder.points.TOPRIGHT[4], -120) and P[3].holder.points.TOPRIGHT[1] == P[1].holder
+    and under(harmful, P[1], -fit.cleanse) and #info.leading == 1)
+XIVForeverDB.statusDebuffsSpot = "own"
+info.changed()
+check("with none stacked, nothing runs each frame", P[1].live.scripts.OnUpdate == nil
+    and near(P[3].holder.points.TOPRIGHT[4], -170) and harmful.points.TOPRIGHT[1] == P[3].live)
+XIVForeverDB.statusOtherSpot, XIVForeverDB.statusDebuffsSpot = nil, nil
+
+local function moved()
+    ns.Layout.touch()
+    mover.scripts.OnUpdate(mover)
+end
+local map = newObject("Frame", "Map", UIParent)
+map.scale = 1
+map.shown = false
+map.rect = { 1920 - 250, 1080 - 290, 206, 220 }
+ns.Layout.obstruct(map)
+XIVForeverDB.statusSpot, XIVForeverDB.statusDebuffsSpot = "TOPLEFT", "TOPRIGHT"
+info.changed()
+local function cornered(part, corner, x, y)
+    local point = part.holder.points[corner]
+    return point ~= nil and point[1] == UIParent and point[2] == corner and near(point[3], x) and near(point[4], y)
+end
+check("buffs attach to the top left corner and run rightward, other effects under them", cornered(P[1], "TOPLEFT", 24, -24)
+    and mine.flowAnchor == "TOPLEFT" and mine.growth[1] == AnchorUtil.FlowDirection.Right
+    and P[2].holder.points.TOPLEFT[1] == P[1].holder and others.flowAnchor == "TOPLEFT"
+    and others.points.TOPLEFT[1] == P[1].meter:GetStatusBarTexture() and others.points.TOPLEFT[2] == "BOTTOMLEFT")
+check("while debuffs attach to the top right and run leftward", cornered(P[3], "TOPRIGHT", -24, -24)
+    and harmful.flowAnchor == "TOPRIGHT" and harmful.growth[1] == AnchorUtil.FlowDirection.Left
+    and harmful.points.TOPRIGHT[1] == P[3].live and #info.leading == 1)
+map.shown = true
+moved()
+check("a minimap that comes up in the corner is dodged", cornered(P[3], "TOPRIGHT", -(250 + ns.Layout.CORNER_GAP), -24)
+    and cornered(P[1], "TOPLEFT", 24, -24) and near(harmful.lineSize, 30 * pitch) and not mover.shown)
+local wide = newObject("Frame", "Wide", UIParent)
+wide.rect = { 900, 1080 - 110, 200, 20 }
+ns.Layout.obstruct(wide)
+moved()
+local room = 1920 - 1100 - 250 - 2 * ns.Layout.CORNER_GAP
+check("something further along makes its rows shorter instead", cornered(P[3], "TOPRIGHT", -(250 + ns.Layout.CORNER_GAP), -24)
+    and near(harmful.lineSize, math.floor(room / pitch) * pitch) and near(P[3].holder.width, harmful.lineSize)
+    and harmful.lineSize < 30 * pitch)
+local placed = P[3].holder.points.TOPRIGHT
+moved()
+check("and nothing is laid out again when nothing moved", P[3].holder.points.TOPRIGHT == placed)
+combat = true
+wide.shown, map.shown = false, false
+moved()
+check("in a fight a bar stays put until it ends", P[3].holder.points.TOPRIGHT == placed and info.layoutPending)
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+check("then takes the free corner", cornered(P[3], "TOPRIGHT", -24, -24))
+
+XIVForeverDB.statusSpot, XIVForeverDB.statusDebuffsSpot = "BOTTOMRIGHT", nil
+info.changed()
+check("in a bottom corner the rows grow upward", cornered(P[1], "BOTTOMRIGHT", -24, 24)
+    and mine.growth[2] == AnchorUtil.FlowDirection.Up and mine.padding[3] == info.CLOSED and mine.padding[4] == 0
+    and not P[1].meter.reverse and near(P[2].holder.points.BOTTOMRIGHT[4], rowTall)
+    and near(P[3].holder.points.BOTTOMRIGHT[4], rowTall + fit.cleanse)
+    and harmful.points.BOTTOMRIGHT[2] == "TOPRIGHT" and near(harmful.points.BOTTOMRIGHT[4], fit.cleanse))
+info.sample(stageFrame)
+check("the menu's preview still reads from the top", info.stage.frame.points.TOPRIGHT ~= nil
+    and info.stage.slots[1].slot.points.TOPRIGHT ~= nil)
+XIVForeverDB.statusSpot, XIVForeverDB.statusDebuffsSpot = "TOPLEFT", "BOTTOMLEFT"
+info.changed()
+local options = ns.Options
+ns.Options = { set = function(key, value) XIVForeverDB[key] = value end }
+P[1].holder.rect = { 360, 1080 - 24 - 31, 840, 31 }
+XIVForeverDB.statusSpot = "own"
+info.takeOwnPlace("status")
+info.changed()
+check("a bar let go of its corner stays where it was and keeps running the same way", XIVForeverDB.statusAt == "TOPLEFT"
+    and near(XIVForeverDB.statusX, 360) and near(XIVForeverDB.statusY, -24) and XIVForeverDB.statusFill == "left"
+    and near(P[1].holder.points.TOPLEFT[3], 360) and mine.flowAnchor == "TOPLEFT" and info.ownPlaces() == 1)
+P[3].holder.rect = { 24, 222, 840, 31 }
+XIVForeverDB.statusFill = "right"
+XIVForeverDB.statusDebuffsSpot = "own"
+info.takeOwnPlace("statusDebuffs")
+check("a second one leaves the first's direction alone", XIVForeverDB.statusFill == "right"
+    and XIVForeverDB.statusDebuffsAt == "BOTTOMLEFT" and near(XIVForeverDB.statusDebuffsY, 222) and info.ownPlaces() == 2)
+ns.Options = options
+P[1].holder.rect, P[3].holder.rect = nil, nil
+for _, key in ipairs({ "statusSpot", "statusAt", "statusX", "statusY", "statusFill", "statusDebuffsSpot", "statusDebuffsAt",
+    "statusDebuffsX", "statusDebuffsY" }) do
+    XIVForeverDB[key] = nil
+end
+info.changed()
 XIVForeverDB.statusDebuffsScale = 150
 XIVForeverDB.statusOtherAlpha = 40
 info.changed()
-check("and its own size and transparency", near(XIVForeverStatusDebuffs.scale, 1.5) and near(info.holder.scale, 1)
+check("each keeps its own size and transparency", near(XIVForeverStatusDebuffs.scale, 1.5) and near(info.holder.scale, 1)
     and near(XIVForeverStatusOther.alpha, 0.6) and info.holder.alpha == 1)
+check("and a bigger bar still starts where the one above ends", near(P[3].holder.points.TOPRIGHT[4],
+    -rowTall / 1.5 - P[3].fit.cleanse))
 XIVForeverDB.statusDebuffsScale = nil
 XIVForeverDB.statusOtherAlpha = nil
 XIVForeverDB.statusEdges = nil
@@ -1286,12 +1417,84 @@ local function samplesShown(part, list)
     end
     return true
 end
-local P = info.PARTS
 check("samples show on the bar they belong to", samplesShown(P[1], { true, true, true, true, nil, nil, true })
-    and samplesShown(P[2], { [8] = true, [9] = true, [10] = true }) and samplesShown(P[3], { [5] = true, [6] = true })
+    and samplesShown(P[3], { [8] = true, [9] = true, [10] = true }) and samplesShown(P[2], { [5] = true, [6] = true })
     and P[2].samples.frame.shown and P[3].samples.frame.shown)
-check("the first sample on each bar starts at its corner", near(P[2].samples.slots[8].slot.points.TOPRIGHT[4], 0)
-    and near(P[3].samples.slots[5].slot.points.TOPRIGHT[4], 0) and near(P[3].samples.slots[6].slot.points.TOPRIGHT[3], -pitch))
+check("the first sample on each bar starts at its corner", near(P[3].samples.slots[8].slot.points.TOPRIGHT[4], 0)
+    and near(P[2].samples.slots[5].slot.points.TOPRIGHT[4], 0) and near(P[2].samples.slots[6].slot.points.TOPRIGHT[3], -pitch))
+run(5)
+
+XIVForeverDB.statusSplit = "row"
+XIVForeverDB.statusFill = "right"
+map.shown = true
+info.changed()
+info.preview()
+local close = fit.w + bar.snap(fit, 1)
+local clear = 250 + ns.Layout.CORNER_GAP
+check("as one row, buffs start in the top left corner and debuffs in the top right, clear of the minimap",
+    ns.DEFAULTS.statusRowSpot == "top" and cornered(P[1], "TOPLEFT", 24, -24) and cornered(P[3], "TOPRIGHT", -clear, -24)
+    and mine.flowAnchor == "TOPLEFT" and mine.growth[1] == AnchorUtil.FlowDirection.Right
+    and harmful.flowAnchor == "TOPRIGHT" and harmful.growth[1] == AnchorUtil.FlowDirection.Left
+    and not P[2].holder.shown and not others.enabled and P[1].live.scripts.OnUpdate == nil)
+check("each end stops at the middle of the screen", near(mine.lineSize, math.floor((960 - 24) / close) * close)
+    and near(harmful.lineSize, math.floor((960 - clear) / close) * close)
+    and near(P[1].holder.width, mine.lineSize) and near(P[3].holder.width, harmful.lineSize))
+wide.rect = { 700, 1080 - 110, 200, 20 }
+wide.shown = true
+moved()
+check("or before something in between", near(mine.lineSize, math.floor((700 - 24 - 24) / close) * close))
+wide.shown, map.shown = false, false
+XIVForeverDB.statusRowSpot = "bottom"
+info.changed()
+check("they can start from the bottom corners instead, growing upward", cornered(P[1], "BOTTOMLEFT", 24, 24)
+    and cornered(P[3], "BOTTOMRIGHT", -24, 24) and mine.growth[2] == AnchorUtil.FlowDirection.Up
+    and harmful.growth[2] == AnchorUtil.FlowDirection.Up)
+stageFrame:SetSize(788, 300)
+drawn, zoom = info.sample(stageFrame)
+check("the menu's preview shows both ends on one line", info.stage.slots[1].slot.points.TOPLEFT[1] == drawn
+    and info.stage.slots[8].slot.points.TOPRIGHT[1] == drawn and near(info.stage.slots[8].slot.points.TOPRIGHT[4], 0)
+    and drawn.width * drawn.scale > 788 - 2 * info.STAGE_PAD - close * drawn.scale)
+XIVForeverDB.statusRowSpot = "own"
+info.changed()
+info.preview()
+check("with a place of its own, buffs and debuffs share one row above the target bar", P[1].holder.shown and P[3].holder.shown
+    and not P[2].holder.shown and not others.enabled and harmful.enabled and P[1].holder.points.TOP[1] == UIParent
+    and P[1].holder.points.TOP[3] == 0 and P[1].holder.points.TOP[4] == -42 and P[3].holder.points.TOP[4] == -42
+    and near(P[1].holder.width, 20 * close - (close - fit.w)) and near(P[3].holder.width, P[1].holder.width)
+    and ns.Layout.frames.statusRow == P[1].holder)
+check("buffs run from its left end and debuffs from its right, each with its share", mine.flowAnchor == "TOPLEFT"
+    and mine.growth[1] == AnchorUtil.FlowDirection.Right and near(mine.lineSize, 12 * close)
+    and harmful.flowAnchor == "TOPRIGHT" and harmful.growth[1] == AnchorUtil.FlowDirection.Left
+    and near(harmful.lineSize, 8 * close) and harmful.points.TOPRIGHT[1] == P[3].live)
+check("every buff and enchant is on it, and debuffs only on the right", mine.groups.consumable.enabled
+    and mine.groups.world.enabled and mine.groups.DRUID.enabled and mine.enchantOn[0] == true
+    and not mine.groups["debuffs+"].enabled and harmful.groups["debuffs+"].enabled)
+check("its samples do the same", samplesShown(P[1], { true, true, true, true, true, true, true })
+    and samplesShown(P[3], { [8] = true, [9] = true, [10] = true })
+    and near(P[1].samples.slots[2].slot.points.TOPLEFT[3], close)
+    and near(P[3].samples.slots[9].slot.points.TOPRIGHT[3], -close))
+check("and nothing runs each frame", P[1].live.scripts.OnUpdate == nil)
+XIVForeverDB.statusRowScale, XIVForeverDB.statusRowAlpha, XIVForeverDB.statusRowLength = 200, 50, 30
+info.changed()
+check("it has its own size, transparency and length", P[1].holder.scale == 2 and P[3].holder.scale == 2
+    and near(P[1].holder.alpha, 0.5) and near(P[1].holder.points.TOP[4], -21)
+    and near(mine.lineSize, 18 * (fit.w + bar.snap(fit, 1))) and near(harmful.lineSize, 12 * (fit.w + bar.snap(fit, 1))))
+XIVForeverDB.statusRowScale, XIVForeverDB.statusRowAlpha, XIVForeverDB.statusRowLength = nil, nil, nil
+XIVForeverDB.statusRowGap = 6
+info.changed()
+local loose = fit.w + bar.snap(fit, 6)
+check("and its own icon spacing", near(mine.lineSize, 12 * loose) and near(P[1].holder.width, 20 * loose - (loose - fit.w))
+    and near(mine.groups.DRUID.options.layout.elementSpacing, bar.snap(fit, 6)))
+XIVForeverDB.statusRowGap = nil
+info.changed()
+stageFrame:SetSize(788, 300)
+drawn, zoom = info.sample(stageFrame)
+local columns = (drawn.width + close - fit.w) / close
+check("the menu's preview shortens the row to fit and keeps both ends", zoom == 1 and drawn.width * drawn.scale <= 788 - 2 * info.STAGE_PAD
+    and near(columns, math.floor(columns + 0.5)) and columns >= 10
+    and info.stage.slots[1].slot.points.TOPLEFT[1] == drawn and info.stage.slots[8].slot.points.TOPRIGHT[1] == drawn)
+XIVForeverDB.statusFill = nil
+XIVForeverDB.statusRowSpot = nil
 run(5)
 XIVForeverDB.statusSplit = nil
 XIVForeverDB.statusEdges = "xiv"

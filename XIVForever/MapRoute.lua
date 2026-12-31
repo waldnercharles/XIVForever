@@ -130,7 +130,7 @@ function mapRoute.load()
     mapRoute.place()
 end
 
-local ring = CreateFrame("Frame", nil, xiv.Minimap.root)
+local ring = CreateFrame("Frame", nil, xiv.Minimap.disc)
 ring:SetPoint("CENTER")
 ring:SetSize(1, 1)
 ring:SetFrameLevel(xiv.Minimap.root:GetFrameLevel() + xiv.Minimap.LEVELS.route)

@@ -722,15 +722,29 @@ frame:SetFrameStrata("LOW")
 frame:Hide()
 guide.frame = frame
 
+local usual = CreateFrame("Frame", nil, UIParent)
+xiv.Layout.obstruct(usual, function()
+    return xiv.setting("guide") == "ffxiv" and xiv.GameSettings.gamepad()
+end)
+guide.usual = usual
+
 function guide.layout()
     xiv.Layout.place(frame, "guide")
     xiv.Layout.clearOf(frame, "guide", xiv.Layout.frames.party)
     frame:SetAlpha(1 - xiv.setting("guideAlpha") / 100)
+
+    if guide.mode == "play" and not InCombatLockdown() then
+        usual:SetScale(frame:GetScale())
+        usual:SetSize(frame:GetSize())
+        usual:ClearAllPoints()
+        usual:SetPoint(frame:GetPoint(1))
+    end
 end
 
 local function render()
     if guide.mode == "hidden" then
         frame:Hide()
+        xiv.Layout.touch()
         return
     end
     guide.fill(guide.mode)

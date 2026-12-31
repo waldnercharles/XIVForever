@@ -194,6 +194,26 @@ ns.store("partyPets", "none")
 ns.dropDefaults()
 check("and that pick stays", XIVForeverDB.partyPets == "none")
 
+XIVForeverDB = { statusSplit = "split", settingsVersion = 7 }
+ns.dropDefaults()
+check("version 8 attaches the status bars to the top right corner, stacked", ns.setting("statusSpot") == "TOPRIGHT"
+    and ns.setting("statusOtherSpot") == "under" and ns.setting("statusDebuffsSpot") == "under")
+XIVForeverDB = { statusY = -90, statusDebuffsX = -280, statusOtherAt = "BOTTOMLEFT", statusOtherY = 40, settingsVersion = 7 }
+ns.dropDefaults()
+check("bars moved before it stay where they were", ns.setting("statusX") == -350 and ns.setting("statusY") == -90
+    and ns.setting("statusDebuffsX") == -280 and ns.setting("statusDebuffsY") == -120
+    and ns.setting("statusOtherX") == -350 and ns.setting("statusOtherY") == 40 and ns.setting("statusSpot") == "own"
+    and ns.setting("statusOtherSpot") == "own" and ns.setting("statusDebuffsSpot") == "own")
+XIVForeverDB = { statusScale = 120, statusX = -420, statusY = -84, statusDebuffsScale = 120, statusDebuffsX = -420,
+    statusDebuffsY = -144, settingsVersion = 7 }
+ns.dropDefaults()
+check("bars that only grew take the corner as well", ns.setting("statusSpot") == "TOPRIGHT" and XIVForeverDB.statusX == nil
+    and XIVForeverDB.statusY == nil and ns.setting("statusDebuffsSpot") == "under" and XIVForeverDB.statusDebuffsX == nil)
+XIVForeverDB = { statusFill = "left", settingsVersion = 7 }
+ns.dropDefaults()
+check("and bars that ran rightward keep their place", ns.setting("statusSpot") == "own" and ns.setting("statusX") == -350
+    and ns.setting("statusY") == -70 and ns.setting("statusFill") == "left")
+
 XIVForeverDB = { menu = { section = "UI Settings" }, settingsVersion = ns.SETTINGS_VERSION }
 XIVForeverCharDB = { crossbar = { sets = { [1] = { "slot" } } } }
 set("gamePreset", "wow")

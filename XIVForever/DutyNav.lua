@@ -70,6 +70,8 @@ local BIND = [[
             self:SetBindingClick(true, confirm, "XIVForeverDutyItem" .. self:GetAttribute("xiv-button-" .. sel))
         elseif self:GetAttribute("xiv-guide-" .. sel) == 1 then
             self:SetBindingClick(true, confirm, "XIVForeverDutyConfirm")
+        elseif self:GetAttribute("xiv-ours") == 1 then
+            self:SetBindingClick(true, confirm, "XIVForeverDutyMap")
         else
             self:SetBindingClick(true, confirm, "XIVForeverDutyLog")
         end
@@ -243,7 +245,7 @@ local function makeButton(header, name, snippet)
     return button
 end
 
-local function boxButton(name, fn)
+local function plainButton(name, fn)
     local button = CreateFrame("Button", name, UIParent)
     button:RegisterForClicks("AnyDown")
     button:SetScript("OnClick", fn)
@@ -327,6 +329,11 @@ local function pickQuest(_, index)
     end
 end
 
+local function openMap()
+    local row = dutyNav.selection()
+    xiv.DutyList.openLog(row.id)
+end
+
 local function menuLog()
     xiv.Sounds.accept()
     xiv.HudMenu.close()
@@ -396,8 +403,9 @@ function dutyNav.build()
     dutyNav.logQuest = makeButton(header, "XIVForeverDutyLogQuest", LOG_QUEST)
     dutyNav.logQuest:RegisterForClicks("AnyDown", "AnyUp")
     dutyNav.logQuest:SetAttribute("type", "click")
-    boxButton("XIVForeverTalkPause", xiv.Narrator.pauseVoice)
-    boxButton("XIVForeverTalkReplay", xiv.Narrator.replayVoice)
+    plainButton("XIVForeverDutyMap", openMap)
+    plainButton("XIVForeverTalkPause", xiv.Narrator.pauseVoice)
+    plainButton("XIVForeverTalkReplay", xiv.Narrator.replayVoice)
     header.PickQuest = pickQuest
     header.MenuLog = menuLog
     header.OpenMenu = openMenu
@@ -462,6 +470,7 @@ local function configure(header)
     header:SetAttribute("xiv-key-pause", dutyNav.PAUSE)
     header:SetAttribute("xiv-key-replay", dutyNav.REPLAY)
     header:SetAttribute("xiv-key-hud", xiv.Pad.HUD ~= "" and xiv.Pad.HUD or nil)
+    header:SetAttribute("xiv-ours", xiv.MapCommand.ours() and 1 or nil)
 end
 
 local function offer(header)

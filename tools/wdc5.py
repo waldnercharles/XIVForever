@@ -1,8 +1,41 @@
+import os
+import re
 import struct
 
 HEADER = struct.Struct("<4sI128s9IHH7I")
 SECTION = struct.Struct("<Q8I")
 STORAGE = struct.Struct("<HHIIIII")
+FIX = struct.Struct("<4siiIIIIB3x")
+FIXES = "DBCache.bin"
+FIXES_HEADER = 44
+VALID, REMOVED = 1, 2
+SIZES = {"b": 1, "h": 2, "i": 4, "f": 4}
+LAYOUTS = {
+    "CurvePoint": "2f2fIII",
+    "Item": "iBBbBibiIiiBiifB",
+    "ItemEffect": "BBhiiHiHi",
+    "ItemXItemEffect": "ii",
+    "SkillLineAbility": "ssIhihiiihhibhhh2i2i",
+    "SkillLineXTraitTree": "iii",
+    "SpellAuraOptions": "hHiBiH2ii",
+    "SpellAuraRestrictions": "hiiiiiiiihhhhi",
+    "SpellCastTimes": "ii",
+    "SpellClassOptions": "iIi4i",
+    "SpellCooldowns": "hiiiii",
+    "SpellDuration": "iiii",
+    "SpellEffect": "hhiIfiiffiiifffifffffffii2i2I4i2hi",
+    "SpellInterrupts": "hi2i2ii",
+    "SpellLevels": "hhBiii",
+    "SpellMisc": "17ihHHHHBfffiiiiiii",
+    "SpellName": "s",
+    "SpellPower": "IBiiiIiffffbiIi",
+    "SpellTargetRestrictions": "hfBIhifi",
+    "TraitDefinition": "sssIiiii",
+    "TraitDefinitionEffectPoints": "Iiiii",
+    "TraitNode": "IiiiBii",
+    "TraitNodeEntry": "IiiBi",
+    "TraitNodeXTraitNodeEntry": "Iiii",
+}
 HAS_OFFSET_MAP = 0x1
 HAS_ID_LIST = 0x4
 NONE, BITPACKED, COMMON, PALLET, PALLET_ARRAY, BITPACKED_SIGNED = range(6)
@@ -25,9 +58,44 @@ def text_at(table, at):
     return table[at:table.index(b"\0", at)].decode("utf-8")
 
 
-def read(path, widths=None, strings=()):
+def corrected(path, table):
+    if not os.path.exists(path):
+        return []
     data = open(path, "rb").read()
-    (magic, _, _, record_count, field_count, record_size, _, _, _, _, _, _, flags, id_index,
+    latest = {}
+    at = FIXES_HEADER
+    while at < len(data):
+        magic, _, push, _, owner, row_id, size, status = FIX.unpack_from(data, at)
+        assert magic == b"XFTH"
+        at += FIX.size
+        if owner == table and status in (VALID, REMOVED) and push >= latest.get(row_id, (0,))[0]:
+            latest[row_id] = (push, status, data[at:at + size])
+        at += size
+    return [(row_id, status, record) for row_id, (_, status, record) in sorted(latest.items())]
+
+
+def unpacked(record, layout, storage):
+    values, at = [], 0
+    for f, (count, code) in enumerate(re.findall(r"(\d*)([a-zA-Z])", layout)):
+        if code == "s":
+            end = record.index(b"\0", at)
+            values.append(record[at:end].decode("utf-8"))
+            at = end + 1
+            continue
+        kind = storage[f][3] if f < len(storage) else BITPACKED
+        size, items = SIZES[code.lower()], []
+        for _ in range(int(count or 1)):
+            value = int.from_bytes(record[at:at + size], "little", signed=code in "bhi")
+            items.append(value if kind == BITPACKED_SIGNED else value & (1 << (size * 8 if kind == NONE else 32)) - 1)
+            at += size
+        values.append(items if count else items[0])
+    assert at == len(record)
+    return dict(values=values[:len(storage)], parent=values[-1] if len(values) > len(storage) else None)
+
+
+def read(path, widths=None, strings=(), keyed=False):
+    data = open(path, "rb").read()
+    (magic, _, _, record_count, field_count, record_size, _, table_hash, _, _, _, _, flags, id_index,
      _, _, _, storage_size, common_size, pallet_size, section_count) = HEADER.unpack_from(data, 0)
     assert magic == b"WDC5"
     assert not flags & HAS_OFFSET_MAP
@@ -60,7 +128,7 @@ def read(path, widths=None, strings=()):
     for tact, offset, count, string_size, _, id_size, relation_size, map_count, copy_count in sections:
         first = before
         before += count
-        if tact != 0 or count == 0:
+        if count == 0 or tact != 0 and not (keyed and any(data[offset:offset + count * record_size])):
             continue
         records = offset
         after = offset + count * record_size + string_size
@@ -107,4 +175,10 @@ def read(path, widths=None, strings=()):
         for new, old in zip(copies[0::2], copies[1::2]):
             if old in rows:
                 rows[new] = rows[old]
+
+    for row_id, status, record in corrected(os.path.join(os.path.dirname(path), FIXES), table_hash):
+        if status == REMOVED:
+            rows.pop(row_id, None)
+        else:
+            rows[row_id] = unpacked(record, LAYOUTS[os.path.basename(path)[:-4]], storage)
     return rows

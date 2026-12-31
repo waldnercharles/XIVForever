@@ -21,7 +21,9 @@ LibSharedMedia-3.0, each under the license in its own folder.
 
 ## WoWSims Forever
 
-The gear score's stat weights, set bonuses, procs and item data
+The priority lists behind combo lights (`tools/combo_lists.txt` and
+`XIVForever/ComboLists.lua`) are adapted from the rotations in WoWSims
+Forever. The gear score's stat weights, set bonuses, procs and item data
 (`XIVForever/GearWeights.lua`, `GearEffects.lua`, `GearItems.lua` and
 `GearCurves.lua`) come from WoWSims Forever
 (https://github.com/wowsims/forever), used under its license:

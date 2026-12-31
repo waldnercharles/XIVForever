@@ -269,7 +269,9 @@ reset()
 combo = 3
 clock = 400
 cast(RUPTURE)
-check("Rupture with three points: six ticks of 5 plus 1.18 a point", dots.left(BOAR) == 51)
+local rupture = ns.DOT_SPELLS[RUPTURE]
+check("Rupture with three points: six ticks, each bigger by the points",
+    dots.left(BOAR) == math.floor(6 * (rupture.tick + rupture.perPoint * 3) + 0.5))
 
 reset()
 clock = 410

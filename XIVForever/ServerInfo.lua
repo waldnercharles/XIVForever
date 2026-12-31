@@ -52,6 +52,7 @@ local root = CreateFrame("Frame", "XIVForeverServerInfo", UIParent)
 root:SetFrameStrata("MEDIUM")
 root:Hide()
 info.root = root
+xiv.Layout.obstruct(root)
 
 local function tip(owner, lines)
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
@@ -255,6 +256,7 @@ function info.place()
     root:SetSize(info.width, info.TEXT_SIZE * 1.5)
     root:ClearAllPoints()
     root:SetPoint("CENTER", UIParent, "TOPRIGHT", middle / scale, -info.TOP / scale)
+    xiv.Layout.touch()
 end
 
 local function layout()

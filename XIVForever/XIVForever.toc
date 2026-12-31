@@ -18,7 +18,7 @@
 ## SavedVariables: XIVForeverDB, XIVForeverLog
 ## SavedVariablesPerCharacter: XIVForeverCharDB
 ## Dependencies: XIVForever_Media, XIVForever_Maps
-## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie, Polestar, XIVForever_Music, Spoken, Hekili
+## OptionalDeps: DaylightUI, DaylightUI_Chat, DaylightUI_QoL, DaylightUI_Nameplates, DaylightUI_UnitFrames, DaylightUI_Quests, HorizonSuite, Questie, Polestar, XIVForever_Music, Spoken
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
@@ -67,6 +67,7 @@ ParameterBar.lua
 ExpBar.lua
 NamePlateGlyphs.lua
 NpcArt.lua
+Holidays.lua
 QuestMarks.lua
 NpcTitles.lua
 Nameplates.lua
@@ -75,6 +76,16 @@ WorldNames.lua
 OwnPlate.lua
 JobGauge.lua
 Window.lua
+Bosses.lua
+BossNames\deDE.lua [AllowLoadTextLocale deDE]
+BossNames\frFR.lua [AllowLoadTextLocale frFR]
+BossNames\esES.lua [AllowLoadTextLocale esES]
+BossNames\esMX.lua [AllowLoadTextLocale esMX]
+BossNames\ptBR.lua [AllowLoadTextLocale ptBR]
+BossNames\ruRU.lua [AllowLoadTextLocale ruRU]
+BossNames\koKR.lua [AllowLoadTextLocale koKR]
+BossNames\zhCN.lua [AllowLoadTextLocale zhCN]
+BossNames\zhTW.lua [AllowLoadTextLocale zhTW]
 DutyList.lua
 HudMenu.lua
 QuestProgress.lua
@@ -93,11 +104,14 @@ WorldMap.lua
 MapFloors.lua
 MapGround.lua
 DungeonMap.lua
+EntranceList.lua
+Entrances.lua
 Background.lua
 Outline.lua
 QuestAreas.lua
 QuestFacts.lua
 Route.lua
+Tracking.lua
 Minimap.lua
 MapFocus.lua
 MapWindow.lua
@@ -120,9 +134,17 @@ OwnItems.lua
 OwnActions.lua
 ProcSpells.lua
 Procs.lua
-Suggestions.lua
+AuraLights.lua
 DispelSpells.lua
 Dispels.lua
+ComboLists.lua
+ComboBook.lua
+Hidden.lua
+TargetHealth.lua
+Hits.lua
+Talents.lua
+Combos.lua
+ComboEditor.lua
 CrossbarView.lua
 GameSettings.lua
 PartyNav.lua

@@ -23,6 +23,12 @@ local function newObject(kind, name)
     function o:SetScale(v) self.scale = v end
     function o:GetEffectiveScale() return self.scale end
     function o:SetPoint(p, rel, relPoint, x, y) self.points[p] = { rel = rel, relPoint = relPoint, x = x, y = y } end
+    function o:GetPoint()
+        local p, at = next(self.points)
+        return p, at.rel, at.relPoint, at.x, at.y
+    end
+    function o:GetScale() return self.scale end
+    function o:GetSize() return self.width, self.height end
     function o:ClearAllPoints() self.points = {} end
     function o:SetSize(w, h) self.width, self.height = w, h end
     function o:GetWidth() return self.width or 0 end
@@ -512,6 +518,15 @@ C.changed()
 check("Duty List is a fainter cloud with the Duty List's blue text", cloud.middle.shown
     and near(cloud.left.gradient[2], C.STYLES.duty.cloud) and C.live.rows[1].text.rings[1].copies[1].shown)
 XIVForeverDB.guideBacking = nil
+
+check("the room it takes in play is kept for the status bars", C.usual.width == live.width and C.usual.height == live.height
+    and C.usual.points.TOPLEFT.x == live.points.TOPLEFT.x)
+fight = true
+local kept = C.usual.height
+C.changed()
+check("and doesn't follow its rows through a fight", live.height ~= kept and C.usual.height == kept)
+fight = false
+C.changed()
 
 XIVForeverDB.guideScale = 150
 XIVForeverDB.guideAlpha = 40

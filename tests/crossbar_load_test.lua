@@ -238,7 +238,8 @@ C_SpellBook = {
     GetSpellBookItemInfo = function(slot) return { spellID = spellBook[slot][1], name = spellBook[slot][2], itemType = 1 } end,
     PickupSpellBookItem = function(slot) cursor = { "spell", slot, "spell", spellBook[slot][1] } end,
 }
-C_Item = { GetItemIconByID = function() return 1 end, GetItemCooldown = function() return 0, 0 end, PickupItem = function(id) cursor = { "item", id } end }
+C_Item = { GetItemIconByID = function() return 1 end, GetItemCooldown = function() return 0, 0 end, PickupItem = function(id) cursor = { "item", id } end,
+    RequestLoadItemDataByID = function() end }
 GetCursorInfo = function() if cursor then return unpack(cursor) end return nil end
 ClearCursor = function() cursor = nil end
 local actions = {}
@@ -278,7 +279,7 @@ C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end }
 C_Container = { GetContainerNumSlots = function() return 0 end }
 C_SuperTrack = { GetSuperTrackedQuestID = function() return 0 end }
 C_QuestLog = { GetNumQuestWatches = function() return 0 end }
-for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "Suggestions.lua", "DispelSpells.lua", "Dispels.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "OwnItems.lua", "OwnActions.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "AuraLights.lua", "DispelSpells.lua", "Dispels.lua", "ComboLists.lua", "ComboBook.lua", "Hidden.lua", "TargetHealth.lua", "Hits.lua", "Talents.lua", "Combos.lua", "ComboEditor.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "OwnItems.lua", "OwnActions.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -919,6 +920,36 @@ check("under the divider sit the open padlock, the set and its R1 box", held.div
     and held.setNumber.text == "1" and held.box.left.shown and held.lock.coords[1] == view.CROSS.unlocked[1] / view.CROSS.w)
 check("the help names reach past the bar, and it still fits", root.width > g.mainW + 150
     and fits(root, zoom) and near(root:GetEffectiveScale(), zoom * view.root:GetEffectiveScale()))
+do
+    local function crowded(row)
+        local overlap, last = false, nil
+        for _, index in ipairs(row) do
+            local text = mainL.help[index].text
+            if text.shown then
+                local x, half = text.points.CENTER[3], text:GetStringWidth() / 2
+                overlap = overlap or (last ~= nil and x - half < last + g.size * view.HELP_GAP - 0.01)
+                last = x + half
+            end
+        end
+        return overlap
+    end
+    local function place(index) return mainL.help[index].text.points.CENTER[3] end
+    local short = place(6)
+    check("short names stay over their slots", not crowded(view.HELP_LINES[2])
+        and near(short, mainL.centers[2] + g.diamondW / 2 - 0.25 * mainL.width))
+    local names = {}
+    for index, slot in ipairs(mainL.slots) do
+        names[index], slot.name = slot.name, "Blessing of Protection"
+    end
+    view.sample(stage)
+    check("long names on one line move apart instead of running into each other", not crowded(view.HELP_LINES[1])
+        and not crowded(view.HELP_LINES[2]) and not crowded(view.HELP_LINES[3]) and place(6) ~= short)
+    check("all four stay centered over the side", near((place(2) + place(7)) / 2, (mainL.centers[1] + mainL.centers[2]) / 2))
+    for index, slot in ipairs(mainL.slots) do
+        slot.name = names[index]
+    end
+    root, zoom = view.sample(stage)
+end
 check("the live bar stays hidden and keeps its own slots", not view.root.shown and #view.slots == liveSlots
     and view.groups.mainL == liveMain and next(view.fades) == nil)
 XIVForeverDB.xhbHelp = false
@@ -1163,63 +1194,19 @@ XIVForeverDB.xhbProcStyle = nil
 view.refreshSlots()
 check("XIV Forever's ants are the default", lightSlot.light == "orange" and lightSlot.ants.shown and not lightSlot.alert.shown)
 spellCosts[5143] = nil
-local listener, listened = nil, nil
-Hekili = {
-    RegisterRecommendationListener = function(_, fn, display) listener, listened = fn, display return true end,
-    UnregisterRecommendationListener = function(_, fn) if listener == fn then listener = nil end end,
-}
-local function suggest(id, name)
-    listener("Primary", { { actionID = id, name = name } })
-end
-showSpell(116)
-ns.Suggestions.apply()
-check("Suggestions stay off by default", listener == nil)
-XIVForeverDB.xhbSuggest = "hekili"
-ns.Suggestions.apply()
-check("Hekili's Primary display is followed once chosen", listener ~= nil and listened == "Primary")
-local function hekiliShown()
-    local profile = Hekili.DB.profile
-    local shown = {}
-    for _, name in ipairs({ "Primary", "AOE", "Cooldowns", "Defensives", "Interrupts" }) do
-        shown[#shown + 1] = tostring(profile.displays[name].enabled)
-    end
-    return tostring(profile.minimapIcon) .. " " .. tostring(profile.iconStore.hide) .. " "
-        .. tostring(profile.notifications.enabled) .. " " .. table.concat(shown, ",")
-end
-local visibility, iconShown, shutdown = 0, true, nil
-Hekili.DB = { profile = { minimapIcon = false, iconStore = { hide = false }, notifications = { enabled = true },
-    displays = { Primary = { enabled = true }, AOE = { enabled = true }, Cooldowns = { enabled = false },
-        Defensives = { enabled = true }, Interrupts = { enabled = true } } },
-    RegisterCallback = function(_, event, fn)
-        assert(event == "OnDatabaseShutdown")
-        shutdown = fn
-    end }
-Hekili.UpdateDisplayVisibility = function() visibility = visibility + 1 end
-LibStub = function(name, silent)
-    assert(name == "LibDBIcon-1.0" and silent)
-    return { Hide = function(_, which) assert(which == "Hekili") iconShown = false end,
-        Show = function(_, which) assert(which == "Hekili") iconShown = true end }
-end
-local hekiliBefore = hekiliShown()
-ns.Suggestions.hideHekili()
-check("following Hekili hides its displays, minimap button and pop-up messages",
-    hekiliShown() == "true true false false,false,false,false,false" and visibility == 1 and not iconShown)
-XIVForeverDB.hekiliHide = false
-ns.Suggestions.hideHekili()
-check("Hide Hekili off gives Hekili its own settings back", hekiliShown() == hekiliBefore and visibility == 2 and iconShown)
-XIVForeverDB.hekiliHide = nil
-ns.Suggestions.hideHekili()
-check("hidden again when turned back on", hekiliShown() == "true true false false,false,false,false,false")
-shutdown()
-check("Hekili gets its settings back before its saved settings drop their defaults at logout", hekiliShown() == hekiliBefore)
-suggest(116, "Frostbolt")
-check("its suggestion stays dark out of a fight", lightSlot.light == nil)
+showSpell(585)
+check("combo lights stay off by default", not ns.Combos.on and ns.Combos.frame.attrs["xiv-watched"] == 0 and lightSlot.light == nil)
+local nextUp = nil
+local comboNext = ns.Combos.next
+ns.Combos.next = function(onBar) return onBar[nextUp] and nextUp or nil end
 lightSlot.flash:Hide()
 view.fades[lightSlot.flash] = nil
-fire("PLAYER_REGEN_DISABLED")
-check("in a fight it lights blue", lightSlot.light == "blue" and lightSlot.ants.shown and lightSlot.ants.texture == view.ANTS.blue.file)
+nextUp = 585
+view.relight()
+check("the next action of the list lights blue", lightSlot.light == "blue" and lightSlot.ants.shown
+    and lightSlot.ants.texture == view.ANTS.blue.file)
 check("and flashes like a proc", flashed())
-overlays[116] = true
+overlays[585] = true
 view.refreshSlots()
 check("blue wins over a proc on the same slot", lightSlot.light == "blue")
 XIVForeverDB.xhbProcStyle = "glow"
@@ -1228,32 +1215,18 @@ check("and stays ants under WoW glow, which is for procs", lightSlot.light == "b
 XIVForeverDB.xhbProcStyle = nil
 lightSlot.flash:Hide()
 view.fades[lightSlot.flash] = nil
-suggest(133, "Fireball")
-check("the proc shows again once the suggestion moves on", lightSlot.light == "orange")
+nextUp = 589
+view.relight()
+check("the proc shows again once the light moves on", lightSlot.light == "orange")
 check("without flashing, since the slot was lit", not flashed())
-suggest(116, "Frostbolt")
-showSpell(7)
-spellNames[7] = "Frostbolt"
-view.refreshSlots()
-check("a different rank of the suggested spell lights too", lightSlot.light == "blue")
-spellNames[7] = nil
-listener("Primary", { { actionID = -5, name = "Healthstone" }, { actionID = 116, name = "Frostbolt" }, {}, {} })
-check("a suggestion that isn't on the cross hotbar is passed over for the next one that is", lightSlot.light == "blue")
-listener("Primary", { {}, {} })
-check("an empty list puts the light out", lightSlot.light == nil)
-suggest(116, "Frostbolt")
-overlays[116] = nil
-showSpell(116)
-fire("PLAYER_REGEN_ENABLED")
-check("the suggestion goes out when the fight ends", lightSlot.light == nil)
-fire("PLAYER_REGEN_DISABLED")
-XIVForeverDB.xhbSuggest = nil
-ns.Suggestions.apply()
-check("turning Suggestions off lets go of Hekili and puts the light out", listener == nil and lightSlot.light == nil)
-ns.Suggestions.hideHekili()
-check("and shows Hekili again", hekiliShown() == hekiliBefore and iconShown)
-LibStub = nil
-fire("PLAYER_REGEN_ENABLED")
+overlays[585] = nil
+nextUp = 585
+showSpell(10934)
+check("a different rank of the action lights too", lightSlot.light == "blue" and view.onBar[585] == 10934)
+nextUp = nil
+view.relight()
+check("no next action puts the light out", lightSlot.light == nil)
+ns.Combos.next = comboNext
 local dispelFrame = _G.XIVForeverDispels
 local containers = {}
 for _, f in ipairs(frames) do if f.kind == "AuraContainer" then containers[#containers + 1] = f end end
