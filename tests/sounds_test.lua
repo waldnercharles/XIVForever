@@ -20,7 +20,9 @@ C_CVar = {
     SetTempCVar = function(name, value) temps[name] = value end,
     RemoveTempCVar = function(name) temps[name] = nil end,
 }
-PlaySound = function() end
+PlaySound = function() handles = handles + 1 return true, handles end
+BuyMerchantItem = function() end
+BuybackItem = function() end
 GetTime = function() return now end
 C_Timer = { After = function(d, fn) timers[#timers + 1] = { at = now + d, fn = fn } end }
 local hooks = {}
@@ -51,7 +53,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
-Enum = { PlayerInteractionType = { MailInfo = 17 } }
+Enum = { PlayerInteractionType = { MailInfo = 17, Merchant = 5, Trainer = 7, Banker = 8 } }
 GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Words.lua")
@@ -60,7 +62,9 @@ ns.watchFonts = function() end
 load("Appearance.lua")
 ns.SOUND_BY_KEY = { logOut = { key = "logOut" }, featureUnlocked = { key = "featureUnlocked" }, winLot = { key = "winLot" }, openWindow = { key = "openWindow" }, closeWindow = { key = "closeWindow" },
     decide = { key = "decide" }, cancel = { key = "cancel" }, error = { key = "error" }, cursor101 = { key = "cursor101" },
-    confirm = { key = "confirm" }, kupo = { key = "kupo" }, kupoBye = { key = "kupoBye" }, leave = { key = "leave" } }
+    confirm = { key = "confirm" }, kupo = { key = "kupo" }, kupoBye = { key = "kupoBye" }, leave = { key = "leave" },
+    doorOpen = { key = "doorOpen" }, doorClose = { key = "doorClose" }, bagOpen = { key = "bagOpen" }, bagClose = { key = "bagClose" },
+    anvil = { key = "anvil" }, obtainItem = { key = "obtainItem" } }
 ns.soundPath = function(s) return s.key end
 load("Sounds.lua")
 local function fire(e, ...) frame.scripts.OnEvent(frame, e, ...) end
@@ -123,8 +127,9 @@ XIVForeverDB.sound_lootWon = "game"
 ns.Sounds.applyMutes()
 check("game's own lifts loot toast mute", not muted[642829])
 check("trainer mute kept through applyMutes", muted[568274])
-check("by default the map, bags, books and spellbook keep the game's sounds", not muted[567504] and not muted[567461]
-    and not muted[567440] and not muted[567507])
+check("by default the map, books and spellbook keep the game's sounds", not muted[567504] and not muted[567440]
+    and not muted[567507])
+check("the bags play ours", muted[567461] and muted[567512])
 check("the game menu and achievements use FFXIV's", muted[567490] and muted[567464] and muted[567511])
 fire("PLAYER_ENTERING_WORLD", false, false)
 now = now + 10
@@ -252,12 +257,16 @@ DaylightUI = { API = {
 fire("PLAYER_LOGIN")
 check("XIV Forever's sounds play over DaylightUI's, handing its window sounds back to the game's",
     daylight.general["soundKinds.windows"] == "game" and muted["Interface\\AddOns\\DaylightUI\\Media\\sounds\\shh-open.ogg"])
-check("so the bags and the map keep the game's own sound", not muted[567461] and not muted[567504] and not muted[567512])
+check("so the map keeps the game's own sound", not muted[567504])
 check("while the game menu still plays FFXIV's", muted[567490] and muted[567464])
 now = now + 5
 before = #played
 PlaySound(862)
-check("opening the bags plays nothing of ours", #played == before)
+tick(0)
+check("opening the bags plays ours", #played == before + 1 and played[#played] == "bagOpen")
+PlaySound(863)
+tick(0)
+check("and closing them", #played == before + 2 and played[#played] == "bagClose")
 PlaySound(850)
 check("the game menu plays ours", played[#played] == "openWindow")
 XIVForeverDB.sounds = false
@@ -272,7 +281,7 @@ check("a choice made in DaylightUI's options wins", daylight.general["soundKinds
 DaylightUI = nil
 now = now + 5
 before = #played
-fire("MAIL_SHOW")
+fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 17)
 check("a moogle says kupo as the mailbox opens", #played == before + 1 and played[#played] == "kupo")
 fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
 check("closing a merchant isn't the mailbox", #played == before + 1)
@@ -281,9 +290,106 @@ fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
 check("and says goodbye once as it closes", #played == before + 2 and played[#played] == "kupoBye")
 now = now + 5
 XIVForeverDB.sound_mailbox = "game"
-fire("MAIL_SHOW")
+fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 17)
 check("unless the mailbox's sound is off", #played == before + 2)
+fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
 XIVForeverDB.sound_mailbox = nil
+
+local function window(name)
+    local frame = { open = false, IsShown = function(self) return self.open end }
+    _G[name] = frame
+    return frame
+end
+local merchant, bank = window("MerchantFrame"), window("BankFrame")
+
+now = now + 5
+before = #played
+local stops = #stopped
+merchant.open = true
+PlaySound(862)
+PlaySound(839)
+local gamesOwn = handles - 1
+tick(0)
+check("a vendor opens with Open Window and the bags beside it stay quiet", #played == before + 1 and played[#played] == "openWindow")
+check("the window's usual sound stops at once", #stopped == stops + 1 and stopped[#stopped].handle == gamesOwn)
+fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 5)
+check("the event after it plays nothing more", #played == before + 1)
+
+now = now + 5
+before, stops = #played, #stopped
+PlaySound(839)
+check("the character window at a vendor keeps its own sound", #played == before and #stopped == stops)
+PlaySound(840)
+check("and so does closing it", #played == before and #stopped == stops)
+
+BuyMerchantItem(1)
+now = now + 0.4
+fire("ITEM_PUSH", 0, 1)
+check("a bought item plays Obtain Item as it reaches the bags", #played == before + 1 and played[#played] == "obtainItem")
+now = now + 5
+fire("ITEM_PUSH", 0, 1)
+check("any other item doesn't", #played == before + 1)
+
+before, stops = #played, #stopped
+PlaySound(7994)
+check("a repair strikes the anvil in place of the usual sound", played[#played] == "anvil" and #stopped == stops + 1)
+
+now = now + 5
+before, stops = #played, #stopped
+PlaySound(863)
+merchant.open = false
+PlaySound(840)
+tick(0)
+check("the vendor closes with Close Window", #played == before + 1 and played[#played] == "closeWindow" and #stopped == stops + 1)
+fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+check("once", #played == before + 1)
+
+now = now + 5
+XIVForeverDB.sound_vendor = "none"
+before, stops = #played, #stopped
+merchant.open = true
+PlaySound(839)
+check("Silent stops both", #played == before + 1 and #stopped == stops + 2 and stopped[#stopped].handle == handles - 1
+    and stopped[#stopped - 1].handle == handles)
+merchant.open = false
+PlaySound(840)
+XIVForeverDB.sound_vendor = nil
+
+now = now + 5
+XIVForeverDB.sound_vendor = "game"
+before, stops = #played, #stopped
+merchant.open = true
+PlaySound(839)
+check("Default leaves the usual sound alone", #played == before and #stopped == stops)
+merchant.open = false
+PlaySound(840)
+XIVForeverDB.sound_vendor = nil
+
+now = now + 5
+merchant.open = true
+PlaySound(839)
+now = now + 5
+before, stops = #played, #stopped
+merchant.open = false
+fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+PlaySound(840)
+check("the usual sound stops as well when it comes after the event", played[before + 1] == "closeWindow"
+    and #stopped == stops + 2 and stopped[#stopped].handle == handles - 1)
+
+now = now + 5
+before = #played
+fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 8)
+bank.open = true
+PlaySound(862)
+tick(0)
+check("the bank opens with a door", #played == before + 1 and played[#played] == "doorOpen")
+now = now + 5
+bank.open = false
+PlaySound(863)
+fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8)
+tick(0)
+check("and closes with one", #played == before + 2 and played[#played] == "doorClose")
+
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then
     os.exit(1)

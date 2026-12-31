@@ -181,7 +181,7 @@ function appearance.refresh()
 end
 
 local function buildFonts(lsm)
-    local values = { { value = appearance.XIV, label = tr("XIV"), text = tr("Each element keeps its own font.") } }
+    local values = { { value = appearance.XIV, label = tr("XIV"), text = tr("Keep each element's own font.") } }
     local seen = { [appearance.XIV] = true }
     local function add(path, label)
         if seen[path] then

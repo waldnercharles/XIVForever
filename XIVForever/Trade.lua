@@ -282,14 +282,14 @@ end
 
 function trade.needs()
     if xiv.setting("trade") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Trade"))
+        return tr("Change %1 from Default to use this setting.", tr("Trade"))
     end
     return nil
 end
 
 function trade.gilNeeds()
     if not trade.needs() and xiv.setting("money") ~= "gil" then
-        return tr("Off while %1 is set to %2.", tr("Money"), tr("Gold, silver, copper"))
+        return tr("Change %1 from %2 to use this setting.", tr("Money"), tr("Gold, silver, copper"))
     end
     return trade.needs()
 end

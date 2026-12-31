@@ -331,8 +331,8 @@ end
 
 function choice.values()
     local list = { { value = choice.AUTO, label = tr("Automatic"), text = class == "DRUID"
-        and tr("The role of the talent tree with the most points. Feral takes tank or melee, whichever suits your gear better.")
-        or tr("The role of the talent tree with the most points.") } }
+        and tr("Use the role of the talent tree with the most points. Feral uses tank or melee, whichever suits your gear better.")
+        or tr("Use the role of the talent tree with the most points.") } }
     for _, role in ipairs(classRoles()) do
         list[#list + 1] = { value = role.key, label = role.label }
     end
@@ -340,6 +340,6 @@ function choice.values()
         list[#list + 1] = { value = choice.PAWN .. scale.Name, label = "Pawn: " .. scale.LocalizedName }
     end
     list[#list + 1] = { value = choice.OWN, label = tr("Your own"),
-        text = tr("Your own numbers. Set them in the rows below this one in XIV Forever's settings window. They start from the weights for your role.") }
+        text = tr("Use your own numbers. Set them in the rows below this one in XIV Forever's settings window. They start from the weights for your role.") }
     return list
 end

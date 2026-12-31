@@ -135,7 +135,7 @@ end
 
 function loot.needs()
     if xiv.setting("loot") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Loot"))
+        return tr("Change %1 from Default to use this setting.", tr("Loot"))
     end
     return nil
 end

@@ -342,6 +342,10 @@ local function writeCount(button, skin, count, shown)
     end
 end
 
+function slot.number(button, count)
+    writeCount(button, slot.skins[button], count, count ~= nil)
+end
+
 local function paintCount(button, skin, item)
     local count = slot.totals[button] or item and item.stackCount or 0
     writeCount(button, skin, count, count > 1 or item == nil and count > 0)

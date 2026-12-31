@@ -310,7 +310,7 @@ end
 
 function spellbook.needs()
     if xiv.setting("spellbook") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Spellbook"))
+        return tr("Change %1 from Default to use this setting.", tr("Spellbook"))
     end
     return nil
 end

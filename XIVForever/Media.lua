@@ -59,6 +59,11 @@ xiv.SOUNDS = {
     { key = "moogle", label = tr("Moogle"), file = "FFXIV_Moogle_%d.ogg", takes = 4, pool = "short" },
     { key = "kupo", label = tr("Kupo"), file = "FFXIV_Kupo_Hello.ogg", pool = "short" },
     { key = "kupoBye", label = tr("Kupo, farewell"), file = "FFXIV_Kupo_Goodbye.ogg", pool = "short" },
+    { key = "doorOpen", label = tr("Door Opens"), file = "FFXIV_Door_Open.ogg", pool = "short" },
+    { key = "doorClose", label = tr("Door Closes"), file = "FFXIV_Door_Close.ogg", pool = "short" },
+    { key = "bagOpen", label = tr("Bag Opens"), file = "FFXIV_Bag_Open.ogg", pool = "short" },
+    { key = "bagClose", label = tr("Bag Closes"), file = "FFXIV_Bag_Close.ogg", pool = "short" },
+    { key = "anvil", label = tr("Anvil"), file = "FFXIV_Anvil_%d.ogg", takes = 5, pool = "short" },
     { key = "lbUnlocked", label = tr("Limit Break Unlocked"), file = "FFXIV_Limit_Break_Unlocked.mp3", pool = "short" },
     { key = "questAccepted", label = tr("Quest Accepted"), file = "FFXIV_Quest_Accepted.ogg", pool = "accept" },
     { key = "questAcceptedHW", label = tr("Quest Accepted (Heavensward)"), file = "FFXIV_Quest_Accepted_HW.ogg", pool = "accept" },
@@ -116,10 +121,19 @@ function xiv.fontPath(font)
     return xiv.MEDIA .. "Fonts\\" .. font.file
 end
 
+local function nextTake(sound)
+    local take = math.random(sound.takes - 1)
+    if take >= (sound.last or sound.takes) then
+        take = take + 1
+    end
+    sound.last = take
+    return take
+end
+
 function xiv.soundPath(sound, take)
     local file = sound.file
     if sound.takes then
-        file = string.format(file, take or math.random(sound.takes))
+        file = string.format(file, take or nextTake(sound))
     end
     return xiv.MEDIA .. "Sounds\\" .. file
 end

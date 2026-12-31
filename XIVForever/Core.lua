@@ -610,7 +610,7 @@ xiv.DEFAULTS = {
     expGains = false,
     expRepFlash = false,
 }
-xiv.SETTINGS_VERSION = 9
+xiv.SETTINGS_VERSION = 10
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -680,6 +680,7 @@ xiv.FORMER_DEFAULTS = {
     {
         sound_mailbox = "moogle",
     },
+    {},
 }
 xiv.STATUS_PLACES_VERSION = 8
 xiv.STATUS_OWN_PLACE = "own"
@@ -750,6 +751,10 @@ function xiv.dropDefaults()
         db.xhbCombo = true
     end
     db.xhbSuggest, db.hekiliHide = nil, nil
+    if db.soundWindow_bags == "none" then
+        db.sound_bags, db.sound_bagsClose = "none", "none"
+    end
+    db.soundWindow_bags = nil
     for version = from + 1, xiv.SETTINGS_VERSION do
         if version == xiv.STATUS_PLACES_VERSION then
             keepStatusPlaces(db)

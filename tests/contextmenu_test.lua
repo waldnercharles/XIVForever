@@ -20,7 +20,7 @@ local function newObject(kind, name, parent)
             return nil
         end,
         __newindex = function(t, k, v)
-            if not guard.open then
+            if not guard.open and not (t._.name or ""):find("^XIVForever") then
                 guard.hits[#guard.hits + 1] = tostring(k)
             end
             rawset(t, k, v)
@@ -114,6 +114,39 @@ CreateFrame = function(kind, name, parent)
     if name then _G[name] = o end
     return o
 end
+GAMEPAD_FACE_BOTTOM, GAMEPAD_FACE_RIGHT = "PAD1", "PAD2"
+BACKPACK_CONTAINER, NUM_BAG_SLOTS = 0, 4
+Enum = Enum or {}
+Enum.ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 }
+Enum.ItemClass = { Weapon = 2, Armor = 4 }
+local bag = { fight = false, known = false, padStyle = true, timers = {}, refreshed = 0, item = 15210 }
+bag.items = {
+    [15210] = { quality = 2, place = "INVTYPE_WEAPON", class = 2 },
+    [4537] = { quality = 1, place = "", class = 0 },
+    [2901] = { quality = 1, place = "INVTYPE_WEAPON", class = 2 },
+    [4330] = { quality = 2, place = "INVTYPE_BODY", class = 4 },
+    [19019] = { quality = 5, place = "INVTYPE_WEAPON", class = 2 },
+}
+InCombatLockdown = function() return bag.fight end
+C_SpellBook = { IsSpellKnown = function(id) return bag.known and id == 13262 end }
+C_Spell = { GetSpellName = function() return "Disenchant" end }
+C_Container = { GetContainerItemID = function() return bag.item end }
+C_Item = { GetItemInfo = function(id)
+    local item = bag.items[id]
+    return "name", "link", item.quality, 1, 1, "", "", 1, item.place, 1, 1, item.class
+end }
+C_Timer = { After = function(_, fn) bag.timers[#bag.timers + 1] = fn end }
+InputUtil = { IsGamepadUIEnabled = function() return bag.padStyle end }
+SmartNavigation = { RefreshButtonGroups = function() bag.refreshed = bag.refreshed + 1 end }
+LootFrame = { IsShown = function() return bag.loot end }
+GamepadMode = { FrameControlsManager = { DisableReturnToPlayerControl = function(_, frame) bag.kept = frame end } }
+function methods:SetParent(parent) self._.parent = parent end
+function methods:SetAttribute(k, v) self._.attributes = self._.attributes or {} self._.attributes[k] = v end
+function methods:GetAttribute(k) return self._.attributes and self._.attributes[k] end
+function methods:GetRect() return 10, 20, self._.width, self._.height end
+function methods:GetEffectiveScale() return 1 end
+function methods:Enable() self._.enabled = true end
+function methods:Disable() self._.enabled = false end
 CreateFont = function(name)
     local f = newObject("Font", name)
     _G[name] = f
@@ -456,8 +489,13 @@ ns.MenuView = {
     },
 }
 ns.Layout = { snap = function(value) return value end }
+ns.Binds = { ITEM_MENU = "item-menu", claims = {} }
+function ns.Binds.claim(name, keys) ns.Binds.claims[name] = keys end
+function ns.Binds.release(name) ns.Binds.claims[name] = nil end
+ns.Pad = { allVariants = function(key) return { key, "SHIFT-" .. key } end }
 load("Window.lua")
 load("HudMenu.lua")
+load("ItemMenu.lua")
 load("ContextMenu.lua")
 
 local function check(label, cond, detail)
@@ -484,7 +522,7 @@ local function onlyLeft(fs, x)
 end
 
 local toc = assert(io.open(dir .. "/XIVForever.toc")):read("*a")
-check("the toc loads ContextMenu.lua after WindowCursor.lua", toc:find("WindowCursor%.lua\r?\nContextMenu%.lua") ~= nil)
+check("the toc loads ContextMenu.lua after WindowCursor.lua", toc:find("WindowCursor%.lua\r?\nItemMenu%.lua\r?\nContextMenu%.lua") ~= nil)
 check("context menus default to the XIV Forever look", ns.DEFAULTS.contextMenus == "ffxiv")
 
 XIVForeverDB = {}
@@ -646,6 +684,95 @@ check("and its button hints", proxy.footer.inputLegend._.alpha == 1)
 check("no game sizes change", g[3]._.width == plain.width and plain.width == 6 * 6 + 15 + 20)
 closeMenu(plain)
 XIVForeverDB.contextMenus = nil
+
+local function later()
+    local timers = bag.timers
+    bag.timers = {}
+    for _, fn in ipairs(timers) do fn() end
+end
+local entries = { { kind = "button", text = "Destroy" }, { kind = "button", text = "Share in Chat" } }
+local slotButton = newObject("ItemButton")
+rawset(slotButton, "GetSlotAndBagID", function() return 7, bag.at or 2 end)
+rawset(proxy, "GetOwnerRegion", function() return bag.owner end)
+local function rowIn(item, at)
+    bag.item, bag.at = item, at
+    local opened = openMenu(entries, 20)
+    local on = ns.ItemMenu.proxy == proxy
+    closeMenu(opened)
+    later()
+    return on
+end
+
+bag.owner = slotButton
+check("without the profession an item's menu stays the game's", not rowIn(15210))
+bag.known = true
+bag.owner = proxy
+check("and so does any menu that isn't an item's", not rowIn(15210))
+bag.owner = nil
+check("or has no owner", not rowIn(15210))
+bag.owner = slotButton
+check("a green weapon gets Disenchant", rowIn(15210))
+check("food, a white weapon, a shirt and a legendary don't", not rowIn(4537) and not rowIn(2901) and not rowIn(4330) and not rowIn(19019))
+check("nor does the same weapon in the bank", not rowIn(15210, 6))
+bag.fight = true
+check("nor any item in a fight", not rowIn(15210))
+bag.fight = false
+
+bag.item, bag.at, bag.refreshed = 15210, 2, 0
+local items = openMenu(entries, 20)
+local row, cast, press = XIVForeverDisenchantRow, XIVForeverDisenchant, XIVForeverDisenchantPress
+check("the row sits under the menu's last one", row._.shown and row._.parent == proxy and row.fontString._.text == "Disenchant"
+    and row._.points.TOPLEFT.relPoint == "BOTTOMLEFT" and row._.points.TOPLEFT.y == 15 and row._.height == H.ROW_H)
+check("in the menu's font and colour", row.fontString._.font == font and colorIs(row.fontString, H.TEXT) and not row.back._.shown)
+check("and the box grows by one row", frame._.points.BOTTOMRIGHT.y == 15 - H.PAD - H.FRAME.bottom - H.ROW_H)
+check("it counts as a row for the window cursor", C.isRow(row))
+later()
+check("the game's cursor looks for its buttons again", bag.refreshed == 1)
+row._.scripts.OnEnter(row)
+check("on the row, A presses ours in every variant", ns.Binds.claims["item-menu"].PAD1 == "XIVForeverDisenchantPress"
+    and ns.Binds.claims["item-menu"]["SHIFT-PAD1"] == "XIVForeverDisenchantPress")
+check("aimed at the item under the menu", cast:GetAttribute("spell") == 13262 and cast:GetAttribute("target-bag") == 2
+    and cast:GetAttribute("target-slot") == 7)
+check("the press closes the menu, then casts", press:GetAttribute("macrotext")
+    == "/click InputFunctionBindingButton_PAD2 LeftButton 1\n/click XIVForeverDisenchant LeftButton 1")
+check("and the mouse presses the same button", press._.shown and not cast._.shown)
+row._.scripts.OnLeave(row)
+later()
+check("off the row, A is the game's again", ns.Binds.claims["item-menu"] == nil and not press._.shown)
+row._.scripts.OnEnter(row)
+closeMenu(items)
+later()
+check("closing the menu puts the row away", not row._.shown and row._.parent == UIParent and ns.Binds.claims["item-menu"] == nil
+    and not press._.shown and next(C.owner) == nil)
+
+items = openMenu(entries, 20)
+row._.scripts.OnEnter(row)
+fire("PLAYER_REGEN_DISABLED")
+check("a fight greys the row out", not row._.enabled and colorIs(row.fontString, H.OFF) and not press._.shown)
+closeMenu(items)
+later()
+
+XIVForeverDB.contextMenus = "game"
+items = openMenu(entries, 20)
+check("with the game's menus the row wears the game's look", row._.shown and row._.enabled and row.back._.shown
+    and row.fontString._.font == GameFontHighlight and row.highlight._.texture == "Interface\\QuestFrame\\UI-QuestTitleHighlight")
+closeMenu(items)
+later()
+XIVForeverDB.contextMenus = nil
+
+bag.loot = true
+local function hear(...) row._.scripts.OnEvent(row, ...) end
+hear("LOOT_OPENED", false)
+later()
+check("other loot windows hand the controls back as the game does", bag.kept == nil)
+hear("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 133)
+hear("LOOT_OPENED", false)
+later()
+check("so does one after another spell", bag.kept == nil)
+hear("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
+hear("LOOT_OPENED", false)
+later()
+check("a disenchant's loot window hands them back to the bags", bag.kept == LootFrame)
 
 check("no Lua field was written on a game object", #guard.hits == 0, table.concat(guard.hits, ", "))
 guard.open = false

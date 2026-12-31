@@ -35,16 +35,16 @@ plates.MARK = { size = 22, rise = 6 }
 plates.HIT_PAD = 4
 plates.QUEST = { size = 7.9, sink = 0.42, gap = 3, nudge = 60 }
 plates.QUEST_SPOTS = {
-    { value = "name", label = tr("Above the name"), text = tr("Over the name, as in XIV.") },
-    { value = "nameLeft", label = tr("Left of the name"), text = tr("Beside the name, before the level and icons.") },
-    { value = "nameRight", label = tr("Right of the name"), text = tr("Beside the name, after the letter and guild.") },
-    { value = "barLeft", label = tr("Left of the HP gauge"), text = tr("Beside the HP gauge, on its left.") },
-    { value = "barRight", label = tr("Right of the HP gauge"), text = tr("Beside the HP gauge, on its right.") },
-    { value = "below", label = tr("Below the HP gauge"), text = tr("Under the HP gauge, or under the title when there is one.") },
+    { value = "name", label = tr("Above the name"), text = tr("Place it over the name, as in XIV.") },
+    { value = "nameLeft", label = tr("Left of the name"), text = tr("Place it beside the name, before the level and icons.") },
+    { value = "nameRight", label = tr("Right of the name"), text = tr("Place it beside the name, after the letter and guild.") },
+    { value = "barLeft", label = tr("Left of the HP gauge"), text = tr("Place it beside the HP gauge, on the left.") },
+    { value = "barRight", label = tr("Right of the HP gauge"), text = tr("Place it beside the HP gauge, on the right.") },
+    { value = "below", label = tr("Below the HP gauge"), text = tr("Place it under the HP gauge, or under the title when there is one.") },
 }
 plates.BAR_SPOTS = {
-    { value = "under", label = tr("Under the name"), text = tr("Under the name, low enough to clear the class icon and the tails of letters such as g and y.") },
-    { value = "over", label = tr("Over the name"), text = tr("Over the name, clear of the class icon.") },
+    { value = "under", label = tr("Under the name"), text = tr("Place it under the name, clear of the class icon.") },
+    { value = "over", label = tr("Over the name"), text = tr("Place it over the name, clear of the class icon.") },
 }
 plates.QUEST_ART = xiv.MEDIA .. "Textures\\QuestMarks"
 plates.TITLE = { gap = 0.67 }

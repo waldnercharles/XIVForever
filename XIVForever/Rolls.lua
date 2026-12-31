@@ -728,7 +728,7 @@ end
 
 function rolls.needs()
     if xiv.setting("rolls") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Loot rolls"))
+        return tr("Change %1 from Default to use this setting.", tr("Loot rolls"))
     end
     return nil
 end

@@ -364,8 +364,8 @@ settings.money = "coins"
 eq("or in coins", repairs.asks()[4].label, "Over 10000c")
 eq("the choice needs the window", repairs.needs(), nil)
 settings.merchantRepairs = "icons"
-eq("with icons it is off", repairs.needs(), "Off while Merchant: Repairs is set to Icons.")
-settings.merchant = "Off while Merchant is set to Default."
+eq("with icons it is off", repairs.needs(), "Change Merchant: Repairs from Icons to use this setting.")
+settings.merchant = "Change Merchant from Default to use this setting."
 eq("as it is with the game's merchant", repairs.needs(), settings.merchant)
 
 if failed then

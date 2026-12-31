@@ -516,7 +516,7 @@ end
 
 function shop.needs()
     if xiv.setting("merchant") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Merchant"))
+        return tr("Change %1 from Default to use this setting.", tr("Merchant"))
     end
     return nil
 end

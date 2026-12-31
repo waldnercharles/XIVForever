@@ -63,12 +63,12 @@ check("its conditions fill the fields", field(1) == "Under 10% mana" and field(2
 go("priority8")
 check("a step without conditions reads Always", field(1) == "Always" and field(2) == "-")
 check("the side panel says when it lights", view.detailTitle.text == "Spell 116"
-    and view.detailNote.text:find("^Lights whenever it's ready") ~= nil)
+    and view.detailNote.text:find("^This step lights whenever its ability is ready") ~= nil)
 go("priority4")
 check("an ability you haven't learned is dimmed and says so", rowOf().label.ink[1] == view.MUTED[1]
-    and view.detailNote.text:find("You haven't learned this", 1, true) ~= nil)
+    and view.detailNote.text:find("You have not learned this ability", 1, true) ~= nil)
 go("priority3")
-check("so is one that isn't on your hotbar", view.detailNote.text:find("It isn't on your hotbar", 1, true) ~= nil)
+check("so is one that isn't on your hotbar", view.detailNote.text:find("This ability is not on your hotbar", 1, true) ~= nil)
 
 go("priority7")
 tap("right")

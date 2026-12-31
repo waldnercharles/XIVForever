@@ -155,8 +155,9 @@ function tile.newOwn(parent, face, dock, name, show)
     return row
 end
 
-function tile.paintOwn(row, texture, words, dim)
+function tile.paintOwn(row, texture, words, dim, count)
     local shade = dim and tile.DIM or 1
+    S.number(row.Button, count)
     row.icon:SetTexture(texture)
     row.icon:SetVertexColor(shade, shade, shade)
     arts[row].text:SetText(words)

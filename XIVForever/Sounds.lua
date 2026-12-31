@@ -38,14 +38,24 @@ sounds.EVENTS = {
     { key = "click", label = tr("Menu buttons and tabs"), sound = "confirm", pool = "short", daylight = "clicks",
         files = { 567481, 567422 },
         kits = { 852, 853, 854, 855, 825, 841, 207760 } },
-    { key = "mailbox", label = tr("Mailbox opens"), sound = "kupo", pool = "short", gap = 1 },
-    { key = "mailboxClose", label = tr("Mailbox closes"), sound = "kupoBye", pool = "short", gap = 1 },
+    { key = "mailbox", label = tr("Mailbox opens"), sound = "kupo", pool = "short", visit = true },
+    { key = "mailboxClose", label = tr("Mailbox closes"), sound = "kupoBye", pool = "short", visit = true },
+    { key = "vendor", label = tr("Vendor or trainer opens"), sound = "openWindow", pool = "short", visit = true },
+    { key = "vendorClose", label = tr("Vendor or trainer closes"), sound = "closeWindow", pool = "short", visit = true },
+    { key = "bank", label = tr("Bank opens"), sound = "doorOpen", pool = "short", visit = true },
+    { key = "bankClose", label = tr("Bank closes"), sound = "doorClose", pool = "short", visit = true },
+    { key = "bags", label = tr("Bags open"), sound = "bagOpen", pool = "short", daylight = "windows", files = { 567461 },
+        kits = { 862, 143054 } },
+    { key = "bagsClose", label = tr("Bags close"), sound = "bagClose", pool = "short", daylight = "windows", files = { 567512 },
+        kits = { 863 } },
     { key = "chat", label = tr("Chat opens"), sound = "game", pool = "short", gap = 0.5 },
     { key = "whisper", label = tr("Whisper received"), sound = "notification", pool = "short", files = { 567421 }, daylight = "chat", gap = 1 },
     { key = "invite", label = tr("Group invite"), sound = "tell1", pool = "short", files = { 567451 }, channel = "Master" },
     { key = "ready", label = tr("Ready check, dungeon ready"), sound = "tell2", pool = "short", files = { 567478 }, channel = "Master" },
     { key = "error", label = tr("Error message"), sound = "error", pool = "short", daylight = "errors", gap = 0.75 },
     { key = "loot", label = tr("Loot window"), sound = "obtainItem", pool = "short", gap = 0.5 },
+    { key = "buy", label = tr("Item bought"), sound = "obtainItem", pool = "short", gap = 0.3 },
+    { key = "repair", label = tr("Gear repaired"), sound = "anvil", pool = "short", kits = { 7994 }, shared = true },
     { key = "gearSet", label = tr("Equipment set"), sound = "gearSet", pool = "short" },
     { key = "hotbarSet", label = tr("Cross hotbar set changes"), sound = "changeHotbar", pool = "short" },
     { key = "screenshot", label = tr("Screenshot"), sound = "screenshot", pool = "short" },
@@ -74,8 +84,6 @@ sounds.WINDOWS = {
         open = { 839, 207757, 73917 }, close = { 840, 207758, 73918 }, openFile = 567507, closeFile = 567433 },
     { key = "map", label = tr("Map, quest log and quest givers"), default = "game",
         open = { 844, 875 }, close = { 845, 876, 877, 879 }, openFile = 567504, closeFile = 567508 },
-    { key = "bags", label = tr("Bags and loot"), default = "game",
-        open = { 862, 143054 }, close = { 863 }, openFile = 567461, closeFile = 567512 },
     { key = "books", label = tr("Journals, books and mail"), default = "game",
         open = { 829, 834 }, close = { 830, 835 }, openFile = 567440, closeFile = 567496 },
     { key = "menu", label = tr("Game menu and other windows"), default = "ffxiv",
@@ -83,6 +91,14 @@ sounds.WINDOWS = {
     { key = "achievements", label = tr("Achievements"), default = "ffxiv",
         open = { 13832 }, close = { 13833 }, openFile = 567511, closeFile = 567509 },
 }
+
+sounds.VISITS = {
+    { kind = Enum.PlayerInteractionType.MailInfo, frame = "MailFrame", open = "mailbox", close = "mailboxClose" },
+    { kind = Enum.PlayerInteractionType.Merchant, frame = "MerchantFrame", open = "vendor", close = "vendorClose" },
+    { kind = Enum.PlayerInteractionType.Trainer, frame = "ClassTrainerFrame", open = "vendor", close = "vendorClose" },
+    { kind = Enum.PlayerInteractionType.Banker, frame = "BankFrame", open = "bank", close = "bankClose" },
+}
+sounds.BUY_WAIT = 2
 
 sounds.byKey = {}
 sounds.byKit = {}
@@ -103,6 +119,10 @@ sounds.duckLength = 1
 sounds.duckBase = {}
 sounds.duckWritten = {}
 sounds.logOutHandle = nil
+sounds.visit = nil
+sounds.visitAt = 0
+sounds.visitEvent = nil
+sounds.boughtAt = -sounds.BUY_WAIT
 
 local function normalizePath(path)
     local slashed = string.gsub(path, "/", "\\")
@@ -152,7 +172,7 @@ function sounds.choice(event)
 end
 
 function sounds.hasGameSound(event)
-    return event.files ~= nil or event.kits ~= nil or event.teach ~= nil or event.windows ~= nil
+    return event.files ~= nil or event.kits ~= nil or event.teach ~= nil or event.windows ~= nil or event.visit == true
 end
 
 function sounds.windowVariable(group)
@@ -280,7 +300,7 @@ function sounds.deferNote(event)
         return nil
     end
     if event.daylight == "chat" then
-        return note .. tr(" XIV Forever can't replace this one while DaylightUI uses the same sound for guild chat or alerts.")
+        return note .. tr(" XIV Forever cannot replace this sound while DaylightUI uses it for guild chat or alerts.")
     end
     return note
 end
@@ -345,8 +365,10 @@ local function setMuted(saved, file, want, keep)
 end
 
 local function holdWindows()
-    local open, close = sounds.byKey.open, sounds.byKey.close
-    local want = xiv.setting("sounds") and (wantMuted(open) or wantMuted(close))
+    local want = false
+    for _, event in ipairs(sounds.EVENTS) do
+        want = want or event.daylight == "windows" and wantMuted(event)
+    end
     xiv.holdDaylight("general", sounds.DAYLIGHT_WINDOWS, "game", want)
 end
 
@@ -584,21 +606,119 @@ local function inDungeon()
     return inside and sounds.INSTANCE_KINDS[kind] or false
 end
 
+local function hush()
+    local _, handle = PlaySoundFile(xiv.soundPath(xiv.SOUND_BY_KEY.openWindow), "SFX")
+    if handle then
+        StopSound(handle)
+        StopSound(handle - 1)
+    end
+end
+
+local function takeOver(event)
+    local handle = sounds.fire(event)
+    if handle then
+        StopSound(handle - 1)
+    elseif sounds.choice(event) == "none" and xiv.setting("sounds") then
+        hush()
+    end
+end
+
+local function shown(visit)
+    local frame = _G[visit.frame]
+    return frame and frame:IsShown()
+end
+
+local function arriving()
+    for _, visit in ipairs(sounds.VISITS) do
+        if visit ~= sounds.visit and shown(visit) then
+            return visit
+        end
+    end
+    return nil
+end
+
+local function leaving()
+    local visit = sounds.visit
+    return visit and _G[visit.frame] and not shown(visit) and visit
+end
+
+local function mark(visit, key)
+    sounds.visit = visit
+    sounds.visitAt = GetTime()
+    sounds.visitEvent = sounds.byKey[key]
+end
+
+local function heard(window)
+    local group, file = window.group, window.group.openFile
+    if window.event == sounds.byKey.close then
+        file = group.closeFile
+    end
+    return not windowMuted(group, window.event) and not daylightKeeps(window.event, file)
+end
+
+local function onWindow(window)
+    local opens = window.event == sounds.byKey.open
+    local visit = opens and arriving() or not opens and leaving()
+    local late = not visit and sounds.visitAt == GetTime()
+    if visit then
+        mark(opens and visit or nil, opens and visit.open or visit.close)
+    end
+
+    if (visit or late) and wantMuted(sounds.visitEvent) then
+        if not heard(window) then
+            sounds.fire(sounds.visitEvent)
+        elseif late then
+            hush()
+        else
+            takeOver(sounds.visitEvent)
+        end
+    elseif sounds.windowMode(window.group) == "ffxiv" then
+        sounds.fire(window.event)
+    end
+end
+
+local function onBags(event)
+    local at = GetTime()
+    C_Timer.After(0, function()
+        if sounds.visitAt < at then
+            sounds.fire(event)
+        end
+    end)
+end
+
 local function onPlaySound(kit)
     if type(kit) ~= "number" then
         return
     end
     local window = sounds.windowKit[kit]
     if window then
-        if sounds.windowMode(window.group) == "ffxiv" then
-            sounds.fire(window.event)
-        end
+        onWindow(window)
         return
     end
     local event = sounds.byKit[kit]
-    if event then
+    if not event then
+        return
+    end
+    if event == sounds.byKey.bags or event == sounds.byKey.bagsClose then
+        onBags(event)
+    elseif event.shared then
+        takeOver(event)
+    else
         sounds.fire(event)
     end
+end
+
+local function visitOf(kind)
+    for _, visit in ipairs(sounds.VISITS) do
+        if visit.kind == kind then
+            return visit
+        end
+    end
+    return nil
+end
+
+local function onBuy()
+    sounds.boughtAt = GetTime()
 end
 
 local function keepMuted(file)
@@ -652,6 +772,8 @@ end
 if type(PlaySoundFile) == "function" then
     hooksecurefunc("PlaySoundFile", onPlaySoundFile)
 end
+hooksecurefunc("BuyMerchantItem", onBuy)
+hooksecurefunc("BuybackItem", onBuy)
 hookChat()
 
 xiv.on("PLAYER_LOGIN", function()
@@ -664,6 +786,7 @@ xiv.on("PLAYER_ENTERING_WORLD", function(_, isLogin, isReload)
     local inside = inDungeon()
     local was = sounds.inInstance
     sounds.inInstance = inside
+    sounds.visit = nil
     sounds.groupSize = GetNumGroupMembers()
     if isLogin or isReload or was == nil then
         return
@@ -723,13 +846,25 @@ xiv.on("UI_ERROR_MESSAGE", function()
     fireKey("error")
 end)
 
-xiv.on("MAIL_SHOW", function()
-    fireKey("mailbox")
+xiv.on("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
+    local visit = visitOf(kind)
+    if visit and visit ~= sounds.visit then
+        mark(visit, visit.open)
+        sounds.fire(sounds.visitEvent)
+    end
 end)
 
 xiv.on("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
-    if kind == Enum.PlayerInteractionType.MailInfo then
-        fireKey("mailboxClose")
+    local visit = visitOf(kind)
+    if visit and visit == sounds.visit then
+        mark(nil, visit.close)
+        sounds.fire(sounds.visitEvent)
+    end
+end)
+
+xiv.on("ITEM_PUSH", function()
+    if GetTime() - sounds.boughtAt < sounds.BUY_WAIT then
+        fireKey("buy")
     end
 end)
 

@@ -20,6 +20,26 @@ local bags, levels, cooldowns, unusable, unloaded = {}, {}, {}, {}, {}
 local level, now, fighting, spec = 40, 1000, false, 1
 local timers, listening = {}, {}
 local special, watches, near, tracked = {}, {}, {}, 0
+local auras, coats, worn = {}, {}, {}
+ITEM_MOD_STRENGTH_SHORT, ITEM_MOD_AGILITY_SHORT, ITEM_MOD_STAMINA_SHORT = "Strength", "Agility", "Stamina"
+ITEM_MOD_ATTACK_POWER_SHORT = "Attack Power"
+INVTYPE_WEAPONMAINHAND, INVTYPE_WEAPONOFFHAND = "Main Hand", "Off Hand"
+bit = require("bit")
+CopyTable = function(source)
+    local out = {}
+    for key, value in pairs(source) do
+        out[key] = value
+    end
+    return out
+end
+C_UnitAuras = { GetAuraDataByIndex = function(_, index) return auras[index] end }
+C_Spell = {
+    GetSpellName = function(id) return "Spell " .. id end,
+    GetSpellTexture = function(id) return id end,
+    GetSpellInfo = function(name) return name == "Spell 7620" and {} or nil end,
+}
+function GetWeaponEnchantInfo() return coats.main ~= nil, coats.main, 0, 0, coats.off ~= nil, coats.off end
+function GetInventoryItemID(_, slot) return worn[slot] end
 function UnitLevel() return level end
 function GetTime() return now end
 function InCombatLockdown() return fighting end
@@ -46,7 +66,7 @@ C_Item = {
             return "Item " .. id, nil, nil, nil, levels[id] or 0
         end
     end,
-    GetItemInfoInstant = function(link) return link end,
+    GetItemInfoInstant = function(link) return link, nil, nil, nil, nil, 2, link end,
     IsUsableItem = function(id) return not unusable[id] end,
     GetItemIconByID = function(id) return id * 10 end,
     GetItemNameByID = function(id) return "Item " .. id end,
@@ -84,7 +104,17 @@ local ns = {
         configureCycle = noop,
     },
 }
-for _, name in ipairs({ "OwnItems.lua", "OwnActions.lua" }) do
+local stats, role = { Strength = 2.2, Agility = 1.7, AttackPower = 1, CritRating = 2.3 }, "melee"
+ns.DEFAULTS = {}
+ns.db = function() return store end
+ns.setting = function(key) return store[key] or ns.DEFAULTS[key] end
+ns.GearChoice = {
+    class = function() return "WARRIOR" end,
+    statsOf = function() return { "Strength", "Agility", "Stamina", "AttackPower", "CritRating", "HP5" } end,
+    current = function() return { { role = role, stats = stats } } end,
+}
+ns.Schema = { byKey = { itemWishes = "itemWishes" }, put = function(key, value) store[key] = value end }
+for _, name in ipairs({ "OwnItems.lua", "OwnActions.lua", "OwnBuffItems.lua", "OwnBuffs.lua" }) do
     assert(loadfile(dir .. "/" .. name))("XIVForever", ns)
 end
 local own = ns.OwnActions
@@ -114,7 +144,7 @@ eq("with nothing in the bags the button does nothing", own.text(entries.healing)
 eq("and is dimmed", own.usable(entries.healing), false)
 eq("under its own icon", own.icon(entries.healing), 134834)
 eq("saying so", own.detail(entries.healing), NONE)
-eq("without a number", own.amount(entries.healing), "")
+eq("with a zero", own.amount(entries.healing), 0)
 
 carry(item(LESSER, 5))
 eq("one kind is used by name", own.text(entries.healing), "/use item:858")
@@ -188,6 +218,124 @@ eq("the other talent group has its own buttons", header.attributes["xiv-own-180"
 spec = 1
 own.apply()
 eq("and going back brings the first ones back", header.attributes["xiv-own-180"], "/winken")
+
+local function drink(spell, left, duration)
+    auras[#auras + 1] = { spellId = spell, name = "Spell " .. spell, duration = duration, expirationTime = now + left, auraInstanceID = #auras + 1 }
+end
+
+local MONGOOSE, GIANTS, AGILITY, FORTITUDE = 13452, 9206, 9187, 3825
+level = 60
+carry(item(MONGOOSE, 2), item(GIANTS, 5), item(AGILITY, 3), item(FORTITUDE, 1))
+eq("elixirs follow the role, one for each stat", own.text(entries.elixirs), "/castsequence [@player] reset=combat/60 item:9206, item:13452, xiv")
+eq("counting the next one", own.amount(entries.elixirs), 5)
+local tip = {}
+GameTooltip = { SetOwner = noop, SetText = noop, Show = noop, AddDoubleLine = function(_, label, words) tip[#tip + 1] = label .. "=" .. words end }
+own.tooltip(nil, entries.elixirs, "ANCHOR_RIGHT")
+eq("the tooltip lists what the role wants", table.concat(tip, ", "), "Strength=Item 9206, Agility=Item 13452, Attack Power=None in your bags")
+store.buffWARRIOR_elixir_health = true
+own.scan()
+eq("until it is turned on", own.text(entries.elixirs), "/castsequence [@player] reset=combat/60 item:9206, item:13452, item:3825, xiv")
+drink(11405, 3000, 3600)
+own.scan()
+eq("a buff that's on is skipped", own.text(entries.elixirs), "/castsequence [@player] reset=combat/60 item:13452, item:3825, xiv")
+eq("and looked at again five minutes before it ends", own.waking, now + 2700)
+auras[1].expirationTime = now + 299
+own.scan()
+eq("then it's due", own.text(entries.elixirs):match("item:%d+"), "item:9206")
+store.buffWARRIOR_elixir_health, auras = nil, {}
+drink(11405, 3000, 3600)
+drink(17538, 1700, 1800)
+own.scan()
+eq("with everything on, the button rests", own.text(entries.elixirs), own.NOTHING)
+eq("dimmed", own.usable(entries.elixirs), false)
+eq("saying so", own.detail(entries.elixirs), "Active")
+eq("with its picture", own.icon(entries.elixirs), GIANTS * 10)
+store.itemWishes = { [MONGOOSE] = "never", [AGILITY] = "prefer" }
+auras = {}
+own.scan()
+eq("an item can be skipped", own.text(entries.elixirs), "/castsequence [@player] reset=combat/60 item:9206, item:9187, xiv")
+store.itemWishes = { [LESSER] = "prefer" }
+carry(item(LESSER, 1), item(GREATER, 1))
+eq("or go first", own.text(entries.healing), "/castsequence reset=combat item:858, item:1710")
+store.itemWishes = nil
+
+local SCROLL_STRENGTH, SCROLL_AGILITY = 10310, 10309
+carry(item(SCROLL_STRENGTH, 1), item(SCROLL_AGILITY, 1))
+eq("scrolls go one for each stat", own.text(entries.scrolls), "/castsequence [@player] reset=combat/60 item:10310, item:10309, xiv")
+drink(11405, 3000, 3600)
+own.scan()
+eq("and skip what an elixir gives already", own.text(entries.scrolls), "/castsequence [@player] reset=combat/60 item:10309, xiv")
+auras = {}
+store.buffWARRIOR_scroll_stamina = true
+carry(item(10307, 1))
+drink(1243, 1800, 1800)
+own.scan()
+eq("or a class buff", own.usable(entries.scrolls), false)
+store.buffWARRIOR_scroll_stamina, auras = nil, {}
+
+carry(item(13512, 1), item(13510, 1))
+eq("no flask suits a fighter without Stamina", own.text(entries.flask), own.NOTHING)
+store.buffWARRIOR_flask = "health"
+own.scan()
+eq("but one can be chosen", own.text(entries.flask), "/use item:13510")
+store.buffWARRIOR_flask = nil
+
+carry(item(13927, 2), item(20452, 1), item(12218, 1))
+eq("food by the role", own.text(entries.buffFood), "/use item:20452")
+carry(item(12218, 1))
+eq("or whatever there is", own.text(entries.buffFood), "/use item:12218")
+drink(1248394, 25, 30)
+own.scan()
+eq("not while eating", own.text(entries.buffFood), own.NOTHING)
+auras = {}
+
+worn = { [16] = 7, [17] = 4 }
+carry(item(12404, 3), item(12643, 2), item(20749, 1))
+eq("a sword takes a sharpening stone", own.text(entries.coating), "/use item:12404\n/use 16")
+coats = { main = 1700 * 1000 }
+own.scan()
+eq("then the mace a weightstone", own.text(entries.coating), "/use item:12643\n/use 17")
+coats.off = 1700 * 1000
+own.scan()
+eq("and that's all", own.usable(entries.coating), false)
+coats = {}
+store.buffWARRIOR_main, store.buffWARRIOR_off = "wizard", "none"
+own.scan()
+eq("a hand takes what it's told", own.text(entries.coating), "/use item:20749\n/use 16")
+coats.main = 1700 * 1000
+own.scan()
+eq("or nothing", own.text(entries.coating), own.NOTHING)
+store.buffWARRIOR_main, store.buffWARRIOR_off, coats = nil, nil, {}
+carry(item(6533, 4))
+eq("a lure needs a fishing pole", own.text(entries.lure), own.NOTHING)
+worn = { [16] = 20 }
+own.scan()
+eq("and goes on it", own.text(entries.lure), "/use item:6533\n/use 16")
+
+carry(item(279981, 1), item(279974, 1), item(279944, 1), item(279956, 1))
+eq("the best campfire first", own.text(entries.camp), "/use item:279974")
+cooldowns[279974], cooldowns[279981] = now - 10, now - 10
+own.scan()
+eq("while it's still being lit, the next thing is ready", own.text(entries.camp), "/use item:279944")
+cooldowns[279974], cooldowns[279981] = nil, nil
+drink(1229739, 60, 60)
+own.scan()
+eq("then what helps the role most", own.text(entries.camp), "/use item:279944")
+cooldowns[279944], cooldowns[279956] = now - 10, now - 10
+own.scan()
+eq("then a seat", own.text(entries.camp), "/sit")
+eq("which it says", own.detail(entries.camp), "Sit")
+drink(1229741, 3600, 3600)
+own.scan()
+eq("until the benefits come", own.usable(entries.camp), false)
+auras = {}
+
+eq("a learned trade is offered", own.offered(entries.fishing), true)
+eq("and cast by its name", own.text(entries.fishing), "/cast Spell 7620")
+eq("one you lack isn't", own.offered(entries.alchemy), false)
+
+eq("an aura that matters is noticed", ns.OwnBuffs.touches({ addedAuras = { { spellId = 11405, name = "x" } } }), true)
+eq("another isn't", ns.OwnBuffs.touches({ addedAuras = { { spellId = 5, name = "x" } } }), false)
 
 local media = io.open("XIVForever_Media/Textures/Actions/bags.blp", "rb")
 for key, entry in pairs(entries) do

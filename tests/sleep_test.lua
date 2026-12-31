@@ -104,6 +104,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
+Enum = { PlayerInteractionType = { MailInfo = 17, Merchant = 5, Trainer = 7, Banker = 8 } }
 GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Words.lua")

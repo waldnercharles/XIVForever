@@ -126,7 +126,7 @@ end
 
 function character.needs()
     if xiv.setting("character") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Character"))
+        return tr("Change %1 from Default to use this setting.", tr("Character"))
     end
     return nil
 end

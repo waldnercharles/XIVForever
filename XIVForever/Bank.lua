@@ -347,7 +347,7 @@ end
 
 function bank.needs()
     if xiv.setting("bank") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Bank"))
+        return tr("Change %1 from Default to use this setting.", tr("Bank"))
     end
     return xiv.Inventory.needs()
 end

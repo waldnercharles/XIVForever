@@ -2,7 +2,7 @@ local _, xiv = ...
 
 local tr = xiv.text
 
-local view, hud = xiv.MenuView, xiv.HudMenu
+local view, hud, itemMenu = xiv.MenuView, xiv.HudMenu, xiv.ItemMenu
 
 local menus = {}
 xiv.ContextMenu = menus
@@ -389,9 +389,31 @@ local function hideRegions(region, ...)
     return hideRegions(...)
 end
 
+local function addRow(proxy, row, font)
+    local inset = proxy:GetInset()
+    local least = proxy:GetWidth() - inset.left - inset.right
+    local width = math.max(itemMenu.dress(font), least)
+
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", proxy, "BOTTOMLEFT", inset.left, inset.bottom)
+    row:SetWidth(width)
+    row:Show()
+    return width - least
+end
+
+local function adopt(skin, row)
+    menus.owner[row] = skin
+    skin.frames[#skin.frames + 1] = row
+    skin.rows[#skin.rows + 1] = row
+end
+
 local function onShow(_, proxy)
     hideHints(proxy)
+    local row = itemMenu.open(proxy)
     if not wanted() then
+        if row then
+            addRow(proxy, row)
+        end
         return
     end
 
@@ -405,15 +427,22 @@ local function onShow(_, proxy)
         colorTitle(frame.fontString)
     end
 
+    local wider, taller = 0, 0
+    if row then
+        adopt(skin, row)
+        wider, taller = addRow(proxy, row, menus.font), hud.ROW_H
+    end
+
     local frame = skin.frame
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", proxy, "TOPLEFT", inset.left - F.left, -(inset.top - hud.PAD - F.top))
-    frame:SetPoint("BOTTOMRIGHT", proxy, "BOTTOMRIGHT", -inset.right + F.right, inset.bottom - hud.PAD - F.bottom)
+    frame:SetPoint("BOTTOMRIGHT", proxy, "BOTTOMRIGHT", wider - inset.right + F.right, inset.bottom - hud.PAD - F.bottom - taller)
     frame:SetFrameLevel(proxy:GetFrameLevel())
     frame:Show()
 end
 
 local function onClose(_, proxy)
+    itemMenu.close(proxy)
     local skin = menus.skins[proxy]
     if not skin then
         return

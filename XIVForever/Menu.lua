@@ -44,11 +44,11 @@ for index, tab in ipairs(schema.TABS) do
     assert(menu.TAB_GROUPS[tab.key], tab.page)
 end
 menu.BUTTON_HELP = {
-    [view.BUTTON_DEFAULT] = tr("Puts every setting on this tab back to its default. Apply keeps the change."),
-    [view.BUTTON_APPLY] = tr("Keeps the changes you've made."),
-    [view.BUTTON_CLOSE] = tr("Goes back to the main menu."),
+    [view.BUTTON_DEFAULT] = tr("Put every setting on this tab back to its default. Choose Apply to keep the change."),
+    [view.BUTTON_APPLY] = tr("Keep the changes you have made."),
+    [view.BUTTON_CLOSE] = tr("Return to the main menu."),
 }
-menu.LEAVE_ASK = tr("Apply the changes you've made?")
+menu.LEAVE_ASK = tr("Apply the changes you have made?")
 menu.LOGOUT_ASK = tr("Log out now?")
 menu.LOGIN_TAG = tr("Log out to apply")
 menu.LOGOUT = { macro = function() return xiv.Sleep.logOutText() end }
@@ -228,6 +228,7 @@ end
 local function restoreRow()
     local state = menu.state
     xiv.ComboEditor.forget()
+    xiv.OwnBuffs.forget()
     local rows = menu.rows()
     local store = saved()
     local wanted = store.rows[tabKey()]
@@ -385,7 +386,7 @@ local function detailFor(entry)
         local note = tr("Default: %1.", valueText(entry, schema.default(entry)))
         local before = menu.state.before[entry.key]
         if before ~= nil and before ~= value then
-            note = note .. tr(" Changed from %1; Apply keeps it.", valueText(entry, before))
+            note = note .. tr(" You changed this from %1. Choose Apply to keep it.", valueText(entry, before))
         end
         if entry.combat and InCombatLockdown() then
             note = note .. tr(" Applies after combat.")
@@ -1182,6 +1183,9 @@ end
 local function openSettings(item)
     local state = menu.state
     state.opener = item
+    if item.tab then
+        saved().groups[item.settings] = item.tab
+    end
     showGroup(settingsGroup(item))
     snapshot()
     state.session = true
@@ -1211,7 +1215,7 @@ end
 
 local function leaveTo(target)
     menu.state.session = false
-    if target == "home" then
+    if target == "home" and not menu.state.direct then
         remember()
         goHome()
         return
@@ -2606,6 +2610,7 @@ function menu.open()
     local state = menu.state
     menu.secureItem = nil
     menu.keyed = false
+    state.direct = false
     state.picker = nil
     state.capture = nil
     state.hold = nil
@@ -2701,6 +2706,11 @@ function menu.openTo(item)
     if menu.isOpen() or menu.open() then
         openSettings(item)
     end
+end
+
+function menu.openTab(key)
+    menu.openTo({ key = "settings", settings = menu.groupOf(key).label, tab = key })
+    menu.state.direct = true
 end
 
 function menu.openKeys()

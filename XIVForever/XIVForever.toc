@@ -131,6 +131,7 @@ MapCommand.lua
 Crossbar.lua
 Placement.lua
 OwnItems.lua
+OwnBuffItems.lua
 OwnActions.lua
 ProcSpells.lua
 Procs.lua
@@ -153,6 +154,7 @@ GearWeights.lua
 GearEffects.lua
 GearCurves.lua
 GearChoice.lua
+OwnBuffs.lua
 Schema.lua
 Options.lua
 MainMenu.lua
@@ -163,6 +165,7 @@ CrossbarEdit.lua
 Sleep.lua
 Addons.lua
 WindowCursor.lua
+ItemMenu.lua
 ContextMenu.lua
 Popups.lua
 Merchant.lua

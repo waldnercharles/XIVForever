@@ -240,7 +240,8 @@ UnitIsGroupLeader = function() return leader end
 UnitIsGroupAssistant = function() return false end
 BuffFrame = { HasActiveAura = function() return true end, SetGamepadFocus = function() return true end }
 DebuffFrame = { HasActiveAura = function() return false end }
-C_Item = { GetItemCount = function() return 1 end, RequestLoadItemDataByID = function() end }
+C_Item = { GetItemCount = function() return 1 end, RequestLoadItemDataByID = function() end,
+    GetItemNameByID = function(id) return "Item " .. id end }
 C_StorePublic = { IsEnabled = function() return false end }
 C_CatalogShop = { IsShop2Enabled = function() return false end }
 EditModeManagerFrame = { CanEnterEditMode = function() return true end }
@@ -440,7 +441,7 @@ ns.TargetBar = { note = function() return nil end, changed = function() end,
         return targetSample, 1
     end }
 ns.OwnActions = { at = function() return nil end, displace = function() end, stopDrag = function() end }
-for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "AuraLights.lua", "DispelSpells.lua", "Dispels.lua", "ComboLists.lua", "ComboBook.lua", "Hidden.lua", "TargetHealth.lua", "Hits.lua", "Talents.lua", "Combos.lua", "ComboEditor.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "AuraLights.lua", "DispelSpells.lua", "Dispels.lua", "ComboLists.lua", "ComboBook.lua", "Hidden.lua", "TargetHealth.lua", "Hits.lua", "Talents.lua", "Combos.lua", "ComboEditor.lua", "CrossbarView.lua", "GameSettings.lua", "Addons.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "OwnBuffItems.lua", "OwnBuffs.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "StartGuard.lua", "CrossbarEdit.lua" }) do
     load(file)
 end
 load("Placement.lua")
@@ -558,7 +559,7 @@ check("the menu takes the pad and keyboard", mbind()["PADDUP"] == "XIVForeverMen
 check("the main menu shows, the settings page doesn't", view.home.shown and not view.page.shown and view.homeShade.shown)
 check("FFXIV's seven categories, Character raised in gold", view.pills[1].label.text == "Character" and view.pills[7].label.text == "System" and view.pills[1].gold.left.shown and view.pills[2].blue.left.shown)
 check("Character lists the game's panels, with Character in the middle as in FFXIV", homeItems() == "Stance,Sit,Spellbook,Talents,Currency,Character,Bags,Reputation,PvP,Collections,Toggle PvP")
-check("the help line describes the selected entry", view.homeHelp.text:find("vital information") ~= nil)
+check("the help line describes the selected entry", view.homeHelp.text:find("equipped gear") ~= nil)
 check("the footer offers Use and Close", footer("Use") ~= nil and footer("Close") ~= nil and footer("Back") == nil)
 local doer = _G.XIVForeverMenuDo
 check("A on Character clicks the game's own Character button through a secure button", mbind()["PAD1"] == "XIVForeverMenuDo" and mbind()["ENTER"] == "XIVForeverMenuDo" and doer.attrs.type1 == "click" and doer.attrs.clickbutton == micro.CharacterMicroButton)
@@ -770,7 +771,7 @@ local row = nil
 for _, r in ipairs(view.rows) do if r.label.shown and r.label.text == "Controls" then row = r end end
 check("the row says what it was", row and row.was.shown and row.was.text == "was Hold")
 check("and shows the changed dot", row.dot.shown)
-check("the detail panel explains it", view.detailTitle.text == "Controls" and view.detailNote.text:find("Changed from Hold; Apply keeps it") ~= nil)
+check("the detail panel explains it", view.detailTitle.text == "Controls" and view.detailNote.text:find("You changed this from Hold. Choose Apply to keep it") ~= nil)
 check("with its name at the top and no trail of where it lives", view.detailPath == nil and view.detailTitle.points.TOPLEFT[4] == -view.DETAIL_TITLE_Y)
 check("with a change made, Apply lights up", footer("Apply").label.alpha ~= 0.35)
 tap("left") tap("left")
@@ -871,7 +872,37 @@ tap("nextTab")
 local combosTab = assert(loadfile((arg[0]:gsub("menu_test", "combo_editor"))))
 combosTab({ ns = ns, menu = menu, schema = schema, view = view, tap = tap, check = check, selected = selected, onTab = onTab,
     footer = footer, learned = learned, bars = bars, bumps = function() return bumps end })
+local queued, hotbarItems = 0, ns.OwnActions
+CopyTable = CopyTable or function(source)
+    local out = {}
+    for key, value in pairs(source) do
+        out[key] = value
+    end
+    return out
+end
+ns.OWN_ITEMS = { heal = { [858] = 200 }, food = { [117] = 21 } }
+ns.OwnActions = { bagItems = function() return { [858] = true, [13452] = true, [117] = true, [2] = true } end, queue = function() queued = queued + 1 end }
 tap("nextTab")
+check("Items lists the buffs first", onTab("items") and selected().section == "Elixirs")
+local wishRows = {}
+for _, row in ipairs(menu.rows()) do
+    if row.entry and row.entry.read then
+        wishRows[#wishRows + 1] = row.entry
+    end
+end
+check("then what the buttons can use from the bags", #wishRows == 3 and wishRows[1].label == "Item 117" and wishRows[2].id == "wish13452")
+schema.put(wishRows[2], "never")
+check("an item can be left out", ns.OwnBuffs.wish(13452) == "never" and wishRows[2].read() == "never" and queued == 1)
+schema.put(wishRows[2], "auto")
+check("and taken back without a trace", ns.db().itemWishes == nil and wishRows[2].read() == "auto")
+local elixir = selected()
+local usual = schema.get(elixir)
+schema.put(elixir, not usual)
+check("a buff keeps your choice", ns.db()[elixir.key] == not usual)
+schema.put(elixir, usual)
+check("and stores nothing when it's the role's own", ns.db()[elixir.key] == nil)
+tap("nextTab")
+ns.OwnActions = hotbarItems
 check("R1 wraps within Hotbar Settings, back to Display", onTab("display") and selected().key == "xhbCooldownText")
 check("Display holds the lock and Masque", schema.byKey.xhbLock.tab == "display" and schema.byKey.xhbMasque.tab == "display")
 tap("nextTab")
@@ -1234,7 +1265,7 @@ tap("down")
 check("then Nameplates", selected().key == "platePortrait")
 tap("down")
 check("then 3D portrait background, off until the party list shows 3D portraits", selected().key == "portraitBack"
-    and schema.byKey.portraitBack.needs() == "Off until Party list is set to 3D portrait.")
+    and schema.byKey.portraitBack.needs() == "Set Party list to 3D portrait to use this setting.")
 tap("down")
 check("a class row shows its icon beside the value", selected().key == "classIconWARRIOR"
     and shownRow("Warrior").control.icon.shown and shownRow("Warrior").control.icon.texture == ns.JobIcons.ATLAS)

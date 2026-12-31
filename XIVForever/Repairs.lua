@@ -573,18 +573,18 @@ end
 
 function repairs.needs()
     if not xiv.Shop.needs() and not repairs.wanted() then
-        return tr("Off while %1 is set to %2.", tr("Merchant: Repairs"), tr("Icons"))
+        return tr("Change %1 from %2 to use this setting.", tr("Merchant: Repairs"), tr("Icons"))
     end
     return xiv.Shop.needs()
 end
 
 function repairs.asks()
-    local values = { { value = "always", label = tr("Always"), text = tr("Before every repair, as in XIV.") } }
+    local values = { { value = "always", label = tr("Always"), text = tr("Ask before every repair, as in XIV.") } }
     for _, copper in ipairs(repairs.ASK) do
         local amount = xiv.setting("money") == "gil" and xiv.Money.text(copper) or xiv.Money.coins(copper)
-        values[#values + 1] = { value = tostring(copper), label = tr("Over %1", amount), text = tr("Only when it costs more than %1.", amount) }
+        values[#values + 1] = { value = tostring(copper), label = tr("Over %1", amount), text = tr("Ask only when a repair costs more than %1.", amount) }
     end
-    values[#values + 1] = { value = "never", label = tr("Never"), text = tr("Repairs start right away.") }
+    values[#values + 1] = { value = "never", label = tr("Never"), text = tr("Repair right away.") }
     return values
 end
 

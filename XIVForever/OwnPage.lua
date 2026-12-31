@@ -1,5 +1,7 @@
 local _, xiv = ...
 
+local tr = xiv.text
+
 local ownPage = {}
 xiv.OwnPage = ownPage
 
@@ -42,7 +44,8 @@ end
 
 local function paint(entry)
     local row, detail = rows[entry.key], own.detail(entry)
-    xiv.SpellTile.paintOwn(row, own.icon(entry), detail and entry.label .. "\n" .. detail or entry.label, not own.usable(entry))
+    xiv.SpellTile.paintOwn(row, own.icon(entry), detail and entry.label .. "\n" .. detail or entry.label, not own.usable(entry),
+        own.amount(entry))
     row.Button:SetAttribute("macrotext", own.text(entry))
 end
 
@@ -59,6 +62,11 @@ local function newRow(entry)
         own.startDrag(entry.key, nil)
     end)
     button:SetScript("OnDragStop", own.stopDrag)
+    button:HookScript("OnClick", function(_, pressed)
+        if pressed == "RightButton" and entry.category == "items" then
+            ownPage.choose()
+        end
+    end)
     entries[button] = entry
     return row
 end
@@ -73,9 +81,18 @@ local function groupsOf(key)
                 shown.rows[#shown.rows + 1] = rows[entry.key]
             end
         end
-        groups[#groups + 1] = shown
+        if #shown.rows > 0 then
+            groups[#groups + 1] = shown
+        end
     end
     return groups
+end
+
+local function noteOf(category)
+    if category.key == "items" and padStyle() then
+        return tr("Each button uses the best item in your bags. Press %1 to choose what it uses.", xiv.Pad.describe("PADFORWARD"))
+    end
+    return category.note
 end
 
 local function lay()
@@ -86,7 +103,7 @@ local function lay()
             paint(entry)
         end
     end
-    list.note:SetText(ownPage.category().note)
+    list.note:SetText(noteOf(ownPage.category()))
     T.lay(list, groups, true, ownPage.showing)
     return groups[1].rows[1].Button
 end
@@ -120,7 +137,8 @@ local function wantedKeys()
     end
     local entry = current()
     return { PADLSHOULDER = "XIVForeverOwnPrevious", PADRSHOULDER = "XIVForeverOwnNext",
-        PAD1 = entry and ownPage.TILE .. entry.key, PAD3 = entry and "XIVForeverOwnPlace" }
+        PAD1 = entry and ownPage.TILE .. entry.key, PAD3 = entry and "XIVForeverOwnPlace",
+        PADFORWARD = ownPage.showing == "items" and "XIVForeverOwnChoose" or nil }
 end
 
 function ownPage.sync()
@@ -199,6 +217,11 @@ function ownPage.resize(count)
     end
 end
 
+function ownPage.choose()
+    GameTooltip:Hide()
+    xiv.Menu.openTab("items")
+end
+
 local function keyButton(name, onClick)
     local button = CreateFrame("Button", name, UIParent)
     button:RegisterForClicks("AnyDown")
@@ -221,6 +244,8 @@ function ownPage.dress(frame, host, gameList, tooltip, changedPage)
             ownPage.sync()
         end
     end)
+
+    keyButton("XIVForeverOwnChoose", ownPage.choose)
 
     hooksecurefunc(SmartNavigation, "SelectButton", function()
         if ownPage.showing then

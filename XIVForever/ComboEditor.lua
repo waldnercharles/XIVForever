@@ -30,30 +30,30 @@ editor.POWERS = { WARRIOR = { 1 }, ROGUE = { 3 }, DRUID = { 0, 1, 3 } }
 editor.MANA = { 0 }
 editor.POWER = {
     [0] = {
-        name = tr("Mana"), text = tr("How much of your mana you have."),
+        name = tr("Mana"), text = tr("Check how much of your mana you have."),
         over = function(count) return tr("%1%+ mana", count), tr("You have at least %1% of your mana.", count) end,
         under = function(count) return tr("Under %1% mana", count), tr("You have less than %1% of your mana.", count) end,
     },
     [1] = {
-        name = tr("Rage"), text = tr("How much rage you have."),
+        name = tr("Rage"), text = tr("Check how much rage you have."),
         over = function(count) return tr("%1+ rage", count), tr("You have at least %1 rage.", count) end,
         under = function(count) return tr("Under %1 rage", count), tr("You have less than %1 rage.", count) end,
     },
     [3] = {
-        name = tr("Energy"), text = tr("How much energy you have."),
+        name = tr("Energy"), text = tr("Check how much energy you have."),
         over = function(count) return tr("%1+ energy", count), tr("You have at least %1 energy.", count) end,
         under = function(count) return tr("Under %1 energy", count), tr("You have less than %1 energy.", count) end,
     },
 }
 editor.NONE = {
-    sting = { on = "target", label = tr("No sting on target"), text = tr("None of your stings is on the target.") },
-    curse = { on = "target", label = tr("No curse on target"), text = tr("None of your curses is on the target.") },
-    bane = { on = "target", label = tr("No bane on target"), text = tr("None of your banes is on the target.") },
+    sting = { on = "target", label = tr("No sting on target"), text = tr("The target has none of your stings.") },
+    curse = { on = "target", label = tr("No curse on target"), text = tr("The target has none of your curses.") },
+    bane = { on = "target", label = tr("No bane on target"), text = tr("The target has none of your banes.") },
     seal = { on = "you", label = tr("No seal on you"), text = tr("You have no seal.") },
     aspect = { on = "you", label = tr("No aspect on you"), text = tr("You have no aspect.") },
     shield = { on = "you", label = tr("No shield on you"), text = tr("You have none of your elemental shields.") },
     armor = { on = "you", label = tr("No armor on you"), text = tr("You have none of your armor spells.") },
-    totem = { on = "you", label = tr("No such totem"), text = tr("No totem of its element is standing.") },
+    totem = { on = "you", label = tr("No such totem"), text = tr("No totem of this element is standing.") },
 }
 
 editor.cache = {}
@@ -88,7 +88,7 @@ local LABELS = {
             return when.aura and tr("Under %1 %2 on target", when.count, name) or tr("Under %1 on target", when.count),
                 tr("%1 is on the target fewer than %2 times.", name, when.count)
         end
-        return when.aura and tr("No %1 on target", name) or tr("Not on target"), tr("%1 isn't on the target.", name)
+        return when.aura and tr("No %1 on target", name) or tr("Not on target"), tr("%1 is not on the target.", name)
     end,
     [WHEN.TARGET_HAS] = function(when, name)
         if when.count then
@@ -104,7 +104,7 @@ local LABELS = {
             return when.aura and tr("Under %1 %2 on you", when.count, name) or tr("Under %1 on you", when.count),
                 tr("You have %1 fewer than %2 times.", name, when.count)
         end
-        return when.aura and tr("No %1 on you", name) or tr("Not on you"), tr("You don't have %1.", name)
+        return when.aura and tr("No %1 on you", name) or tr("Not on you"), tr("You do not have %1.", name)
     end,
     [WHEN.YOU_HAVE] = function(when, name)
         if when.count then
@@ -120,29 +120,29 @@ local LABELS = {
     end,
     [WHEN.ENEMIES] = function(when)
         return tr("%1+ enemies", when.count),
-            tr("Enemies fighting near you, or near the target for a ranged ability: %1 or more.", when.count)
+            tr("At least %1 enemies fight near you, or near the target for a ranged ability.", when.count)
     end,
     [WHEN.POINTS] = function(when)
         return when.count == editor.POINTS and tr("%1 combo points", when.count) or tr("%1+ combo points", when.count),
-            tr("Combo points on the target: %1 or more.", when.count)
+            tr("You have at least %1 combo points on the target.", when.count)
     end,
     [WHEN.ELITE] = function()
         return tr("Elite or boss"), tr("The target is an elite, a rare elite or a boss.")
     end,
     [WHEN.BOSS] = function()
-        return tr("Boss"), tr("The target is a boss, or a boss fight is on.")
+        return tr("Boss"), tr("The target is a boss, or you are in a boss fight.")
     end,
     [WHEN.SHORT] = function()
         return tr("Too little power"),
-            tr("You can't afford the step that would light next: too little mana, rage or energy.")
+            tr("You cannot afford the step that would light next. You have too little mana, rage or energy.")
     end,
     [WHEN.KILLS] = function()
         return tr("Would kill the target"),
-            tr("It should kill the target. The estimate starts from the ability's numbers and learns from your fights.")
+            tr("This ability should kill the target. The estimate starts from its numbers and learns from your fights.")
     end,
     [WHEN.DYING] = function(when)
         return tr("Dies within %1 s", when.count),
-            tr("At the pace its health is falling, the target dies within %1 seconds.", when.count)
+            tr("The target dies within %1 seconds at the pace its health is falling.", when.count)
     end,
     [WHEN.HEALTH] = function(when)
         return tr("Target: %1%+ health", when.count), tr("The target has at least %1% of its health.", when.count)
@@ -169,7 +169,7 @@ local LABELS = {
         return tr("%1 on cooldown", name), tr("%1 is on cooldown, or not on your hotbar.", name)
     end,
     [WHEN.UNLEARNED] = function(_, name)
-        return tr("Without %1", name), tr("You haven't learned %1.", name)
+        return tr("Without %1", name), tr("You have not learned %1.", name)
     end,
     [WHEN.NEAR] = function(when)
         if when.count == combos.TOUCH then
@@ -184,30 +184,30 @@ local LABELS = {
         return tr("Beyond %1 yards", when.count), tr("The target is farther than %1 yards.", when.count)
     end,
     [WHEN.MOVING] = function()
-        return tr("While moving"), tr("You're moving.")
+        return tr("While moving"), tr("You are moving.")
     end,
     [WHEN.STILL] = function()
-        return tr("Standing still"), tr("You aren't moving.")
+        return tr("Standing still"), tr("You are not moving.")
     end,
     [WHEN.HELD] = function()
         return tr("Crowd controlled"), tr("The target is stunned, asleep, rooted, feared or otherwise under crowd control.")
     end,
     [WHEN.FREE] = function()
-        return tr("Not crowd controlled"), tr("The target isn't under any crowd control.")
+        return tr("Not crowd controlled"), tr("The target is not under any crowd control.")
     end,
     [WHEN.ON_YOU] = function()
         return tr("Attacking you"), tr("The target is attacking you.")
     end,
     [WHEN.LOST] = function()
         return tr("Attacking your group"),
-            tr("You're the tank and the target is attacking someone else in your group. Never lights with a damage or healer role, or while another tank has it.")
+            tr("You are the tank, and the target is attacking someone else in your group. This never lights for a damage or healer role, or while another tank has the target.")
     end,
     [WHEN.GROUP] = function()
-        return tr("In a group"), tr("You're in a party or raid.")
+        return tr("In a group"), tr("You are in a party or raid.")
     end,
     [WHEN.FITS] = function()
         return tr("Heals without waste"),
-            tr("The target is missing at least as much health as this heals. With several ranks on your hotbar, the largest one that fits lights.")
+            tr("The target is missing at least as much health as this ability heals. With several ranks on your hotbar, the largest one that fits lights.")
     end,
     [WHEN.TALENT] = function(when)
         return tr("With %1", nameOf(when.spell)), tr("You have the talent %1.", nameOf(when.spell))
@@ -314,14 +314,14 @@ local function abilityMenu(title, current, helpful, choose)
         if spell.ranks and (not helpful or C_Spell.IsSpellHelpful(key)) then
             local item = { label = nameOf(key), value = key, icon = icon(key), current = key == current }
             if bars[key] then
-                item.text = tr("On your hotbar.")
+                item.text = tr("This ability is on your hotbar.")
                 placed[#placed + 1] = item
             elseif combos.known(key) then
-                item.text = tr("Learned, but not on your hotbar. A step only lights while its ability is on the hotbar.")
+                item.text = tr("You know this ability, but it is not on your hotbar. A step lights only while its ability is on the hotbar.")
                 item.dim = true
                 learned[#learned + 1] = item
             elseif listed[key] or item.current then
-                item.text = tr("Not learned yet. The step is skipped until you learn it.")
+                item.text = tr("You have not learned this ability. The list skips the step until you learn it.")
                 item.dim = true
                 other[#other + 1] = item
             end
@@ -332,7 +332,7 @@ local function abilityMenu(title, current, helpful, choose)
     addAll(items, placed, 1)
     addAll(items, learned, 2)
     addAll(items, other, 3)
-    return { title = title, help = tr("Abilities on your hotbar come first, then the rest of what you've learned."), items = items,
+    return { title = title, help = tr("Abilities on your hotbar come first, then the rest of what you have learned."), items = items,
         choose = choose }
 end
 
@@ -485,7 +485,7 @@ local function conditionMenu(entry, slot)
         if not xiv.EFFECT_SECONDS[step.spell] then
             return
         end
-        local title, about = tr("Missing or running out"), tr("Refreshes it early. The time is counted from your own cast, so nobody else's counts.")
+        local title, about = tr("Missing or running out"), tr("Set how early to refresh it. Only the time of your own cast counts.")
         local current = now(is, false) and was.left ~= nil
         item(group, title, about, current, function()
             local function choose(count, left)
@@ -521,7 +521,7 @@ local function conditionMenu(entry, slot)
         item(group, label, text, current, function() return oneOf(label, text, help, groups, was, set) end)
     end
 
-    item(0, tr("No condition"), tr("Nothing more has to be true."), was == nil, function() return set(nil) end)
+    item(0, tr("No condition"), tr("Add no other condition."), was == nil, function() return set(nil) end)
     if now(WHEN.TALENT) then
         local label, text = editor.describe(step, was)
         item(0, label, text, true, function() return set(was) end)
@@ -539,10 +539,10 @@ local function conditionMenu(entry, slot)
     if not healing and xiv.HIT_SPELLS[spell.ranks[1]] then
         plain(1, WHEN.KILLS)
     end
-    several(1, tr("Target's health"), tr("How much of its health the target has left."), tr("How much health?"),
+    several(1, tr("Target's health"), tr("Check how much of its health the target has left."), tr("How much health?"),
         each(WHEN.HEALTH_UNDER, editor.HEALTH), each(WHEN.HEALTH, editor.HEALTH))
     if not healing then
-        amount(1, WHEN.DYING, tr("Target dies soon"), tr("Goes by the pace its health is falling, so it needs a second or two of fighting to tell."),
+        amount(1, WHEN.DYING, tr("Target dies soon"), tr("Check how fast the target's health is falling. This needs a second or two of fighting."),
             tr("Within how many seconds?"), (function()
                 local out = {}
                 for _, value in ipairs(editor.SECONDS) do
@@ -552,13 +552,13 @@ local function conditionMenu(entry, slot)
             end)())
     end
     local effects = healing and "friend" or "target"
-    effect(1, WHEN.TARGET_HAS, effects, false, tr("Effect on the target"), tr("One of your effects has to be on the target."))
-    effect(1, WHEN.TARGET_LACKS, effects, true, tr("Effect missing on the target"), tr("One of your effects has to be missing from the target."))
+    effect(1, WHEN.TARGET_HAS, effects, false, tr("Effect on the target"), tr("Require one of your effects on the target."))
+    effect(1, WHEN.TARGET_LACKS, effects, true, tr("Effect missing on the target"), tr("Require one of your effects to be missing from the target."))
     if not healing then
-        several(1, tr("Distance"), tr("How far away the target is."), tr("How far?"), each(WHEN.NEAR, editor.YARDS), each(WHEN.BEYOND, editor.YARDS))
-        several(1, tr("Who it attacks"), tr("Whether the target is attacking you, or someone you should protect as the tank."), tr("Who?"),
+        several(1, tr("Distance"), tr("Check how far away the target is."), tr("How far?"), each(WHEN.NEAR, editor.YARDS), each(WHEN.BEYOND, editor.YARDS))
+        several(1, tr("Who it attacks"), tr("Check whether the target is attacking you, or someone you should protect as the tank."), tr("Who?"),
             { { is = WHEN.ON_YOU }, { is = WHEN.LOST } })
-        several(1, tr("Crowd control"), tr("Whether the target is stunned, asleep or held in another way."), tr("Which one?"),
+        several(1, tr("Crowd control"), tr("Check whether the target is stunned, asleep or held in another way."), tr("Which one?"),
             { { is = WHEN.HELD }, { is = WHEN.FREE } })
         plain(1, WHEN.ELITE)
         plain(1, WHEN.BOSS)
@@ -572,27 +572,27 @@ local function conditionMenu(entry, slot)
     end
     local class = select(2, UnitClass("player"))
     if editor.HAS_POINTS[class] and not healing then
-        amount(2, WHEN.POINTS, tr("Combo points"), tr("The combo points you have on the target."), tr("How many combo points?"),
+        amount(2, WHEN.POINTS, tr("Combo points"), tr("Check how many combo points you have on the target."), tr("How many combo points?"),
             upTo(1, editor.POINTS, orMore))
     end
     for _, power in ipairs(editor.POWERS[class] or editor.MANA) do
         local P = editor.POWER[power]
         several(2, P.name, P.text, tr("How much?"), each(WHEN.POWER_UNDER, editor.AMOUNTS, power), each(WHEN.POWER, editor.AMOUNTS, power))
     end
-    several(2, tr("Your health"), tr("How much of your own health you have left."), tr("How much health?"),
+    several(2, tr("Your health"), tr("Check how much of your own health you have left."), tr("How much health?"),
         each(WHEN.YOUR_HEALTH_UNDER, editor.HEALTH), each(WHEN.YOUR_HEALTH, editor.HEALTH))
-    effect(2, WHEN.YOU_HAVE, "you", false, tr("Effect on you"), tr("One of your own effects, such as Clearcasting, has to be on you."))
-    effect(2, WHEN.YOU_LACK, "you", true, tr("Effect missing on you"), tr("One of your own effects has to be missing."))
-    several(2, tr("Moving"), tr("Whether you're moving or standing still."), tr("Which one?"),
+    effect(2, WHEN.YOU_HAVE, "you", false, tr("Effect on you"), tr("Require one of your own effects on you, such as Clearcasting."))
+    effect(2, WHEN.YOU_LACK, "you", true, tr("Effect missing on you"), tr("Require one of your own effects to be missing."))
+    several(2, tr("Moving"), tr("Check whether you are moving or standing still."), tr("Which one?"),
         { { is = WHEN.MOVING }, { is = WHEN.STILL } })
     plain(2, WHEN.GROUP)
     if not healing then
         plain(2, WHEN.SHORT)
     end
 
-    item(3, tr("Another ability"), tr("Whether another ability is ready, on cooldown or not learned yet."),
+    item(3, tr("Another ability"), tr("Check whether another ability is ready, on cooldown or not learned yet."),
         now(WHEN.READY) or now(WHEN.COOLING) or now(WHEN.UNLEARNED), function() return abilityState(was, set) end)
-    amount(3, WHEN.ENEMIES, tr("Number of enemies"), tr("Counts enemies in the fight within %1 yards of you, or of the target for a ranged ability.", combos.NEAR),
+    amount(3, WHEN.ENEMIES, tr("Number of enemies"), tr("Count the enemies in the fight within %1 yards of you, or of the target for a ranged ability.", combos.NEAR),
         tr("How many enemies?"), upTo(1, editor.ENEMIES, orMore))
     return { title = name, help = tr("When may this step light?"), items = items, choose = function(run) return run() end }
 end
@@ -600,22 +600,22 @@ end
 local function stepMenu(entry)
     local part, index, step = entry.part, entry.index, entry.step
     local items = {
-        { label = tr("Change ability"), text = tr("Puts another ability in this place. Conditions that still make sense stay."), value = function()
+        { label = tr("Change ability"), text = tr("Put another ability in this place. Conditions that still make sense stay."), value = function()
             return abilityMenu(tr("Change ability"), step.spell, part == "heal", function(spell) setAbility(entry, spell) end)
         end },
-        { label = tr("Move"), text = tr("Moves the step up or down. Steps higher up win when several are ready."), value = function()
+        { label = tr("Move"), text = tr("Move the step up or down. When several steps are ready, the highest one lights."), value = function()
             xiv.Menu.startMove(part, index, xiv.db()[book.KEY], entry.id)
         end },
-        { label = tr("Add a step below"), text = tr("Adds another ability right after this one."), value = function()
+        { label = tr("Add a step below"), text = tr("Add another ability right after this one."), value = function()
             return abilityMenu(tr("Add a step below"), nil, part == "heal", function(spell) insert(part, index + 1, { spell = spell }) end)
         end },
-        { label = tr("Copy"), text = tr("Adds the same step again below, for the same ability under other conditions."), value = function()
+        { label = tr("Copy"), text = tr("Add the same step again below, to light the same ability under other conditions."), value = function()
             insert(part, index + 1, book.copyStep(step))
         end },
-        { label = step.hide and tr("Turn on") or tr("Turn off"), text = tr("A step that's off stays in the list but never lights."), value = function()
+        { label = step.hide and tr("Turn on") or tr("Turn off"), text = tr("Turn a step off to keep it in the list without lighting it."), value = function()
             entry.clear(1)
         end },
-        { label = tr("Remove"), text = tr("Takes the step out of the list."), value = function()
+        { label = tr("Remove"), text = tr("Remove the step from the list."), value = function()
             edit(function(list) table.remove(list[part], index) end)
             local left = #book.steps(part)
             show(part, left == 0 and editor.ADD or math.min(index, left))
@@ -648,10 +648,10 @@ local function reasonOff(entry)
         return tr("This step is off.")
     end
     if not entry.known then
-        return tr("You haven't learned this, so the step is skipped.")
+        return tr("You have not learned this ability, so the list skips the step.")
     end
     if not entry.placed then
-        return tr("It isn't on your hotbar, so it can't light.")
+        return tr("This ability is not on your hotbar, so it cannot light.")
     end
     return nil
 end
@@ -665,8 +665,8 @@ local function detail(entry)
             out.values[#out.values + 1] = { label = label, text = text, current = xiv.Menu.state.slot == index + 1 }
         end
     end
-    local note = #out.values > 0 and tr("It also has to be ready, affordable and in range, with no step above it lit.")
-        or tr("Lights whenever it's ready, affordable and in range, with no step above it lit.")
+    local note = #out.values > 0 and tr("The ability also has to be ready, affordable and in range, with no step above it lit.")
+        or tr("This step lights whenever its ability is ready, affordable and in range, with no step above it lit.")
     local off = reasonOff(entry)
     out.note = off and xiv.MenuView.goldText(off) .. "\n\n" .. note or note
     return out
@@ -682,9 +682,9 @@ local function stepEntry(part, index, step, bars)
     entry.needs = function() return reasonOff(entry) end
     entry.detail = function() return detail(entry) end
     entry.text = function()
-        return xiv.Menu.state.slot > 1 and tr("When this step may light. Both conditions have to be true.")
-            or part == "heal" and tr("Heals for the friend you target, the one in your target circle, or yourself in a fight. Healers see these first, others only when no enemy is targeted.")
-            or tr("The highest step that's ready lights up on your hotbar.")
+        return xiv.Menu.state.slot > 1 and tr("Choose when this step may light. Both conditions have to be true.")
+            or part == "heal" and tr("Light heals for the friend you target, the one in your target circle, or yourself in a fight. Healers see these first. Others see them only while they target no enemy.")
+            or tr("The highest step that is ready lights up on your hotbar.")
     end
     entry.menu = function(slot)
         return slot > 1 and conditionMenu(entry, slot - 1) or stepMenu(entry)
@@ -702,13 +702,13 @@ end
 
 local function listValues()
     local out = { { value = book.AUTO, label = tr("By talents: %1", book.name(book.byTalents())),
-        text = tr("Follows the talent tree you've put the most points in.") } }
+        text = tr("Follow the talent tree with the most points.") } }
     for _, list in ipairs(book.all()) do
         local text = nil
         if not book.isShipped(list.key) then
-            text = tr("Your own list.")
+            text = tr("Use your own list.")
         elseif book.isChanged(list.key) then
-            text = tr("You've changed this list.")
+            text = tr("You have changed this list.")
         end
         out[#out + 1] = { value = list.key, label = list.name, text = text,
             icon = list.icon and { file = list.icon, coords = editor.CROP } }
@@ -719,12 +719,12 @@ end
 local function listMenu()
     local key = book.key()
     local items = { { label = tr("Copy to a new list"), value = book.duplicate,
-        text = tr("Makes a list of your own from this one and switches to it. Handy for keeping one for bosses and one for questing.") } }
+        text = tr("Make your own copy of this list and switch to it.") } }
     if book.isChanged(key) then
-        items[2] = { label = tr("Undo all changes"), value = book.remove, text = tr("Puts this list back to the way it came.") }
+        items[2] = { label = tr("Undo all changes"), value = book.remove, text = tr("Put this list back to the way it came.") }
     elseif not book.isShipped(key) then
         items[2] = { label = tr("Delete this list"), value = book.remove,
-            text = tr("Removes this list and goes back to the one for your talents.") }
+            text = tr("Remove this list and go back to the one for your talents.") }
     end
     return { title = book.name(key), help = tr("What do you want to do with this list?"), items = items,
         choose = function(run) run(key) end }
@@ -732,7 +732,7 @@ end
 
 editor.LIST = { id = "comboList", kind = "choice", tab = "combos", picker = true, swatches = true, label = tr("List"),
     values = listValues, default = book.AUTO, read = book.choice, write = book.choose,
-    text = tr("The abilities that light, from the first to the last. Each character picks its own list; the lists are shared by your characters of the same class.") }
+    text = tr("Choose the list of abilities that light, from the first to the last. Each character chooses its own list. Your characters of the same class share the lists.") }
 editor.OPTIONS = { id = "comboOptions", kind = "action", tab = "combos", label = tr("List options"), button = tr("Open"),
     text = tr("Copy this list, undo your changes to it, or delete a list of your own."), menu = listMenu }
 

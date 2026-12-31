@@ -460,7 +460,7 @@ end
 
 function page.needs()
     if xiv.setting(page.PREFIX) ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Talents"))
+        return tr("Change %1 from Default to use this setting.", tr("Talents"))
     end
     return nil
 end

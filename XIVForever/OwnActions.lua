@@ -18,7 +18,7 @@ own.LATER = 0.2
 own.DRAG = { size = 44, alpha = 0.85 }
 
 own.CATEGORIES = {
-    { key = "items", label = ITEMS, icon = "bags", note = tr("Each button uses the best item in your bags.") },
+    { key = "items", label = ITEMS, icon = "bags", note = tr("Each button uses the best item in your bags. Right-click one to choose what it uses.") },
     { key = "emotes", label = tr("Emotes"), icon = "emotes", note = tr("List of emotes that can be assigned to the hotbar.") },
     { key = "commands", label = tr("Commands"), icon = "signs", note = tr("List of commands that can be assigned to the hotbar.") },
 }
@@ -34,6 +34,21 @@ own.ITEMS = {
         { key = "questItem", label = tr("Quest Item"), quest = true, icon = "keyitems" },
         { key = "hearthstone", label = tr("Hearthstone"), item = own.HEARTHSTONE, icon = 134414 },
         { key = "mount", label = MOUNT, macro = own.MOUNT, icon = "mount" },
+    } },
+    { title = tr("Buffs"), rows = {
+        { key = "elixirs", label = tr("Elixirs"), pick = "pickEach", group = "elixir", like = 13452 },
+        { key = "flask", label = tr("Flask"), pick = "pickOne", group = "flask", like = 13512 },
+        { key = "scrolls", label = tr("Scrolls"), pick = "pickEach", group = "scroll", like = 10310 },
+        { key = "buffFood", label = tr("Buff Food"), pick = "pickOne", group = "meal", like = 18254 },
+        { key = "coating", label = tr("Weapon Coating"), pick = "pickCoating", like = 12404 },
+        { key = "camp", label = tr("Camp"), pick = "pickCamp", like = 279974 },
+    } },
+    { title = tr("Professions"), rows = {
+        { key = "fishing", spell = 7620 }, { key = "lure", label = tr("Fishing Lure"), pick = "pickCoating", lure = true, like = 6533 },
+        { key = "findHerbs", spell = 2383 }, { key = "findMinerals", spell = 2580 }, { key = "smelting", spell = 2656 },
+        { key = "disenchant", spell = 13262 }, { key = "alchemy", spell = 2259 }, { key = "blacksmithing", spell = 2018 },
+        { key = "cooking", spell = 2550 }, { key = "enchanting", spell = 7411 }, { key = "engineering", spell = 4036 },
+        { key = "firstAid", spell = 3273 }, { key = "leatherworking", spell = 2108 }, { key = "tailoring", spell = 3908 },
     } },
 }
 
@@ -136,7 +151,8 @@ own.watched = false
 own.stale = false
 own.queued = false
 own.asked = {}
-own.waking = false
+own.waking = math.huge
+own.buffed = false
 
 local crossbar = xiv.Crossbar
 local picks = {}
@@ -151,6 +167,11 @@ local function complete(entry, category)
     elseif entry.mark then
         entry.key, entry.label, entry.macro = "mark" .. entry.mark, _G["RAID_TARGET_" .. entry.mark], "/tm " .. entry.mark
         entry.icon, entry.clear = own.MARK .. entry.mark, true
+    elseif entry.spell then
+        entry.label, entry.icon = C_Spell.GetSpellName(entry.spell), C_Spell.GetSpellTexture(entry.spell)
+        entry.macro = "/cast " .. entry.label
+    elseif entry.like then
+        entry.icon = C_Item.GetItemIconByID(entry.like)
     end
     entry.category = category
     local icon = entry.icon or entry.key
@@ -181,15 +202,21 @@ local function slashOf(token)
     return emotes[token]
 end
 
+function own.isItem(entry)
+    return entry.category == "items" and not entry.macro
+end
+
 function own.offered(entry)
     if entry.emote then
         return slashOf(entry.emote) ~= nil
+    elseif entry.spell then
+        return C_Spell.GetSpellInfo(entry.label) ~= nil
     end
     local needs = entry.action and entry.action.needs
     return not needs or rawget(_G, needs) ~= nil
 end
 
-local function bagItems()
+function own.bagItems()
     local found = {}
     for bag = 0, own.BAGS do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
@@ -202,7 +229,7 @@ local function bagItems()
     return found
 end
 
-local function waiting(id)
+function own.waiting(id)
     local start, duration = C_Container.GetItemCooldown(id)
     if xiv.isSecret(start) or xiv.isSecret(duration) or start == 0 or duration == 0 then
         return 0
@@ -210,14 +237,17 @@ local function waiting(id)
     return math.max(0, start + duration - GetTime())
 end
 
-local function wakeAfter(delay)
-    if own.waking then
+function own.wakeAfter(delay)
+    local at = GetTime() + delay
+    if at >= own.waking then
         return
     end
-    own.waking = true
+    own.waking = at
     C_Timer.After(delay + own.LATER, function()
-        own.waking = false
-        own.queue()
+        if own.waking == at then
+            own.waking = math.huge
+            own.queue()
+        end
     end)
 end
 
@@ -225,16 +255,23 @@ local function count(id)
     return xiv.ask(C_Item.GetItemCount, id) or 0
 end
 
+function own.candidate(id)
+    local least, wish = select(5, C_Item.GetItemInfo(id)), xiv.OwnBuffs.wish(id)
+    own.asked[id] = least == nil or nil
+    if (least or 0) > UnitLevel("player") or wish == xiv.OwnBuffs.NEVER then
+        return nil
+    end
+    return { id = id, order = wish == xiv.OwnBuffs.PREFER and 0 or 1, able = C_Item.IsUsableItem(id) and 1 or 0, count = count(id) }
+end
+
 local function candidates(kind, found, first)
-    local list, level = {}, UnitLevel("player")
+    local list = {}
     for id in pairs(found) do
         local worth = xiv.OWN_ITEMS[kind][id]
-        local least = worth and select(5, C_Item.GetItemInfo(id))
-        if worth then
-            own.asked[id] = least == nil or nil
-        end
-        if worth and (least or 0) <= level then
-            list[#list + 1] = { id = id, worth = worth, order = first, able = C_Item.IsUsableItem(id) and 1 or 0, count = count(id) }
+        local item = worth and own.candidate(id)
+        if item then
+            item.worth, item.order = worth, item.order * first
+            list[#list + 1] = item
         end
     end
     return list
@@ -257,10 +294,10 @@ local function pickFrom(pools, found)
     local list = {}
     for index, kind in ipairs(pools) do
         for _, item in ipairs(candidates(kind, found, index)) do
-            local left = #pools > 1 and index == 1 and waiting(item.id) or 0
+            local left = #pools > 1 and index == 1 and own.waiting(item.id) or 0
             if left > 0 then
                 item.order = #pools + 1
-                wakeAfter(left)
+                own.wakeAfter(left)
             end
             list[#list + 1] = item
         end
@@ -294,7 +331,9 @@ local function pickQuest()
 end
 
 local function pick(entry, found)
-    if entry.quest then
+    if entry.pick then
+        return xiv.OwnBuffs[entry.pick](entry, found)
+    elseif entry.quest then
         return pickQuest()
     elseif entry.item then
         return found[entry.item] and { { id = entry.item, count = 1 } } or {}
@@ -302,15 +341,29 @@ local function pick(entry, found)
     return pickFrom(entry.pools, found)
 end
 
-function own.scan()
-    local found = bagItems()
-    for _, group in ipairs(own.ITEMS) do
-        for _, entry in ipairs(group.rows) do
-            if not entry.macro then
-                picks[entry.key] = pick(entry, found)
-            end
+local function scan(entries)
+    local found = own.bagItems()
+    own.buffed = false
+    for _, entry in ipairs(entries) do
+        if entry.pick and not own.buffed then
+            own.buffed = true
+            xiv.OwnBuffs.look()
+        end
+        if own.isItem(entry) then
+            picks[entry.key] = pick(entry, found)
         end
     end
+    own.listener:SetShown(own.buffed)
+end
+
+function own.scan()
+    local entries = {}
+    for _, group in ipairs(own.ITEMS) do
+        for _, entry in ipairs(group.rows) do
+            entries[#entries + 1] = entry
+        end
+    end
+    scan(entries)
 end
 
 local function itemText(list, target)
@@ -332,10 +385,6 @@ local function itemText(list, target)
     return text
 end
 
-function own.isItem(entry)
-    return entry.category == "items" and not entry.macro
-end
-
 function own.text(entry)
     if entry.macro then
         return entry.macro
@@ -344,6 +393,8 @@ function own.text(entry)
     elseif entry.action then
         xiv.Keybinds.prepare(entry.action)
         return xiv.Controls.tapText(entry.action)
+    elseif entry.pick then
+        return picks[entry.key].text
     end
     return itemText(picks[entry.key] or {}, entry.target or "")
 end
@@ -352,7 +403,7 @@ function own.current(entry)
     local left = nil
     for _, item in ipairs(picks[entry.key] or {}) do
         if count(item.id) > 0 then
-            if waiting(item.id) == 0 then
+            if own.waiting(item.id) == 0 then
                 return item.id
             end
             left = left or item.id
@@ -361,9 +412,17 @@ function own.current(entry)
     return left
 end
 
+local function pickOf(entry)
+    return picks[entry.key] or {}
+end
+
+local function shownItem(entry)
+    return own.isItem(entry) and (own.current(entry) or pickOf(entry).idle) or nil
+end
+
 function own.icon(entry)
-    local id = own.isItem(entry) and own.current(entry)
-    return id and C_Item.GetItemIconByID(id) or entry.art
+    local id, act = shownItem(entry), pickOf(entry).act
+    return id and C_Item.GetItemIconByID(id) or act and own.byKey[act].art or entry.art
 end
 
 function own.detail(entry)
@@ -372,24 +431,35 @@ function own.detail(entry)
     elseif not own.isItem(entry) then
         return nil
     end
-    local id = own.current(entry)
+    local id, list = own.current(entry), pickOf(entry)
+    if list.act then
+        return own.byKey[list.act].label
+    elseif not id and (list.idle or list.left) then
+        return tr("Active")
+    end
     local name = id and C_Item.GetItemNameByID(id) or NONE
     return name ~= entry.label and name or nil
 end
 
 function own.usable(entry)
-    return not own.isItem(entry) or own.current(entry) ~= nil
+    return not own.isItem(entry) or own.current(entry) ~= nil or pickOf(entry).act ~= nil
 end
 
 function own.amount(entry)
-    if not entry.pools then
-        return ""
+    if entry.pick then
+        local id = shownItem(entry)
+        if pickOf(entry).act then
+            return nil
+        end
+        return id and count(id) or 0
+    elseif not entry.pools then
+        return nil
     end
     local total = 0
-    for _, item in ipairs(picks[entry.key] or {}) do
+    for _, item in ipairs(pickOf(entry)) do
         total = total + count(item.id)
     end
-    return total > 0 and total or ""
+    return total
 end
 
 function own.setCooldown(cooldown, entry)
@@ -401,12 +471,19 @@ end
 
 function own.tooltip(owner, entry, anchor)
     GameTooltip:SetOwner(owner, anchor)
-    local id = own.isItem(entry) and own.current(entry)
-    if id then
+    local id, list = own.isItem(entry) and own.current(entry), pickOf(entry)
+    if entry.spell then
+        GameTooltip:SetSpellByID(entry.spell)
+    elseif list.lines then
+        GameTooltip:SetText(entry.label, 1, 1, 1)
+        xiv.OwnBuffs.addLines(list)
+    elseif id then
         GameTooltip:SetItemByID(id)
     else
         GameTooltip:SetText(entry.label, 1, 1, 1)
-        if entry.help or entry.emote then
+        if list.left then
+            GameTooltip:AddLine(tr("Active for another %1.", SecondsToTime(list.left, true)), 0.5, 1, 0.5, true)
+        elseif entry.help or entry.emote then
             GameTooltip:AddLine(entry.help or slashOf(entry.emote), nil, nil, nil, true)
         end
     end
@@ -447,11 +524,20 @@ function own.apply()
         return
     end
 
-    own.scan()
-    local wanted, changed = {}, false
+    local placed, entries = {}, {}
     for slot in pairs(slots) do
-        local entry = own.at(slot)
-        wanted[slot] = entry and own.text(entry)
+        placed[slot] = own.at(slot)
+        entries[#entries + 1] = placed[slot]
+    end
+    if own.watched then
+        own.scan()
+    else
+        scan(entries)
+    end
+
+    local wanted, changed = {}, false
+    for slot, entry in pairs(placed) do
+        wanted[slot] = own.text(entry)
     end
     for slot in pairs(written) do
         if not wanted[slot] then
@@ -593,6 +679,20 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DE
     "ACTIVE_TALENT_GROUP_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_WATCH_LIST_CHANGED" }) do
     xiv.on(event, own.queue)
 end
+
+own.listener = CreateFrame("Frame")
+own.listener:Hide()
+own.listener:SetScript("OnShow", function()
+    own.listener:RegisterUnitEvent("UNIT_AURA", "player")
+    own.listener:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
+    own.listener:RegisterEvent("PLAYER_REGEN_ENABLED")
+end)
+own.listener:SetScript("OnHide", own.listener.UnregisterAllEvents)
+own.listener:SetScript("OnEvent", function(_, event, _, change)
+    if not InCombatLockdown() and (event ~= "UNIT_AURA" or xiv.OwnBuffs.touches(change)) then
+        own.queue()
+    end
+end)
 
 xiv.on("GET_ITEM_INFO_RECEIVED", function(_, id)
     if own.asked[id] then

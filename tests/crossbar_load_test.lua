@@ -47,6 +47,7 @@ local function newObject(kind, name)
     function o:GetAlpha() return self.alpha end
     function o:RegisterEvent(e) local list = rawget(self, "events") or {} rawset(self, "events", list) list[e] = true end
     function o:SetText(t) self.text = t end
+    function o:SetFormattedText(f, ...) self.text = f:format(...) end
     function o:SetFont(path, size, flags) self.font, self.fontSize, self.fontFlags = path, size, flags end
     function o:GetFrameLevel() return 1 end
     function o:SetParent(p) self.parent = p end
@@ -249,7 +250,9 @@ C_ActionBar = {
     GetActionTexture = function(a) return actions[a] and 135812 or nil end,
     IsUsableAction = function() return true, false end,
     IsActionInRange = function() return nil end,
-    GetActionDisplayCount = function() return "" end,
+    GetActionDisplayCount = function(a) return actionCounts and actionCounts[a] or "" end,
+    IsConsumableAction = function(a) return actions[a] ~= nil and actions[a][1] == "item" end,
+    IsStackableAction = function() return false end,
     IsCurrentAction = function() return false end,
 }
 GetActionInfo = function(a) local c = actions[a] if c then return c[1], c[4] or c[2] end return nil end
@@ -279,7 +282,7 @@ C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end }
 C_Container = { GetContainerNumSlots = function() return 0 end }
 C_SuperTrack = { GetSuperTrackedQuestID = function() return 0 end }
 C_QuestLog = { GetNumQuestWatches = function() return 0 end }
-for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "AuraLights.lua", "DispelSpells.lua", "Dispels.lua", "ComboLists.lua", "ComboBook.lua", "Hidden.lua", "TargetHealth.lua", "Hits.lua", "Talents.lua", "Combos.lua", "ComboEditor.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "OwnItems.lua", "OwnActions.lua", "CrossbarEdit.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Media.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "Log.lua", "Actions.lua", "Controls.lua", "Pad.lua", "Binds.lua", "AutoRun.lua", "Keybinds.lua", "MapCommand.lua", "Crossbar.lua", "ProcSpells.lua", "Procs.lua", "AuraLights.lua", "DispelSpells.lua", "Dispels.lua", "ComboLists.lua", "ComboBook.lua", "Hidden.lua", "TargetHealth.lua", "Hits.lua", "Talents.lua", "Combos.lua", "ComboEditor.lua", "CrossbarView.lua", "GameSettings.lua", "Music.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "OwnBuffItems.lua", "OwnBuffs.lua", "Schema.lua", "Options.lua", "MainMenu.lua", "Window.lua", "MenuView.lua", "Menu.lua", "Placement.lua", "OwnItems.lua", "OwnActions.lua", "CrossbarEdit.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -1339,6 +1342,22 @@ check("a press with the bar put away lights nothing", not lightSlot.pushed)
 pressSlot(false)
 XIVForeverDB.xhbRefusedFlash = nil
 GetTime = realTime
+
+actionCounts = {}
+local function showCount(kind, count)
+    actions[lightSlot.action] = { kind, 1, kind, 116 }
+    actionCounts[lightSlot.action] = count
+    view.refreshSlots()
+end
+showCount("item", "20")
+check("an item's button shows how many are left as x 20", lightSlot.stock.text == "x 20" and lightSlot.count.text == "")
+showCount("item", "0")
+check("and x 0 with none left", lightSlot.stock.text == "x 0")
+showCount("spell", "2")
+check("a spell's charges stay plain", lightSlot.count.text == "2" and lightSlot.stock.text == "")
+showCount("spell", "")
+check("a spell without charges shows nothing", lightSlot.count.text == "" and lightSlot.stock.text == "")
+check("item counts wear AXIS where charges wear Eurostile", lightSlot.stock.font == view.FONT_HELP and lightSlot.count.font == view.FONT_NUMBER)
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

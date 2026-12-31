@@ -121,7 +121,7 @@ for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHA
     CLASS_ICON_TCOORDS[class] = { 0, 0.25, 0, 0.25 }
 end
 GetLocale = function() return "enUS" end
-for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Music.lua", "MapCommand.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "Schema.lua", "Options.lua" }) do
+for _, file in ipairs({ "Core.lua", "Words.lua", "Appearance.lua", "JobIcons.lua", "Layout.lua", "AutoRun.lua", "GameSettings.lua", "Actions.lua", "Controls.lua", "Music.lua", "MapCommand.lua", "GearWeights.lua", "GearEffects.lua", "GearCurves.lua", "GearChoice.lua", "OwnBuffItems.lua", "OwnBuffs.lua", "Schema.lua", "Options.lua" }) do
     local chunk = assert(loadfile(dir .. "/" .. file))
     chunk("XIVForever", ns)
 end
@@ -213,6 +213,11 @@ XIVForeverDB = { statusFill = "left", settingsVersion = 7 }
 ns.dropDefaults()
 check("and bars that ran rightward keep their place", ns.setting("statusSpot") == "own" and ns.setting("statusX") == -350
     and ns.setting("statusY") == -70 and ns.setting("statusFill") == "left")
+
+XIVForeverDB = { soundWindow_bags = "none", settingsVersion = 9 }
+ns.dropDefaults()
+check("version 10 moves silent bags to the bags' own sounds", XIVForeverDB.sound_bags == "none"
+    and XIVForeverDB.sound_bagsClose == "none" and XIVForeverDB.soundWindow_bags == nil)
 
 XIVForeverDB = { menu = { section = "UI Settings" }, settingsVersion = ns.SETTINGS_VERSION }
 XIVForeverCharDB = { crossbar = { sets = { [1] = { "slot" } } } }

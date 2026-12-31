@@ -579,7 +579,7 @@ music.placeByKey = {}
 music.tracks = {}
 music.others = {}
 music.choices = {
-    { value = "game", label = tr("Usual music"), text = tr("The game's own music.") },
+    { value = "game", label = tr("Usual music"), text = tr("Play WoW's music.") },
     { value = "none", label = tr("Silent"), text = tr("No music.") },
 }
 music.row = nil

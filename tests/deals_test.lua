@@ -173,7 +173,7 @@ eq("coins alone when you turn gil off", said("10203 gil") or said("500 gil") or 
 eq("the gil setting is on offer while money is in gil", ns.Trade.gilNeeds(), nil)
 settings.money, settings.tradeGil = "coins", true
 ns.Trade.apply()
-eq("and says why it's off otherwise", ns.Trade.gilNeeds(), "Off while Money is set to Gold, silver, copper.")
+eq("and says why it's off otherwise", ns.Trade.gilNeeds(), "Change Money from Gold, silver, copper to use this setting.")
 
 eq("your last slot says its item isn't traded", said("Will not be traded"), true)
 offered[7], wanted[7] = nil, nil

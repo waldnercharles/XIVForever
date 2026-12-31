@@ -55,9 +55,13 @@ schema.TABS = {
     { key = "custom", page = tr("Hotbar Settings"), label = tr("Custom"),
         help = tr("Set up expanded hold, the W cross hotbar and which sets you cycle through.") },
     { key = "combos", page = tr("Hotbar Settings"), label = tr("Combos"), listed = true,
-        help = tr("Choose which abilities light up in a fight, in what order and when."),
+        help = tr("Choose which abilities light up in a fight, and set their order and conditions."),
         rows = function(rows) xiv.ComboEditor.addRows(rows) end,
         reset = function() return xiv.ComboEditor.reset() end },
+    { key = "items", page = tr("Hotbar Settings"), label = tr("Items"), listed = true,
+        help = tr("Choose which buffs and items the item buttons use. Place the buttons from the Items page of the spellbook."),
+        rows = function(rows) xiv.OwnBuffs.addRows(rows) end,
+        reset = function() return xiv.OwnBuffs.reset() end },
     { key = "sounds", page = tr("Sound Settings"), label = tr("General"),
         help = tr("Turn XIV Forever's sounds on or off and choose the sounds of its menus.") },
     { key = "moments", page = tr("Sound Settings"), label = tr("Moments"),
@@ -67,7 +71,7 @@ schema.TABS = {
     { key = "music", page = tr("Sound Settings"), label = tr("Music"),
         help = tr("Turn on XIV music, choose how it changes, and pick the music for each zone and dungeon.") },
     { key = "gamepad", page = tr("Gamepad Settings"), label = tr("Gamepad"),
-        help = tr("Choose which menu Open Main Menu opens, and the control guide.") },
+        help = tr("Choose which menu Open Main Menu opens, and set up the control guide.") },
     { key = "bind_movement", page = tr("Keybind"), label = tr("Movement"),
         help = tr("Choose the buttons and keys that move you and the camera.") },
     { key = "bind_targeting", page = tr("Keybind"), label = tr("Targeting"),
@@ -79,7 +83,7 @@ schema.TABS = {
     { key = "bind_hotbar", page = tr("Keybind"), label = tr("Hotbar"),
         help = tr("Choose the buttons that bring up the cross hotbar, change sets and reach the duty action and edit mode.") },
     { key = "other", page = tr("Other Settings"), label = tr("Other"),
-        help = tr("Sell grey items and repair at merchants, choose how XIV Forever works alongside other addons, keep an event log, or reset every setting.") },
+        help = tr("Set up merchants, other addons and the event log, or reset every setting.") },
     { key = "hudHotbars", page = tr("HUD Layout"), label = tr("Hotbars"),
         help = tr("Move, resize and fade the cross hotbar and each half of the W cross hotbar, and fine-tune their spacing.") },
     { key = "hudCharacter", page = tr("HUD Layout"), label = tr("Character"),
@@ -308,10 +312,10 @@ local function withNote(module, text)
     end
 end
 
-local SOFTENED = tr(" Other colors are softened by Color softness and Color brightness under Appearance.")
+local SOFTENED = tr(" Color softness and Color brightness under Appearance soften the other colors.")
 
 local function xivColors(swatch)
-    local values = { { value = xiv.Appearance.XIV, label = tr("XIV"), swatch = swatch, text = tr("The original color.") } }
+    local values = { { value = xiv.Appearance.XIV, label = tr("XIV"), swatch = swatch, text = tr("Use XIV's color.") } }
     for _, item in ipairs(xiv.Appearance.colors()) do
         values[#values + 1] = item
     end
@@ -330,7 +334,7 @@ local function classColors(module, field, original)
         local color = RAID_CLASS_COLORS[class]
         values = {
             { value = xiv.Appearance.XIV, label = tr("XIV"), swatch = xiv[module][field], text = original },
-            { value = "class", label = tr("Class"), swatch = { color.r, color.g, color.b }, text = tr("Your class's color.") },
+            { value = "class", label = tr("Class"), swatch = { color.r, color.g, color.b }, text = tr("Use your class's color.") },
         }
         for _, item in ipairs(xiv.Appearance.colors()) do
             values[#values + 1] = item
@@ -342,7 +346,7 @@ end
 local function offWhileDefault(key, label)
     return function()
         if xiv.setting(key) ~= "ffxiv" then
-            return tr("Off while %1 is set to Default.", label)
+            return tr("Change %1 from Default to use this setting.", label)
         end
         return nil
     end
@@ -351,7 +355,7 @@ end
 local function offUnless(key, name)
     return function()
         if not xiv.setting(key) then
-            return tr("Off until %1 is on.", name)
+            return tr("Turn on %1 to use this setting.", name)
         end
         return nil
     end
@@ -454,21 +458,21 @@ local function routes()
         list[#list + 1] = { value = set .. "L", label = tr("Cross Hotbar %1 - Left", set) }
         list[#list + 1] = { value = set .. "R", label = tr("Cross Hotbar %1 - Right", set) }
     end
-    list[#list + 1] = { value = "UL", label = tr("Cycle Up - Left"), text = tr("The left side of the set after the one you're on.") }
-    list[#list + 1] = { value = "UR", label = tr("Cycle Up - Right"), text = tr("The right side of the set after the one you're on.") }
-    list[#list + 1] = { value = "DL", label = tr("Cycle Down - Left"), text = tr("The left side of the set before the one you're on.") }
-    list[#list + 1] = { value = "DR", label = tr("Cycle Down - Right"), text = tr("The right side of the set before the one you're on.") }
+    list[#list + 1] = { value = "UL", label = tr("Cycle Up - Left"), text = tr("Show the left side of the next set.") }
+    list[#list + 1] = { value = "UR", label = tr("Cycle Up - Right"), text = tr("Show the right side of the next set.") }
+    list[#list + 1] = { value = "DL", label = tr("Cycle Down - Left"), text = tr("Show the left side of the previous set.") }
+    list[#list + 1] = { value = "DR", label = tr("Cycle Down - Right"), text = tr("Show the right side of the previous set.") }
     list[#list + 1] = { value = "X1", label = tr("Extra bar 1"),
-        text = tr("A bar of 8 slots of its own.") }
+        text = tr("Show a separate bar of 8 slots.") }
     list[#list + 1] = { value = "X2", label = tr("Extra bar 2"),
-        text = tr("A second bar of 8 slots of its own.") }
+        text = tr("Show a second separate bar of 8 slots.") }
     return list
 end
 
 schema.ARROW_COLORS = {
-    ffxiv = { label = tr("By combat"), text = tr("Gold until an enemy fights you, then red. Purple if someone else claimed it.") },
-    reaction = { label = tr("By reaction"), text = tr("Red for enemies, gold for neutral ones until they fight.") },
-    white = { label = tr("White"), text = tr("Plain white for every unit.") },
+    ffxiv = { label = tr("By combat"), text = tr("Glow gold until an enemy fights you, then red. Glow purple when another player has claimed it.") },
+    reaction = { label = tr("By reaction"), text = tr("Glow red for enemies. Glow gold for neutral units until they fight.") },
+    white = { label = tr("White"), text = tr("Glow white for every unit.") },
 }
 
 local function arrowColors()
@@ -503,9 +507,9 @@ end
 local function soundText(event)
     return function()
         local sounds = xiv.Sounds
-        local text = tr("The sound for this moment.")
+        local text = tr("Choose the sound for this event.")
         if sounds.hasGameSound(event) then
-            text = text .. tr(" Any choice but Default replaces the usual sound.")
+            text = text .. tr(" Any choice other than Default replaces the usual sound.")
         end
         local note = sounds.deferred(event) and sounds.deferNote(event)
         if note then
@@ -551,20 +555,17 @@ local function placeRows(add, base, prefix, name, stepX, stepY)
         run = function()
             xiv.Menu.place(prefix, name, base.previewBar)
         end,
-        text = tr("Shows %1 on screen with an outline. Move it with the D-pad, or drag it with the mouse; "
-            .. "where you let go, it takes the nearest anchor point. A keeps it, B puts it back, X moves it to where "
-            .. "it starts.", name) .. tip })
+        text = tr("Show %1 on screen with an outline and move it with the D-pad or the mouse. Press A to keep the new place, B to undo, or X to return it to its starting place. It attaches to the nearest anchor point.", name) .. tip })
     row({ key = prefix .. "At", kind = "choice", label = tr("Anchor"), values = L.POINTS,
         apply = function(value)
             L.reanchor(prefix)
             apply(value)
         end,
-        text = tr("The point of the screen %1 is measured from. Changing it leaves %1 where it is. On a wider or "
-            .. "narrower screen, it keeps its distance from this point.", name) .. tip })
+        text = tr("Choose the point of the screen that %1 is measured from. It stays in place when you change this, and keeps its distance from this point on wider or narrower screens.", name) .. tip })
     row({ key = prefix .. "X", kind = "range", label = tr("Horizontal"), range = L.range(prefix, 1, stepX), step = stepX,
-        format = pixels, text = tr("Distance right of the anchor point, in the game's UI units (pixels at 1080p). Left is negative.") .. tip })
+        format = pixels, text = tr("Set the distance to the right of the anchor point, in UI units (pixels at 1080p). Use a negative number to move left.") .. tip })
     row({ key = prefix .. "Y", kind = "range", label = tr("Vertical"), range = L.range(prefix, 2, stepY), step = stepY,
-        format = pixels, text = tr("Distance up from the anchor point, in the game's UI units (pixels at 1080p). Down is negative.") .. tip })
+        format = pixels, text = tr("Set the distance up from the anchor point, in UI units (pixels at 1080p). Use a negative number to move down.") .. tip })
 end
 
 local function holdSeconds(value)
@@ -576,14 +577,14 @@ local function fromTop(value)
 end
 
 local BANNER_GAME = {
-    { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever banner.") },
-    { value = "game", label = tr("Default"), text = tr("Shows the usual banner.") },
-    { value = "none", label = tr("Hidden"), text = tr("No banner at all.") },
+    { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever banner.") },
+    { value = "game", label = tr("Default"), text = tr("Show the default banner.") },
+    { value = "none", label = tr("Hidden"), text = tr("Show no banner.") },
 }
 
 local BANNER_PLAIN = {
-    { value = "ffxiv", label = tr("On"), text = tr("Shows the banner.") },
-    { value = "game", label = tr("Off"), text = tr("No banner.") },
+    { value = "ffxiv", label = tr("On"), text = tr("Show the banner.") },
+    { value = "game", label = tr("Off"), text = tr("Hide the banner.") },
 }
 
 local function bannersChanged()
@@ -608,7 +609,7 @@ end
 
 local function bannerFonts()
     local list = { { value = "", label = tr("XIV Forever"),
-        text = tr("Carved gold lettering with a dark halo.") } }
+        text = tr("Use carved gold letters with a dark halo.") } }
     local lsm = xiv.sharedMedia()
     if lsm then
         for _, name in ipairs(lsm:List("font")) do
@@ -618,172 +619,198 @@ local function bannerFonts()
     return list
 end
 
-local LAYOUT_TIP = tr(" Hold Back on this row to adjust it while watching the bar.")
+local LAYOUT_TIP = tr(" Hold Back on this row to see the bar while you adjust it.")
 
 add({ key = "crossbar", tab = "crossbar", section = "General Settings", kind = "toggle", label = tr("Enable cross hotbar."),
-    text = tr("Hold L2 or R2 to bring up your abilities. Turn off Controller Forever first, since both use the triggers."),
+    text = tr("Show the cross hotbar when you hold L2 or R2. Turn off Controller Forever first, because both addons use the triggers."),
     apply = crossbarSwitch })
 add({ key = "xhbAlways", tab = "crossbar", section = "General Settings", kind = "toggle",
     label = tr("Always display cross hotbar."), apply = viewChanged,
-    text = tr("When off, the hotbar stays hidden until you press a trigger.") })
+    text = tr("Keep the hotbar on screen at all times. When this is off, the hotbar appears when you press a trigger.") })
 add({ key = "xhbHelp", tab = "crossbar", section = "General Settings", kind = "toggle", label = tr("Display hotbar help."),
     apply = viewChanged,
-    text = tr("Shows ability names above the bar you're holding.") })
+    text = tr("Show ability names above the bar you are holding.") })
 add({ key = "xhbDuty", tab = "crossbar", section = "General Settings", kind = "toggle", label = tr("Enable duty action input."),
     combat = true, apply = crossbarChanged,
-    text = tr("While you hold a trigger, R3 uses the extra action some quests and fights give you.") })
+    text = tr("Press R3 while you hold a trigger to use the extra action that some quests and fights give you.") })
 add({ key = "xhbEdit", tab = "crossbar", section = "General Settings", kind = "toggle", label = tr("Enable edit mode."),
     combat = true, apply = crossbarChanged,
-    text = tr("Hold a trigger and press Back to edit the hotbar: pick a slot, then move, swap or clear it. Not available in combat or while the hotbar is locked.") })
+    text = tr("Press Back while you hold a trigger to edit the hotbar. Select a slot, then move, swap or clear it. Edit mode is not available in combat or while the hotbar is locked.") })
 add({ key = "xhbPlaceEdit", tab = "crossbar", section = "General Settings", kind = "toggle", label = tr("Place from windows in edit mode."),
     combat = true, apply = crossbarChanged,
-    text = tr("When a window offers to put something on a hotbar, edit mode opens with it ready to place. When off, the default editor opens, which only reaches sets 1 to 3.") })
+    text = tr("Open edit mode when a window offers to put something on a hotbar. When this is off, the default editor opens, which reaches only sets 1 to 3.") })
 add({ key = "xhbGuide", tab = "crossbar", section = "General Settings", kind = "toggle", label = tr("Display control guide."),
     apply = viewChanged,
-    text = tr("Shows button icons in the middle of the bar you're holding.") })
+    text = tr("Show button icons in the middle of the bar you are holding.") })
 add({ key = "xhbFadeIdle", tab = "crossbar", section = "Cross Hotbar Transparency", kind = "range", label = tr("Standard"),
     min = 0, max = 100, step = 1, format = plain, apply = viewChanged,
-    text = tr("How see-through the hotbar is when no trigger is held. 100 is invisible.") })
+    text = tr("Set how transparent the hotbar is while you hold no trigger. At 100, it is invisible.") })
 add({ key = "xhbFadeActive", tab = "crossbar", section = "Cross Hotbar Transparency", kind = "range", label = tr("Active Set"),
     min = 0, max = 100, step = 1, format = plain, apply = viewChanged,
-    text = tr("How see-through the bar you're holding is. 100 is invisible.") })
+    text = tr("Set how transparent the bar you are holding is. At 100, it is invisible.") })
 add({ key = "xhbFadeInactive", tab = "crossbar", section = "Cross Hotbar Transparency", kind = "range", label = tr("Inactive Set"),
     min = 0, max = 100, step = 1, format = plain, apply = viewChanged,
-    text = tr("How see-through the other bars are while you hold one. 100 is invisible.") })
+    text = tr("Set how transparent the other bars are while you hold one. At 100, they are invisible.") })
 add({ key = "xhbSizeActive", tab = "crossbar", section = "Cross Hotbar Size", kind = "range", label = tr("Active Set"),
     min = 100, max = 130, step = 1, format = percent, apply = viewChanged,
-    text = tr("How much the bar you're holding grows.") })
+    text = tr("Set how much the bar you are holding grows.") })
 add({ key = "xhbSizeInactive", tab = "crossbar", section = "Cross Hotbar Size", kind = "range", label = tr("Inactive Set"),
     min = 50, max = 100, step = 1, format = percent, apply = viewChanged,
-    text = tr("How much the other bars shrink while you hold one.") })
+    text = tr("Set how much the other bars shrink while you hold one.") })
 add({ key = "xhbActivation", tab = "crossbar", section = "Cross Hotbar Controls", kind = "choice", label = tr("Controls"),
-    text = tr("How L2 and R2 bring up their side of the cross hotbar."), combat = true, apply = crossbarChanged,
+    text = tr("Choose how L2 and R2 bring up their side of the cross hotbar."), combat = true, apply = crossbarChanged,
     values = {
-        { value = "hold", label = tr("Hold"), text = tr("The side stays up while you hold the trigger.") },
-        { value = "toggle", label = tr("Toggle"), text = tr("Press to bring a side up, press again to put it away. Doesn't work with expanded hold or the W cross hotbar.") },
-        { value = "mixed", label = tr("Mixed"), text = tr("Tap to keep a side up, or hold it like Hold. The W cross hotbar needs Hold.") },
+        { value = "hold", label = tr("Hold"), text = tr("Show a side while you hold its trigger.") },
+        { value = "toggle", label = tr("Toggle"), text = tr("Press a trigger to show its side, and press it again to hide it. Expanded hold and the W cross hotbar do not work with this choice.") },
+        { value = "mixed", label = tr("Mixed"), text = tr("Tap a trigger to keep its side up, or hold it as with Hold. The W cross hotbar needs Hold.") },
     } })
 add({ key = "xhbDisplayType", tab = "crossbar", section = "Cross Hotbar Display Type", kind = "choice", label = tr("Display type"),
-    apply = viewChanged, text = tr("How the four diamonds are ordered."),
+    apply = viewChanged, text = tr("Choose the order of the four diamonds."),
     values = {
-        { value = 1, label = tr("D-pad + Action Buttons"), text = tr("Each side shows its D-pad buttons, then its face buttons.") },
-        { value = 2, label = tr("D-pad + D-pad"), text = tr("Both D-pad sets sit on the left and both face-button sets on the right.") },
+        { value = 1, label = tr("D-pad + Action Buttons"), text = tr("Place the D-pad buttons, then the face buttons, on each side.") },
+        { value = 2, label = tr("D-pad + D-pad"), text = tr("Place both D-pad diamonds on the left and both face-button diamonds on the right.") },
     } })
 add({ key = "xhbShowTop", tab = "crossbar", section = "W Cross Hotbar Display Settings", kind = "toggle",
     label = tr("Always display WXHB."), apply = viewChanged,
-    text = tr("Keeps both halves of the W cross hotbar on screen, even with its double tap turned off.") })
+    text = tr("Keep both halves of the W cross hotbar on screen, even while its double tap is off.") })
 add({ key = "xhbWXOnce", tab = "crossbar", section = "W Cross Hotbar Display Settings", kind = "toggle",
     label = tr("Return to XHB after WXHB input."), combat = true, apply = crossbarChanged,
-    text = tr("After one action from the W cross hotbar, the bar goes back to the side of the trigger you're holding.") })
+    text = tr("Return to the side of the trigger you are holding after one action from the W cross hotbar.") })
 add({ key = "xhbWXSeparate", tab = "crossbar", section = "W Cross Hotbar Display Settings", kind = "toggle",
     label = tr("Position WXHB separately from XHB."), apply = viewChanged,
-    text = tr("Gives each half of the W cross hotbar its own place and size, set in HUD Layout > Hotbars.") })
+    text = tr("Give each half of the W cross hotbar its own place and size. Set them under HUD Layout > Hotbars.") })
 add({ key = "xhbTapTicks", tab = "crossbar", section = "W Cross Hotbar Display Settings", kind = "range",
     label = tr("WXHB input timer:"), min = 2, max = 5, step = 1, format = seconds, combat = true, apply = crossbarChanged,
-    text = tr("How quickly the second tap must follow the first.") })
+    text = tr("Set how quickly the second tap must follow the first.") })
 add({ key = "xhbSetChange", tab = "crossbar", section = "Hotbar Sets", kind = "toggle", label = tr("Change sets with R1."),
     combat = true, apply = crossbarChanged,
-    text = tr("Hold R1 and press a button to pick a hotbar set. When off, R1 does its usual job.") })
+    text = tr("Hold R1 and press a button to choose a hotbar set. When this is off, R1 keeps its usual function.") })
 add({ key = "xhbForms", tab = "crossbar", section = "Hotbar Sets", kind = "toggle", label = tr("Sets follow forms."),
     combat = true, apply = crossbarChanged,
-    text = tr("Forms and stances, such as druid forms and stealth, get their own sets (5 to 8).") })
+    text = tr("Give forms and stances, such as druid forms and stealth, their own sets (5 to 8).") })
 add({ key = "xhbRankUp", tab = "crossbar", section = "Abilities", kind = "toggle", label = tr("Upgrade spell ranks."),
-    text = tr("Slots switch to a spell's new rank when you learn it. Type /xiv ranks to upgrade every slot at once.") })
+    text = tr("Switch slots to a spell's new rank when you learn it. Type /xiv ranks to upgrade every slot at once.") })
 add({ key = "xhbAutoPlace", tab = "crossbar", section = "Abilities", kind = "toggle", label = tr("Place new abilities."),
-    text = tr("Puts newly learned abilities in the first free slot.") })
+    text = tr("Place newly learned abilities in the first free slot.") })
 
 add({ key = "xhbLR", tab = "custom", section = "Expanded Hold Controls (Cannot Use Toggle Type)", kind = "toggle",
     label = tr("Enable expanded controls with L2+R2."), combat = true, apply = crossbarChanged,
-    text = tr("Hold one trigger, then the other, for a bar of 8 in the middle of the main row.") })
+    text = tr("Hold one trigger, then the other, to show a bar of 8 slots in the middle of the main row.") })
 add({ key = "xhbLRBar", tab = "custom", section = "Expanded Hold Controls (Cannot Use Toggle Type)", kind = "choice",
     label = tr("Display with: L2→R2"), values = routes, picker = true, combat = true, apply = crossbarChanged,
-    text = tr("The bar holding L2, then R2, brings up.") })
+    text = tr("Choose the bar that appears when you hold L2, then R2.") })
 add({ key = "xhbRLBar", tab = "custom", section = "Expanded Hold Controls (Cannot Use Toggle Type)", kind = "choice",
     label = tr("Display with: R2→L2"), values = routes, picker = true, combat = true, apply = crossbarChanged,
-    text = tr("The bar holding R2, then L2, brings up.") })
+    text = tr("Choose the bar that appears when you hold R2, then L2.") })
 add({ key = "xhbWX", tab = "custom", section = "W Cross Hotbar", kind = "toggle",
     label = tr("Enable WXHB with L2 and R2 double tap."), combat = true, apply = crossbarChanged,
-    text = tr("Double tap L2 or R2 and hold the second press for that half of the W cross hotbar. It needs Hold controls.") })
+    text = tr("Double tap L2 or R2 and hold the second press to show that half of the W cross hotbar. Set Controls to Hold to use this.") })
 add({ key = "xhbWX8", tab = "custom", section = "W Cross Hotbar", kind = "choice", label = tr("Buttons"),
-    combat = true, apply = crossbarChanged, text = tr("Which buttons the W cross hotbar uses."),
+    combat = true, apply = crossbarChanged, text = tr("Choose which buttons the W cross hotbar uses."),
     values = {
-        { value = false, label = tr("Only action buttons"), text = tr("Four slots on the face buttons. The D-pad keeps its usual job.") },
-        { value = true, label = tr("D-pad and action buttons"), text = tr("Eight slots, like the main row.") },
+        { value = false, label = tr("Only action buttons"), text = tr("Use four slots on the face buttons. The D-pad keeps its usual function.") },
+        { value = true, label = tr("D-pad and action buttons"), text = tr("Use eight slots, as on the main row.") },
     } })
 add({ key = "xhbWXL", tab = "custom", section = "W Cross Hotbar", kind = "choice",
     label = tr("Display with: Left/L2 double tap"), values = routes, picker = true, combat = true, apply = crossbarChanged,
-    text = tr("The bar a double tap on L2 brings up.") })
+    text = tr("Choose the bar that a double tap on L2 shows.") })
 add({ key = "xhbWXR", tab = "custom", section = "W Cross Hotbar", kind = "choice",
     label = tr("Display with: Right/R2 double tap"), values = routes, picker = true, combat = true, apply = crossbarChanged,
-    text = tr("The bar a double tap on R2 brings up.") })
+    text = tr("Choose the bar that a double tap on R2 shows.") })
 add({ key = "xhbAutoSwitch", tab = "custom", section = "Set Selection", kind = "toggle",
     label = tr("Enable auto hotbar switching when drawing/sheathing weapon."), combat = true, apply = crossbarChanged,
-    text = tr("Combat counts as weapon drawn, and the rest of the time as sheathed. When combat starts or ends, switches to the first matching set below.") })
+    text = tr("Switch to the first matching set below when combat starts or ends. Combat counts as drawn, and the rest of the time counts as sheathed.") })
 add({ key = "xhbSheathedCustom", tab = "custom", section = "Set Selection", kind = "toggle",
     label = tr("Enable customization for when weapon is sheathed."), combat = true, apply = crossbarChanged,
-    text = tr("Out of combat, tapping R1 only cycles through the hotbars ticked below.") })
+    text = tr("Cycle only through the hotbars ticked below when you tap R1 out of combat.") })
 add({ key = "xhbSheathedSets", tab = "custom", section = "Set Selection", kind = "sets", label = tr("Sheathed hotbars"),
     combat = true, apply = crossbarChanged,
-    text = tr("Hotbars used out of combat. Pick one with left and right, then press A.") })
+    text = tr("Choose the hotbars to use out of combat. Select one with left and right, then press A.") })
 add({ key = "xhbDrawnCustom", tab = "custom", section = "Set Selection", kind = "toggle",
     label = tr("Enable customization for when weapon is drawn."), combat = true, apply = crossbarChanged,
-    text = tr("In combat, tapping R1 only cycles through the hotbars ticked below.") })
+    text = tr("Cycle only through the hotbars ticked below when you tap R1 in combat.") })
 add({ key = "xhbDrawnSets", tab = "custom", section = "Set Selection", kind = "sets", label = tr("Drawn hotbars"),
     combat = true, apply = crossbarChanged,
-    text = tr("Hotbars used in combat. Pick one with left and right, then press A.") })
+    text = tr("Choose the hotbars to use in combat. Select one with left and right, then press A.") })
 
 add({ key = "xhbCooldownText", tab = "display", section = "Hotbar Display Settings", kind = "toggle",
     label = tr("Display recast times."), apply = viewChanged,
-    text = tr("Shows the time left on each cooldown.") })
+    text = tr("Show the time left on each cooldown.") })
 add({ key = "xhbRecastPos", tab = "display", section = "Hotbar Display Settings", kind = "choice",
-    label = tr("Recast Timer Position"), apply = viewChanged, text = tr("Where the recast seconds sit."),
+    label = tr("Recast Timer Position"), apply = viewChanged, text = tr("Choose where the recast seconds appear."),
     values = {
-        { value = "corner", label = tr("Type 1: Bottom Left"), text = tr("Small, in the bottom-left corner.") },
-        { value = "center", label = tr("Type 2: Centered"), text = tr("Large, in the middle of the slot.") },
+        { value = "corner", label = tr("Type 1: Bottom Left"), text = tr("Show small numbers in the bottom left corner.") },
+        { value = "center", label = tr("Type 2: Centered"), text = tr("Show large numbers in the middle of the slot.") },
     } })
 add({ key = "xhbRecastStyle", tab = "display", section = "Hotbar Display Settings", kind = "choice",
     label = tr("Recast sweep"), apply = viewChanged,
-    text = tr("How a slot shows its recast. Masque skins keep their own look."),
+    text = tr("Choose how a slot shows its recast. Masque skins keep their own look."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The icon darkens and lights back up clockwise, then flashes when ready.") },
-        { value = "game", label = tr("Default"), text = tr("The usual dark sweep.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Darken the icon, light it up again clockwise, and flash it when the action is ready.") },
+        { value = "game", label = tr("Default"), text = tr("Use the default dark sweep.") },
     } })
 add({ key = "xhbLock", tab = "display", section = "Hotbar Display Settings", kind = "toggle", label = tr("Lock hotbar."),
     apply = crossbarChanged,
-    text = tr("Stops abilities from being dragged off or moved. A padlock shows while it's on.") })
+    text = tr("Prevent abilities from being moved or dragged off. A padlock appears while the hotbar is locked.") })
 
 add({ key = "xhbProcStyle", tab = "display", section = "Hotbar Highlights", kind = "choice",
     label = tr("Proc highlight"), apply = viewChanged,
-    text = tr("How a slot shows an action that just got better: one that works only after a dodge, a parry or a kill, or on a target below 20% health, or one a proc made instant or free."),
+    text = tr("Choose how a slot marks an action that a proc made instant, free or usable. This includes actions that work only after a dodge, a parry or a kill, or on a target below 20% health."),
     values = {
-        { value = "ants", label = tr("XIV Forever"), text = tr("Orange marching ants around the slot.") },
-        { value = "glow", label = tr("WoW glow"), text = tr("XIV+: the game's gold proc glow.") },
-        { value = "off", label = tr("Off"), text = tr("No highlight.") },
+        { value = "ants", label = tr("XIV Forever"), text = tr("Show orange marching ants around the slot.") },
+        { value = "glow", label = tr("WoW glow"), text = tr("XIV+: Show WoW's gold proc glow.") },
+        { value = "off", label = tr("Off"), text = tr("Show no highlight.") },
     } })
 
 add({ key = "xhbCombo", tab = "combos", section = "Combo Lights", kind = "toggle", label = tr("Combo lights."),
     combat = true, apply = crossbarChanged,
-    text = tr("XIV+: in fights, lights the action to use next with blue marching ants, from a priority list for your class and talents. It only lights buttons and never presses one for you. It wins over a proc on the same slot.") })
+    text = tr("XIV+: Light the next action to use in a fight with blue marching ants. The lights follow a priority list for your class and talents, and never press a button for you. They replace the proc highlight on the same slot.") })
 add({ key = "xhbComboBehind", tab = "combos", section = "Combo Lights", kind = "choice", label = tr("Attacks from behind"),
     combat = true, apply = crossbarChanged, needs = offUnless("xhbCombo", tr("combo lights")),
-    text = tr("When Shred, Backstab and other attacks from behind may light. The game doesn't tell addons where you stand."), values = {
-        { value = "auto", label = tr("Automatic"), text = tr("Skipped while the target is attacking you, and for a moment after the game says you must be behind it.") },
-        { value = "always", label = tr("Always"), text = tr("Lights them wherever you stand.") },
-        { value = "never", label = tr("Never"), text = tr("Leaves them out.") },
+    text = tr("Choose when Shred, Backstab and other attacks from behind may light. Addons cannot read where you stand."), values = {
+        { value = "auto", label = tr("Automatic"), text = tr("Skip them while the target attacks you, and for a moment after the game says you must be behind it.") },
+        { value = "always", label = tr("Always"), text = tr("Light them wherever you stand.") },
+        { value = "never", label = tr("Never"), text = tr("Never light them.") },
     } })
 add({ key = "xhbComboMoving", tab = "combos", section = "Combo Lights", kind = "toggle", label = tr("Skip cast times while moving."),
     combat = true, apply = crossbarChanged, needs = offUnless("xhbCombo", tr("combo lights")),
-    text = tr("While you move, lights something you can use right away before a spell you'd have to stand still for. Turn it off to see what comes next once you stop.") })
+    text = tr("Light an action you can use while moving before a spell with a cast time. Turn this off to see what comes next once you stop.") })
 add({ key = "comboBook", tab = "combos", section = "Combo Lights", kind = "hidden", label = tr("Combos"), hidden = true, menuOnly = true,
     apply = crossbarChanged })
+for _, name in ipairs(xiv.OwnBuffs.offered("elixir")) do
+    add({ key = xiv.OwnBuffs.key("elixir", name), tab = "items", section = "Elixirs", kind = "toggle", menuOnly = true,
+        label = xiv.OwnBuffs.ASPECTS[name].label, apply = xiv.OwnBuffs.apply,
+        start = function() return xiv.OwnBuffs.usual("elixir", name) end,
+        text = tr("Use the best elixir for this in your bags. The default follows your role in Gear Score.") })
+end
+for _, name in ipairs(xiv.OwnBuffs.offered("scroll")) do
+    add({ key = xiv.OwnBuffs.key("scroll", name), tab = "items", section = "Scrolls", kind = "toggle", menuOnly = true,
+        label = xiv.OwnBuffs.ASPECTS[name].label, apply = xiv.OwnBuffs.apply,
+        start = function() return xiv.OwnBuffs.usual("scroll", name) end,
+        text = tr("Use the best scroll for this in your bags. The button skips a scroll while an elixir or a class buff gives as much.") })
+end
+add({ key = xiv.OwnBuffs.key("flask"), tab = "items", section = "Flask, food and weapon", kind = "choice", label = tr("Flask"),
+    menuOnly = true, apply = xiv.OwnBuffs.apply, values = function() return xiv.OwnBuffs.values("flask") end,
+    text = tr("Choose which flask the Flask button uses.") })
+add({ key = xiv.OwnBuffs.key("meal"), tab = "items", section = "Flask, food and weapon", kind = "choice", label = tr("Buff Food"),
+    menuOnly = true, apply = xiv.OwnBuffs.apply, values = function() return xiv.OwnBuffs.values("meal") end,
+    text = tr("Choose which food the Buff Food button uses. The button waits while you are Well Fed.") })
+add({ key = xiv.OwnBuffs.key("main"), tab = "items", section = "Flask, food and weapon", kind = "choice", label = INVTYPE_WEAPONMAINHAND,
+    menuOnly = true, apply = xiv.OwnBuffs.apply, values = xiv.OwnBuffs.coats,
+    text = tr("Choose what the Weapon Coating button puts on your main hand weapon.") })
+add({ key = xiv.OwnBuffs.key("off"), tab = "items", section = "Flask, food and weapon", kind = "choice", label = INVTYPE_WEAPONOFFHAND,
+    menuOnly = true, apply = xiv.OwnBuffs.apply, values = xiv.OwnBuffs.coats,
+    text = tr("Choose what the Weapon Coating button puts on your off hand weapon.") })
+add({ key = xiv.OwnBuffs.WISHES, tab = "items", section = "Elixirs", kind = "hidden", label = tr("Items"), hidden = true, menuOnly = true,
+    apply = xiv.OwnBuffs.apply })
 add({ key = "xhbDispel", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = tr("Smart dispels."),
     combat = true, apply = crossbarChanged,
-    text = tr("XIV+: a dispel lights blue while you, your party or your target has something it removes, and greys out while nobody does. A press goes to your target first, then your soft target, then you, then your party. Purge and Dispel Magic also light for a buff on an enemy you target.") })
+    text = tr("XIV+: Light a dispel blue while you, your party or your target has something it removes, and grey it out otherwise. It goes to your target first, then your soft target, then you, then your party. Purge and Dispel Magic also light for a buff on an enemy target.") })
 add({ key = "xhbFlashBlue", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = tr("Flash blue highlights."),
     apply = viewChanged,
-    text = tr("Flashes a slot once when it lights blue, the way a proc does.") })
+    text = tr("Flash a slot once when it lights blue.") })
 add({ key = "xhbRefusedFlash", tab = "display", section = "Hotbar Highlights", kind = "toggle", label = tr("Red flash on refused presses."),
-    text = tr("XIV+: a press the game refuses, such as not enough energy, out of range or not ready yet, flashes red instead of white.") })
+    text = tr("XIV+: Flash a slot red instead of white when the game refuses the press, such as when you are out of range.") })
 
 local function crossbarText()
     xiv.CrossbarView.styleText()
@@ -796,39 +823,39 @@ end
 local XHB_TEXT = "Hotbar Text"
 add({ key = "xhbRecastFont", tab = "display", section = XHB_TEXT, kind = "choice", label = tr("Recast time font"),
     values = fontChoices, picker = true, apply = crossbarText, sample = recastSample,
-    text = tr("XIV+: the font for the seconds left on a recast. XIV keeps the bar's own Eurostile.") })
+    text = tr("XIV+: Choose the font for the recast seconds. XIV uses Eurostile.") })
 add({ key = "xhbRecastSize", tab = "display", section = XHB_TEXT, kind = "range", label = tr("Recast time size"),
     min = 50, max = 200, step = 5, format = percent, apply = crossbarText, sample = recastSample,
-    text = tr("XIV+: how big the recast seconds are. 100% is XIV's size, in the corner or in the middle.") })
+    text = tr("XIV+: Set the size of the recast seconds. 100% is XIV's size.") })
 add({ key = "xhbCountFont", tab = "display", section = XHB_TEXT, kind = "choice", label = tr("Stack count font"),
     values = fontChoices, picker = true, apply = crossbarText,
-    text = tr("XIV+: the font for charges and item counts in a slot's corner. XIV keeps the bar's own Eurostile.") })
+    text = tr("XIV+: Choose the font for charges and item counts. XIV uses Eurostile for charges and AXIS for item counts.") })
 add({ key = "xhbCountSize", tab = "display", section = XHB_TEXT, kind = "range", label = tr("Stack count size"),
     min = 50, max = 200, step = 5, format = percent, apply = crossbarText,
-    text = tr("XIV+: how big charges and item counts are. 100% is XIV's size.") })
+    text = tr("XIV+: Set the size of charges and item counts. 100% is XIV's size.") })
 add({ key = "xhbLabelFont", tab = "display", section = XHB_TEXT, kind = "choice", label = tr("Label font"),
     values = fontChoices, picker = true, apply = crossbarText,
-    text = tr("XIV+: the font for the trigger labels over each side, SET and its number, and the set button's box. XIV keeps the bar's own Miedinger.") })
+    text = tr("XIV+: Choose the font for the trigger labels, the set number and the set button's box. XIV uses Miedinger.") })
 add({ key = "xhbLabelSize", tab = "display", section = XHB_TEXT, kind = "range", label = tr("Label size"),
     min = 50, max = 200, step = 5, format = percent, apply = crossbarText,
-    text = tr("XIV+: how big those labels are. 100% is XIV's size.") })
+    text = tr("XIV+: Set the size of the labels. 100% is XIV's size.") })
 
 placeRows(add, { tab = "hudHotbars", section = "Cross Hotbar", previewBar = true, apply = viewChanged, tip = LAYOUT_TIP },
     "xhb", tr("the cross hotbar"), 5, 5)
 add({ key = "xhbScale", tab = "hudHotbars", section = "Cross Hotbar", kind = "range", label = tr("Element Size"), min = 60,
     max = 200, step = 5, format = percent, previewBar = true, apply = viewChanged,
-    text = tr("The cross hotbar's size.") .. LAYOUT_TIP })
+    text = tr("Set the size of the cross hotbar.") .. LAYOUT_TIP })
 add({ key = "xhbAlpha", tab = "hudHotbars", section = "Cross Hotbar", kind = "range", label = tr("Transparency"), min = 0,
     max = 100, step = 1, format = plain, previewBar = true, apply = viewChanged,
-    text = tr("How see-through the whole cross hotbar is. 100 is invisible.") .. LAYOUT_TIP })
+    text = tr("Set how transparent the whole cross hotbar is. At 100, it is invisible.") .. LAYOUT_TIP })
 for _, half in ipairs({
-    { key = "xhbWXL", section = "Left W Cross Hotbar", name = tr("the left half"), size = tr("The left half's size."),
-        alpha = tr("How see-through the left half is. 100 is invisible.") },
-    { key = "xhbWXR", section = "Right W Cross Hotbar", name = tr("the right half"), size = tr("The right half's size."),
-        alpha = tr("How see-through the right half is. 100 is invisible.") },
+    { key = "xhbWXL", section = "Left W Cross Hotbar", name = tr("the left half"), size = tr("Set the size of the left half."),
+        alpha = tr("Set how transparent the left half is. At 100, it is invisible.") },
+    { key = "xhbWXR", section = "Right W Cross Hotbar", name = tr("the right half"), size = tr("Set the size of the right half."),
+        alpha = tr("Set how transparent the right half is. At 100, it is invisible.") },
 }) do
     local key, section = half.key, half.section
-    local note = tr(" Used when Position WXHB separately from XHB. is on.")
+    local note = tr(" Turn on Position WXHB separately from XHB to use this.")
     placeRows(add, { tab = "hudHotbars", section = section, previewBar = true, apply = viewChanged, tip = note .. LAYOUT_TIP },
         key, half.name, 5, 5)
     add({ key = key .. "Scale", tab = "hudHotbars", section = section, kind = "range", label = tr("Element Size"), min = 60,
@@ -840,22 +867,22 @@ for _, half in ipairs({
 end
 add({ key = "xhbButton", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = tr("Button size"), min = 28, max = 80,
     step = 2, format = pixels, previewBar = true, apply = viewChanged,
-    text = tr("The size of each button.") .. LAYOUT_TIP })
+    text = tr("Set the size of each button.") .. LAYOUT_TIP })
 add({ key = "xhbButtonGap", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = tr("Between buttons"), min = 0,
     max = 30, step = 1, format = pixels, previewBar = true, apply = viewChanged,
-    text = tr("The gap between the buttons in each diamond.") .. LAYOUT_TIP })
+    text = tr("Set the gap between the buttons in each diamond.") .. LAYOUT_TIP })
 add({ key = "xhbDiamondGap", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = tr("Between diamonds"), min = 0,
     max = 200, step = 2, format = pixels, previewBar = true, apply = viewChanged,
-    text = tr("The gap between the D-pad and face-button diamonds on each side.") .. LAYOUT_TIP })
+    text = tr("Set the gap between the D-pad and face-button diamonds on each side.") .. LAYOUT_TIP })
 add({ key = "xhbSideGap", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = tr("Between sides"), min = 10,
     max = 400, step = 2, format = pixels, previewBar = true, apply = viewChanged,
-    text = tr("The gap between the left and right sides.") .. LAYOUT_TIP })
+    text = tr("Set the gap between the left and right sides.") .. LAYOUT_TIP })
 add({ key = "xhbTopSpread", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = tr("WXHB spread"), min = -200,
     max = 400, step = 2, format = pixels, previewBar = true, apply = viewChanged,
-    text = tr("How far out the W cross hotbar's halves sit from the sides below them.") .. LAYOUT_TIP })
+    text = tr("Set how far out the halves of the W cross hotbar sit from the sides below them.") .. LAYOUT_TIP })
 add({ key = "xhbTopRise", tab = "hudHotbars", section = "Fine-Tuning", kind = "range", label = tr("WXHB height"), min = -60,
     max = 200, step = 1, format = pixels, previewBar = true, apply = viewChanged,
-    text = tr("The gap between the W cross hotbar and the main row.") .. LAYOUT_TIP })
+    text = tr("Set the gap between the W cross hotbar and the main row.") .. LAYOUT_TIP })
 
 local function gamePreset(value)
     if xiv.GameSettings then
@@ -877,7 +904,7 @@ end
 
 local function needsAuto()
     if xiv.setting("gameMovement") ~= "auto" then
-        return tr("Off while Movement type isn't Auto.")
+        return tr("Set Movement type to Auto to use this setting.")
     end
     return nil
 end
@@ -902,75 +929,75 @@ local function delay(value)
     return string.format("%.2f s", value / 100)
 end
 
-local GAME_TIP = tr(" Changing it turns the preset to Custom.")
+local GAME_TIP = tr(" Changing this turns the preset to Custom.")
 
 add({ key = "gamePreset", tab = "controls", section = "Preset", kind = "choice", label = tr("Controls, camera and targeting"),
     apply = gamePreset,
-    text = tr("Sets up movement, the camera and targeting in one go. You can still adjust each setting afterwards."),
+    text = tr("Set up movement, the camera and targeting at once. You can still change each setting afterwards."),
     values = {
-        { value = "off", label = tr("Off"), text = tr("Leaves movement, camera and targeting as they are.") },
-        { value = "legacy", label = tr("XIV Forever"), text = tr("Run where you point the stick; in a fight tanks backpedal, and healers and ranged face forward. The camera stays where you put it, and targeting stays on enemies fighting you.") },
-        { value = "wow", label = tr("Game Default"), text = tr("The game's usual gamepad movement, camera and targeting.") },
-        { value = "custom", label = tr("Custom"), text = tr("Your own choices below.") },
+        { value = "off", label = tr("Off"), text = tr("Leave movement, the camera and targeting as they are.") },
+        { value = "legacy", label = tr("XIV Forever"), text = tr("Run where you point the stick. In combat, tanks backpedal, and healers and ranged face forward. The camera stays where you put it, and targeting stays on enemies in the fight.") },
+        { value = "wow", label = tr("Game Default"), text = tr("Use the default gamepad movement, camera and targeting.") },
+        { value = "custom", label = tr("Custom"), text = tr("Use your own choices below.") },
     } })
 add({ key = "gameMovement", tab = "controls", section = "Movement Settings", kind = "choice", label = tr("Movement type"),
-    apply = gameMovement, text = tr("How the left stick moves you. It sets the three settings below.") .. GAME_TIP,
+    apply = gameMovement, text = tr("Choose how the left stick moves you. This sets the three settings below.") .. GAME_TIP,
     values = {
-        { value = "tank", label = tr("Tank"), text = tr("Run where you point. In combat, face forward and backpedal when you pull back.") },
+        { value = "tank", label = tr("Tank"), text = tr("Run where you point the stick. In combat, face forward and backpedal when you pull back.") },
         { value = "legacy", label = tr("360° Movement"), text = tr("Run where you point the stick.") },
-        { value = "facing", label = tr("360° Face Forward"), text = tr("Run where you point. Touch the right stick and you turn to face where the camera points.") },
-        { value = "auto", label = tr("Auto"), text = tr("360° Movement out of combat. In combat, Tank for tanks, Face Forward for healers and ranged, 360° for melee.") },
-        { value = "custom", label = tr("Custom"), text = tr("Set the strafe angles and turning below yourself.") },
+        { value = "facing", label = tr("360° Face Forward"), text = tr("Run where you point the stick. Touch the right stick to face where the camera points.") },
+        { value = "auto", label = tr("Auto"), text = tr("Use 360° Movement out of combat. In combat, use Tank for tanks, 360° Face Forward for healers and ranged, and 360° Movement for melee.") },
+        { value = "custom", label = tr("Custom"), text = tr("Set the strafe angles and turning yourself below.") },
     } })
 add({ key = "gameMovementRole", needs = needsAuto, tab = "controls", section = "Movement Settings", kind = "toggle",
     label = tr("Use your group role in dungeons."), apply = gameRole,
-    text = tr("In dungeons and raids, Auto goes by the role you joined as.") })
+    text = tr("Let Auto follow the role you joined with in dungeons and raids.") })
 add({ key = "gameMoveAngle", tab = "controls", section = "Movement Settings", kind = "range", label = tr("Strafe angle"),
     min = 0, max = 180, step = 5, format = degrees, apply = gameMember("gameMoveAngle"),
-    text = tr("Below this stick angle you strafe. Past it, you turn to face the stick.") .. GAME_TIP })
+    text = tr("Set the stick angle up to which you strafe. Past this angle, you turn to face the stick.") .. GAME_TIP })
 add({ key = "gameMoveAngleCombat", tab = "controls", section = "Movement Settings", kind = "range", label = tr("Strafe angle in combat"),
     min = 0, max = 180, step = 5, format = degrees, apply = gameMember("gameMoveAngleCombat"),
-    text = tr("The same, in combat.") .. GAME_TIP })
+    text = tr("Set the strafe angle for combat.") .. GAME_TIP })
 add({ key = "gameTurnWithCamera", tab = "controls", section = "Movement Settings", kind = "choice", label = tr("Turn with the camera"),
-    apply = gameMember("gameTurnWithCamera"), text = tr("When turning the camera also turns your character.") .. GAME_TIP,
+    apply = gameMember("gameTurnWithCamera"), text = tr("Choose when turning the camera also turns your character.") .. GAME_TIP,
     values = {
         { value = 0, label = tr("When moving") },
         { value = 1, label = tr("When moving or fighting") },
-        { value = 3, label = tr("Moving, fighting or casting"), text = tr("Out of a fight, casting doesn't turn you.") },
+        { value = 3, label = tr("Moving, fighting or casting"), text = tr("Turn while you move, fight or cast. Out of combat, casting does not turn you.") },
         { value = 2, label = tr("Always") },
     } })
 add({ key = "gameFaceMount", tab = "controls", section = "Movement Settings", kind = "toggle",
     label = tr("Face where you go when mounted, swimming or flying."), apply = gameMember("gameFaceMount"),
-    text = tr("Always run toward the stick on a mount, in water and in the air. Applies out of combat.") .. GAME_TIP })
+    text = tr("Always run toward the stick on a mount, in water and in the air. This applies out of combat.") .. GAME_TIP })
 add({ key = "gameRunThreshold", tab = "controls", section = "Movement Settings", kind = "range", label = tr("Run threshold"),
     min = 10, max = 90, step = 5, format = percent, apply = gameMember("gameRunThreshold"),
-    text = tr("How far you tilt the stick before you run instead of walk.") .. GAME_TIP })
+    text = tr("Set how far you tilt the stick before you run instead of walk.") .. GAME_TIP })
 
 add({ key = "gameYawSpeed", tab = "controls", section = "3rd Person Camera", kind = "range", label = tr("Camera Speed (Stick)"),
     min = 50, max = 500, step = 10, format = hundredths, apply = gameMember("gameYawSpeed"),
-    text = tr("How fast the right stick turns the camera left and right.") .. GAME_TIP })
+    text = tr("Set how fast the right stick turns the camera left and right.") .. GAME_TIP })
 add({ key = "gamePitchSpeed", tab = "controls", section = "3rd Person Camera", kind = "range", label = tr("Vertical camera speed"),
     min = 50, max = 500, step = 10, format = hundredths, apply = gameMember("gamePitchSpeed"),
-    text = tr("How fast the right stick tilts the camera up and down.") .. GAME_TIP })
+    text = tr("Set how fast the right stick tilts the camera up and down.") .. GAME_TIP })
 add({ key = "gameInvertY", tab = "controls", section = "3rd Person Camera", kind = "toggle", label = tr("Reverse Y-axis."),
-    apply = gameMember("gameInvertY"), text = tr("Pushing the right stick up tilts the camera down.") .. GAME_TIP })
+    apply = gameMember("gameInvertY"), text = tr("Tilt the camera down when you push the right stick up.") .. GAME_TIP })
 add({ key = "gameInvertX", tab = "controls", section = "3rd Person Camera", kind = "toggle", label = tr("Reverse X-axis."),
-    apply = gameMember("gameInvertX"), text = tr("Pushing the right stick left turns the camera right.") .. GAME_TIP })
+    apply = gameMember("gameInvertX"), text = tr("Turn the camera right when you push the right stick left.") .. GAME_TIP })
 add({ key = "gameMaxZoom", tab = "controls", section = "3rd Person Camera", kind = "range", label = tr("Maximum zoom"),
     min = 100, max = 260, step = 10, format = hundredths, apply = gameMember("gameMaxZoom"),
-    text = tr("How far out the camera can zoom.") .. GAME_TIP })
+    text = tr("Set how far out the camera can zoom.") .. GAME_TIP })
 add({ key = "gamePivotOff", tab = "controls", section = "Camera Pivot", kind = "toggle", label = tr("Disable camera pivot."),
     apply = gameMember("gamePivotOff"),
-    text = tr("The camera stays where you put it instead of swinging behind you as you run.") .. GAME_TIP })
+    text = tr("Keep the camera where you put it instead of letting it swing behind you as you run.") .. GAME_TIP })
 add({ key = "gamePivotDelay", tab = "controls", section = "Camera Pivot", kind = "range", label = tr("Pivot return delay"),
     min = 0, max = 200, step = 5, format = delay, apply = gameMember("gamePivotDelay"),
-    text = tr("How long the camera waits after you move it before swinging back behind you.") .. GAME_TIP })
+    text = tr("Set how long the camera waits after you move it before it swings back behind you.") .. GAME_TIP })
 add({ key = "gamePivotSpeed", tab = "controls", section = "Camera Pivot", kind = "range", label = tr("Pivot speed"),
     min = 25, max = 300, step = 5, format = hundredths, apply = gameMember("gamePivotSpeed"),
-    text = tr("How fast the camera swings behind you.") .. GAME_TIP })
+    text = tr("Set how fast the camera swings behind you.") .. GAME_TIP })
 add({ key = "gameCameraAdjust", tab = "controls", section = "Standard Type Camera Auto-adjustment", kind = "choice",
     label = tr("Auto-adjustment"), apply = gameMember("gameCameraAdjust"),
-    text = tr("When the camera turns to follow you while camera pivot is disabled.") .. GAME_TIP,
+    text = tr("Choose when the camera turns to follow you while camera pivot is disabled.") .. GAME_TIP,
     values = {
         { value = "moving", label = tr("Only When Moving") },
         { value = "always", label = tr("Always") },
@@ -978,7 +1005,7 @@ add({ key = "gameCameraAdjust", tab = "controls", section = "Standard Type Camer
     } })
 add({ key = "gameCameraY", tab = "controls", section = "Standard Type Camera Auto-adjustment", kind = "toggle",
     label = tr("Enable Y-axis auto-adjustment."), apply = gameMember("gameCameraY"),
-    text = tr("With Only When Moving, the camera also levels its height as you move.") .. GAME_TIP })
+    text = tr("Level the camera's height as you move. This applies when Auto-adjustment is set to Only When Moving.") .. GAME_TIP })
 
 do
     local function weaponChanged()
@@ -986,36 +1013,36 @@ do
     end
     add({ key = "weaponSheathe", tab = "controls", section = "Character Settings", kind = "toggle",
         label = tr("Auto-sheathe weapon when not in battle."), apply = weaponChanged,
-        text = tr("Puts your weapon away once you've been out of a fight for a while. Casting and fishing hold it off.") })
+        text = tr("Put your weapon away after you have been out of combat for a while. Casting and fishing delay this.") })
     add({ key = "weaponSheatheDelay", needs = offUnless("weaponSheathe", tr("Auto-sheathe")), tab = "controls",
         section = "Character Settings", kind = "range", label = tr("Auto-sheathe Delay"), min = 1, max = 30, step = 1,
         format = function(value) return tr("%1 s", value) end, apply = weaponChanged,
-        text = tr("How long after a fight, or after you draw it yourself, your weapon goes away.") })
+        text = tr("Set how long your weapon stays out after a fight, or after you draw it yourself.") })
     add({ key = "weaponDraw", tab = "controls", section = "Character Settings", kind = "toggle",
         label = tr("Draw weapon when a fight starts."), apply = weaponChanged,
-        text = tr("Draws your weapon as you enter a fight. Hunters draw their bow or gun.") })
+        text = tr("Draw your weapon when you enter combat. Hunters draw their bow or gun.") })
 end
 
 add({ key = "gameFullAuto", tab = "targeting", section = "Auto-target Settings", kind = "toggle", label = tr("Enable full auto-target."),
-    apply = gameMember("gameFullAuto"), text = tr("An enemy that attacks you while you have no target becomes your target.") .. GAME_TIP })
+    apply = gameMember("gameFullAuto"), text = tr("Target an enemy that attacks you while you have no target.") .. GAME_TIP })
 add({ key = "gameAutoTarget", tab = "targeting", section = "Auto-target Settings", kind = "toggle",
     label = tr("Auto-target according to priority."), apply = gameMember("gameAutoTarget"),
-    text = tr("Using an action with no target picks one for you.") .. GAME_TIP })
+    text = tr("Pick a target automatically when you use an action with no target.") .. GAME_TIP })
 add({ key = "gameAutoPriority", tab = "targeting", section = "Auto-target Settings", kind = "choice", label = tr("Auto-target Priority"),
-    apply = gameMember("gameAutoPriority"), text = tr("Which enemy gets picked for you.") .. GAME_TIP,
+    apply = gameMember("gameAutoPriority"), text = tr("Choose which enemy auto-target picks.") .. GAME_TIP,
     values = {
-        { value = 1, label = tr("Line of Sight"), text = tr("The enemy in front of you.") },
-        { value = 2, label = tr("Closest Range"), text = tr("Any enemy around you, nearest first.") },
+        { value = 1, label = tr("Line of Sight"), text = tr("Pick the enemy in front of you.") },
+        { value = 2, label = tr("Closest Range"), text = tr("Pick the nearest enemy around you.") },
     } })
 add({ key = "gameTargetType", tab = "targeting", section = "Target Type: Target Closest Enemies", kind = "choice", label = tr("Target type"),
-    apply = gameMember("gameTargetType"), text = tr("The order next-enemy targeting steps through.") .. GAME_TIP,
+    apply = gameMember("gameTargetType"), text = tr("Choose the order in which next-enemy targeting steps through enemies.") .. GAME_TIP,
     values = {
-        { value = 1, label = tr("Type 1: Ignore Depth"), text = tr("Enemies anywhere on screen, whatever their distance.") },
-        { value = 0, label = tr("Type 2: Cone"), text = tr("Enemies in a cone in front of you, nearest first.") },
+        { value = 1, label = tr("Type 1: Ignore Depth"), text = tr("Step through the enemies on screen, at any distance.") },
+        { value = 0, label = tr("Type 2: Cone"), text = tr("Step through the enemies in a cone in front of you, nearest first.") },
     } })
 add({ key = "gameCombatLock", tab = "targeting", section = "Target Type: Target Closest Enemies", kind = "choice",
     label = tr("Stay on enemies in the fight"), apply = gameMember("gameCombatLock"),
-    text = tr("While fighting, skip enemies that aren't part of the fight.") .. GAME_TIP,
+    text = tr("Skip enemies that are not part of the fight while you are in combat.") .. GAME_TIP,
     values = {
         { value = 0, label = tr("Off") },
         { value = 1, label = tr("Enemies in combat") },
@@ -1023,12 +1050,12 @@ add({ key = "gameCombatLock", tab = "targeting", section = "Target Type: Target 
     } })
 add({ key = "targetSmart", tab = "targeting", section = "Target Type: Target Closest Enemies", kind = "toggle",
     label = tr("Target what you point at first."), combat = true, apply = smartChanged,
-    text = tr("With no enemy targeted, cycling takes the enemy under the cursor or your soft target first. With one targeted, it always moves on to the next.") })
+    text = tr("Target the enemy under the cursor, or your soft target, first when you cycle with no enemy targeted. With an enemy targeted, cycling moves on to the next one.") })
 add({ key = "xhbTargetCycle", needs = needsCrossbar, tab = "targeting", section = "Target Type: Target Closest Enemies",
     kind = "toggle", label = tr("Cycle enemies with L2/R2 + R1."), combat = true, apply = crossbarChanged,
-    text = tr("While you hold a cross hotbar trigger, R1 targets the next enemy and L1 the previous one.") })
+    text = tr("Target the next enemy with R1 and the previous one with L1 while you hold a cross hotbar trigger.") })
 add({ key = "gameSoftEnemy", tab = "targeting", section = "Soft Targeting", kind = "choice", label = tr("Enemy soft target"),
-    apply = gameMember("gameSoftEnemy"), text = tr("When the enemy you face is picked out for you, shown by the soft target ring.") .. GAME_TIP,
+    apply = gameMember("gameSoftEnemy"), text = tr("Choose when the game picks out the enemy you face. The soft target ring marks it.") .. GAME_TIP,
     values = {
         { value = 0, label = tr("Off") },
         { value = 1, label = tr("With a gamepad") },
@@ -1036,16 +1063,16 @@ add({ key = "gameSoftEnemy", tab = "targeting", section = "Soft Targeting", kind
         { value = 3, label = tr("Always") },
     } })
 add({ key = "gameSoftFriend", tab = "targeting", section = "Soft Targeting", kind = "choice", label = tr("Friendly soft target"),
-    apply = gameMember("gameSoftFriend"), text = tr("When the friend you face is picked out for you.") .. GAME_TIP,
+    apply = gameMember("gameSoftFriend"), text = tr("Choose when the game picks out the friend you face.") .. GAME_TIP,
     values = {
         { value = 0, label = tr("Off") },
         { value = 1, label = tr("With a gamepad") },
         { value = 2, label = tr("With keyboard and mouse") },
         { value = 3, label = tr("Always") },
-        { value = 4, label = tr("Out of fights"), text = tr("XIV+: picks out the friend you face while you're out of a fight, with a gamepad, and never in one, so your spells keep to your real target.") },
+        { value = 4, label = tr("Out of fights"), text = tr("XIV+: Pick out the friend you face only while you are out of combat with a gamepad. In combat, your spells stay on your real target.") },
     } })
 add({ key = "gameSoftForce", tab = "targeting", section = "Soft Targeting", kind = "choice", label = tr("Make it your target"),
-    apply = gameMember("gameSoftForce"), text = tr("Whether your soft target becomes your actual target.") .. GAME_TIP,
+    apply = gameMember("gameSoftForce"), text = tr("Choose whether your soft target becomes your actual target.") .. GAME_TIP,
     values = {
         { value = 0, label = tr("Off") },
         { value = 1, label = tr("Enemies") },
@@ -1053,26 +1080,26 @@ add({ key = "gameSoftForce", tab = "targeting", section = "Soft Targeting", kind
     } })
 add({ key = "xhbAutoAttack", needs = needsCrossbar, tab = "targeting", section = "Actions", kind = "toggle",
     label = tr("Auto-attack with harmful actions."), combat = true, apply = crossbarChanged,
-    text = tr("Harmful actions from the cross hotbar start your auto-attack too. Crowd control and actions used from stealth don't.") })
+    text = tr("Start your auto-attack when you use a harmful action from the cross hotbar. Crowd control and actions from stealth do not start it.") })
 add({ key = "xhbAttackHold", needs = needsCrossbar, tab = "targeting", section = "Actions", kind = "toggle",
     label = tr("Attack never turns off."), combat = true, apply = crossbarChanged,
-    text = tr("Pressing Attack or Shoot again from the cross hotbar, or Interact on the enemy you have targeted, never stops your auto-attack.") })
+    text = tr("Keep auto-attacking when you press Attack or Shoot again on the cross hotbar, or Interact on your target.") })
 add({ key = "interactNew", tab = "targeting", section = "Actions", kind = "choice", label = tr("Interact on a new enemy"),
     combat = true, apply = function() xiv.Keybinds.selectKeys() end,
-    text = tr("What Interact does to the enemy in front of you when you don't have a live enemy targeted."),
+    text = tr("Choose what Interact does to the enemy in front of you while you have no living enemy targeted."),
     values = {
-        { value = "attack", label = tr("Target and attack"), text = tr("Targets it and starts your auto-attack at once, as the game does.") },
-        { value = "ranged", label = tr("Target only, when you'd shoot"), text = tr("With a bow, gun, crossbow, thrown weapon or wand equipped, the first press only targets it, so you don't shoot it from afar by accident. Press Interact again to attack.") },
-        { value = "target", label = tr("Target only"), text = tr("The first press only targets it, whatever you wield. Press Interact again to attack.") },
+        { value = "attack", label = tr("Target and attack"), text = tr("Target the enemy and start your auto-attack at once, as the game does.") },
+        { value = "ranged", label = tr("Target only, when you'd shoot"), text = tr("Only target the enemy on the first press while you have a bow, gun, crossbow, thrown weapon or wand equipped. Press Interact again to attack.") },
+        { value = "target", label = tr("Target only"), text = tr("Only target the enemy on the first press, whatever weapon you use. Press Interact again to attack.") },
     } })
 add({ key = "gameKeepAttack", tab = "targeting", section = "Actions", kind = "toggle",
     label = tr("Keep auto-attacking when you change targets."), apply = gameMember("gameKeepAttack"),
-    text = tr("Auto-attack follows your new target.") .. GAME_TIP })
+    text = tr("Continue your auto-attack on the new target when you change targets.") .. GAME_TIP })
 add({ key = "gameSelfCast", tab = "targeting", section = "Actions", kind = "toggle",
     label = tr("Use helpful actions on yourself with no friend targeted."), apply = gameMember("gameSelfCast"),
-    text = tr("A heal cast with an enemy or nothing targeted lands on you.") .. GAME_TIP })
+    text = tr("Cast helpful actions on yourself when you target an enemy or nothing.") .. GAME_TIP })
 add({ key = "gameGroundCursor", tab = "targeting", section = "Actions", kind = "choice", label = tr("Ground target aiming"),
-    apply = gameMember("gameGroundCursor"), text = tr("How you aim spells cast on the ground.") .. GAME_TIP,
+    apply = gameMember("gameGroundCursor"), text = tr("Choose how you aim spells cast on the ground.") .. GAME_TIP,
     values = {
         { value = 0, label = tr("Off") },
         { value = 1, label = tr("Gamepad cursor") },
@@ -1089,13 +1116,13 @@ local needsNav = offUnless("nav", tr("D-pad targeting"))
 
 add({ key = "nav", tab = "targeting", section = "D-pad Targeting", kind = "toggle", label = tr("Enable D-pad targeting."),
     apply = navChanged,
-    text = tr("With no trigger held, the D-pad picks party members and enemies. When off, the D-pad keeps its usual actions.") })
+    text = tr("Select party members and enemies with the D-pad while you hold no trigger. When this is off, the D-pad keeps its usual functions.") })
 add({ key = "navDpad", needs = needsNav, tab = "targeting", section = "D-pad Targeting", kind = "choice", label = tr("D-pad mode"),
-    apply = navChanged, text = tr("What the D-pad does with no trigger held."),
+    apply = navChanged, text = tr("Choose what the D-pad does while you hold no trigger."),
     values = {
-        { value = "target", label = tr("Targeting"), text = tr("Up and down cycle through your party, left and right through enemies.") },
-        { value = "healer", label = tr("Healer"), text = tr("Each direction moves to the next party or raid frame that way. Flick the right stick to cycle enemies.") },
-        { value = "spec", label = tr("Per spec"), text = tr("Healer when most of your talent points are in healing. Targeting otherwise.") },
+        { value = "target", label = tr("Targeting"), text = tr("Cycle through your party with up and down, and through enemies with left and right.") },
+        { value = "healer", label = tr("Healer"), text = tr("Move to the next party or raid frame in the direction you press. Flick the right stick to cycle through enemies.") },
+        { value = "spec", label = tr("Per spec"), text = tr("Use Healer when most of your talent points are in healing, and Targeting otherwise.") },
     } })
 add({ key = "navPets", tab = "targeting", section = "D-pad Targeting", kind = "toggle", label = tr("Include pets."),
     needs = function()
@@ -1104,37 +1131,37 @@ add({ key = "navPets", tab = "targeting", section = "D-pad Targeting", kind = "t
             return off
         end
         if xiv.PartyList.skipsPets() then
-            return tr("Off while the party list skips pets.")
+            return tr("Turn off Skip pets when selecting to use this setting.")
         end
         return nil
     end,
     apply = navChanged,
-    text = tr("Pets come after party members as you cycle, and the Healer D-pad stops on them. Pets in the party list always count.") })
+    text = tr("Include pets after party members as you cycle, and let the Healer D-pad stop on them. Pets in the party list always count.") })
 add({ key = "navRaid", needs = needsNav, tab = "targeting", section = "D-pad Targeting", kind = "toggle",
     label = tr("Cycle through the raid with L1 and left or right."), apply = navChanged,
-    text = tr("In a raid, hold L1 and press left or right to cycle through the other groups.") })
+    text = tr("Hold L1 and press left or right in a raid to cycle through the other groups.") })
 do
     local filters = {
-        { value = "all", label = tr("All"), text = tr("The enemies, then the friends, then the enemies again, nearest first.") },
-        { value = "friends", label = tr("Friends"), text = tr("Friendly players and NPCs.") },
-        { value = "enemies", label = tr("Enemies"), text = tr("Enemies only.") },
-        { value = "party", label = tr("Party"), text = tr("Your party members.") },
-        { value = "players", label = tr("Players"), text = tr("Friendly players.") },
-        { value = "keep", label = tr("No change"), text = tr("Keeps the filter you were using.") },
+        { value = "all", label = tr("All"), text = tr("Cycle through the enemies, then the friends, nearest first.") },
+        { value = "friends", label = tr("Friends"), text = tr("Cycle through friendly players and NPCs.") },
+        { value = "enemies", label = tr("Enemies"), text = tr("Cycle through enemies only.") },
+        { value = "party", label = tr("Party"), text = tr("Cycle through your party members.") },
+        { value = "players", label = tr("Players"), text = tr("Cycle through friendly players.") },
+        { value = "keep", label = tr("No change"), text = tr("Keep the filter you last used.") },
     }
     add({ key = "filterSheathed", needs = needsNav, tab = "targeting", section = "Target Filter Settings", kind = "choice",
         label = tr("While weapon is sheathed"), values = filters, apply = navChanged,
-        text = tr("What the D-pad cycles through when you sheathe your weapon. A Target Filter button changes it until you next draw or sheathe.") })
+        text = tr("Choose what the D-pad cycles through when you sheathe your weapon. A Target Filter button changes this until you next draw or sheathe.") })
     add({ key = "filterDrawn", needs = needsNav, tab = "targeting", section = "Target Filter Settings", kind = "choice",
         label = tr("While weapon is drawn"), values = filters, apply = navChanged,
-        text = tr("What the D-pad cycles through when you draw your weapon or a fight starts. A fight always counts as drawn.") })
+        text = tr("Choose what the D-pad cycles through when you draw your weapon or combat starts. Combat always counts as drawn.") })
 end
 add({ key = "navTargetSelect", needs = needsNav, tab = "targeting", section = "Target Circle Settings", kind = "toggle",
     label = tr("Switch target circle to target select."), apply = navChanged,
-    text = tr("When on, the D-pad changes your target. When off, it marks a party member with a target circle, so your next helpful action goes to them and you keep your enemy targeted.") })
+    text = tr("Change your target with the D-pad. When this is off, the D-pad marks a party member with a target circle. Your next helpful action goes to them, and your enemy stays targeted.") })
 add({ key = "navKeep", needs = needsNav, tab = "targeting", section = "Target Circle Settings", kind = "toggle",
     label = tr("Keep the target circle after an action."), apply = navChanged,
-    text = tr("The target circle stays on after each helpful action, until you pick someone else or press Cancel.") })
+    text = tr("Keep the target circle after each helpful action until you select someone else or press Cancel.") })
 
 local function dutyChanged()
     xiv.DutyList.changed()
@@ -1144,10 +1171,10 @@ local needsDutyList = offWhileDefault("dutyList", tr("Duty List"))
 
 add({ key = "mainMenu", tab = "gamepad", section = "Main Menu", kind = "choice", label = tr("Main menu"),
     apply = menuKeyChanged,
-    text = tr("Choose what Open Main Menu opens. It's Start until you change it under Keybind."),
+    text = tr("Choose what Open Main Menu opens. Start opens it until you change the button under Keybind."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Opens this main menu. In combat, it opens the default menu.") },
-        { value = "game", label = tr("Default"), text = tr("Start opens the default menu. Open this one from the Esc menu or with /xiv.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Open the XIV Forever main menu. In combat, the default menu opens instead.") },
+        { value = "game", label = tr("Default"), text = tr("Open the default menu. The Esc menu and /xiv open the XIV Forever menu.") },
     } })
 
 do
@@ -1185,22 +1212,22 @@ do
 
     add({ key = "controls", tab = "bind_movement", kind = "choice", label = tr("Preset"),
         combat = true, apply = controlsPreset,
-        text = tr("Sets every row on these tabs. Each preset keeps the rows you change while it's chosen, so switching back brings your changes back."),
+        text = tr("Set every row on these tabs at once. Each preset remembers the rows you change while it is chosen."),
         values = {
-            { value = "xivforever", label = tr("XIV Forever"), text = tr("The cross hotbar on L2 and R2, sets and enemy targeting on R1, shortcuts on L1 + R1, and the face buttons, L1 and the D-pad's game uses left to the game.") },
-            { value = "xiv", label = tr("XIV"), text = tr("Every button where XIV puts it. A selects a target and then acts on it, B cancels, X opens the map and Y jumps. L1 starts auto-run while you move and holds the shortcuts: L1 + R1 draws your weapon or dismounts, L1 + right stick zooms, L1 + D-pad up and down step through the enemies fighting you, L1 + a face button picks what D-pad left and right cycle, L1 + Back hides the interface and L1 + Start takes a screenshot. L3 draws your weapon and R3 changes the camera.") },
-            { value = "wow", label = tr("WoW"), text = tr("The game's own controller layout beside the cross hotbar on L2 and R2. L1 and R1 hold the game's friendly and enemy targeting, L1 + R1 holds its shortcuts, with D-pad left and right changing sets, and the face buttons and D-pad do what the game gives them. L3 starts auto-run, R3 pings, Back puts the cursor on the Duty List and Start opens the game's radial menu.") },
+            { value = "xivforever", label = tr("XIV Forever"), text = tr("Use L2 and R2 for the cross hotbar, R1 for sets and enemy targeting, and L1 + R1 for shortcuts. The face buttons, L1 and the D-pad keep their default functions.") },
+            { value = "xiv", label = tr("XIV"), text = tr("Place every button where XIV has it. A selects a target and then acts on it, B cancels, X opens the map and Y jumps. L1 starts auto-run while you move and holds the shortcuts, such as L1 + R1 to draw your weapon or dismount. L3 also draws your weapon, and R3 changes the camera.") },
+            { value = "wow", label = tr("WoW"), text = tr("Use WoW's controller layout beside the cross hotbar on L2 and R2. L1 targets friends, R1 targets enemies, and L1 + R1 holds WoW's shortcuts. L3 starts auto-run, R3 pings, Back puts the cursor on the Duty List and Start opens the radial menu.") },
         } })
 
     add({ id = "controlsReset", tab = "bind_movement", kind = "action", label = tr("Reset to Preset"), button = tr("Reset"),
-        ask = tr("Put every row on these tabs back where the chosen preset has it? Your changes to the other presets stay."),
+        ask = tr("Put every row on these tabs back to the chosen preset? Your changes to the other presets stay."),
         run = function()
             xiv.Controls.reset()
             controlsChanged()
         end,
-        text = tr("Puts every row on these tabs back where the chosen preset has it. Your changes to the other presets stay.") })
+        text = tr("Put every row on these tabs back to the chosen preset. Your changes to the other presets stay.") })
 
-    local KEYBIND_TIP = tr(" To set it, press A, hold any of L1, R1, L2, R2, Back and Start, then press and let go of a button. A key works too.")
+    local KEYBIND_TIP = tr(" To set it, press A, then press and let go of a button. You can hold L1, R1, L2, R2, Back or Start with it. A key also works.")
 
     for _, action in ipairs(xiv.Actions.LIST) do
         add({ key = xiv.Controls.PREFIX .. action.key, chord = action.key, tab = "bind_" .. action.tab, kind = "chord",
@@ -1220,29 +1247,29 @@ end
 
 local function needsGuide()
     if xiv.setting("guide") ~= "ffxiv" then
-        return tr("Off unless Control guide is set to XIV Forever.")
+        return tr("Set Control guide to XIV Forever to use this setting.")
     end
     return nil
 end
 
-local GUIDE_TIP = tr(" Shows the guide for a few seconds as you change it.")
+local GUIDE_TIP = tr(" The guide appears for a few seconds when you change this.")
 
 add({ key = "guide", tab = "gamepad", section = "Control Guide", kind = "choice", label = tr("Control guide"),
     apply = guideChanged,
-    text = tr("XIV+: what your buttons do right now, top left, in place of the game's controller legend. It changes while you hold L1, R1 or both, lists the Duty List cursor's buttons while it's on the list, and hides while you hold L2 or R2, in menus and with a keyboard and mouse."),
+    text = tr("XIV+: Show what your buttons do at the top left, in place of WoW's controller legend. The guide changes while you hold L1 or R1. It hides while you hold L2 or R2, in menus, and while you use a keyboard and mouse."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever control guide.") },
-        { value = "game", label = tr("Default"), text = tr("Shows the game's controller legend, when it's on in the game's settings.") },
-        { value = "none", label = tr("Hidden"), text = tr("No guide at all.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever control guide.") },
+        { value = "game", label = tr("Default"), text = tr("Show WoW's controller legend, if you have it on in the game's settings.") },
+        { value = "none", label = tr("Hidden"), text = tr("Show no guide.") },
     } })
 add({ key = "guideBacking", needs = needsGuide, tab = "gamepad", section = "Control Guide", kind = "choice",
     label = tr("Background"), apply = guideShow,
-    text = tr("What sits behind the guide's text.") .. GUIDE_TIP,
+    text = tr("Choose the background behind the guide's text.") .. GUIDE_TIP,
     values = {
-        { value = "bare", label = tr("None"), text = tr("Cream text with the HUD's glow and nothing behind it.") },
-        { value = "blue", label = tr("Blue"), text = tr("A soft blue glow behind each line that runs into the next, in the blue of the cross hotbar's help, with white text.") },
-        { value = "pills", label = tr("Pills"), text = tr("A blue pill behind each label, as the cross hotbar's help draws them.") },
-        { value = "duty", label = tr("Duty List"), text = tr("A fainter blue glow behind each line with the Duty List's pale blue text.") },
+        { value = "bare", label = tr("None"), text = tr("Use cream text with a glow and no background.") },
+        { value = "blue", label = tr("Blue"), text = tr("Use white text on a soft blue glow.") },
+        { value = "pills", label = tr("Pills"), text = tr("Use a blue pill behind each label, as in the cross hotbar's help.") },
+        { value = "duty", label = tr("Duty List"), text = tr("Use the Duty List's pale blue text on a fainter blue glow.") },
     } })
 
 local function hintsChanged()
@@ -1254,27 +1281,27 @@ end
 
 add({ key = "buttonHints", tab = "gamepad", section = "Button Hints", kind = "choice", label = tr("Button icons"),
     apply = hintsChanged,
-    text = tr("How XIV Forever draws buttons: on the cross hotbar, in the control guide and menus, and over what you can use in front of you, where it shows the button that uses it."),
+    text = tr("Choose how XIV Forever draws button icons on the cross hotbar, in the control guide and menus, and over objects you can use."),
     values = {
-        { value = "auto", label = tr("Auto"), text = tr("Matches your controller: letters on Xbox-style pads, shapes on PlayStation pads.") },
-        { value = "native", label = tr("Auto (Native)"), text = tr("As Auto, but the game draws its own icon over what you can use. It shows the game's interact button, even when Select Target is on another button.") },
-        { value = "letters", label = tr("Letters"), text = tr("A, B, X and Y on every pad.") },
-        { value = "shapes", label = tr("Shapes"), text = tr("Cross, circle, square and triangle on every pad.") },
+        { value = "auto", label = tr("Auto"), text = tr("Match your controller. Xbox-style pads show letters, and PlayStation pads show shapes.") },
+        { value = "native", label = tr("Auto (Native)"), text = tr("Match your controller, but let the game draw its own icon over objects you can use. That icon shows the game's interact button, even when Select Target is on another button.") },
+        { value = "letters", label = tr("Letters"), text = tr("Show A, B, X and Y on every controller.") },
+        { value = "shapes", label = tr("Shapes"), text = tr("Show cross, circle, square and triangle on every controller.") },
     } })
 
 local function needsMenuGuard()
     if not xiv.Addons.menuGuard() then
-        return tr("Needs the XIV Forever Menus addon.")
+        return tr("Install the XIV Forever Menus addon to use this setting.")
     end
     return nil
 end
 
 add({ key = "sellGreys", tab = "other", section = "Merchants", kind = "toggle", label = tr("Sell grey items to merchants."),
-    text = tr("XIV+: talking to a merchant sells the grey items in your bags, and chat says what they brought. A bag set to ignore Sell Junk keeps its items, and so does anything Polestar says a quest still needs.") })
+    text = tr("XIV+: Sell the grey items in your bags when you talk to a merchant. The chat shows what they brought. Bags set to ignore Sell Junk keep their items, and so does anything Polestar marks for a quest.") })
 add({ key = "autoRepair", tab = "other", section = "Merchants", kind = "toggle", label = tr("Repair gear at merchants."),
-    text = tr("XIV+: talking to a merchant who repairs fixes all your gear with your own money, after the grey items are sold. Chat shows the cost.") })
+    text = tr("XIV+: Repair all your gear with your own money when you talk to a merchant who repairs. The chat shows the cost.") })
 add({ key = "eventLog", tab = "other", section = "Troubleshooting", kind = "toggle", label = tr("Keep an event log."),
-    text = tr("Records button presses and other events so problems can be tracked down. Type /xiv mark the moment something goes wrong.") })
+    text = tr("Record button presses and other events to help track down problems. Type /xiv mark when something goes wrong.") })
 
 local function worldNamesLogin()
     local note = xiv.WorldNames.loginNote()
@@ -1290,32 +1317,32 @@ end
 
 add({ key = "textFont", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Text font"),
     apply = appearanceChanged, login = worldNamesLogin, values = function() return xiv.Appearance.fonts() end,
-    text = tr("The font for names, labels and other words on the target and focus bars, party list, nameplates, cast bar, damage numbers and loot pop-ups. Zone titles and banners keep their own lettering. XIV keeps each element's own font. Fonts other addons share through LibSharedMedia are listed too.") })
+    text = tr("Choose the font for names, labels and other words on the HUD. Zone titles and banners keep their own lettering. The list includes fonts that other addons share through LibSharedMedia.") })
 add({ key = "numberFont", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Number font"),
     apply = appearanceChanged, values = function() return xiv.Appearance.fonts() end,
-    text = tr("The font for levels, HP and MP, percentages, cast and status timers, stack counts, damage numbers and EXP. XIV keeps each element's own font.") })
+    text = tr("Choose the font for levels, HP and MP, percentages, timers, stack counts, damage numbers and EXP.") })
 add({ key = "textScale", tab = "appearance", section = "Appearance", kind = "range", label = tr("Text size"),
     min = 70, max = 160, step = 5, format = percent, apply = appearanceChanged,
-    text = tr("Scales the text on the same elements, and the level and letter marks on nameplates with it. Each line keeps its baseline, so labels stay on their bars and grow upward. Status timers and stack counts keep their room between icons, so they take their sizes from Status icons instead. Zone titles and banners keep their size.") })
+    text = tr("Set the size of the text on the same elements. Zone titles and banners keep their size, and status timers and stack counts have their own sizes under Status icons.") })
 add({ key = "textEdge", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Text outline"),
-    apply = appearanceChanged, text = tr("The edge around XIV Forever's text."),
+    apply = appearanceChanged, text = tr("Choose the edge around XIV Forever's text."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("Each element keeps its own edge: a soft colored glow on names and numbers, as in the original.") },
-        { value = "outline", label = tr("Thin"), text = tr("A thin black outline.") },
-        { value = "thick", label = tr("Thick"), text = tr("A thick black outline.") },
-        { value = "none", label = tr("None"), text = tr("No outline or glow.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use each element's own soft colored glow, as in XIV.") },
+        { value = "outline", label = tr("Thin"), text = tr("Use a thin black outline.") },
+        { value = "thick", label = tr("Thick"), text = tr("Use a thick black outline.") },
+        { value = "none", label = tr("None"), text = tr("Use no outline or glow.") },
     } })
 add({ key = "colorSoftness", tab = "appearance", section = "Appearance", kind = "range", label = tr("Color softness"),
     min = 0, max = 80, step = 5, format = percent, apply = appearanceChanged,
-    text = tr("Mixes XIV+ colors toward grey, so class and dispel colors sit quieter. 0% is full color. It applies to the XIV+ edges on your status effects.") })
+    text = tr("Set how far to mix XIV+ colors toward grey. 0% is full color. This applies to the XIV+ edges on your status effects.") })
 add({ key = "colorBrightness", tab = "appearance", section = "Appearance", kind = "range", label = tr("Color brightness"),
     min = 40, max = 100, step = 5, format = percent, apply = appearanceChanged,
-    text = tr("How bright XIV+ colors are. 100% is full brightness.") })
+    text = tr("Set the brightness of XIV+ colors. 100% is full brightness.") })
 add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice", label = tr("Money"),
-    text = tr("How amounts of money read in your bags, bank and mail, at a merchant, in the trade and loot windows, in item tooltips, quest windows, conversations, loot pop-ups and merchant lines in chat."),
+    text = tr("Choose how amounts of money read in windows, item tooltips, loot pop-ups and merchant lines in chat."),
     values = {
-        { value = "coins", label = tr("Gold, silver, copper"), text = tr("The game's own: 1g 23s 45c.") },
-        { value = "gil", label = tr("Gil"), text = tr("XIV's gil, one for each copper: 12,345 gil.") },
+        { value = "coins", label = tr("Gold, silver, copper"), text = tr("Show gold, silver and copper: 1g 23s 45c.") },
+        { value = "gil", label = tr("Gil"), text = tr("Show gil, one for each copper: 12,345 gil.") },
     }, apply = function()
         xiv.Inventory.apply()
         xiv.Bank.apply()
@@ -1383,10 +1410,10 @@ end
 
 add({ key = "uiSize", tab = "appearance", section = "Default UI Size", kind = "range", label = tr("Default Size"),
     min = 60, max = 140, step = 5, format = percent,
-    text = tr("The size Default puts each element on HUD Layout back to. Sizes you've changed stay until you choose Apply All. Nameplates, damage numbers and text size keep their own.") })
+    text = tr("Set the size that Default gives each element on HUD Layout. Sizes you have changed stay until you choose Apply All. Nameplates, damage numbers and text keep their own sizes.") })
 add({ id = "uiSizeAll", tab = "appearance", section = "Default UI Size", kind = "action",
     label = tr("Apply Change to All UI Components"), button = tr("Apply All"),
-    ask = tr("Set every element to the Default Size? Sizes you've changed are replaced, and each element moves to keep its gaps."),
+    ask = tr("Set every element to the Default Size? This replaces the sizes you have changed and moves each element to keep its gaps."),
     settles = { "uiSize" },
     run = function()
         for _, key in ipairs(schema.SIZES) do
@@ -1394,7 +1421,7 @@ add({ id = "uiSizeAll", tab = "appearance", section = "Default UI Size", kind = 
             schema.resize(key, schema.clamp(entry, schema.default(entry)))
         end
     end,
-    text = tr("Sets every element on HUD Layout to the Default Size, including the ones you've resized, and moves each one away from or toward its anchor by the same share, so elements keep their gaps instead of growing into each other. The rested moon on the EXP bar keeps the bar's size.") })
+    text = tr("Set every element on HUD Layout to the Default Size, including the ones you have resized. Each element moves to keep its gaps. The rested moon on the EXP bar keeps the bar's size.") })
 
 local function classIconsChanged()
     xiv.PartyList.changed()
@@ -1404,55 +1431,55 @@ end
 
 local function needsModels()
     if xiv.setting("partyPortrait") ~= "model" then
-        return tr("Off until Party list is set to 3D portrait.")
+        return tr("Set Party list to 3D portrait to use this setting.")
     end
     return nil
 end
 
 local function needsCustomIcons()
     if xiv.setting("classIcons") ~= "custom" then
-        return tr("Off until Class icons is set to Custom.")
+        return tr("Set Class icons to Custom to use this setting.")
     end
     return nil
 end
 
 add({ key = "classIcons", tab = "appearance", section = "Class icons", kind = "choice", label = tr("Class icons"),
     apply = classIconsChanged,
-    text = tr("The icons left of names on the party list and on players' nameplates. Party list and Nameplates below can show portraits instead. Display class icons under Party List and Class icon under Nameplate Settings turn them off."),
+    text = tr("Choose the icons left of names on the party list and on players' nameplates. Use Party list and Nameplates below to show portraits instead."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("Each class takes the XIV job closest to it: Warrior, Paladin, Archer, Rogue, White Mage, Sage, Black Mage, Summoner and Conjurer.") },
-        { value = "wow", label = tr("WoW"), text = tr("The game's own class icons.") },
-        { value = "framed", label = tr("WoW framed"), text = tr("The game's own class icons inside the XIV bronze frame.") },
-        { value = "custom", label = tr("Custom"), text = tr("Choose each class's icon below, from every XIV job and every WoW class, framed or not.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use the XIV job closest to each class: Warrior, Paladin, Archer, Rogue, White Mage, Sage, Black Mage, Summoner and Conjurer.") },
+        { value = "wow", label = tr("WoW"), text = tr("Use WoW's class icons.") },
+        { value = "framed", label = tr("WoW framed"), text = tr("Use WoW's class icons inside XIV's bronze frame.") },
+        { value = "custom", label = tr("Custom"), text = tr("Choose an icon for each class below. The list holds every XIV job and every WoW class, with or without a frame.") },
     } })
 add({ key = "partyPortrait", tab = "appearance", section = "Class icons", kind = "choice", label = tr("Party list"),
     apply = classIconsChanged,
-    text = tr("What the party list shows left of each member's name. A member too far away to see, or offline, shows their class icon."),
+    text = tr("Choose what the party list shows left of each member's name. Members who are far away or offline show their class icon."),
     values = {
-        { value = "icon", label = tr("Class icon"), text = tr("Their class icon, as Class icons sets it.") },
-        { value = "portrait", label = tr("Portrait"), text = tr("Their face, as on the game's unit frames, inside the XIV bronze frame.") },
-        { value = "model", label = tr("3D portrait"), text = tr("Their head, moving and blinking, inside the XIV bronze frame.") },
+        { value = "icon", label = tr("Class icon"), text = tr("Show their class icon, as Class icons sets it.") },
+        { value = "portrait", label = tr("Portrait"), text = tr("Show their portrait inside XIV's bronze frame.") },
+        { value = "model", label = tr("3D portrait"), text = tr("Show their moving 3D head inside XIV's bronze frame.") },
     } })
 add({ key = "platePortrait", tab = "appearance", section = "Class icons", kind = "choice", label = tr("Nameplates"),
     apply = classIconsChanged,
-    text = tr("What players' nameplates show left of the name. A player too far away to see shows their class icon."),
+    text = tr("Choose what players' nameplates show left of the name. Players too far away to see show their class icon."),
     values = {
-        { value = "icon", label = tr("Class icon"), text = tr("Their class icon, as Class icons sets it.") },
-        { value = "portrait", label = tr("Portrait"), text = tr("Their face, as on the game's unit frames, inside the XIV bronze frame.") },
+        { value = "icon", label = tr("Class icon"), text = tr("Show their class icon, as Class icons sets it.") },
+        { value = "portrait", label = tr("Portrait"), text = tr("Show their portrait inside XIV's bronze frame.") },
     } })
 add({ key = "portraitBack", tab = "appearance", section = "Class icons", kind = "choice", label = tr("3D portrait background"),
     needs = needsModels, apply = classIconsChanged,
-    text = tr("What shows behind each head on the party list. Flat portraits bring their own black background."),
+    text = tr("Choose the background behind each head on the party list. Flat portraits keep their own black background."),
     values = {
-        { value = "role", label = tr("Role"), text = tr("Blue for tanks, green for healers and red for everyone else, as on XIV job icons. In a group finder group each member's chosen role decides; elsewhere your own talents decide yours and a member's class decides theirs: warriors and paladins count as tanks, priests, shamans and druids as healers.") },
-        { value = "class", label = tr("Class"), text = tr("The same shading in each member's class color.") },
-        { value = "black", label = tr("Black"), text = tr("Plain black.") },
+        { value = "role", label = tr("Role"), text = tr("Use blue for tanks, green for healers and red for everyone else. The group finder role decides the color. Elsewhere, talents decide yours and class decides theirs.") },
+        { value = "class", label = tr("Class"), text = tr("Use each member's class color.") },
+        { value = "black", label = tr("Black"), text = tr("Use plain black.") },
     } })
 for _, class in ipairs(xiv.JobIcons.CLASSES) do
     if class.playable then
         add({ key = class.key, tab = "appearance", section = "Class icons", kind = "choice", label = class.label,
             needs = needsCustomIcons, apply = classIconsChanged, swatches = true, picker = true,
-            values = xiv.JobIcons.CHOICES, text = tr("The icon every %1 shows.", class.label) })
+            values = xiv.JobIcons.CHOICES, text = tr("Choose the icon for every %1.", class.label) })
     end
 end
 
@@ -1470,15 +1497,15 @@ local function focusShow()
     xiv.TargetBar.preview("focus")
 end
 
-local TARGET_TIP = tr(" Shows a sample bar for a few seconds while you have no target.")
-local FOCUS_TIP = tr(" Shows a sample bar for a few seconds while you have no focus.")
+local TARGET_TIP = tr(" A sample bar appears for a few seconds while you have no target.")
+local FOCUS_TIP = tr(" A sample bar appears for a few seconds while you have no focus.")
 
 add({ key = "targetBar", tab = "target", section = "Target bar", kind = "choice", label = tr("Target bar"),
     apply = targetShow,
-    text = tr("A slim bar across the top of the screen with your target's HP, casts and status effects."),
+    text = tr("Choose the bar that shows your target's HP, casts and status effects at the top of the screen."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever target and focus bars.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves your target frames as they are.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever target and focus bars.") },
+        { value = "game", label = tr("Default"), text = tr("Leave your target frames as they are.") },
     } })
 local needsTarget = offWhileDefault("targetBar", tr("Target bar"))
 
@@ -1488,7 +1515,7 @@ local function needsTargetStatuses()
         return off
     end
     if xiv.setting("targetStatuses") == "none" then
-        return tr("Off while Status effects is set to None.")
+        return tr("Change Status effects from None to use this setting.")
     end
     return nil
 end
@@ -1502,51 +1529,51 @@ local function target(entry)
 end
 
 target({ key = "targetColors", kind = "choice", label = tr("Colors"),
-    text = tr("How the bar, its name and the target's target are colored."),
+    text = tr("Choose the colors of the bar, its name and the target's target."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("By how the target stands with you: yellow enemies that turn pink once they fight, blue players and green NPCs, as in the original.") },
-        { value = "plus", label = tr("XIV+"), text = tr("Players take their class color, softened by Color softness and Color brightness under Appearance. Everything else keeps the XIV colors.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Color units by how they stand with you, as in XIV. Enemies are yellow and turn pink once they fight, players are blue, and NPCs are green.") },
+        { value = "plus", label = tr("XIV+"), text = tr("Color players by class. Everything else keeps the XIV colors. Color softness and Color brightness under Appearance soften the class colors.") },
     } })
 target({ key = "targetPercent", kind = "toggle", label = tr("Display target's remaining HP percentage."),
-    text = tr("In combat, shows an enemy's HP percentage in place of its level.") })
+    text = tr("Show an enemy's HP percentage in place of its level in combat.") })
 target({ key = "targetMark", kind = "toggle", label = tr("Display the target's raid marker."),
-    text = tr("The skull, cross or other marker someone put on your target, before its name.") })
+    text = tr("Show the target's raid marker, such as the skull or cross, before its name.") })
 target({ key = "targetCast", kind = "toggle", label = tr("Display the target's casts."),
-    text = tr("The cast bar above the right end of the bar, with the spell's name. Casts you can interrupt get a pulsing ring.") })
+    text = tr("Show a cast bar with the spell's name above the right end of the bar. A pulsing ring marks casts you can interrupt.") })
 target({ key = "targetTot", kind = "toggle", label = tr("Display the target's target."),
-    text = tr("Who your target is looking at, after two arrows at the right end of the bar.") })
+    text = tr("Show your target's target after two arrows at the right end of the bar.") })
 target({ key = "targetDots", kind = "toggle", label = tr("Display damage left on your DoTs."),
-    text = tr("XIV+: darkens the part of the target's and focus's HP bar that your damage over time will still take. It's an estimate from your casts and the game's spell data, and the damage meter refines it after each fight.") })
+    text = tr("XIV+: Darken the part of the target's and focus's HP bar that your damage over time will still take. This is an estimate from your casts, and the damage meter refines it after each fight.") })
 target({ key = "targetStatuses", kind = "choice", label = tr("Status effects"), apply = function()
         xiv.TargetBar.changed()
     end,
-    text = tr("Which of the target's statuses show under the bar."),
+    text = tr("Choose which of the target's statuses appear under the bar."),
     values = {
-        { value = "all", label = tr("All"), text = tr("Buffs, then debuffs, as in the original.") },
-        { value = "debuffs", label = tr("Debuffs only"), text = tr("Only the target's debuffs.") },
-        { value = "none", label = tr("None"), text = tr("No statuses under the bar.") },
+        { value = "all", label = tr("All"), text = tr("Show buffs, then debuffs, as in XIV.") },
+        { value = "debuffs", label = tr("Debuffs only"), text = tr("Show only the target's debuffs.") },
+        { value = "none", label = tr("None"), text = tr("Show no statuses under the bar.") },
     } })
 target({ key = "targetMine", needs = needsTargetStatuses, kind = "toggle",
     label = tr("Display only detrimental effects you inflict on target."),
-    text = tr("Shows only the debuffs you and your pet applied. Buffs still show.") })
+    text = tr("Show only the debuffs that you and your pet applied. Buffs still appear.") })
 target({ key = "targetStatusSize", needs = needsTargetStatuses, kind = "range", label = tr("Status size"), min = 50,
     max = 200, step = 5, format = percent,
-    text = tr("The size of the statuses under the bar, against the bar. Element Size under HUD Layout scales both.") })
+    text = tr("Set the size of the statuses relative to the bar. Element Size under HUD Layout scales both.") })
 target({ key = "targetLength", kind = "range", label = tr("Bar length"), min = 50, max = 200, step = 5, format = percent,
-    text = tr("How long the HP bar is. The cast bar and the target's target keep to its right end, and statuses wrap at its length.") })
+    text = tr("Set the length of the HP bar. The cast bar and the target's target stay at its right end, and statuses wrap at its length.") })
 target({ key = "targetThickness", kind = "range", label = tr("Bar thickness"), min = 4, max = 16, step = 1,
-    format = pixels, text = tr("How thick the HP bar is. 7 is the original.") })
+    format = pixels, text = tr("Set the thickness of the HP bar. XIV uses 7.") })
 placeRows(add, { tab = "hudTarget", section = "Target bar", apply = targetShow, tip = TARGET_TIP }, "target",
     tr("the target bar"), 5, 2)
 add({ key = "targetScale", tab = "hudTarget", section = "Target bar", kind = "range", label = tr("Element Size"), min = 50,
     max = 200, step = 5, format = percent, apply = targetShow,
-    text = tr("The bar's size.") .. TARGET_TIP })
+    text = tr("Set the size of the bar.") .. TARGET_TIP })
 add({ key = "targetAlpha", tab = "hudTarget", section = "Target bar", kind = "range", label = tr("Transparency"), min = 0,
     max = 100, step = 1, format = plain, apply = targetShow,
-    text = tr("How see-through the bar is. 100 is invisible.") .. TARGET_TIP })
+    text = tr("Set how transparent the bar is. At 100, it is invisible.") .. TARGET_TIP })
 add({ key = "focusBar", needs = needsTarget, tab = "target", section = "Focus target bar", kind = "toggle",
     label = tr("Focus target bar"), apply = targetChanged,
-    text = tr("A smaller bar for your focus target.") })
+    text = tr("Show a smaller bar for your focus target.") })
 
 local function needsFocus()
     local off = needsTarget()
@@ -1554,20 +1581,20 @@ local function needsFocus()
         return off
     end
     if not xiv.setting("focusBar") then
-        return tr("Off while Focus target bar is off.")
+        return tr("Turn on Focus target bar to use this setting.")
     end
     return nil
 end
 
 add({ key = "focusHead", needs = needsFocus, tab = "target", section = "Focus target bar", kind = "toggle",
     label = tr("Display the FOCUS TARGET label."), apply = targetChanged,
-    text = tr("The small label above the focus bar.") })
+    text = tr("Show the small FOCUS TARGET label above the focus bar.") })
 add({ key = "focusCast", needs = needsFocus, tab = "target", section = "Focus target bar", kind = "toggle",
     label = tr("Display the focus target's casts."), apply = targetChanged,
-    text = tr("The cast bar above the focus bar, with the spell's name. Casts you can interrupt get a pulsing ring.") })
+    text = tr("Show a cast bar with the spell's name above the focus bar. A pulsing ring marks casts you can interrupt.") })
 add({ key = "focusTot", needs = needsFocus, tab = "target", section = "Focus target bar", kind = "toggle",
     label = tr("Display the focus target's target."), apply = targetChanged,
-    text = tr("XIV+: who your focus is looking at, after two arrows.") })
+    text = tr("XIV+: Show your focus target's target after two arrows.") })
 add({ key = "focusTotSpot", tab = "target", section = "Focus target bar", kind = "choice",
     label = tr("Focus target's target position"), apply = targetChanged,
     needs = function()
@@ -1576,59 +1603,59 @@ add({ key = "focusTotSpot", tab = "target", section = "Focus target bar", kind =
             return off
         end
         if not xiv.setting("focusTot") then
-            return tr("Off while Display the focus target's target is off.")
+            return tr("Turn on Display the focus target's target to use this setting.")
         end
         return nil
     end,
-    text = tr("Where the focus target's target sits."),
+    text = tr("Choose where the focus target's target appears."),
     values = {
-        { value = "below", label = tr("Below"), text = tr("Under the focus bar, ending where it ends.") },
-        { value = "indent", label = tr("Below, indented"), text = tr("Under the focus bar, a step down and to the right.") },
-        { value = "right", label = tr("Right"), text = tr("After the focus bar's right end, where the target bar shows the target's target. If it meets the minimap, move the focus bar left under HUD Layout.") },
+        { value = "below", label = tr("Below"), text = tr("Place it under the focus bar, in line with the bar's right end.") },
+        { value = "indent", label = tr("Below, indented"), text = tr("Place it under the focus bar, a step down and to the right.") },
+        { value = "right", label = tr("Right"), text = tr("Place it after the focus bar's right end, as on the target bar. If it meets the minimap, move the focus bar left under HUD Layout.") },
     } })
 add({ key = "focusLength", needs = needsFocus, tab = "target", section = "Focus target bar", kind = "range",
     label = tr("Bar length"), min = 50, max = 200, step = 5, format = percent, apply = targetChanged,
-    text = tr("How long the focus bar's HP bar is.") })
+    text = tr("Set the length of the focus bar's HP bar.") })
 placeRows(add, { tab = "hudTarget", section = "Focus target bar", apply = focusShow, tip = FOCUS_TIP }, "focus",
     tr("the focus bar"), 5, 2)
 add({ key = "focusScale", tab = "hudTarget", section = "Focus target bar", kind = "range", label = tr("Element Size"), min = 50,
     max = 200, step = 5, format = percent, apply = focusShow,
-    text = tr("The bar's size.") .. FOCUS_TIP })
+    text = tr("Set the size of the bar.") .. FOCUS_TIP })
 add({ key = "focusAlpha", tab = "hudTarget", section = "Focus target bar", kind = "range", label = tr("Transparency"), min = 0,
     max = 100, step = 1, format = plain, apply = focusShow,
-    text = tr("How see-through the bar is. 100 is invisible.") .. FOCUS_TIP })
+    text = tr("Set how transparent the bar is. At 100, it is invisible.") .. FOCUS_TIP })
 
 add({ key = "arrow", tab = "markers", section = "Target arrow", kind = "toggle", label = tr("Target arrow"),
-    text = tr("An arrow over your target. It needs nameplates turned on for that kind of unit."),
+    text = tr("Show an arrow over your target. Turn on nameplates for that kind of unit to see it."),
     apply = arrowChanged })
 add({ key = "arrowSize", tab = "markers", section = "Target arrow", kind = "range", label = tr("Size"), min = 32,
-    max = 160, step = 4, format = pixels, text = tr("How big the arrow is."), apply = arrowChanged })
+    max = 160, step = 4, format = pixels, text = tr("Set the size of the arrow."), apply = arrowChanged })
 add({ key = "arrowHeight", tab = "markers", section = "Target arrow", kind = "range", label = tr("Height"),
-    min = -60, max = 80, step = 2, format = pixels, text = tr("How far above the nameplate the arrow's tip sits. On XIV Forever's nameplates, 4 px rests it on the name."),
+    min = -60, max = 80, step = 2, format = pixels, text = tr("Set how far above the nameplate the arrow's tip sits. On XIV Forever's nameplates, 4 px rests it on the name."),
     apply = arrowChanged })
 add({ key = "arrowSlide", tab = "markers", section = "Target arrow", kind = "toggle", label = tr("Slide in"),
-    text = tr("The arrow drops in and fades up when you pick a new target."), apply = arrowChanged })
+    text = tr("Drop the arrow in and fade it up when you select a new target."), apply = arrowChanged })
 add({ key = "arrowColor", tab = "markers", section = "Target arrow", kind = "choice", label = tr("Glow color"),
     values = arrowColors, apply = arrowChanged,
-    text = tr("The glow color around the markers. Friendly NPCs glow green, players blue and the dead gray.") })
+    text = tr("Choose the glow color around the markers. Friendly NPCs glow green, players glow blue and the dead glow gray.") })
 add({ key = "arrowAuto", tab = "markers", section = "Target arrow", kind = "toggle", label = tr("Auto-attack marker"),
-    text = tr("A ring of two arrows above the target arrow while you auto-attack."),
+    text = tr("Show a ring of two arrows above the target arrow while you auto-attack."),
     apply = arrowChanged })
 add({ key = "focusArrow", tab = "markers", section = "Focus", kind = "toggle", label = tr("Focus marker"),
-    text = tr("A marker over your focus target. Hidden while your focus is also your target."),
+    text = tr("Show a marker over your focus target. It hides while your focus is also your target."),
     apply = arrowChanged })
 add({ key = "softRing", tab = "markers", section = "Soft target", kind = "toggle", label = tr("Soft target ring"),
-    text = tr("A thin turning ring around your soft target. It grows as the target gets closer, so it stays around the body."),
+    text = tr("Show a thin turning ring around your soft target. The ring grows as the target gets closer."),
     apply = arrowChanged })
 add({ key = "ringNav", tab = "markers", section = "Soft target", kind = "toggle", label = tr("Ring on D-pad party picks"),
-    text = tr("The ring also goes around the party member you pick with the D-pad, while their nameplate shows. In dungeons and raids the game keeps party nameplates from addons, so it can't show there."),
+    text = tr("Show the ring around the party member you select with the D-pad while their nameplate shows. It cannot appear in dungeons and raids, because the game keeps party nameplates from addons there."),
     apply = arrowChanged })
 add({ key = "ringDrop", tab = "markers", section = "Soft target", kind = "range", label = tr("Ring offset"),
     min = -40, max = 200, step = 2, format = pixels, apply = arrowChanged,
-    text = tr("How far below the nameplate the ring sits. This is for a unit about 20 yards from the camera: nearer ones push it further down, farther ones pull it up.") })
+    text = tr("Set how far below the nameplate the ring sits for a unit about 20 yards from the camera. The ring sits lower on nearer units and higher on farther ones.") })
 add({ key = "ringScale", tab = "markers", section = "Soft target", kind = "range", label = tr("Ring size"),
     min = 50, max = 200, step = 5, format = percent, apply = arrowChanged,
-    text = tr("The ring's size. This is for a unit about 20 yards from the camera: nearer ones get a bigger ring, farther ones a smaller one.") })
+    text = tr("Set the size of the ring for a unit about 20 yards from the camera. The ring grows on nearer units and shrinks on farther ones.") })
 local function partyListShow()
     xiv.PartyList.changed()
     xiv.PartyList.preview()
@@ -1642,7 +1669,7 @@ local function needsPartyStatuses()
         return off
     end
     if xiv.setting("partyStatuses") == "none" then
-        return tr("Off while Status effects is set to None.")
+        return tr("Change Status effects from None to use this setting.")
     end
     return nil
 end
@@ -1653,7 +1680,7 @@ local function needsPartyDebuffs()
         return off
     end
     if xiv.setting("partyStatuses") == "buffs" then
-        return tr("Off while Status effects is set to Your buffs only.")
+        return tr("Set Status effects to All or Debuffs only to use this setting.")
     end
     return nil
 end
@@ -1668,19 +1695,19 @@ end
 
 add({ key = "partyList", tab = "party", section = "Party list", kind = "choice", label = tr("Party list"),
     apply = partyListShow,
-    text = tr("Your party at a glance: HP, MP, casts and status effects."),
+    text = tr("Choose the list that shows your party's HP, MP, casts and status effects."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever party list.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves your party frames as they are.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever party list.") },
+        { value = "game", label = tr("Default"), text = tr("Leave your party frames as they are.") },
     } })
 party({ key = "partyHideSolo", kind = "toggle", label = tr("Hide the list while you're solo."),
-    text = tr("Shows the list only once you're in a group. Off, your own row stays up on its own, as in the original.") })
+    text = tr("Show the list only while you are in a group. When this is off, your own row stays on screen while you are solo.") })
 party({ key = "partyPets", kind = "choice", label = tr("Pets"),
-    text = tr("Whether pets join the list under your party, the way a chocobo companion does. Click one, or move to it with the D-pad, to target it."),
+    text = tr("Choose which pets join the list under your party. Click a pet, or move to it with the D-pad, to target it."),
     values = {
-        { value = "none", label = tr("None"), text = tr("No pets in the list. Your pet keeps the game's pet frame.") },
-        { value = "mine", label = tr("Your pet"), text = tr("XIV+: your pet joins the list under your party, in place of the game's pet frame, with no number, as a chocobo has. Solo, its row shows even while the list hides.") },
-        { value = "all", label = tr("All pets"), text = tr("XIV+: every party member's pet joins the list under your party, yours first.") },
+        { value = "none", label = tr("None"), text = tr("Show no pets in the list. Your pet keeps the default pet frame.") },
+        { value = "mine", label = tr("Your pet"), text = tr("XIV+: Show your pet under your party in place of the default pet frame. Its row stays while you are solo, even if the list hides.") },
+        { value = "all", label = tr("All pets"), text = tr("XIV+: Show every party member's pet under your party, yours first.") },
     } })
 party({ key = "partyPetIcon", kind = "choice", label = tr("Pet icons"),
     needs = function()
@@ -1689,17 +1716,17 @@ party({ key = "partyPetIcon", kind = "choice", label = tr("Pet icons"),
             return off
         end
         if xiv.setting("partyPets") == "none" then
-            return tr("Off while Pets is set to None.")
+            return tr("Change Pets from None to use this setting.")
         end
         if not xiv.setting("partyJob") then
-            return tr("Off while Display class icons is off.")
+            return tr("Turn on Display class icons to use this setting.")
         end
         return nil
     end,
-    text = tr("What a pet shows where a member's class icon goes."),
+    text = tr("Choose the icon beside each pet."),
     values = {
-        { value = "portrait", label = tr("Portrait"), text = tr("XIV+: the pet's own face in the class icon frame.") },
-        { value = "chocobo", label = tr("Chocobo"), text = tr("The chocobo icon a companion has in the original, for every pet.") },
+        { value = "portrait", label = tr("Portrait"), text = tr("XIV+: Show the pet's portrait in the class icon frame.") },
+        { value = "chocobo", label = tr("Chocobo"), text = tr("Show XIV's chocobo icon for every pet.") },
     } })
 party({ key = "partyPetPower", kind = "toggle", label = tr("Display pets' MP."),
     needs = function()
@@ -1708,14 +1735,14 @@ party({ key = "partyPetPower", kind = "toggle", label = tr("Display pets' MP."),
             return off
         end
         if xiv.setting("partyPets") == "none" then
-            return tr("Off while Pets is set to None.")
+            return tr("Change Pets from None to use this setting.")
         end
         if xiv.setting("partyPower") == "none" then
-            return tr("Off while MP is set to None.")
+            return tr("Change MP from None to use this setting.")
         end
         return nil
     end,
-    text = tr("XIV+: an MP bar beside each pet's HP bar for its mana or focus. MP decides which pets get one, as for members. A chocobo has none.") })
+    text = tr("XIV+: Show an MP bar beside each pet's HP bar for its mana or focus. The MP setting decides which pets get one.") })
 party({ key = "partyPetCasts", kind = "toggle", label = tr("Display pets' casts."),
     needs = function()
         local off = needsPartyList()
@@ -1723,11 +1750,11 @@ party({ key = "partyPetCasts", kind = "toggle", label = tr("Display pets' casts.
             return off
         end
         if xiv.setting("partyPets") == "none" then
-            return tr("Off while Pets is set to None.")
+            return tr("Change Pets from None to use this setting.")
         end
         return nil
     end,
-    text = tr("A cast bar with the spell's name in place of a pet's name line while it casts, as a chocobo has.") })
+    text = tr("Show a cast bar with the spell's name in place of a pet's name while it casts.") })
 party({ key = "partyPetSkip", kind = "toggle", label = tr("Skip pets when selecting."),
     needs = function()
         local off = needsPartyList()
@@ -1735,71 +1762,71 @@ party({ key = "partyPetSkip", kind = "toggle", label = tr("Skip pets when select
             return off
         end
         if xiv.setting("partyPets") == "none" then
-            return tr("Off while Pets is set to None.")
+            return tr("Change Pets from None to use this setting.")
         end
         return nil
     end,
-    text = tr("Clicking a pet's row doesn't target it, and the D-pad passes over every pet, as with pets in the original. Right-click still opens its menu.") })
+    text = tr("Prevent clicks and the D-pad from targeting pets, as in XIV. Right-click still opens a pet's menu.") })
 party({ key = "partyColors", kind = "choice", label = tr("Colors"),
-    text = tr("How each member's HP bar and words are colored."),
+    text = tr("Choose the colors of each member's HP bar and text."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("Pale blue for everyone, as in the original.") },
-        { value = "plus", label = tr("XIV+"), text = tr("Each member takes their class color, softened by Color softness and Color brightness under Appearance.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use pale blue for everyone, as in XIV.") },
+        { value = "plus", label = tr("XIV+"), text = tr("Use each member's class color. Color softness and Color brightness under Appearance soften it.") },
     } })
 party({ key = "partyJob", kind = "toggle", label = tr("Display class icons."),
-    text = tr("Each member's class icon left of their name. Class icons under UI Settings > General chooses which icons.") })
+    text = tr("Show each member's class icon left of their name. Choose the icons with Class icons under UI Settings > General.") })
 party({ key = "partyHealth", kind = "choice", label = tr("HP"),
-    text = tr("How each member's HP reads at the end of their HP bar."),
+    text = tr("Choose how HP reads at the end of each member's HP bar."),
     values = {
-        { value = "value", label = tr("Value"), text = tr("Their HP as a number, as in the original.") },
-        { value = "percent", label = tr("Percent"), text = tr("Their HP as a percentage of their maximum.") },
+        { value = "value", label = tr("Value"), text = tr("Show HP as a number, as in XIV.") },
+        { value = "percent", label = tr("Percent"), text = tr("Show HP as a percentage of the maximum.") },
     } })
 party({ key = "partyPower", kind = "choice", label = tr("MP"),
-    text = tr("Which members get an MP bar beside their HP bar."),
+    text = tr("Choose which members have an MP bar beside their HP bar."),
     values = {
-        { value = "all", label = tr("All"), text = tr("Everyone, with rage and energy in the same bar, as in the original.") },
-        { value = "mana", label = tr("Mana only"), text = tr("Only members who use mana.") },
-        { value = "none", label = tr("None"), text = tr("No MP bars.") },
+        { value = "all", label = tr("All"), text = tr("Show a bar for everyone, as in XIV. Rage and energy use the same bar.") },
+        { value = "mana", label = tr("Mana only"), text = tr("Show a bar only for members who use mana.") },
+        { value = "none", label = tr("None"), text = tr("Show no MP bars.") },
     } })
 party({ key = "partyCasts", kind = "toggle", label = tr("Display party members' casts."),
-    text = tr("A cast bar with the spell's name in place of a member's name line while they cast.") })
+    text = tr("Show a cast bar with the spell's name in place of a member's name while they cast.") })
 party({ key = "partyRange", kind = "range", label = tr("Out-of-range transparency"), min = 0, max = 100, step = 5,
-    format = plain, text = tr("How see-through members out of your range are. 100 is invisible.") })
+    format = plain, text = tr("Set how transparent members out of your range are. At 100, they are invisible.") })
 party({ key = "partyStatuses", section = "Party status effects", kind = "choice", label = tr("Status effects"),
-    text = tr("Which statuses show after each member's bars."),
+    text = tr("Choose which statuses appear after each member's bars."),
     values = {
-        { value = "all", label = tr("All"), text = tr("Their debuffs, then the buffs you gave them, as in the original.") },
-        { value = "debuffs", label = tr("Debuffs only"), text = tr("Only their debuffs.") },
-        { value = "buffs", label = tr("Your buffs only"), text = tr("Only the buffs you gave them.") },
-        { value = "none", label = tr("None"), text = tr("No statuses after the bars.") },
+        { value = "all", label = tr("All"), text = tr("Show their debuffs, then the buffs you gave them, as in XIV.") },
+        { value = "debuffs", label = tr("Debuffs only"), text = tr("Show only their debuffs.") },
+        { value = "buffs", label = tr("Your buffs only"), text = tr("Show only the buffs you gave them.") },
+        { value = "none", label = tr("None"), text = tr("Show no statuses after the bars.") },
     } })
 party({ key = "partyDispellable", section = "Party status effects", needs = needsPartyDebuffs, kind = "toggle",
     label = tr("Display only debuffs you can remove."),
-    text = tr("Hides the debuffs your class can't dispel, cure or cleanse.") })
+    text = tr("Hide the debuffs that your class cannot remove.") })
 party({ key = "partyStatusMax", section = "Party status effects", needs = needsPartyStatuses, kind = "range",
     label = tr("Most statuses"), min = 1, max = 10, step = 1, format = plain,
-    text = tr("How many debuffs, and how many of your buffs, each member shows.") })
+    text = tr("Set how many debuffs, and how many of your buffs, each member shows.") })
 party({ key = "partyStatusSize", section = "Party status effects", needs = needsPartyStatuses, kind = "range",
     label = tr("Status size"), min = 50, max = 200, step = 5, format = percent,
-    text = tr("The size of each member's statuses. They stay on whole pixels.") })
+    text = tr("Set the size of each member's statuses.") })
 placeRows(add, { needs = needsPartyList, tab = "hudTarget", section = "Party list", apply = partyListShow }, "party",
     tr("the party list"), 2, 2)
 add({ key = "partyScale", needs = needsPartyList, tab = "hudTarget", section = "Party list", kind = "range", label = tr("Element Size"),
     min = 50, max = 200, step = 5, format = percent, apply = partyListShow,
-    text = tr("Size of the party list.") })
+    text = tr("Set the size of the party list.") })
 add({ key = "partyAlpha", needs = needsPartyList, tab = "hudTarget", section = "Party list", kind = "range", label = tr("Transparency"),
     min = 0, max = 100, step = 1, format = plain, apply = partyListShow,
-    text = tr("How see-through the list is. 100 is invisible.") })
+    text = tr("Set how transparent the list is. At 100, it is invisible.") })
 party({ key = "partySpacing", tab = "hudTarget", kind = "range", label = tr("Row spacing"), min = 36, max = 80, step = 1,
-    format = pixels, text = tr("The distance from one member's row to the next.") })
+    format = pixels, text = tr("Set the distance from one member's row to the next.") })
 party({ key = "partyGrow", tab = "hudTarget", kind = "choice", label = tr("Grow"),
-    text = tr("Which way the list fills as members join."),
+    text = tr("Choose which way the list fills as members join."),
     values = {
-        { value = "down", label = tr("Down"), text = tr("You at the top and the others below you, as in the original.") },
-        { value = "up", label = tr("Up"), text = tr("You at the bottom and the others above you. Vertical still sets the list's top.") },
+        { value = "down", label = tr("Down"), text = tr("Place yourself at the top and the others below you, as in XIV.") },
+        { value = "up", label = tr("Up"), text = tr("Place yourself at the bottom and the others above you. Vertical still sets the top of the list.") },
     } })
 add({ key = "partyTarget", tab = "party", section = "Party list", kind = "toggle", label = tr("Target highlight"),
-    text = tr("Outlines the party member you target in blue, and your soft target in yellow. Works on any party frames."),
+    text = tr("Outline the party member you target in blue, and your soft target in yellow. This works on any party frames."),
     apply = partyChanged })
 
 local function dutyShow()
@@ -1830,132 +1857,132 @@ local function polestar(text)
     end
 end
 
-local DUTY_TIP = tr(" Shows samples for a few seconds when no quest is tracked.")
+local DUTY_TIP = tr(" Samples appear for a few seconds while you track no quest.")
 
 add({ key = "dutyList", tab = "duty", section = "Duty List", kind = "choice", label = tr("Duty List"),
     apply = dutyChanged,
-    text = withNote("DutyList", tr("The quests you track, top right under the minimap: each quest's name with its kind, and under it what to do next. Done steps dim with a check. It replaces the game's quest tracker and Questie's; theirs come back after a reload when this is set to Default.")),
+    text = withNote("DutyList", tr("Show the quests you track, and what to do next in each one, under the minimap. The Duty List replaces the default quest tracker and Questie's. Set this to Default and type /reload to bring them back.")),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever Duty List.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves the game's quest tracker as it is.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever Duty List.") },
+        { value = "game", label = tr("Default"), text = tr("Leave the default quest tracker as it is.") },
     } })
 local function dutyRange()
     return 1, xiv.DutyList.MOST
 end
 
 duty({ key = "dutyCount", kind = "range", label = tr("Quests shown"), range = dutyRange, step = 1, format = plain,
-    text = tr("How many quests the list shows at most.") })
+    text = tr("Set how many quests the list shows at most.") })
 duty({ key = "dutyFilter", kind = "choice", label = tr("Quests"),
-    text = tr("Which quests the list draws from."),
+    text = tr("Choose which quests the list shows."),
     values = {
-        { value = "tracked", label = tr("Tracked"), text = tr("The quests you track, as the original.") },
-        { value = "zone", label = tr("This zone"), text = tr("Tracked quests in the zone you're in.") },
-        { value = "log", label = tr("Whole log"), text = tr("Every quest in your quest log, tracked or not.") },
+        { value = "tracked", label = tr("Tracked"), text = tr("Show the quests you track, as in XIV.") },
+        { value = "zone", label = tr("This zone"), text = tr("Show the tracked quests in your current zone.") },
+        { value = "log", label = tr("Whole log"), text = tr("Show every quest in your quest log, tracked or not.") },
     } })
 duty({ key = "dutySort", kind = "choice", label = tr("Order"),
-    text = tr("The order the quests go in."),
+    text = tr("Choose the order of the quests."),
     values = {
-        { value = "game", label = tr("Game"), text = tr("The game's order, which follows distance when you change zones.") },
-        { value = "recent", label = tr("Recent"), text = tr("The quest you last made progress on first.") },
-        { value = "near", label = tr("Nearest"), text = tr("The closest quest first.") },
-        { value = "level", label = tr("Level"), text = tr("The lowest level first.") },
-        { value = "ready", label = tr("Ready first"), text = tr("Quests ready to turn in first.") },
+        { value = "game", label = tr("Game"), text = tr("Use WoW's order, which follows distance when you change zones.") },
+        { value = "recent", label = tr("Recent"), text = tr("Put the quest you last made progress on first.") },
+        { value = "near", label = tr("Nearest"), text = tr("Put the closest quest first.") },
+        { value = "level", label = tr("Level"), text = tr("Put the lowest level first.") },
+        { value = "ready", label = tr("Ready first"), text = tr("Put quests ready to turn in first.") },
     } })
 duty({ key = "dutyHereFirst", kind = "toggle", label = tr("This zone first"),
-    text = tr("Quests in the zone you're in go to the top, whatever the order.") })
+    text = tr("Put quests in your current zone at the top, whatever the order.") })
 duty({ key = "dutyReady", kind = "choice", label = tr("Finished quests"),
-    text = tr("How quests ready to turn in show."),
+    text = tr("Choose how quests ready to turn in appear."),
     values = {
-        { value = "full", label = tr("In full"), text = tr("The name and where to turn it in, as the original.") },
-        { value = "name", label = tr("Name only"), text = tr("Just the name with its green check.") },
-        { value = "last", label = tr("At the end"), text = tr("In full, after the quests still in progress.") },
+        { value = "full", label = tr("In full"), text = tr("Show the name and where to turn the quest in, as in XIV.") },
+        { value = "name", label = tr("Name only"), text = tr("Show only the name with a green check.") },
+        { value = "last", label = tr("At the end"), text = tr("Show them in full, after the quests still in progress.") },
     } })
 duty({ key = "dutyDone", kind = "choice", label = tr("Done steps"),
-    text = tr("Steps you've finished in a quest still in progress."),
+    text = tr("Choose how finished steps appear while a quest is in progress."),
     values = {
-        { value = "dim", label = tr("Dim"), text = tr("Dimmed with a check, as the original.") },
-        { value = "hide", label = tr("Hide"), text = tr("Only the steps left to do.") },
+        { value = "dim", label = tr("Dim"), text = tr("Dim them and add a check, as in XIV.") },
+        { value = "hide", label = tr("Hide"), text = tr("Show only the steps left to do.") },
     } })
 duty({ key = "dutyInstance", kind = "choice", label = tr("In dungeons"),
-    text = tr("What the list shows inside a dungeon or raid."),
+    text = tr("Choose what the list shows inside a dungeon or raid."),
     values = {
-        { value = "all", label = tr("Everything"), text = tr("The same as outside.") },
-        { value = "zone", label = tr("This zone"), text = tr("Only the quests for the dungeon you're in.") },
-        { value = "names", label = tr("Names only"), text = tr("Quest names without their steps.") },
-        { value = "hide", label = tr("Hide"), text = tr("No list inside.") },
+        { value = "all", label = tr("Everything"), text = tr("Show the same list as outside.") },
+        { value = "zone", label = tr("This zone"), text = tr("Show only the quests for the dungeon you are in.") },
+        { value = "names", label = tr("Names only"), text = tr("Show quest names without their steps.") },
+        { value = "hide", label = tr("Hide"), text = tr("Hide the list inside.") },
     } })
 duty({ key = "dutyDungeon", kind = "toggle", label = tr("Duty information"), sample = dungeonSample,
-    text = tr("Inside a dungeon or raid, the list opens with its name and the bosses to defeat. The dungeon's quests come next, tracked or not. Polestar's own dungeon tracker steps aside while this shows.") })
+    text = tr("Show the dungeon's name and its bosses at the top of the list inside a dungeon or raid. The dungeon's quests come next, tracked or not. This replaces Polestar's dungeon tracker.") })
 local BOSS_STYLES = {
-    { value = "progress", label = tr("Progress"), text = tr("How many bosses you've defeated, with a bar, and the next one to defeat. Defeated bosses leave the list. The original shows its alliance raids this way.") },
-    { value = "count", label = tr("By count"), text = tr("Every boss where there are six or fewer, Progress where there are more, as the original splits its duties.") },
-    { value = "all", label = tr("Every boss"), text = tr("Every boss in order, as the original's dungeons. Defeated ones stay, dimmed with a check, and ones you haven't reached show as ???.") },
-    { value = "last", label = tr("Last defeated"), text = tr("XIV+: the boss you last defeated stays checked off until the next one falls, then slides away. Ones you haven't reached show as ???.") },
+    { value = "progress", label = tr("Progress"), text = tr("Show how many bosses you have defeated, with a bar, and the next one to defeat. XIV shows its alliance raids this way.") },
+    { value = "count", label = tr("By count"), text = tr("Use Every boss for six bosses or fewer, and Progress for more, as in XIV.") },
+    { value = "all", label = tr("Every boss"), text = tr("Show every boss in order. Defeated bosses dim and get a check, and bosses you have not reached show as ???.") },
+    { value = "last", label = tr("Last defeated"), text = tr("XIV+: Keep the boss you last defeated checked off until the next one falls. Bosses you have not reached show as ???.") },
 }
 duty({ key = "dutyDungeonBosses", kind = "choice", label = tr("Bosses in dungeons"), sample = dungeonSample,
     needs = needsAll(needsDutyList, offUnless("dutyDungeon", tr("Duty information"))),
-    text = tr("How Duty information shows a dungeon's bosses. Every boss by default, as the original's dungeons list them."),
+    text = tr("Choose how Duty information shows a dungeon's bosses."),
     values = BOSS_STYLES })
 duty({ key = "dutyRaidBosses", kind = "choice", label = tr("Bosses in raids"), sample = raidSample,
     needs = needsAll(needsDutyList, offUnless("dutyDungeon", tr("Duty information"))),
-    text = tr("How Duty information shows a raid's bosses. Progress by default, as the original's alliance raids count theirs."),
+    text = tr("Choose how Duty information shows a raid's bosses."),
     values = BOSS_STYLES })
 duty({ key = "dutyTimer", kind = "toggle", label = tr("Elapsed time"), sample = dungeonSample,
     needs = needsAll(needsDutyList, offUnless("dutyDungeon", tr("Duty information"))),
-    text = tr("XIV+: under the dungeon's name, a clock shows how long you've been in this run. A reload or a corpse run keeps the time; a reset or an hour away starts it again.") })
+    text = tr("XIV+: Show how long you have been in this run under the dungeon's name. The time starts again after a reset or an hour away.") })
 duty({ key = "dutyFight", kind = "choice", label = tr("In fights"),
-    text = tr("What the list shows while you're fighting. XIV+ for anything but Everything."),
+    text = tr("Choose what the list shows while you fight."),
     values = {
-        { value = "all", label = tr("Everything"), text = tr("The same as out of a fight, as the original.") },
-        { value = "focus", label = tr("Focused quest"), text = tr("XIV+: only the quest you focus, or the one Polestar guides you to.") },
-        { value = "hide", label = tr("Hide"), text = tr("XIV+: no list in fights.") },
+        { value = "all", label = tr("Everything"), text = tr("Show the same list as out of combat.") },
+        { value = "focus", label = tr("Focused quest"), text = tr("XIV+: Show only the quest you focus, or the one Polestar guides you to.") },
+        { value = "hide", label = tr("Hide"), text = tr("XIV+: Hide the list in combat.") },
     } })
 duty({ key = "dutyItems", kind = "toggle", label = tr("Key items"),
-    text = tr("A quest's item beside its name, when the quest has one to use. Click it to use it.") })
+    text = tr("Show a quest's usable item beside its name. Click the item to use it.") })
 duty({ key = "dutyTips", kind = "toggle", label = tr("Quest tooltips"),
-    text = tr("Pointing at a quest shows its details, and a soft glow behind it.") })
+    text = tr("Show a quest's details when you point at it.") })
 duty({ key = "dutyClicks", kind = "toggle", label = tr("Clicks"),
-    text = tr("Click a quest to focus it (click again to stop), Shift-click to stop tracking it, Ctrl-click to open it in the quest log, and right-click for a menu. Click Polestar's next step to choose a guide. The game's quest focus is what Polestar Quest Focus follows.") })
+    text = tr("Click a quest to focus it, and click again to stop. Shift-click to stop tracking it, Ctrl-click to open it in the quest log, and right-click for a menu. Click Polestar's next step to choose a guide.") })
 duty({ key = "dutyNav", kind = "toggle", label = tr("Controller cursor"),
-    text = tr("The HUD Select button, set under Keybind, puts a cursor on the list. D-pad up and down move between quests and Polestar's next step, left moves onto a quest's key item and right back. A focuses the quest, uses the item, or opens Polestar's guides; X opens a menu; B leaves, and HUD Select again moves on to the map or the game's windows, whichever are open, or leaves. Before the list, HUD Select stops on the text box while a voiced line shows there outside a conversation: X pauses, Y replays, B stops the line. Key items work in fights.") })
+    text = tr("Press HUD Select to put a cursor on the list. Press up and down to move between quests, and left to move to a quest's item. Press A to focus the quest or use the item, X to open a menu, and B to leave. While a voiced line plays in the text box, HUD Select stops there first: X pauses, Y replays and B stops the line.") })
 look({ key = "dutyNameSize", kind = "range", label = tr("Name size"), min = 50, max = 200, step = 5, format = percent,
-    text = tr("The size of each quest's name and icon.") })
+    text = tr("Set the size of each quest's name and icon.") })
 look({ key = "dutyStepSize", kind = "range", label = tr("Step size"), min = 50, max = 200, step = 5, format = percent,
-    text = tr("The size of each step and its arrow.") })
+    text = tr("Set the size of each step and its arrow.") })
 look({ key = "dutyWidth", kind = "range", label = tr("Width"), min = 150, max = 700, step = 5, format = pixels,
-    text = tr("Where long names and steps wrap, in the game's UI units.") })
+    text = tr("Set the width at which long names and steps wrap, in UI units.") })
 look({ key = "dutyZones", kind = "toggle", label = tr("Zone names"),
-    text = tr("XIV+: the quests grouped under the name of their zone.") })
+    text = tr("XIV+: Group the quests under the name of their zone.") })
 look({ key = "dutyLevels", kind = "toggle", label = tr("Quest levels"),
-    text = tr("XIV+: each quest's level in brackets before its name.") })
+    text = tr("XIV+: Show each quest's level in brackets before its name.") })
 look({ key = "dutyTags", kind = "toggle", label = tr("Quest tags"),
-    text = tr("XIV+: Elite, Dungeon, Raid and similar tags after a quest's name.") })
+    text = tr("XIV+: Show Elite, Dungeon, Raid and similar tags after a quest's name.") })
 look({ key = "dutyParty", kind = "toggle", label = tr("Party members"),
-    text = tr("XIV+: how many of your party are on a quest, as (+2) after its name.") })
+    text = tr("XIV+: Show how many party members are on a quest, as (+2) after its name.") })
 look({ key = "dutyNameColor", kind = "choice", label = tr("Name color"),
-    text = tr("The color of each quest's name."),
+    text = tr("Choose the color of each quest's name."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("The original cream.") },
-        { value = "difficulty", label = tr("Difficulty"), text = tr("XIV+: the game's difficulty color, from grey to red.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use XIV's cream.") },
+        { value = "difficulty", label = tr("Difficulty"), text = tr("XIV+: Use WoW's difficulty colors, from grey to red.") },
     } })
 look({ key = "dutyStepColor", kind = "choice", label = tr("Step color"),
-    text = tr("The color of each step."),
+    text = tr("Choose the color of each step."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("The original pale blue, done steps dimmed.") },
-        { value = "done", label = tr("Done green"), text = tr("XIV+: done steps in green instead of dimmed.") },
-        { value = "count", label = tr("By count"), text = tr("XIV+: steps with a count go from red to green as it fills, done steps green.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use XIV's pale blue, and dim finished steps.") },
+        { value = "done", label = tr("Done green"), text = tr("XIV+: Show finished steps in green instead of dimmed.") },
+        { value = "count", label = tr("By count"), text = tr("XIV+: Turn steps with a count from red to green as the count fills.") },
     } })
 look({ key = "dutyPanel", kind = "toggle", label = tr("Background"),
-    text = tr("XIV+: a soft dark panel behind the list, for busy or bright scenes.") })
+    text = tr("XIV+: Show a soft dark panel behind the list.") })
 duty({ key = "dutyGuide", section = "Polestar", kind = "toggle", label = tr("Polestar's next step"),
-    text = polestar(tr("Polestar's current destination at the top of the list, with the main story's arrow icon.")) })
+    text = polestar(tr("Show Polestar's current destination at the top of the list.")) })
 duty({ key = "dutyTravel", section = "Polestar", kind = "toggle", label = tr("Travel time"),
-    text = polestar(tr("How long Polestar's route planner says it takes to get there, under Polestar's next step.")) })
+    text = polestar(tr("Show how long Polestar expects the trip to its next step to take.")) })
 placeRows(duty, { tab = "hudDuty", apply = dutyShow, tip = DUTY_TIP }, "duty", tr("the Duty List"), 2, 2)
 duty({ key = "dutyScale", tab = "hudDuty", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5,
-    format = percent, apply = dutyShow, text = tr("Size of the Duty List.") .. DUTY_TIP })
+    format = percent, apply = dutyShow, text = tr("Set the size of the Duty List.") .. DUTY_TIP })
 duty({ key = "dutyAlpha", tab = "hudDuty", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1,
-    format = plain, apply = dutyShow, text = tr("How see-through the list is. 100 is invisible.") })
+    format = plain, apply = dutyShow, text = tr("Set how transparent the list is. At 100, it is invisible.") })
 
 local function progressChanged()
     xiv.QuestProgress.changed()
@@ -1968,12 +1995,12 @@ end
 
 local function needsProgress()
     if not xiv.setting("questProgress") then
-        return tr("Off while Quest progress is off.")
+        return tr("Turn on Quest progress to use this setting.")
     end
     return nil
 end
 
-local PROGRESS_TIP = tr(" Shows a sample line as you change it.")
+local PROGRESS_TIP = tr(" A sample line appears when you change this.")
 
 local function progressRow(entry)
     entry.tab = entry.tab or "duty"
@@ -1985,35 +2012,35 @@ end
 
 add({ key = "questProgress", tab = "duty", section = "Quest progress", kind = "toggle", label = tr("Quest progress"),
     apply = progressChanged,
-    text = tr("Your progress in blue above the middle of the screen as a quest objective moves, such as \"Kobold Vermin slain: 4/10\", in place of the game's yellow line.") })
+    text = tr("Show your progress in blue above the middle of the screen when a quest objective changes, such as \"Kobold Vermin slain: 4/10\". This replaces WoW's yellow line.") })
 progressRow({ key = "progressHold", kind = "range", label = tr("Time shown"), min = 1, max = 10, step = 0.1,
-    format = holdSeconds, text = tr("How long each line stays before it fades.") .. PROGRESS_TIP })
+    format = holdSeconds, text = tr("Set how long each line stays before it fades.") .. PROGRESS_TIP })
 local function progressColors()
     return xivColors(xiv.QuestProgress.PALETTE.core)()
 end
 
 progressRow({ key = "progressColor", kind = "choice", label = tr("Color"), swatches = true, picker = true,
     values = progressColors,
-    text = tr("The line's color, on a darker band of the same color. XIV keeps the original blue.") .. SOFTENED })
+    text = tr("Choose the color of the line. XIV uses blue.") .. SOFTENED })
 progressRow({ key = "progressSound", kind = "toggle", label = tr("Sound"),
-    text = tr("The game's sound for each line.") })
+    text = tr("Play WoW's sound for each line.") })
 progressRow({ key = "progressKinds", kind = "choice", label = tr("Lines"),
-    text = tr("Which messages show."),
+    text = tr("Choose which messages appear."),
     values = {
-        { value = "all", label = tr("All"), text = tr("Objectives and \"... completed.\" when a quest is done.") },
-        { value = "objectives", label = tr("Objectives"), text = tr("Only objectives moving and finishing.") },
+        { value = "all", label = tr("All"), text = tr("Show objectives, and \"... completed.\" when a quest is done.") },
+        { value = "objectives", label = tr("Objectives"), text = tr("Show objectives only.") },
     } })
 progressRow({ key = "progressStack", kind = "choice", label = tr("New lines"),
-    text = tr("What a new line does when one is already showing."),
+    text = tr("Choose what a new line does while another one shows."),
     values = {
-        { value = "stack", label = tr("Stack"), text = tr("Goes under it, as the original; up to three lines show at once, and the rest move up as the oldest fades.") },
-        { value = "replace", label = tr("Replace"), text = tr("XIV+: takes its place.") },
+        { value = "stack", label = tr("Stack"), text = tr("Place it under the older line, as in XIV. Up to three lines show at once.") },
+        { value = "replace", label = tr("Replace"), text = tr("XIV+: Replace the older line.") },
     } })
 placeRows(add, { tab = "hudDuty", section = "Quest progress", needs = needsProgress, apply = progressShow,
     tip = PROGRESS_TIP }, "progress", tr("the quest progress line"), 2, 2)
 add({ key = "progressScale", tab = "hudDuty", section = "Quest progress", needs = needsProgress, kind = "range",
     label = tr("Element Size"), min = 50, max = 200, step = 5, format = percent, apply = progressShow,
-    text = tr("Size of the quest progress line. 100% matches the game's yellow quest text; 125% is XIV's size.") .. PROGRESS_TIP })
+    text = tr("Set the size of the quest progress line. 100% matches WoW's yellow quest text, and 125% is XIV's size.") .. PROGRESS_TIP })
 
 local function dialogueChanged()
     xiv.Dialogue.changed()
@@ -2032,17 +2059,17 @@ end
 
 local function needsDialogue()
     if not xiv.setting("dialogue") then
-        return tr("Off while Text boxes is off.")
+        return tr("Turn on Text boxes to use this setting.")
     end
     return nil
 end
 
 local function needsQuestie()
     if not xiv.setting("dialogue") then
-        return tr("Off while Text boxes is off.")
+        return tr("Turn on Text boxes to use this setting.")
     end
     if not xiv.QuestMarks.db then
-        return tr("Needs the QuestieDB addon.")
+        return tr("Install the QuestieDB addon to use this setting.")
     end
     return nil
 end
@@ -2056,75 +2083,75 @@ end
 
 add({ key = "dialogue", tab = "dialogue", section = "Text boxes", kind = "toggle", label = tr("Text boxes"),
     apply = dialogueChanged,
-    text = tr("NPCs speak in XIV Forever's text box at the bottom of the screen, in place of the game's gossip, quest and book windows. A, Space or a click reads on; B or Escape leaves; the D-pad, the mouse wheel or 1 to 9 pick a choice. Steps aside while DialogueUI is loaded. With Spoken, pick XIV Forever as Spoken's narrator style and the pages turn with the voice. Move and size the box under HUD Layout > Text & Banners.") })
+    text = tr("Show what NPCs say in XIV Forever's text box, in place of WoW's gossip, quest and book windows. Press A to read on and B to leave, and use the D-pad, the mouse wheel or 1 to 9 to select a choice. The text box stays off while DialogueUI is loaded. To turn pages with the voice, choose XIV Forever as Spoken's narrator style.") })
 talk({ key = "dialogueStyles", kind = "toggle", label = tr("Box styles"),
-    text = tr("Books and letters on parchment, objects and places in the dark box, yells in the spiked box, and whispers and quests you hear again from the Duty List in the aetheric one; mechanical, ghostly and demonic speakers get boxes of their own. Off, every line uses the plain box.") })
+    text = tr("Change the box to suit the speaker, such as parchment for books, spikes for yells and a dark box for objects. When this is off, every line uses the plain box.") })
 talk({ key = "dialogueCamera", kind = "toggle", label = tr("Camera"), apply = cameraChanged,
-    text = tr("While an NPC talks to you, the camera comes in over your shoulder and turns to them, and the cross hotbar steps away. When the talk ends the camera goes back. The first time, the game may ask whether to allow its experimental camera settings; accept to keep the camera move.") })
+    text = tr("Move the camera over your shoulder and turn it to the NPC who talks to you. The cross hotbar hides until the talk ends. The game may ask once to allow experimental camera settings. Accept to keep the camera move.") })
 talk({ key = "dialogueLines", kind = "toggle", label = tr("Yells and whispers"),
-    text = tr("NPC yells and whispers show in the text box for a few seconds.") })
+    text = tr("Show NPC yells and whispers in the text box for a few seconds.") })
 talk({ key = "questBanners", kind = "toggle", label = tr("Quest banners"),
-    text = tr("A picture at the top of a quest's offer, drawn from your own game: the quest giver beside the foe you're sent after, over the zone's map where that foe lives. Dungeon and raid quests show the dungeon's loading screen, and an elite or boss foe stands alone. Needs QuestieDB for the foe and the place; without it, the quest giver over the map where you stand.") })
+    text = tr("Show a picture at the top of a quest's offer, with the quest giver, the enemy and the zone's map. Dungeon and raid quests show the dungeon's loading screen. QuestieDB supplies the enemy and the place.") })
 talk({ key = "dialogueChoices", section = "NPC menus", kind = "choice", label = tr("Choices"),
-    text = tr("Where an NPC's choices show."),
+    text = tr("Choose where an NPC's choices appear."),
     values = {
-        { value = "field", label = tr("Window"), text = tr("A window in the middle of the screen, the hand on the choice, as out in the field.") },
-        { value = "band", label = tr("Cutscene"), text = tr("XIV+: the band from cutscenes, across the lower screen.") },
-        { value = "auto", label = tr("Auto"), text = tr("XIV+: the cutscene band when the choices only lead on in the conversation, as with guards. The window when the NPC has quests for you or a choice opens something else: goods, training, flights, the inn, the bank.") },
+        { value = "field", label = tr("Window"), text = tr("Show the choices in a window in the middle of the screen.") },
+        { value = "band", label = tr("Cutscene"), text = tr("XIV+: Show the choices in the band from XIV's cutscenes, across the lower screen.") },
+        { value = "auto", label = tr("Auto"), text = tr("XIV+: Use the cutscene band when the choices only continue the conversation. Use the window when the NPC has quests, goods, training, flights, an inn or a bank.") },
     } })
 talk({ key = "dialogueIcons", section = "NPC menus", kind = "choice", label = tr("Icons"),
-    text = tr("The icon beside a choice in an NPC's menu that opens something (goods, training, flights, the inn, the bank) or that a guard gives directions to."),
+    text = tr("Choose the icon beside a choice that opens something, such as goods or training, or that a guard gives directions to."),
     values = {
-        { value = "wow", label = tr("WoW"), text = tr("The game's own icons, and its minimap icons for a guard's directions. A speech bubble on choices that only talk.") },
-        { value = "xiv", label = tr("XIV"), text = tr("XIV+: XIV's map symbols: a bag for goods, a bed for the inn, a chocobo for flights, a bell for the bank, the market board for the auction house, a moogle's letter for the mailbox, and each class's and craft's guild for its trainer. Choices that only talk have none.") },
-        { value = "off", label = tr("None"), text = tr("No icons; quests keep theirs.") },
+        { value = "wow", label = tr("WoW"), text = tr("Use WoW's icons. Choices that only talk show a speech bubble.") },
+        { value = "xiv", label = tr("XIV"), text = tr("XIV+: Use XIV's map symbols, such as a bag for goods and a chocobo for flights. Choices that only talk have no icon.") },
+        { value = "off", label = tr("None"), text = tr("Show no icons. Quests keep theirs.") },
     } })
 talk({ key = "dialogueLowQuests", section = "NPC menus", kind = "toggle", label = tr("Low-level quests"),
-    text = tr("Quests too far below your level to give much experience show after the others you can take. Off, they're left out.") })
+    text = tr("Show quests too far below your level to give much experience, after the others. When this is off, the menu leaves them out.") })
 talk({ key = "dialogueLockedLevels", section = "NPC menus", needs = needsQuestie, kind = "range",
     label = tr("Quests above your level"), min = 0, max = 10, step = 1,
     format = function(value)
         return value == 0 and tr("Off") or "+" .. value
     end,
-    text = tr("XIV+: an NPC's quests that need up to this many levels more show greyed after the quests you're on, with the level they need. Off at 0.") })
+    text = tr("XIV+: Show an NPC's quests that need up to this many more levels in grey, with the level they need. Set this to 0 to hide them.") })
 talk({ key = "dialogueLockedChains", section = "NPC menus", needs = needsQuestie, kind = "toggle",
     label = tr("Next in a chain"),
-    text = tr("XIV+: an NPC's quests that open once you finish a quest you're on show greyed after the quests you're on, naming that quest.") })
+    text = tr("XIV+: Show an NPC's quests that open once you finish a quest you are on. They appear in grey with that quest's name.") })
 talk({ key = "dialogueLockedPrereqs", section = "NPC menus", needs = needsQuestie, kind = "toggle",
     label = tr("Needing other quests"),
-    text = tr("XIV+: an NPC's quests that need a quest you haven't done or started show greyed after the quests you're on, naming that quest.") })
+    text = tr("XIV+: Show an NPC's quests that need another quest you have not done or started. They appear in grey with that quest's name.") })
 talk({ key = "talkSpeed", section = "Reading", kind = "choice", label = tr("Text speed"),
-    text = tr("How fast an NPC's words type out. A, Space or a click shows the rest of the page at once. When Spoken voices a line, the voice sets the pace instead, as Voiced typing says."),
+    text = tr("Choose how fast an NPC's words appear. Press A to show the rest of the page at once. When Spoken voices a line, Voiced typing sets the pace."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("XIV's own pace: a full box in about half a second.") },
-        { value = "fast", label = tr("Fast"), text = tr("XIV+: about 90 letters a second.") },
-        { value = "normal", label = tr("Normal"), text = tr("XIV+: about 45 letters a second, a visual novel's usual pace.") },
-        { value = "slow", label = tr("Slow"), text = tr("XIV+: about 25 letters a second.") },
-        { value = "instant", label = tr("Instant"), text = tr("XIV+: the whole page at once.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Fill a whole box in about half a second, as in XIV.") },
+        { value = "fast", label = tr("Fast"), text = tr("XIV+: Show about 90 letters a second.") },
+        { value = "normal", label = tr("Normal"), text = tr("XIV+: Show about 45 letters a second.") },
+        { value = "slow", label = tr("Slow"), text = tr("XIV+: Show about 25 letters a second.") },
+        { value = "instant", label = tr("Instant"), text = tr("XIV+: Show the whole page at once.") },
     } })
 talk({ key = "talkFade", section = "Reading", kind = "choice", label = tr("Fade-in"),
-    text = tr("How each letter appears as the words type out."),
+    text = tr("Choose how each letter appears."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("A quick fade along the typing edge.") },
-        { value = "soft", label = tr("Soft"), text = tr("XIV+: each letter fades in over 0.3 seconds. With Instant text speed, the whole page fades in.") },
-        { value = "none", label = tr("Off"), text = tr("XIV+: each letter appears whole.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Fade letters in quickly along the typing edge, as in XIV.") },
+        { value = "soft", label = tr("Soft"), text = tr("XIV+: Fade each letter in over 0.3 seconds. With Instant text speed, the whole page fades in.") },
+        { value = "none", label = tr("Off"), text = tr("XIV+: Show each letter whole.") },
     } })
 talk({ key = "talkAuto", section = "Reading", kind = "choice", label = tr("Auto-advance"),
-    text = tr("Pages turn by themselves once you've had time to read them, like a visual novel's auto mode. Choices and quest windows still wait for you. A voiced page turns a second after the voice ends."),
+    text = tr("Turn pages automatically after you have had time to read them. Choices and quest windows still wait for you. A voiced page turns a second after the voice ends."),
     values = {
-        { value = "off", label = tr("Off"), text = tr("Pages wait for A, Space or a click, as in XIV.") },
-        { value = "fast", label = tr("Fast"), text = tr("XIV+: a second, plus 0.03 seconds for each letter on the page.") },
-        { value = "normal", label = tr("Normal"), text = tr("XIV+: a second, plus 0.05 seconds for each letter on the page.") },
-        { value = "slow", label = tr("Slow"), text = tr("XIV+: a second, plus 0.08 seconds for each letter on the page.") },
+        { value = "off", label = tr("Off"), text = tr("Wait for A, Space or a click, as in XIV.") },
+        { value = "fast", label = tr("Fast"), text = tr("XIV+: Wait a second, plus 0.03 seconds for each letter on the page.") },
+        { value = "normal", label = tr("Normal"), text = tr("XIV+: Wait a second, plus 0.05 seconds for each letter on the page.") },
+        { value = "slow", label = tr("Slow"), text = tr("XIV+: Wait a second, plus 0.08 seconds for each letter on the page.") },
     } })
 
 do
     local function needsSpoken()
         if not xiv.setting("dialogue") then
-            return tr("Off while Text boxes is off.")
+            return tr("Turn on Text boxes to use this setting.")
         end
         if rawget(_G, "Spoken") == nil then
-            return tr("Needs Spoken.")
+            return tr("Install the Spoken addon to use this setting.")
         end
         return nil
     end
@@ -2133,64 +2160,64 @@ do
         xiv.Narrator.lendSpoken()
     end
 
-    local LENT = tr(" While Text boxes is on this stands in for Spoken's own setting, which comes back when you turn Text boxes off.")
+    local LENT = tr(" While Text boxes is on, this replaces Spoken's own setting.")
 
     talk({ key = "talkVoiceType", section = "Voice", kind = "choice", label = tr("Voiced typing"), needs = needsSpoken,
-        text = tr("How the words of a line Spoken reads appear."),
+        text = tr("Choose how the words of a voiced line appear."),
         values = {
-            { value = "letter", label = xiv.sense("Letters", "typing"), text = tr("Each word types out letter by letter over the time the voice takes to say it.") },
-            { value = "word", label = tr("Words"), text = tr("Each word appears whole as the voice reaches it, fading in as Fade-in says.") },
-            { value = "off", label = tr("Off"), text = tr("The words type at your Text speed, whatever the voice does.") },
+            { value = "letter", label = xiv.sense("Letters", "typing"), text = tr("Type out each word letter by letter as the voice says it.") },
+            { value = "word", label = tr("Words"), text = tr("Show each word whole as the voice reaches it.") },
+            { value = "off", label = tr("Off"), text = tr("Type the words at your Text speed, whatever the voice does.") },
         } })
     talk({ key = "talkHighlight", section = "Voice", kind = "toggle", label = tr("Highlight words"), needs = needsSpoken,
-        text = tr("The word the voice is saying lights up: red in the light box, gold in the dark ones.") })
+        text = tr("Light up the word the voice is saying.") })
     talk({ key = "spokenGreetingFirst", section = "Voice", kind = "toggle", label = tr("NPC voice before reading"),
         needs = needsSpoken, apply = spokenChanged,
-        text = tr("On, an NPC says its own recorded hello first, and Spoken's reading and the words wait for it to end. Off, Spoken cuts the hello whenever it has something to read. An NPC with nothing to read always says its hello.") .. LENT })
+        text = tr("Let an NPC's recorded hello finish before Spoken reads. When this is off, Spoken cuts the hello short whenever it has something to read.") .. LENT })
     talk({ key = "spokenGreetings", section = "Voice", kind = "choice", label = tr("Greetings"), needs = needsSpoken,
         apply = spokenChanged,
-        text = tr("How often Spoken reads the greeting in an NPC's window.") .. LENT,
+        text = tr("Choose how often Spoken reads an NPC's greeting.") .. LENT,
         values = {
-            { value = "always", label = tr("Every time"), text = tr("Every time you talk to them.") },
-            { value = "once", label = tr("Once"), text = tr("Each greeting once. An NPC who says something new is read again.") },
-            { value = "session", label = tr("Once a session"), text = tr("Each greeting once until you log out or reload.") },
-            { value = "never", label = tr("Never"), text = tr("Greetings stay unread, so NPCs say their own hello. Quests are still read.") },
+            { value = "always", label = tr("Every time"), text = tr("Read the greeting every time you talk to them.") },
+            { value = "once", label = tr("Once"), text = tr("Read each greeting once. Spoken reads an NPC again when their greeting changes.") },
+            { value = "session", label = tr("Once a session"), text = tr("Read each greeting once until you log out or reload.") },
+            { value = "never", label = tr("Never"), text = tr("Never read greetings. NPCs say their own hello, and Spoken still reads quests.") },
         } })
     talk({ key = "spokenStop", section = "Voice", kind = "choice", label = tr("Voice stops"), needs = needsSpoken,
-        text = tr("When Spoken stops reading as you leave a conversation."),
+        text = tr("Choose when Spoken stops reading as you leave a conversation."),
         values = {
-            { value = "accept", label = tr("Close or accept"), text = tr("Leaving, going on to the next part of the conversation, accepting a quest or taking its reward stops the voice.") },
-            { value = "close", label = xiv.sense("Close", "voice"), text = tr("Leaving or going on to the next part of the conversation stops the voice. After you accept a quest or take its reward, it reads to the end.") },
-            { value = "never", label = tr("Never"), text = tr("Every line reads to the end, and the next one waits for it.") },
+            { value = "accept", label = tr("Close or accept"), text = tr("Stop when you leave, continue the conversation, accept a quest or take its reward.") },
+            { value = "close", label = xiv.sense("Close", "voice"), text = tr("Stop when you leave or continue the conversation. After you accept a quest or take its reward, the voice reads to the end.") },
+            { value = "never", label = tr("Never"), text = tr("Always read to the end. The next line waits for it.") },
         } })
     talk({ key = "listenFight", section = "Voice", kind = "choice", label = tr("Listen again in a fight"),
         needs = needsSpoken,
-        text = tr("What a quest you hear again from the Duty List's menu does when a fight starts."),
+        text = tr("Choose what happens to a quest you listen to again when a fight starts."),
         values = {
-            { value = "hide", label = tr("Hide the box"), text = tr("The box fades away and the voice reads on. If it's still reading when the fight ends, the box comes back.") },
-            { value = "stop", label = tr("Stop"), text = tr("The box fades away, then the voice fades out.") },
-            { value = "keep", label = tr("Keep showing"), text = tr("The box stays and the voice reads on.") },
+            { value = "hide", label = tr("Hide the box"), text = tr("Fade the box out and let the voice read on. If it is still reading when the fight ends, the box returns.") },
+            { value = "stop", label = tr("Stop"), text = tr("Fade the box out, then the voice.") },
+            { value = "keep", label = tr("Keep showing"), text = tr("Keep the box on screen and let the voice read on.") },
         } })
 end
 
 talk({ key = "rewardUpgrades", section = "Quest rewards", kind = "toggle", label = tr("Upgrade marks"),
-    text = tr("XIV+: a blue arrow marks the quest reward that would raise your gear score the most. Rewards your class can't use always show XIV's red cross.") })
+    text = tr("XIV+: Mark the quest reward that raises your gear score the most with a blue arrow. XIV's red cross always marks rewards your class cannot use.") })
 talk({ key = "rewardGil", section = "Quest rewards", kind = "choice", label = tr("Best sale"),
-    text = tr("Which reward choice a vendor pays the most for, a whole stack counted."),
+    text = tr("Choose how to mark the reward that sells for the most. A stack counts as a whole."),
     values = {
-        { value = "off", label = tr("Off"), text = tr("No hint.") },
-        { value = "coin", label = tr("Coin"), text = tr("XIV+: a gil coin on that choice.") },
-        { value = "option", label = tr("Gil option"), text = tr("XIV+: one more choice at the end, gil, showing the price. Picking it takes the item that sells for the most, and its tooltip names it.") },
+        { value = "off", label = tr("Off"), text = tr("Show no mark.") },
+        { value = "coin", label = tr("Coin"), text = tr("XIV+: Show a gil coin on that reward.") },
+        { value = "option", label = tr("Gil option"), text = tr("XIV+: Add a gil choice that shows its price. It takes the item that sells for the most.") },
     } })
 talk({ key = "rewardPick", section = "Quest rewards", kind = "choice", label = tr("Picked reward"),
-    text = tr("How the reward choice you picked is marked."),
+    text = tr("Choose how to mark the reward you select."),
     values = {
-        { value = "glow", label = tr("WoW glow"), text = tr("XIV+: WoW's own quest-pick glow, a thin gold line just inside the slot's edge.") },
-        { value = "ring", label = tr("XIV ring"), text = tr("XIV's gold ring around the slot.") },
+        { value = "glow", label = tr("WoW glow"), text = tr("XIV+: Show WoW's thin gold glow inside the slot.") },
+        { value = "ring", label = tr("XIV ring"), text = tr("Show XIV's gold ring around the slot.") },
     } })
 add({ key = "balloons", tab = "dialogue", section = "Balloons", kind = "toggle", label = tr("Balloons"),
     apply = balloonsChanged,
-    text = tr("Chat bubbles over heads become XIV's speech balloons, for players and NPCs alike. Inside dungeons and raids the game keeps its own bubbles.") })
+    text = tr("Show chat bubbles as XIV's speech balloons. Dungeons and raids keep WoW's bubbles.") })
 local function statusShow()
     xiv.StatusInfo.changed()
     xiv.StatusInfo.preview()
@@ -2209,9 +2236,9 @@ local function needsArrangement(wanted, reason)
 end
 
 local STATUS_NEEDS = {
-    bars = needsArrangement({ single = true, split = true }, tr("Not while Layout under Status is One row.")),
-    row = needsArrangement({ row = true }, tr("Only while Layout under Status is One row.")),
-    split = needsArrangement({ split = true }, tr("Only while Layout under Status is Split into 3 groups.")),
+    bars = needsArrangement({ single = true, split = true }, tr("Change Layout under Status from One row to use this setting.")),
+    row = needsArrangement({ row = true }, tr("Set Layout under Status to One row to use this setting.")),
+    split = needsArrangement({ split = true }, tr("Set Layout under Status to Split into 3 groups to use this setting.")),
 }
 
 function STATUS_NEEDS.inOneRow()
@@ -2224,7 +2251,7 @@ function STATUS_NEEDS.whileOwn(needs, owns)
         if off or owns() then
             return off
         end
-        return tr("Only while Attach to on HUD Layout is Custom.")
+        return tr("Choose Custom under Attach to on HUD Layout to use this setting.")
     end
 end
 
@@ -2235,7 +2262,7 @@ STATUS_NEEDS.ownRow = STATUS_NEEDS.whileOwn(STATUS_NEEDS.row, function()
     return xiv.setting("statusRowSpot") == xiv.STATUS_OWN_PLACE
 end)
 
-local STATUS_TIP = tr(" Shows samples for a few seconds; try it in game to see them in place.")
+local STATUS_TIP = tr(" Samples appear for a few seconds.")
 local STATUS_SECTION = "Your status effects"
 local ICON_SECTION = "Status icons"
 
@@ -2257,19 +2284,19 @@ local function bar(entry)
 end
 
 status({ key = "statusInfo", section = STATUS_SECTION, kind = "choice", label = tr("Your status effects"),
-    text = tr("Your buffs, debuffs and weapon enchants in XIV Forever's status shapes, with their timers. Right-click one to cancel it."),
+    text = tr("Choose how your buffs, debuffs and weapon enchants appear. Right-click one to cancel it."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever status bar and hides the game's buffs.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves your buff and debuff frames as they are.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever status bar in place of the default buffs.") },
+        { value = "game", label = tr("Default"), text = tr("Leave your buff and debuff frames as they are.") },
     } })
 
 local STATUS_SPOTS = {
     main = {},
     others = { { value = xiv.STATUS_UNDER_BUFFS, label = tr("Your buffs"),
-        text = tr("Sits right by the bar with your buffs, and closes up while a bar between them is empty.") } },
+        text = tr("Place it beside the bar with your buffs. It closes up while a bar between them is empty.") } },
     row = {
-        { value = "top", label = tr("Top corners"), text = tr("Buffs start in the top left corner and debuffs in the top right.") },
-        { value = "bottom", label = tr("Bottom corners"), text = tr("Buffs start in the bottom left corner and debuffs in the bottom right.") },
+        { value = "top", label = tr("Top corners"), text = tr("Start buffs in the top left corner and debuffs in the top right corner.") },
+        { value = "bottom", label = tr("Bottom corners"), text = tr("Start buffs in the bottom left corner and debuffs in the bottom right corner.") },
     },
 }
 for _, point in ipairs(L.POINTS) do
@@ -2281,7 +2308,7 @@ for _, point in ipairs(L.POINTS) do
 end
 for _, spots in pairs(STATUS_SPOTS) do
     table.insert(spots, { value = xiv.STATUS_OWN_PLACE, label = tr("Custom"),
-        text = tr("Stays where Move, Anchor, Horizontal and Vertical below put it.") })
+        text = tr("Keep it where Move, Anchor, Horizontal and Vertical below put it.") })
 end
 
 function STATUS_SPOTS.rows(add, needs, prefix, name, values, text)
@@ -2293,38 +2320,38 @@ function STATUS_SPOTS.rows(add, needs, prefix, name, values, text)
             end
             statusShow()
         end,
-        text = text or tr("Attaches %1 to a corner of the screen, where it keeps clear of the minimap, the control guide, the target bar and the rest of your HUD. If one of them moves, so does the bar. Custom keeps it where you put it.", name) })
+        text = text or tr("Attach %1 to a corner of the screen, clear of the minimap, the target bar and the rest of the HUD. Choose Custom to place it yourself.", name) })
     placeRows(add, { tab = "hudCharacter", apply = statusShow, tip = STATUS_TIP, needs = function()
         local off = needs()
         if off or xiv.setting(spot) == xiv.STATUS_OWN_PLACE then
             return off
         end
-        return tr("Only while Attach to is Custom.")
+        return tr("Choose Custom under Attach to before you use this setting.")
     end }, prefix, name, 5, 2)
 end
 
 STATUS_SPOTS.rows(bar, STATUS_NEEDS.bars, "status", tr("the status bar"), STATUS_SPOTS.main)
 bar({ key = "statusScale", tab = "hudCharacter", needs = STATUS_NEEDS.bars, kind = "range", label = tr("Element Size"),
-    min = 50, max = 200, step = 5, format = percent, text = tr("The size of the bar and its statuses.") })
+    min = 50, max = 200, step = 5, format = percent, text = tr("Set the size of the bar and its statuses.") })
 bar({ key = "statusAlpha", tab = "hudCharacter", needs = STATUS_NEEDS.bars, kind = "range", label = tr("Transparency"),
-    min = 0, max = 100, step = 1, format = plain, text = tr("How see-through the bar is. 100 is invisible.") })
+    min = 0, max = 100, step = 1, format = plain, text = tr("Set how transparent the bar is. At 100, it is invisible.") })
 bar({ key = "statusSplit", kind = "choice", label = tr("Layout"),
-    text = tr("Whether your statuses share one bar, start from both sides of the screen, or split into three bars you can place apart."),
+    text = tr("Choose whether your statuses share one bar, start from both sides of the screen, or use three separate bars."),
     values = {
-        { value = "single", label = tr("Single element"), text = tr("Buffs, weapon enchants and debuffs share one bar, with debuffs on a row of their own.") },
-        { value = "row", label = tr("One row"), text = tr("Buffs start in the top left corner and debuffs in the top right, with the icons closer together. Under Status row on HUD Layout, they can start from the bottom instead, or share one row above the target bar, as in the original.") },
-        { value = "split", label = tr("Split into 3 groups"), text = tr("Enhancements, other effects and enfeeblements each get a bar of their own, as in the original. Other effects are food, elixirs, flasks, world buffs and weapon enchants. The bars stack, and close up when one is empty. On HUD Layout, Attach to gives each its own corner.") },
+        { value = "single", label = tr("Single element"), text = tr("Show buffs, weapon enchants and debuffs in one bar. Debuffs have a row of their own.") },
+        { value = "row", label = tr("One row"), text = tr("Start buffs in the top left corner and debuffs in the top right corner. Use Status row on HUD Layout to start from the bottom, or to share one row above the target bar as in XIV.") },
+        { value = "split", label = tr("Split into 3 groups"), text = tr("Show enhancements, other effects and enfeeblements in separate bars, as in XIV. Other effects are food, elixirs, flasks, world buffs and weapon enchants. Use Attach to on HUD Layout to give each bar its own corner.") },
     } })
 
 for _, part in ipairs({
     { prefix = "statusRow", section = "Status row", needs = STATUS_NEEDS.row, name = tr("the status row"),
-        size = tr("The size of the row and its statuses."), spots = STATUS_SPOTS.row,
-        spotText = tr("Where the row starts from. In the corners, both ends keep clear of the minimap, the control guide, the target bar and the rest of your HUD. Custom is one row in one place: above the target bar, as in the original, until you move it.") },
+        size = tr("Set the size of the row and its statuses."), spots = STATUS_SPOTS.row,
+        spotText = tr("Choose where the row starts. In the corners, both ends keep clear of the minimap, the target bar and the rest of the HUD. Custom keeps one row in one place, above the target bar until you move it.") },
     { prefix = "statusOther", section = "Other effects", needs = STATUS_NEEDS.split, name = tr("the other effects bar"),
-        size = tr("The size of the bar holding your food, elixirs, flasks, world buffs and weapon enchants."),
+        size = tr("Set the size of the bar with your food, elixirs, flasks, world buffs and weapon enchants."),
         spots = STATUS_SPOTS.others },
     { prefix = "statusDebuffs", section = "Enfeeblements", needs = STATUS_NEEDS.split, name = tr("the enfeeblements bar"),
-        size = tr("The size of the bar holding your debuffs."), spots = STATUS_SPOTS.others },
+        size = tr("Set the size of the bar with your debuffs."), spots = STATUS_SPOTS.others },
 }) do
     local function partRow(entry)
         entry.section = part.section
@@ -2336,40 +2363,40 @@ for _, part in ipairs({
     partRow({ key = part.prefix .. "Scale", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5,
         format = percent, text = part.size })
     partRow({ key = part.prefix .. "Alpha", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1,
-        format = plain, text = tr("How see-through the bar is. 100 is invisible.") })
+        format = plain, text = tr("Set how transparent the bar is. At 100, it is invisible.") })
 end
 
 bar({ key = "statusRowLength", needs = STATUS_NEEDS.ownRow, kind = "range", label = tr("Row length"), min = 10, max = 40,
     step = 1, format = plain,
-    text = tr("How many statuses fit across the one row. Debuffs get two fifths of it, and buffs the rest; more of either start a second row. The original fits 20.") })
+    text = tr("Set how many statuses fit across the row. Debuffs take two fifths of it, and buffs take the rest. XIV fits 20.") })
 bar({ key = "statusPerRow", needs = STATUS_NEEDS.bars, kind = "range", label = tr("Icons per row"), min = 1, max = 40,
     step = 1, format = plain,
-    text = tr("How many statuses fit on a row before the next row starts. Debuffs always start a row of their own. Attached to a corner, a row ends sooner where it would run into something.") })
+    text = tr("Set how many statuses fit on a row. Debuffs always start a row of their own. In a corner, a row ends sooner where it would meet another element.") })
 bar({ key = "statusGap", needs = STATUS_NEEDS.bars, away = STATUS_NEEDS.inOneRow, kind = "range", label = tr("Icon spacing"), min = 0,
-    max = 20, step = 1, format = pixels, text = tr("The gap between statuses in a row.") })
+    max = 20, step = 1, format = pixels, text = tr("Set the gap between statuses in a row.") })
 bar({ key = "statusRowGap", needs = STATUS_NEEDS.row, away = function() return not STATUS_NEEDS.inOneRow() end, kind = "range",
     label = tr("Icon spacing (One row)"), min = 0, max = 20, step = 1, format = pixels,
-    text = tr("The gap between statuses in the one row. The original's is 1.") })
+    text = tr("Set the gap between statuses in the one row. XIV uses 1.") })
 bar({ key = "statusLine", kind = "range", label = tr("Row spacing"), min = 0, max = 30, step = 1, format = pixels,
-    text = tr("The gap between one row and the next. The timers hang into it, so a small gap lets them touch the row below.") })
+    text = tr("Set the gap between rows. With a small gap, the timers touch the row below.") })
 bar({ key = "statusFill", needs = STATUS_NEEDS.own, kind = "choice", label = tr("Fill from"),
-    text = tr("Which end of the bar statuses start from. The bar stays where it is. In a corner of the screen, they start from the corner."),
+    text = tr("Choose the end of the bar where statuses start. In a corner of the screen, they start from the corner."),
     values = {
-        { value = "right", label = tr("Right"), text = tr("Statuses start at the right end and run leftward.") },
-        { value = "left", label = tr("Left"), text = tr("Statuses start at the left end and run rightward. Set Icons per row to bring the left end closer.") },
+        { value = "right", label = tr("Right"), text = tr("Start at the right end and fill leftward.") },
+        { value = "left", label = tr("Left"), text = tr("Start at the left end and fill rightward. Set Icons per row to bring the left end closer.") },
     } })
 bar({ key = "statusSort", kind = "choice", label = tr("Order"),
-    text = tr("How statuses are ordered in their rows. With XIV+ edges, buffs are grouped by where they came from and each group keeps this order."),
+    text = tr("Choose the order of statuses in their rows. XIV+ edges group buffs by their source first."),
     values = {
-        { value = "default", label = tr("Gained"), text = tr("Your own first, then in the order you gained them, as the game orders them.") },
-        { value = "time", label = tr("Time left"), text = tr("Shortest time left first. Statuses without a timer come last.") },
-        { value = "name", label = xiv.sense("Name", "sort"), text = tr("A to Z by name.") },
+        { value = "default", label = tr("Gained"), text = tr("Show your own first, then the others in the order you gained them.") },
+        { value = "time", label = tr("Time left"), text = tr("Show the shortest time left first. Statuses without a timer come last.") },
+        { value = "name", label = xiv.sense("Name", "sort"), text = tr("Sort by name from A to Z.") },
     } })
 bar({ key = "statusEdges", kind = "choice", label = tr("Edges"),
-    text = tr("How each status is outlined."),
+    text = tr("Choose the outline of each status."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("A dark outline on every status, as the originals have.") },
-        { value = "plus", label = tr("XIV+"), text = tr("Colors each buff's edge by where it came from: the caster's class, your weapon, a consumable or a world buff, and grey for anything else. Each debuff's edge takes its dispel type's color.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use a dark outline on every status, as in XIV.") },
+        { value = "plus", label = tr("XIV+"), text = tr("Color each buff's edge by its source: the caster's class, your weapon, a consumable or a world buff. Color each debuff's edge by its dispel type.") },
     } })
 
 local function needsPlusEdges()
@@ -2378,7 +2405,7 @@ local function needsPlusEdges()
         return off
     end
     if xiv.setting("statusEdges") ~= "plus" then
-        return tr("Only for XIV+ edges.")
+        return tr("Set Edges to XIV+ to use this setting.")
     end
     return nil
 end
@@ -2393,16 +2420,16 @@ local function edgeColor(key, label, text)
         apply = statusRepaint, text = text, values = function() return xiv.Appearance.colors() end })
 end
 
-edgeColor("statusColorWeapon", tr("Weapon edge"), tr("The XIV+ edge color on weapon enchants, such as poisons and sharpening stones."))
-edgeColor("statusColorConsumable", tr("Consumable edge"), tr("The XIV+ edge color on food, Well Fed, elixirs, flasks and potions."))
-edgeColor("statusColorWorld", tr("World buff edge"), tr("The XIV+ edge color on world buffs such as Rallying Cry of the Dragonslayer."))
-edgeColor("statusColorOther", tr("Other edge"), tr("The XIV+ edge color on buffs that fit no other group. Class buffs always take their class's color."))
+edgeColor("statusColorWeapon", tr("Weapon edge"), tr("Choose the edge color for weapon enchants, such as poisons and sharpening stones."))
+edgeColor("statusColorConsumable", tr("Consumable edge"), tr("Choose the edge color for food, Well Fed, elixirs, flasks and potions."))
+edgeColor("statusColorWorld", tr("World buff edge"), tr("Choose the edge color for world buffs, such as Rallying Cry of the Dragonslayer."))
+edgeColor("statusColorOther", tr("Other edge"), tr("Choose the edge color for buffs that fit no other group. Class buffs always use their class's color."))
 
-local ICON_TEXT = tr(" It applies on your bar, the target bar and the party list.")
+local ICON_TEXT = tr(" This applies to your bar, the target bar and the party list.")
 
 local function needsTimers()
     if not xiv.setting("statusTimer") then
-        return tr("Off while Display time left is off.")
+        return tr("Turn on Display time left to use this setting.")
     end
     return nil
 end
@@ -2415,46 +2442,46 @@ local function icons(entry)
 end
 
 icons({ key = "statusZoom", kind = "range", label = tr("Icon zoom"), min = 0, max = 50, step = 5, format = percent,
-    text = tr("Zooms the art inside every status icon. 0% trims only the game's own frame from the art.") })
+    text = tr("Set how far to zoom into the art of every status icon. 0% trims only WoW's icon border.") })
 icons({ key = "statusGloss", kind = "range", label = tr("Gloss"), min = 0, max = 200, step = 5, format = percent,
-    text = tr("The sheen across the top of every status icon. 100% is the original strength; it shows most on dark icons.") })
+    text = tr("Set the strength of the sheen across the top of every status icon. 100% is XIV's strength.") })
 icons({ key = "statusCountSize", kind = "range", label = tr("Stack count size"), min = 50, max = 200, step = 5,
-    format = percent, text = tr("The size of the stack counts on the icons. Text size under Appearance leaves them alone.") })
-icons({ key = "statusCountAt", kind = "choice", label = tr("Stack count position"), text = tr("Where the stack counts sit on the icons."),
+    format = percent, text = tr("Set the size of the stack counts on the icons.") })
+icons({ key = "statusCountAt", kind = "choice", label = tr("Stack count position"), text = tr("Choose where the stack counts sit on the icons."),
     values = {
-        { value = "corner", label = tr("Top right"), text = tr("In the top right corner, as in the original.") },
-        { value = "center", label = tr("Center"), text = tr("In the middle of the art. If Time left sits on the icon too, the two overlap.") },
-        { value = "bottom", label = tr("Bottom right"), text = tr("In the bottom right corner of the art.") },
+        { value = "corner", label = tr("Top right"), text = tr("Show them in the top right corner, as in XIV.") },
+        { value = "center", label = tr("Center"), text = tr("Show them in the middle. They overlap the timer when it also sits on the icon.") },
+        { value = "bottom", label = tr("Bottom right"), text = tr("Show them in the bottom right corner.") },
     } })
-icons({ key = "statusCountEdge", kind = "choice", label = tr("Stack count edge"), text = tr("What sets the stack counts apart from the art behind them."),
+icons({ key = "statusCountEdge", kind = "choice", label = tr("Stack count edge"), text = tr("Choose the edge around the stack counts."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("A thin shadow, as in the original. Text outline under Appearance applies.") },
-        { value = "shadow", label = tr("Shadow"), text = tr("A deeper shadow down and to the right.") },
-        { value = "outline", label = tr("Outline"), text = tr("A dark outline all around.") },
-        { value = "thick", label = tr("Thick outline"), text = tr("A heavier dark outline all around.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use a thin shadow, as in XIV. Text outline under Appearance also applies.") },
+        { value = "shadow", label = tr("Shadow"), text = tr("Use a deeper shadow down and to the right.") },
+        { value = "outline", label = tr("Outline"), text = tr("Use a dark outline.") },
+        { value = "thick", label = tr("Thick outline"), text = tr("Use a heavier dark outline.") },
     } })
 icons({ key = "statusTimer", kind = "toggle", label = tr("Display time left."),
-    text = tr("The timer on every status.") })
+    text = tr("Show a timer on every status.") })
 icons({ key = "statusTimerAt", needs = needsTimers, kind = "choice", label = tr("Time left position"),
-    text = tr("Where the timers sit."),
+    text = tr("Choose where the timers sit."),
     values = {
-        { value = "below", label = tr("Below"), text = tr("Under the icon, as in the original.") },
-        { value = "icon", label = tr("On the icon"), text = tr("Centered on the icon art.") },
+        { value = "below", label = tr("Below"), text = tr("Show them under the icon, as in XIV.") },
+        { value = "icon", label = tr("On the icon"), text = tr("Show them in the center of the icon.") },
     } })
 icons({ key = "statusTimerSize", needs = needsTimers, kind = "range", label = tr("Time left size"), min = 50, max = 200,
-    step = 5, format = percent, text = tr("The size of the timers. Text size under Appearance leaves them alone, since their room is set by the icon spacing.") })
+    step = 5, format = percent, text = tr("Set the size of the timers.") })
 icons({ key = "statusDigits", needs = needsTimers, kind = "choice", label = tr("Timer digits"),
-    text = tr("How the digits in the timers are spaced."),
+    text = tr("Choose the spacing of the digits in the timers."),
     values = {
-        { value = "fixed", label = tr("Fixed width"), text = tr("Every digit takes the same width, as in the original, so timers don't shift as they count down.") },
-        { value = "proportional", label = tr("Proportional"), text = tr("Narrow digits take less room, so a 1 sits close to its neighbours and timers are a little narrower.") },
+        { value = "fixed", label = tr("Fixed width"), text = tr("Give every digit the same width, as in XIV. Timers stay still as they count down.") },
+        { value = "proportional", label = tr("Proportional"), text = tr("Give narrow digits less room. Timers become a little narrower.") },
     } })
 icons({ key = "statusExpiring", needs = needsTimers, kind = "toggle", label = tr("Running-out warning"),
     apply = function()
         xiv.TargetBar.restyleStatuses()
         statusShow()
     end,
-    text = tr("Timers turn orange and pulse in their last 5 seconds.") })
+    text = tr("Turn timers orange and pulse them in their last 5 seconds.") })
 
 local function platesShow()
     xiv.Nameplates.refresh()
@@ -2468,26 +2495,26 @@ local needsPlates = offWhileDefault("nameplates", tr("Nameplates"))
 
 add({ key = "nameplates", tab = "nameplates", section = "Nameplates", kind = "choice", label = tr("Nameplates"),
     apply = platesShow, combat = true, login = worldNamesLogin,
-    text = withNote("Nameplates", tr("XIV Forever's names over enemies, players and NPCs: rank icons, levels, enemy-list letters and quest frames on enemies, class icons and guild tags on players, titles and quest markers on NPCs, an HP gauge, and raid markers. Players and Enemies & NPCs choose what shows for each group. Shows on the nameplates the game draws, so turn on enemy or friendly nameplates to see them.")),
+    text = withNote("Nameplates", tr("Choose the names and markers over enemies, players and NPCs. Use the Players and Enemies & NPCs tabs to set what each group shows. Turn on enemy or friendly nameplates in the game to see them.")),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Replaces the game's nameplates with XIV Forever's names.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own nameplates, with health bars, casts and debuffs.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show XIV Forever's names in place of WoW's nameplates.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's nameplates, with health bars, casts and debuffs.") },
     } })
 add({ key = "plateScale", needs = needsPlates, tab = "nameplates", section = "Nameplates", kind = "range",
     label = tr("Element Size"), min = 50, max = 200, step = 5, format = percent, apply = platesShow,
-    text = tr("The size of the names and the HP bar.") })
+    text = tr("Set the size of the names and the HP gauge.") })
 add({ key = "plateY", needs = needsPlates, tab = "nameplates", section = "Nameplates", kind = "range",
     label = tr("Plates up / down"), min = -60, max = 40, step = 2, format = pixels, apply = platesShow,
-    text = tr("XIV+: moves every nameplate up, or down below 0, from where the game puts it over the head. DaylightUI's plates sat 20 lower.") })
+    text = tr("XIV+: Move every nameplate up, or use a negative number to move it down.") })
 add({ key = "plateHeals", needs = needsPlates, tab = "nameplates", section = "HP gauge", kind = "toggle",
     label = tr("Incoming heals"), apply = platesChanged,
-    text = tr("XIV+: heals on their way show as a pale green stretch past the gauge's fill, as on the party list.") })
+    text = tr("XIV+: Show incoming heals as a pale green stretch past the gauge's fill.") })
 add({ key = "plateShields", needs = needsPlates, tab = "nameplates", section = "HP gauge", kind = "toggle",
     label = tr("Shields"), apply = platesChanged,
-    text = tr("XIV+: absorb shields such as Power Word: Shield show as a gold stretch past the gauge's fill.") })
+    text = tr("XIV+: Show absorb shields, such as Power Word: Shield, as a gold stretch past the gauge's fill.") })
 add({ key = "plateDots", needs = needsPlates, tab = "nameplates", section = "HP gauge", kind = "toggle",
     label = tr("Damage over time left"), apply = platesChanged,
-    text = tr("XIV+: darkens the part of an enemy's gauge that your damage over time will still take. It's an estimate from your casts and the game's spell data, and the damage meter refines it after each fight.") })
+    text = tr("XIV+: Darken the part of an enemy's gauge that your damage over time will still take. This is an estimate from your casts, and the damage meter refines it after each fight.") })
 
 local function worldNamesShow()
     xiv.WorldNames.refresh()
@@ -2500,34 +2527,34 @@ local function needsOwnPlate()
         return note
     end
     if xiv.setting("plateOwnName") ~= xiv.OwnPlate.MODE then
-        return tr("Only while Your name is XIV Forever.")
+        return tr("Set Your name to XIV Forever to use this setting.")
     end
     return nil
 end
 
 add({ key = "plateOwnName", needs = needsPlates, tab = "players", section = "You", kind = "choice",
     label = tr("Your name"), apply = worldNamesShow, login = worldNamesLogin,
-    text = tr("The game gives your own character no nameplate, so your name over your head needs a stand-in."),
+    text = tr("Choose the name over your own head. The game gives your character no nameplate, so XIV Forever draws a stand-in."),
     values = {
-        { value = "off", label = tr("Off"), text = tr("No name over your head. The game's own My name option decides.") },
-        { value = "xiv", label = tr("XIV Forever"), text = tr("Your name drawn like the other plates and set up in the rows below, where the game would draw it. It follows your zoom, field of view, race, cat form and mount. Addons can't read the camera's tilt, so it sits a little high when you look down steeply and a little low when you look level. It doesn't follow jumps, or a wall or floor that pushes the camera in. The game's own name stays off.") },
-        { value = "game", label = tr("Game's name"), text = tr("The name the game draws, right over your head but in the game's color, size and shadow. It takes the nameplates' lettering (Text font) from your next login; /reload isn't enough.") },
+        { value = "off", label = tr("Off"), text = tr("Show no name. The My name option in the game's settings still applies.") },
+        { value = "xiv", label = tr("XIV Forever"), text = tr("Draw your name like the other nameplates, with the rows below. The name follows your zoom and mount. It sits a little off when you look steeply down or level, because addons cannot read the camera's tilt.") },
+        { value = "game", label = tr("Game's name"), text = tr("Use the name that the game draws, in the game's color, size and shadow. It takes the Text font from your next login.") },
     } })
 add({ key = "plateSelfLift", needs = needsOwnPlate, tab = "players", section = "You", kind = "range",
     label = tr("Height"), min = -100, max = 200, step = 5, format = percent, apply = function() xiv.OwnPlate.refresh() end,
-    text = tr("XIV+: how far over your head your name floats. 0% is where the game draws your name. Each 100% adds the same gap for every race, so a gnome and a tauren see their names equally clear of their heads. It holds at every zoom.") })
+    text = tr("XIV+: Set how far over your head your name floats. 0% is where the game draws it.") })
 
 local PLATE_GROUPS = {
-    self = { tab = "players", section = "You", text = tr("You, when Your name is XIV Forever."), needs = needsOwnPlate },
-    party = { tab = "players", section = "Party members", text = tr("Players in your party.") },
-    alliance = { tab = "players", section = "Raid members", text = tr("Players in your raid but not your party.") },
-    friend = { tab = "players", section = "Friends", text = tr("Players on your friends list outside your group.") },
-    other = { tab = "players", section = "Other players", text = tr("Players of your faction outside your group and friends list.") },
+    self = { tab = "players", section = "You", text = tr("These rows apply to you while Your name is set to XIV Forever."), needs = needsOwnPlate },
+    party = { tab = "players", section = "Party members", text = tr("These rows apply to players in your party.") },
+    alliance = { tab = "players", section = "Raid members", text = tr("These rows apply to players in your raid but not your party.") },
+    friend = { tab = "players", section = "Friends", text = tr("These rows apply to players on your friends list outside your group.") },
+    other = { tab = "players", section = "Other players", text = tr("These rows apply to players of your faction outside your group and friends list.") },
     faction = { tab = "players", section = "Other faction",
-        text = tr("Players of the other faction you can't attack, such as those not flagged for PvP.") },
-    hostile = { tab = "players", section = "Hostile players", text = tr("Players you can attack.") },
-    npc = { tab = "npcs", section = "NPCs", text = tr("Characters you can't attack, and neutral townsfolk such as Booty Bay's merchants and quest givers until they fight you.") },
-    enemy = { tab = "npcs", section = "Enemies", text = tr("Creatures you can attack.") },
+        text = tr("These rows apply to players of the other faction you cannot attack, such as those not flagged for PvP.") },
+    hostile = { tab = "players", section = "Hostile players", text = tr("These rows apply to players you can attack.") },
+    npc = { tab = "npcs", section = "NPCs", text = tr("These rows apply to characters you cannot attack, and to neutral townsfolk until they fight you.") },
+    enemy = { tab = "npcs", section = "Enemies", text = tr("These rows apply to creatures you can attack.") },
 }
 
 local PLATE_COLORS = {
@@ -2546,19 +2573,19 @@ local PLATE_COLORS = {
 }
 
 local PLATE_NAME_WHEN = {
-    { value = "always", label = tr("Always"), text = tr("Always shown.") },
-    { value = "combat", label = tr("In combat"), text = tr("Only while you're in combat.") },
-    { value = "peace", label = tr("Out of combat"), text = tr("Only while you're out of combat.") },
-    { value = "target", label = tr("When targeted"), text = tr("Only on your target.") },
-    { value = "never", label = tr("Never"), text = tr("Never shown. The plate takes no clicks unless its HP gauge shows.") },
+    { value = "always", label = tr("Always"), text = tr("Always show it.") },
+    { value = "combat", label = tr("In combat"), text = tr("Show it only while you are in combat.") },
+    { value = "peace", label = tr("Out of combat"), text = tr("Show it only while you are out of combat.") },
+    { value = "target", label = tr("When targeted"), text = tr("Show it only on your target.") },
+    { value = "never", label = tr("Never"), text = tr("Never show it. The plate takes no clicks unless its HP gauge shows.") },
 }
 
 local PLATE_BAR_WHEN = {
-    { value = "always", label = tr("Always"), text = tr("Always shown, even at full HP.") },
+    { value = "always", label = tr("Always"), text = tr("Always show it, even at full HP.") },
     { value = "fight", label = tr("In a fight"), fights = true,
-        text = tr("While they fight you or your group, and while you have combo points on them. Otherwise once HP drops below full.") },
-    { value = "hurt", label = tr("When hurt"), text = tr("Once HP drops below full.") },
-    { value = "never", label = tr("Never"), text = tr("Never shown.") },
+        text = tr("Show it while they fight you or your group, and while you have combo points on them. Otherwise, show it once HP drops below full.") },
+    { value = "hurt", label = tr("When hurt"), text = tr("Show it once HP drops below full.") },
+    { value = "never", label = tr("Never"), text = tr("Never show it.") },
 }
 
 local function plateBarWhen(fights)
@@ -2587,57 +2614,57 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
         return add(entry)
     end
     plate({ key = group.nameKey, kind = "choice", label = tr("Name"), values = PLATE_NAME_WHEN,
-        text = tr("When the name shows, with the icons, level, letter and guild beside it. Raid markers always show.") })
+        text = tr("Choose when the name shows, together with its icons, level, letter and guild. Raid markers always show.") })
     plate({ key = group.barKey, kind = "choice", label = tr("HP gauge"), values = plateBarWhen(group.fights),
-        text = tr("When the HP gauge under the name shows.") })
+        text = tr("Choose when the HP gauge under the name shows.") })
     if group.barSpotKey then
         local barKey = group.barKey
         local needsBar = needsAll(about.needs or needsPlates, function()
             if xiv.setting(barKey) == "never" then
-                return tr("Off while HP gauge is Never.")
+                return tr("Change HP gauge from Never to use this setting.")
             end
             return nil
         end)
         local B = xiv.Nameplates.BAR
         plate({ key = group.barSpotKey, kind = "choice", label = tr("HP gauge place"), values = xiv.Nameplates.BAR_SPOTS,
-            needs = needsBar, text = tr("XIV+: where the HP gauge sits. Both places keep it clear of the name and class icon.") })
+            needs = needsBar, text = tr("XIV+: Choose where the HP gauge sits. Both places keep it clear of the name and class icon.") })
         plate({ key = group.barYKey, kind = "range", label = tr("HP gauge up"), min = -B.nudge, max = B.nudge, step = 1,
             format = pixels, needs = needsBar,
-            text = tr("XIV+: nudges the HP gauge up, or down below 0. A nudge can push it into the name.") })
+            text = tr("XIV+: Move the HP gauge up, or use a negative number to move it down.") })
     end
     if group.jobKey then
         plate({ key = group.jobKey, kind = "toggle", label = tr("Class icon"),
-            text = tr("Their class icon left of the name. Class icons under UI Settings > General chooses which icons.") })
-        plate({ key = group.guildKey, kind = "toggle", label = tr("Guild"), text = tr("Their guild in «» after the name.") })
+            text = tr("Show their class icon left of the name. Choose the icons with Class icons under UI Settings > General.") })
+        plate({ key = group.guildKey, kind = "toggle", label = tr("Guild"), text = tr("Show their guild in «» after the name.") })
     end
     local extra = group.extraKeys
     if extra.title then
         local needsTitle = needsAll(needsPlates, offUnless(extra.title, tr("Title")))
         plate({ key = extra.title, kind = "toggle", label = tr("Title"),
-            text = tr("Their title, such as Innkeeper or Flight Master, on a line under the name between small diamond brackets.") })
+            text = tr("Show their title, such as Innkeeper or Flight Master, under the name.") })
         plate({ key = group.titleSizeKey, kind = "range", label = tr("Title size"), min = 50, max = 150, step = 5,
             format = percent, needs = needsTitle,
-            text = tr("How big the title and its brackets are next to the name. XIV is 100%, the name's own size. A smaller title moves up to keep the same gap under the name.") })
+            text = tr("Set the size of the title relative to the name. XIV uses 100%.") })
         plate({ key = group.titleColorKey, kind = "choice", label = tr("Title color"), swatches = true, picker = true,
             needs = needsTitle, values = xivColors(xiv.Nameplates.COLORS.npc.core),
-            text = tr("The color of the title and its brackets. XIV keeps the name's color.") .. SOFTENED })
+            text = tr("Choose the color of the title. XIV uses the name's color.") .. SOFTENED })
     end
     if extra.quests and group.key == "npc" then
         plate({ key = extra.quests, kind = "toggle", label = tr("Quest markers"),
-            text = tr("A quest icon over the name. Its frame shows the kind of quest: a flame ring for dungeon, group and elite quests, a crest with a plus for class quests, and a speech bubble for the rest. Inside it, ! is a quest to take, circling arrows a repeatable one, an arrow the next step of a quest you're on, and a check mark a quest to turn in. Red with a key means you can't yet. Quests to take and to turn in, and class quests, need the QuestieDB addon; without it only next steps show.") })
+            text = tr("Show a quest icon over the name. The frame shows the kind of quest, and the symbol shows whether you can take it, continue it or turn it in. A red icon with a key marks a quest you cannot take yet. Install the QuestieDB addon to see quests to take and to turn in.") })
     end
     if extra.quests and group.key == "enemy" then
         plate({ key = extra.quests, kind = "toggle", label = tr("Quest targets"),
-            text = tr("An empty quest frame over enemies your quests still need, shaped by the kind of quest as on quest givers.") })
+            text = tr("Show an empty quest frame over enemies that your quests still need.") })
     end
     if extra.count then
         plate({ key = extra.count, kind = "toggle", label = tr("Quest progress"),
             needs = needsAll(needsPlates, offUnless(extra.quests, tr("Quest targets"))),
-            text = tr("XIV+: how far along the quest is, such as 4/10, beside the quest frame.") })
+            text = tr("XIV+: Show how far along the quest is, such as 4/10, beside the quest frame.") })
     end
     if extra.casts then
         plate({ key = extra.casts, kind = "toggle", label = tr("Cast bar"),
-            text = tr("What they're casting, on the target bar's cast bar under the HP gauge. Casts you can interrupt turn red and get a pulsing ring. The original keeps this for bosses and powerful foes. Here everyone who casts gets it, even while the name and HP gauge are hidden.") })
+            text = tr("Show what they are casting under the HP gauge. Casts you can interrupt turn red and get a pulsing ring. The cast bar appears even while the name and HP gauge are hidden.") })
     end
     if extra.quests then
         local Q = xiv.Nameplates.QUEST
@@ -2645,28 +2672,28 @@ for _, group in ipairs(xiv.Nameplates.GROUPS) do
             offUnless(extra.quests, group.key == "npc" and tr("Quest markers") or tr("Quest targets")))
         plate({ key = group.questSpotKey, kind = "choice", label = tr("Quest icon place"), values = xiv.Nameplates.QUEST_SPOTS,
             needs = needsQuest,
-            text = tr("Where the quest icon sits. Above the name is XIV's place. It stays there when the name or the HP gauge is hidden.") })
+            text = tr("Choose where the quest icon sits. XIV places it above the name.") })
         plate({ key = group.questXKey, kind = "range", label = tr("Quest icon across"), min = -Q.nudge, max = Q.nudge, step = 1,
-            format = pixels, needs = needsQuest, text = tr("XIV+: nudges the quest icon right, or left below 0.") })
+            format = pixels, needs = needsQuest, text = tr("XIV+: Move the quest icon right, or use a negative number to move it left.") })
         plate({ key = group.questYKey, kind = "range", label = tr("Quest icon up"), min = -Q.nudge, max = Q.nudge, step = 1,
-            format = pixels, needs = needsQuest, text = tr("XIV+: nudges the quest icon up, or down below 0.") })
+            format = pixels, needs = needsQuest, text = tr("XIV+: Move the quest icon up, or use a negative number to move it down.") })
     end
     for _, category in ipairs(group.colors) do
         local look = PLATE_COLORS[category]
         plate({ key = xiv.Nameplates.COLOR_KEYS[category], kind = "choice", label = look.label, swatches = true,
             picker = true, values = xivColors(xiv.Nameplates.COLORS[category].core),
-            text = tr("The color of their name and HP gauge. XIV keeps the original %1.", look.look) .. SOFTENED })
+            text = tr("Choose the color of their name and HP gauge. XIV uses %1.", look.look) .. SOFTENED })
     end
 end
 
 add({ key = "platePartyInstance", needs = needsPlates, tab = "players", section = "Party members", kind = "choice",
     label = tr("In dungeons and raids"), apply = function() xiv.InstancePlates.apply() end,
-    text = tr("Inside dungeons and raids the game won't let addons draw plates over the players in your group, so it draws its own there. This picks what it shows, for raid members too."),
+    text = tr("Choose what the game draws over your party and raid inside dungeons and raids. Addons cannot draw nameplates there."),
     values = {
-        { value = "hide", label = tr("Hidden"), text = tr("No plates over your group or their pets. The party list shows everyone.") },
-        { value = "names", label = tr("Names only"), text = tr("The game's plates with just the name, in the nameplates' font (Text font).") },
-        { value = "plain", label = tr("Plain names"), text = tr("No plates; the game writes each player's name over their head instead, as it does your own, in the nameplates' font. A font change reaches these names at your next login.") },
-        { value = "game", label = tr("Game's plates"), text = tr("The game's own plates, HP bar and all.") },
+        { value = "hide", label = tr("Hidden"), text = tr("Show no plates over your group or their pets.") },
+        { value = "names", label = tr("Names only"), text = tr("Show WoW's plates with only the name, in the Text font.") },
+        { value = "plain", label = tr("Plain names"), text = tr("Show each player's name over their head without a plate. A font change reaches these names at your next login.") },
+        { value = "game", label = tr("Game's plates"), text = tr("Show WoW's full plates with the HP bar.") },
     } })
 
 local function damageChanged()
@@ -2680,7 +2707,7 @@ end
 
 local function needsFlyText()
     if xiv.setting("damageNumbers") ~= "ffxiv" then
-        return tr("Only for the XIV Forever numbers.")
+        return tr("Set Damage numbers to XIV Forever to use this setting.")
     end
     return nil
 end
@@ -2691,7 +2718,7 @@ local function needsAboutYou()
         return off
     end
     if not xiv.setting("damageIncoming") then
-        return tr("Off while Text about you is off.")
+        return tr("Turn on Text about you to use this setting.")
     end
     return nil
 end
@@ -2704,7 +2731,7 @@ local function damage(entry)
     return add(entry)
 end
 
-local DAMAGE_TIP = tr(" Shows sample text as you change it.")
+local DAMAGE_TIP = tr(" Sample text appears when you change this.")
 
 local function damageLogin(entry)
     return xiv.Damage.loginNote(), xiv.Damage.changedSinceLogin(entry.key)
@@ -2712,55 +2739,55 @@ end
 
 add({ key = "damageNumbers", tab = "combat", section = "Damage numbers", kind = "choice", label = tr("Damage numbers"),
     apply = damageChanged, login = damageLogin,
-    text = withNote("Damage", tr("Damage and healing numbers that rise from what you hit. Needs enemy nameplates on.")),
+    text = withNote("Damage", tr("Choose how damage and healing numbers rise from what you hit. Turn on enemy nameplates to see them.")),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever numbers.") },
-        { value = "styled", label = tr("Styled"), text = tr("The usual numbers in the XIV Forever font. Takes effect after you log back in.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves damage numbers as they are.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever numbers.") },
+        { value = "styled", label = tr("Styled"), text = tr("Show WoW's numbers in the XIV Forever font. The change applies after you log in again.") },
+        { value = "game", label = tr("Default"), text = tr("Leave damage numbers as they are.") },
     } })
 damage({ key = "damageGroups", kind = "choice", label = tr("In groups"), login = damageLogin,
-    text = withNote("Damage", tr("In a group, XIV Forever's numbers can't tell your hits from your party's.")),
+    text = withNote("Damage", tr("Choose which numbers you see in a group. XIV Forever's numbers cannot tell your hits from your party's.")),
     values = {
-        { value = "game", label = tr("Default"), text = tr("Only your hits, in the XIV Forever font.") },
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("XIV Forever's numbers, with your party's hits too.") },
+        { value = "game", label = tr("Default"), text = tr("Show only your hits, in the XIV Forever font.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show XIV Forever's numbers, including your party's hits.") },
     } })
 damage({ key = "damageHideXP", kind = "toggle", label = tr("Hide XP over kills"), login = damageLogin,
-    text = withNote("Damage", tr("Hides the game's purple XP number over what you kill; the Obtained pop-ups show your experience instead. The game reads this only as you log in, so a change takes effect the next time you log in. It needs Damage numbers and In groups on XIV Forever and enemy nameplates on as you log in, because the game's own numbers over enemies go blank with it. While it's in effect, changes to those wait until you log out, and turning enemy nameplates off leaves no numbers over enemies until then.")) })
+    text = withNote("Damage", tr("Hide the purple XP number over your kills. The Obtained pop-ups show your experience instead. The change applies at your next login. Set Damage numbers and In groups to XIV Forever and turn on enemy nameplates first. While this is on, changes to those settings also wait until you log out.")) })
 damage({ key = "damageNames", kind = "toggle", label = tr("Ability names"),
-    text = withNote("Damage", tr("Shows your ability's name before the number.")) })
+    text = withNote("Damage", tr("Show your ability's name before the number.")) })
 damage({ key = "damageIcon", kind = "choice", label = tr("Icon"),
-    text = withNote("Damage", tr("The small icon before a hit's number.")),
+    text = withNote("Damage", tr("Choose the small icon before a hit's number.")),
     values = {
-        { value = "type", label = tr("Damage type"), text = tr("A sword for physical hits, a wand for magic.") },
-        { value = "spell", label = tr("Ability icon"), text = tr("The icon of the ability that hit.") },
-        { value = "none", label = tr("None"), text = tr("Just the name and number.") },
+        { value = "type", label = tr("Damage type"), text = tr("Show a sword for physical hits and a wand for magic.") },
+        { value = "spell", label = tr("Ability icon"), text = tr("Show the icon of the ability that hit.") },
+        { value = "none", label = tr("None"), text = tr("Show only the name and number.") },
     } })
 damage({ key = "damageIncoming", kind = "toggle", label = tr("Text about you"),
-    text = withNote("Damage", tr("Damage you take, healing you receive and attacks you avoid. The game's own combat text over you is off while this shows.")) })
+    text = withNote("Damage", tr("Show damage you take, healing you receive and attacks you avoid. This replaces WoW's combat text over you.")) })
 damage({ key = "damageSize", kind = "range", label = tr("Size"), min = 50, max = 200, step = 5, format = xiv.FlyText.sizeText,
-    text = tr("The size of the numbers. Standard, Large and Maximum are the original's three sizes.") })
+    text = tr("Set the size of the numbers. Standard, Large and Maximum are XIV's three sizes.") })
 damage({ key = "damageCritSize", kind = "range", label = tr("Critical hit size"), min = 100, max = 200, step = 5,
-    format = percent, text = tr("How big a critical hit is against other hits. 130% is the original.") })
+    format = percent, text = tr("Set the size of a critical hit relative to other hits. XIV uses 130%.") })
 damage({ key = "damageCritMark", kind = "toggle", label = tr("Critical hit mark"),
-    text = tr("The ! after a critical hit's number, as in the original.") })
+    text = tr("Show an ! after a critical hit's number, as in XIV.") })
 damage({ key = "damageColorDealt", kind = "choice", label = tr("Damage dealt glow"), swatches = true, picker = true,
     values = xivColors(xiv.FlyText.LOOKS.dealt.glow),
-    text = tr("The glow around the damage you deal. XIV keeps the original orange.") .. SOFTENED })
+    text = tr("Choose the glow around the damage you deal. XIV uses orange.") .. SOFTENED })
 damage({ key = "damageColorTaken", needs = needsAboutYou, kind = "choice", label = tr("Damage taken glow"),
     swatches = true, picker = true, values = xivColors(xiv.FlyText.LOOKS.taken.glow),
-    text = tr("The glow around the damage you take. XIV keeps the original red.") .. SOFTENED })
+    text = tr("Choose the glow around the damage you take. XIV uses red.") .. SOFTENED })
 damage({ key = "damageColorHealed", needs = needsAboutYou, kind = "choice", label = tr("Healing glow"),
     swatches = true, picker = true, values = xivColors(xiv.FlyText.LOOKS.healed.glow),
-    text = tr("The glow around the healing you receive. XIV keeps the original green.") .. SOFTENED })
+    text = tr("Choose the glow around the healing you receive. XIV uses green.") .. SOFTENED })
 damage({ key = "damageSelfX", needs = needsAboutYou, tab = "hudText", section = "Text about you", kind = "range",
     label = tr("Horizontal"), range = L.fixed("BOTTOM", 1, 10), step = 10, format = pixels, apply = damageShow,
-    text = tr("Where damage you take, healing and attacks you avoid start, from the center of the screen.") .. DAMAGE_TIP })
+    text = tr("Set where the text starts, measured from the center of the screen.") .. DAMAGE_TIP })
 damage({ key = "damageSelfY", needs = needsAboutYou, tab = "hudText", section = "Text about you", kind = "range",
     label = tr("Vertical"), range = L.fixed("BOTTOM", 2, 10), step = 10, format = pixels, apply = damageShow,
-    text = tr("Where damage you take, healing and attacks you avoid start, from the bottom of the screen.") .. DAMAGE_TIP })
+    text = tr("Set where the text starts, measured from the bottom of the screen.") .. DAMAGE_TIP })
 
 add({ key = "sleepScene", tab = "appearance", section = "Logging out", kind = "toggle", label = tr("Sleep to log out"),
-    text = tr("In an inn or a city, Log Out and /sleep settle you in for the night first. Press A to log out, or B to wake up.") })
+    text = tr("Lie down for the night first when you log out or type /sleep in an inn or a city. Press A to log out, or B to wake up.") })
 
 local function paramChanged()
     xiv.ParameterBar.changed()
@@ -2778,73 +2805,73 @@ end
 
 add({ key = "paramBar", tab = "params", section = "HP and MP", kind = "choice", label = tr("HP and MP bar"),
     apply = paramChanged,
-    text = tr("Your HP and MP as gauges with their numbers. While it's on, the default player frame and DaylightUI's are hidden; your pet's frame stays."),
+    text = tr("Choose how your HP and MP appear. The XIV Forever bar replaces the default player frame and DaylightUI's. Your pet's frame stays."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever HP and MP bar.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves your player frame as it is.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever HP and MP bar.") },
+        { value = "game", label = tr("Default"), text = tr("Leave your player frame as it is.") },
     } })
-param({ key = "paramHpText", kind = "choice", label = tr("HP shown as"), text = tr("The number under the HP gauge."),
+param({ key = "paramHpText", kind = "choice", label = tr("HP shown as"), text = tr("Choose the number under the HP gauge."),
     values = {
-        { value = "value", label = tr("Value"), text = tr("Your HP, as in the original.") },
-        { value = "percent", label = tr("Percent"), text = tr("How full the gauge is.") },
+        { value = "value", label = tr("Value"), text = tr("Show your HP, as in XIV.") },
+        { value = "percent", label = tr("Percent"), text = tr("Show how full the gauge is.") },
     } })
-param({ key = "paramLabels", kind = "toggle", label = tr("Labels"), text = tr("HP, MP and TP under each gauge's left end.") })
+param({ key = "paramLabels", kind = "toggle", label = tr("Labels"), text = tr("Show HP, MP and TP under the left end of each gauge.") })
 param({ key = "paramFilter", kind = "toggle", label = tr("Target filter"), needs = needsAll(needsParam, needsNav),
-    text = tr("Over the HP gauge, what D-pad left and right cycle through. The sword shows whether your weapon is drawn or sheathed. After you pick a filter yourself, its button shows instead.") })
-param({ key = "paramValues", kind = "toggle", label = tr("Numbers"), text = tr("Your HP, MP and TP under each gauge.") })
+    text = tr("Show what D-pad left and right cycle through, over the HP gauge. The sword shows whether your weapon is drawn or sheathed.") })
+param({ key = "paramValues", kind = "toggle", label = tr("Numbers"), text = tr("Show your HP, MP and TP under each gauge.") })
 param({ key = "paramFormMana", kind = "toggle", label = tr("Mana in forms"),
-    text = tr("In cat and bear form, druids see a third gauge: their mana beside their energy or rage. Off, they see only the form's.") })
+    text = tr("Show a druid's mana beside their energy or rage in cat and bear form.") })
 param({ key = "paramFormTP", kind = "choice", label = tr("TP out of forms"),
     needs = needsAll(needsParam, offUnless("paramFormMana", tr("Mana in forms"))),
-    text = tr("What a druid's TP gauge does outside cat and bear form. The gauges fade and slide rather than jump."),
+    text = tr("Choose what a druid's TP gauge does outside cat and bear form."),
     values = {
-        { value = "keep", label = tr("Keep"), text = tr("TP stays, with the energy or rage of your last form. HP, MP and TP never move, like the original's three gauges.") },
-        { value = "fade", label = tr("Fade"), text = tr("TP fades out and leaves its space empty, so HP and MP stay where they are.") },
-        { value = "center", label = tr("Fade and center"), text = tr("TP fades out and HP and MP slide over to stay centered.") },
+        { value = "keep", label = tr("Keep"), text = tr("Keep the TP gauge, with the energy or rage of your last form.") },
+        { value = "fade", label = tr("Fade"), text = tr("Fade the TP gauge out and leave its space empty.") },
+        { value = "center", label = tr("Fade and center"), text = tr("Fade the TP gauge out and center HP and MP.") },
     } })
 param({ key = "paramHpColor", kind = "choice", label = tr("HP color"), swatches = true, picker = true,
-    values = classColors("ParameterBar", "HP_SWATCH", tr("The original green.")),
-    text = tr("The color the HP gauge fills with.") .. SOFTENED })
+    values = classColors("ParameterBar", "HP_SWATCH", tr("Use XIV's green.")),
+    text = tr("Choose the color of the HP gauge.") .. SOFTENED })
 param({ key = "paramPowerColors", kind = "choice", label = tr("MP and TP colors"),
-    text = tr("The colors the MP and TP gauges fill with."),
+    text = tr("Choose the colors of the MP and TP gauges."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("Pink MP and orange TP, as in the original. Rage and energy both show as TP.") },
-        { value = "game", label = tr("Game"), text = tr("The game's colors: blue mana, red rage, yellow energy.") .. SOFTENED },
+        { value = "xiv", label = tr("XIV"), text = tr("Use pink for MP and orange for TP, as in XIV. Rage and energy both show as TP.") },
+        { value = "game", label = tr("Game"), text = tr("Use WoW's colors: blue mana, red rage and yellow energy.") .. SOFTENED },
     } })
 param({ key = "paramShields", kind = "toggle", label = tr("Shields"),
-    text = tr("XIV+: absorb shields such as Power Word: Shield show as a gold stretch past the HP gauge's fill, and a gold line along its top for any part past your max HP.") })
+    text = tr("XIV+: Show absorb shields, such as Power Word: Shield, as a gold stretch past the HP gauge's fill. A gold line along the top shows any part past your maximum HP.") })
 param({ key = "paramShieldGold", kind = "toggle", label = tr("Gold HP with a shield"),
-    text = tr("XIV+: your HP number turns gold while a shield is up. The game hides both your HP and the shield from addons, so it can't show them added together.") })
+    text = tr("XIV+: Turn your HP number gold while you have a shield. Addons cannot add the two together, because the game hides both numbers.") })
 param({ key = "paramHeals", kind = "toggle", label = tr("Incoming heals"),
-    text = tr("XIV+: heals on their way show as a pale green stretch past the HP gauge's fill.") })
+    text = tr("XIV+: Show incoming heals as a pale green stretch past the HP gauge's fill.") })
 param({ key = "paramCost", kind = "toggle", label = tr("Spell cost"),
-    text = tr("XIV+: while you cast, the MP or TP the spell will use is shaded at the end of the gauge's fill.") })
+    text = tr("XIV+: Shade the MP or TP that a spell will use while you cast it.") })
 param({ key = "paramRegen", kind = "toggle", label = tr("Mana regen"),
-    text = tr("XIV+: after a spell that costs mana, a light crosses the MP gauge over the 5 seconds until your Spirit regen comes back. Another spell starts it over.") })
+    text = tr("XIV+: Move a light across the MP gauge for 5 seconds after a spell costs mana. Your Spirit regeneration returns when it reaches the end.") })
 param({ key = "paramLength", kind = "range", label = tr("Gauge length"), min = 100, max = 200, step = 5, format = percent,
-    text = tr("How long each gauge is. The numbers stay centered under them.") })
+    text = tr("Set the length of each gauge.") })
 param({ key = "paramGap", kind = "range", label = tr("Gauge gap"), min = 0, max = 80, step = 1, format = pixels,
-    text = tr("XIV+: space between the gauges, in the game's UI units. 0 sets them side by side, as in the original.") })
+    text = tr("XIV+: Set the gap between the gauges, in UI units. XIV uses 0.") })
 param({ key = "paramFade", kind = "choice", label = tr("Fade out of fights"),
-    text = tr("XIV+: the bar fades while you're out of a fight, and comes back at once when one starts."),
+    text = tr("XIV+: Fade the bar while you are out of combat. It returns at once when a fight starts."),
     values = {
-        { value = "never", label = tr("Off"), text = tr("The bar never fades, as in the original.") },
-        { value = "idle", label = tr("Out of fights"), text = tr("Fades whenever you're out of a fight.") },
-        { value = "full", label = tr("At full HP and MP"), text = tr("Out of a fight, the bar fades once your HP and MP are both full, and comes back as soon as either drops. Without mana, full HP is enough.") },
+        { value = "never", label = tr("Off"), text = tr("Never fade the bar, as in XIV.") },
+        { value = "idle", label = tr("Out of fights"), text = tr("Fade the bar whenever you are out of combat.") },
+        { value = "full", label = tr("At full HP and MP"), text = tr("Fade the bar out of combat once your HP and MP are both full. It returns as soon as either drops.") },
     } })
 param({ key = "paramFaded", kind = "range", label = tr("Faded transparency"), min = 5, max = 100, step = 5, format = plain,
     needs = needsAll(needsParam, function()
         if xiv.setting("paramFade") == "never" then
-            return tr("Off while Fade out of fights is Off.")
+            return tr("Change Fade out of fights from Off to use this setting.")
         end
         return nil
     end),
-    text = tr("How see-through the bar gets when it fades. 100 is invisible. It stacks on the bar's Transparency under HUD Layout.") })
+    text = tr("Set how transparent the bar gets when it fades. At 100, it is invisible. This adds to the bar's Transparency under HUD Layout.") })
 placeRows(param, { tab = "hudCharacter", apply = paramChanged }, "param", tr("the HP and MP bar"), 10, 2)
 param({ key = "paramScale", tab = "hudCharacter", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5,
-    format = percent, text = tr("The bar's size.") })
+    format = percent, text = tr("Set the size of the bar.") })
 param({ key = "paramAlpha", tab = "hudCharacter", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1,
-    format = plain, text = tr("How see-through the bar is. 100 is invisible.") })
+    format = plain, text = tr("Set how transparent the bar is. At 100, it is invisible.") })
 
 local function expChanged()
     xiv.ExpBar.changed()
@@ -2861,32 +2888,32 @@ local function exp(entry)
 end
 
 add({ key = "expBar", tab = "params", section = "EXP bar", kind = "choice", label = tr("EXP bar"), apply = expChanged,
-    text = tr("A thin bar with your class, level and EXP. While it's on, the default XP and reputation bars are hidden."),
+    text = tr("Choose how your class, level and EXP appear. The XIV Forever bar replaces the default XP and reputation bars."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever EXP bar.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves your XP bar as it is.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever EXP bar.") },
+        { value = "game", label = tr("Default"), text = tr("Leave your XP bar as it is.") },
     } })
-exp({ key = "expText", kind = "toggle", label = tr("Class, level and EXP"), text = tr("The line of text under the bar.") })
+exp({ key = "expText", kind = "toggle", label = tr("Class, level and EXP"), text = tr("Show the line of text under the bar.") })
 exp({ key = "expRested", kind = "toggle", label = tr("Rested bonus"),
-    text = tr("A teal stretch past your EXP, as far as your rested bonus reaches.") })
+    text = tr("Show your rested bonus as a teal stretch past your EXP.") })
 exp({ key = "expGains", kind = "toggle", label = tr("EXP gains"),
-    text = tr("XIV+: each EXP gain lights up for a moment before the fill grows into it, with the same timing as a heal on the HP bar.") })
+    text = tr("XIV+: Light up each EXP gain for a moment before the fill grows into it.") })
 exp({ key = "expQuests", kind = "toggle", label = tr("Finished quests"),
-    text = tr("XIV+: the EXP from quests you've finished but not handed in, as a gold stretch past your EXP. The rested bonus starts after it.") })
+    text = tr("XIV+: Show the EXP from finished quests you have not turned in, as a gold stretch past your EXP.") })
 exp({ key = "expRepFlash", kind = "toggle", label = tr("Reputation gains"),
-    text = tr("XIV+: when you gain reputation, the bar shows that faction for 4 seconds: its name, your standing and how far into it you are, in the standing's color.") })
-exp({ key = "expAtMax", kind = "choice", label = tr("At max level"), text = tr("What the bar does once you can't earn more EXP."),
+    text = tr("XIV+: Show the faction's name and your standing on the bar for 4 seconds when you gain reputation.") })
+exp({ key = "expAtMax", kind = "choice", label = tr("At max level"), text = tr("Choose what the bar does once you cannot earn more EXP."),
     values = {
-        { value = "show", label = tr("Show"), text = tr("An empty bar reading EXP -/-, as in the original.") },
-        { value = "hide", label = tr("Hide"), text = tr("The bar goes away.") },
+        { value = "show", label = tr("Show"), text = tr("Show an empty bar that reads EXP -/-, as in XIV.") },
+        { value = "hide", label = tr("Hide"), text = tr("Hide the bar.") },
     } })
 exp({ key = "expLength", kind = "range", label = tr("Bar length"), min = 50, max = 200, step = 5, format = percent,
-    text = tr("How long the bar is.") })
+    text = tr("Set the length of the bar.") })
 placeRows(exp, { tab = "hudCharacter", apply = expChanged }, "exp", tr("the EXP bar"), 10, 2)
 exp({ key = "expScale", tab = "hudCharacter", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5,
-    format = percent, text = tr("The bar's size.") })
+    format = percent, text = tr("Set the size of the bar.") })
 exp({ key = "expAlpha", tab = "hudCharacter", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1,
-    format = plain, text = tr("How see-through the bar is. 100 is invisible.") })
+    format = plain, text = tr("Set how transparent the bar is. At 100, it is invisible.") })
 
 local function restedChanged()
     xiv.Rested.refresh()
@@ -2896,17 +2923,17 @@ local function restedShow()
     xiv.Rested.preview()
 end
 
-local RESTED_TIP = tr(" Shows it for a few seconds as you change it.")
+local RESTED_TIP = tr(" It appears for a few seconds when you change this.")
 
 add({ key = "restedMoon", tab = "params", section = "Rested marker", kind = "toggle", label = tr("Rested moon"),
     apply = restedChanged,
-    text = tr("A crescent moon while you're resting in an inn or city.") })
+    text = tr("Show a crescent moon while you rest in an inn or city.") })
 add({ key = "restedSize", tab = "hudCharacter", section = "Rested marker", kind = "range", label = tr("Element Size"), min = 50,
     max = 200, step = 5, format = percent, apply = restedShow,
-    text = tr("The moon's size. While the EXP bar is on, it also grows with the bar's Element Size.") .. RESTED_TIP })
+    text = tr("Set the size of the moon. The EXP bar's Element Size also scales it.") .. RESTED_TIP })
 local function restedOnBar()
     if xiv.setting("expBar") == "ffxiv" then
-        return tr("Off while the EXP bar is on: the moon sits at its right end.")
+        return tr("Set EXP bar to Default to use this setting. The moon sits at the EXP bar's right end.")
     end
     return nil
 end
@@ -2916,68 +2943,68 @@ placeRows(add, { tab = "hudCharacter", section = "Rested marker", apply = rested
 
 add({ key = "mapReplace", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Map"),
     needs = xiv.MapCommand.needs, apply = function() xiv.MapCommand.apply() end,
-    text = tr("XIV Forever's map in place of the game's. The game's map key opens it, and so does Map in the main menu, on the Keybind tabs and in the minimap's menu. Off gives them all back to the game's map.") })
+    text = tr("Use XIV Forever's map in place of WoW's. Open it with the map key, or with Map in the main menu or the minimap's menu.") })
 add({ key = "minimapPaper", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Minimap"),
     needs = xiv.MapCommand.needs, apply = function() xiv.Minimap.refresh() end,
-    text = tr("XIV Forever's minimap in place of the game's: your zone's map in a gold ring at the top right. In a cave or a building it moves in closer. Off brings the game's minimap back.") })
+    text = tr("Use XIV Forever's minimap in place of WoW's. It moves in closer in caves and buildings.") })
 add({ key = "minimapGame", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Minimap in dungeons"),
     needs = function()
         if not xiv.setting("minimapPaper") then
-            return tr("Only while Minimap is on.")
+            return tr("Turn on Minimap to use this setting.")
         end
         return nil
     end,
-    text = tr("Where the zone's map can't follow you, such as in dungeons, the gold ring shows the ground around you in the map's colors. The way you face is always up there. Off brings the game's minimap back.") })
+    text = tr("Show the ground around you in the gold ring where the zone's map cannot follow you, such as in dungeons. When this is off, WoW's minimap returns there.") })
 add({ key = "minimapZoom", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Zoom"), min = 50, max = 300,
     step = 5, format = percent, apply = function() xiv.Minimap.refresh() end,
-    text = tr("How close the minimap shows the ground. The mouse wheel and the + and − buttons change it too. Outdoors it stops at about 240%, and in some cities at about 125%.") })
+    text = tr("Set how close the minimap shows the ground. The mouse wheel and the + and − buttons also change it. The zoom stops at about 240% outdoors, and at about 125% in some cities.") })
 add({ key = "minimapScale", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Minimap size"), min = 50,
     max = 150, step = 5, format = percent, apply = function() xiv.Minimap.refresh() end,
-    text = tr("The size of the minimap, its letters and buttons, and the coordinates under it. 100% is as large as the game's own minimap. It stays in the top right corner; the Duty List moves down to clear it.") })
+    text = tr("Set the size of the minimap, its buttons and its coordinates. 100% matches WoW's minimap. The Duty List moves down to make room.") })
 add({ key = "minimapQuests", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Quests on the minimap"),
     apply = function() xiv.Minimap.refresh() end,
-    text = tr("Marks your quests on the minimap. An orange arrow at the ring points to each quest on your Duty List that's farther away.") })
+    text = tr("Show your quests on the minimap. An orange arrow at the ring points to each quest on your Duty List that is farther away.") })
 add({ key = "minimapAreas", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Quest areas on the minimap"),
     apply = function() xiv.Minimap.refresh() end,
-    text = tr("Shades where your unfinished quests are done on the minimap too."),
+    text = tr("Choose which quest areas the minimap shades."),
     values = {
-        { value = "off", label = tr("Off"), text = tr("Only the map shades them.") },
-        { value = "picked", label = tr("Picked quest"), text = tr("The quest you last picked on the map or focused on the Duty List, in blue.") },
-        { value = "tracked", label = tr("Tracked quests"), text = tr("That one in blue, and the quests on your Duty List in orange.") },
-        { value = "all", label = tr("All quests"), text = tr("That one in blue, and every other quest in orange.") },
+        { value = "off", label = tr("Off"), text = tr("Shade quest areas only on the map.") },
+        { value = "picked", label = tr("Picked quest"), text = tr("Shade the quest you last selected on the map or focused on the Duty List, in blue.") },
+        { value = "tracked", label = tr("Tracked quests"), text = tr("Shade that quest in blue, and the quests on your Duty List in orange.") },
+        { value = "all", label = tr("All quests"), text = tr("Shade that quest in blue, and every other quest in orange.") },
     } })
 add({ key = "minimapOffers", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("New quests on the minimap"),
     apply = function() xiv.Minimap.refresh() end,
     needs = function()
         if not xiv.QuestMarks.db then
-            return tr("Needs the QuestieDB addon.")
+            return tr("Install the QuestieDB addon to use this setting.")
         end
         return nil
     end,
-    text = tr("Marks people near you with a quest you can take on the minimap.") })
+    text = tr("Show people near you who have a quest you can take on the minimap.") })
 add({ key = "minimapIcons", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Cog menu icons"),
-    text = tr("XIV+: an icon beside each line of the menu under the minimap's cog. What you can track and your addons show their own.") })
+    text = tr("XIV+: Show an icon beside each line of the minimap's cog menu.") })
 add({ key = "mapScale", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Map size"), min = 50,
     max = 150, step = 5, format = percent, apply = function() xiv.MapWindow.relayout() end,
-    text = tr("The size of the map and everything on it, the Journal beside it included. It follows the game's UI scale and shrinks to fit when your screen has no room. The map's gold corner sizes it too, keeping its top left where it is.") })
+    text = tr("Set the size of the map and the Journal beside it. The map shrinks to fit when your screen has no room. The gold corner of the map also changes its size.") })
 add({ id = "mapCenter", tab = "appearance", section = "Map Settings", kind = "action", label = tr("Map position"), button = xiv.sense("Center", "action"),
     run = function()
         xiv.store("mapX", 0)
         xiv.store("mapY", 0)
         xiv.MapWindow.relayout()
     end,
-    text = tr("Puts the map back in the middle of your screen. Drag it by the strip along its top, or by the Journal's title, to move it.") })
+    text = tr("Put the map back in the middle of your screen. Drag the strip along its top, or the Journal's title, to move it.") })
 add({ key = "mapIcons", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Map icons"),
     apply = function() xiv.MapWindow.applyTools() end,
-    text = tr("Marks your quests on the map and shades where they are done, along with the quests you can take, the services and the entrances below. The eye button on the map's left does the same.") })
+    text = tr("Show quests, quest areas, services and entrances on the map. The eye button on the map's left does the same.") })
 add({ key = "mapAreas", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Quest areas"),
     apply = function() xiv.MapWindow.applyTools() end,
-    text = tr("Shades where your unfinished quests are done on the map."),
+    text = tr("Choose which quest areas the map shades."),
     values = {
-        { value = "picked", label = tr("Under the cursor"), text = tr("Only the quest your cursor is on, in blue: its line in the Journal or its marker, with the mouse or the controller. When it's on none, the one you picked last.") },
-        { value = "tracked", label = tr("Tracked quests too"), text = tr("That one in blue, and the quests on your Duty List in orange. Tick a quest in the Journal to add it.") },
-        { value = "all", label = tr("All quests too"), text = tr("That one in blue, and every other quest in orange.") },
-        { value = "off", label = tr("Off"), text = tr("No shading. The quests' markers stay.") },
+        { value = "picked", label = tr("Under the cursor"), text = tr("Shade only the quest under your cursor, in blue. With no quest under it, the map shades the one you last selected.") },
+        { value = "tracked", label = tr("Tracked quests too"), text = tr("Shade that quest in blue, and the quests on your Duty List in orange. Tick a quest in the Journal to add it.") },
+        { value = "all", label = tr("All quests too"), text = tr("Shade that quest in blue, and every other quest in orange.") },
+        { value = "off", label = tr("Off"), text = tr("Shade no areas. The quest markers stay.") },
     } })
 add({ key = "mapShapes", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Area shapes"),
     apply = function()
@@ -2987,219 +3014,219 @@ add({ key = "mapShapes", tab = "appearance", section = "Map Settings", kind = "c
     end,
     needs = function()
         if not xiv.QuestMarks.db then
-            return tr("Needs the QuestieDB addon.")
+            return tr("Install the QuestieDB addon to use this setting.")
         end
         return nil
     end,
-    text = tr("How a quest's area is drawn, on the map and the minimap."),
+    text = tr("Choose how the map and the minimap draw a quest's area."),
     values = {
-        { value = "spawns", label = tr("Around the spots"), text = tr("XIV+: follows every spot QuestieDB knows for what's left to do. A quest it has no spots for gets the game's area.") },
-        { value = "game", label = tr("The game's"), text = tr("The area the game's own map shows, with its corners rounded.") },
+        { value = "spawns", label = tr("Around the spots"), text = tr("XIV+: Draw the area around every spot QuestieDB knows for what is left to do. Other quests use WoW's area.") },
+        { value = "game", label = tr("The game's"), text = tr("Draw the area from WoW's map, with rounded corners.") },
     } })
 add({ key = "mapOffers", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Quests you can take"),
     apply = function() xiv.MapWindow.applyTools() end,
     needs = function()
         if not xiv.setting("mapIcons") then
-            return tr("Only while Map icons is on.")
+            return tr("Turn on Map icons to use this setting.")
         elseif not xiv.QuestMarks.db then
-            return tr("Needs the QuestieDB addon.")
+            return tr("Install the QuestieDB addon to use this setting.")
         end
         return nil
     end,
-    text = tr("Marks everyone on the zone's map with a quest for your level, class and race. Point at one for its quests; click it, or press A with a controller, to head there.") })
+    text = tr("Show everyone in the zone who has a quest for your level, class and race. Point at a marker to see the quests. Click it, or press A on it, to head there.") })
 add({ key = "mapServices", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Services"),
     apply = function() xiv.MapWindow.applyTools() end,
     needs = function()
         if not xiv.setting("mapIcons") then
-            return tr("Only while Map icons is on.")
+            return tr("Turn on Map icons to use this setting.")
         elseif not xiv.QuestMarks.db then
-            return tr("Needs the QuestieDB addon.")
+            return tr("Install the QuestieDB addon to use this setting.")
         end
         return nil
     end,
-    text = tr("Marks flight masters, inns, banks, auctioneers, battlemasters and repairs on the zone's map. Where they stand too close together, one stands for the rest until you zoom in, and its tip names them all.") })
+    text = tr("Show flight masters, inns, banks, auctioneers, battlemasters and repairs. Services that stand close together share one icon until you zoom in.") })
 add({ key = "mapDungeons", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Dungeon entrances"),
     apply = function() xiv.MapWindow.applyTools() end,
     needs = function()
-        return not xiv.setting("mapIcons") and tr("Only while Map icons is on.") or nil
+        return not xiv.setting("mapIcons") and tr("Turn on Map icons to use this setting.") or nil
     end,
-    text = tr("Marks the way into each dungeon and raid, with its name. Click the name, or use the mark's menu with a controller, for the map inside. A few newer ones show up after your first visit.") })
+    text = tr("Show the entrance and name of each dungeon and raid. Click the name, or use the marker's menu, to open the map inside. A few newer ones appear after your first visit.") })
 add({ key = "mapCaves", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Caves and mines"),
     apply = function() xiv.MapWindow.applyTools() end,
     needs = function()
-        return not xiv.setting("mapIcons") and tr("Only while Map icons is on.") or nil
+        return not xiv.setting("mapIcons") and tr("Turn on Map icons to use this setting.") or nil
     end,
-    text = tr("Marks the mouths of caves, mines and crypts once you zoom in. Point at one for its name; click it, or press A with a controller, to head there.") })
+    text = tr("Show the entrances of caves, mines and crypts when you zoom in. Click one, or press A on it, to head there.") })
 add({ key = "mapPartyClass", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Party in class colors"),
     apply = function() xiv.MapParty.gather() end,
-    text = tr("XIV+: marks each party member on the map and the minimap in their class color. Off keeps XIV's colors.") })
+    text = tr("XIV+: Show each party member in their class color. When this is off, the maps use XIV's colors.") })
 add({ key = "minimapPartyDots", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("The game's party dots"),
     apply = function() xiv.MapParty.gather() end,
     needs = function()
         if not xiv.setting("minimapPaper") then
-            return tr("Only while Minimap is on.")
+            return tr("Turn on Minimap to use this setting.")
         end
         return nil
     end,
-    text = tr("XIV+: party members show on the minimap as the game's own dots. An arrow at the ring still points to anyone farther away.") })
+    text = tr("XIV+: Show party members on the minimap as WoW's dots. An arrow at the ring still points to anyone farther away.") })
 add({ key = "mapRoute", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("PathLab's route"),
     apply = function() xiv.MapRoute.redraw() end,
     needs = function()
         if not xiv.Route.available() then
-            return tr("Needs the PathLab addon.")
+            return tr("Install the PathLab addon to use this setting.")
         end
         return nil
     end,
-    text = tr("XIV+: draws the way PathLab found on the map and the minimap, faint where you ride a flight or a ship. A quest's Show the Way asks PathLab for one; without PathLab it sets the game's waypoint instead.") })
+    text = tr("XIV+: Draw PathLab's route on the map and the minimap. The line is faint where you ride a flight or a ship. Choose Show the Way in a quest's menu to ask PathLab for a route.") })
 add({ key = "mapRouteButtons", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("PathLab's buttons"),
     apply = function() xiv.Route.placeButtons() end,
     needs = function()
         if not xiv.Route.available() then
-            return tr("Needs the PathLab addon.")
+            return tr("Install the PathLab addon to use this setting.")
         end
         return nil
     end,
-    text = tr("Shows PathLab's own row of buttons and its notes beside the minimap. Either way, its settings are in the game's Options, under AddOns.") })
+    text = tr("Show PathLab's own buttons and notes beside the minimap.") })
 add({ key = "mapOpen", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Opens on"),
-    text = tr("What the map shows when you open it."),
+    text = tr("Choose what the map shows when you open it."),
     values = {
-        { value = "you", label = xiv.sense("You", "map"), text = tr("Closer in, with you in the middle.") },
-        { value = "last", label = tr("Last view"), text = tr("Where you left it, or on you once you're in another zone.") },
-        { value = "zone", label = tr("Whole zone"), text = tr("All of the zone you're in.") },
+        { value = "you", label = xiv.sense("You", "map"), text = tr("Show the area around you up close.") },
+        { value = "last", label = tr("Last view"), text = tr("Show the place where you left it, or your position once you are in another zone.") },
+        { value = "zone", label = tr("Whole zone"), text = tr("Show all of your current zone.") },
     } })
 add({ key = "mapHints", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Button hints"),
     apply = function() xiv.MapWindow.redrawHints() end,
-    text = tr("The controller buttons named under the map."),
+    text = tr("Choose which controller buttons the map lists below it."),
     values = {
-        { value = "short", label = tr("Short"), text = tr("XIV+: only the buttons that matter for what's under the crosshair. Hold L1 for the rest.") },
-        { value = "all", label = tr("All"), text = tr("Every button the map uses, all the time.") },
+        { value = "short", label = tr("Short"), text = tr("XIV+: Show only the buttons for what is under the crosshair. Hold L1 to see the rest.") },
+        { value = "all", label = tr("All"), text = tr("Always show every button the map uses.") },
     } })
 add({ key = "mapBeyond", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Neighboring zones"),
     apply = function() xiv.MapWindow.reframe() end,
-    text = tr("What the map shows past the zone you're looking at. Scroll into another zone and that one takes over, title ribbon and all."),
+    text = tr("Choose what the map shows past the edge of the zone. Scroll into another zone to switch the map to it."),
     values = {
-        { value = "fade", label = tr("Fade in"), text = tr("XIV+: faint while you look at a whole zone, and drawn in full as you zoom in.") },
-        { value = "show", label = tr("Always drawn"), text = tr("XIV+: one map without breaks at any zoom.") },
-        { value = "hide", label = tr("Blank paper"), text = tr("Only the zone you're looking at, with its border and its exits.") },
+        { value = "fade", label = tr("Fade in"), text = tr("XIV+: Show neighboring zones faintly, and in full as you zoom in.") },
+        { value = "show", label = tr("Always drawn"), text = tr("XIV+: Show neighboring zones in full at any zoom.") },
+        { value = "hide", label = tr("Blank paper"), text = tr("Show only the zone you are looking at, with its border and its exits.") },
     } })
 add({ key = "mapLand", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Land colors"),
     apply = function() xiv.MapWindow.reframe() end,
-    text = tr("How the ground you can walk on is colored, on the map and the minimap."),
+    text = tr("Choose how the map and the minimap color the ground you can walk on."),
     values = {
-        { value = "full", label = tr("Full"), text = tr("What's there, in XIV's colors: yellow grass, warm sand, and lavender snow and rock.") },
-        { value = "soft", label = tr("Soft"), text = tr("The same colors at about half strength.") },
-        { value = "even", label = tr("Even"), text = tr("One pale yellow everywhere.") },
+        { value = "full", label = tr("Full"), text = tr("Use XIV's colors for each kind of ground, such as yellow grass, warm sand and lavender snow.") },
+        { value = "soft", label = tr("Soft"), text = tr("Use the same colors at about half strength.") },
+        { value = "even", label = tr("Even"), text = tr("Use one pale yellow everywhere.") },
     } })
 add({ key = "mapRooms", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Rooms in buildings"),
     apply = function() xiv.MapFloors.refresh() end,
-    text = tr("XIV+: zoom in close, on the map or the minimap, and buildings show their rooms in place of their roofs. The one you're in shows the floor you're on, others their ground floor. Caves always show while you're in one.") })
+    text = tr("XIV+: Show the rooms inside buildings when you zoom in close. The building you are in shows your floor. Caves always show while you are in one.") })
 add({ key = "mapNames", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Show place names"),
     apply = function() xiv.MapWindow.applyTools() end,
-    text = tr("Names places and exits on the map. The T button on the map's left does the same.") })
+    text = tr("Show the names of places and exits on the map. The T button on the map's left does the same.") })
 add({ key = "mapLock", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Keep the map open"),
     apply = function() xiv.MapWindow.applyTools() end,
-    text = tr("Escape no longer closes the map, and B only gives the controller back to your character. HUD Select (Back) goes back to the map. The padlock on the map's left does the same, and the round button at its corner always closes it.") })
+    text = tr("Keep the map open when you press Escape or B. B gives the controller back to your character, and HUD Select returns to the map. The padlock on the map's left does the same.") })
 add({ key = "mapPlaceSize", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Place names"), min = 50,
     max = 200, step = 5, format = percent, apply = function() xiv.MapWindow.restyle() end,
-    text = tr("The size of the area names on the map.") })
+    text = tr("Set the size of the area names on the map.") })
 add({ key = "mapExitSize", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Exit names"), min = 50,
     max = 200, step = 5, format = percent, apply = function() xiv.MapWindow.restyle() end,
-    text = tr("The size of the zone names beside the map's exit arrows.") })
+    text = tr("Set the size of the zone names beside the map's exit arrows.") })
 add({ key = "mapAllNames", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Name every area"),
     apply = function() xiv.MapWindow.restyle() end,
-    text = tr("Shows every area's name on the map at any zoom, where it fits. Off names the largest areas first and adds smaller ones as you zoom in.") })
+    text = tr("Show every area's name at any zoom, where it fits. When this is off, the names of smaller areas appear as you zoom in.") })
 add({ key = "mapTitle", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Title letters"),
     apply = function() xiv.MapWindow.retitle() end,
-    text = tr("The letters on the map's title ribbon. The header at the map's top left always names the zone in plain letters."),
+    text = tr("Choose the letters on the map's title ribbon."),
     values = {
-        { value = "eorzean", label = tr("Eorzean"), text = tr("The zone's name in Eorzean, a script that swaps each letter for its own. Plain in languages whose names aren't in Latin letters.") },
-        { value = "plain", label = tr("Plain"), text = tr("The zone's name in plain letters.") },
+        { value = "eorzean", label = tr("Eorzean"), text = tr("Write the zone's name in the Eorzean script. Languages without Latin letters use plain letters.") },
+        { value = "plain", label = tr("Plain"), text = tr("Write the zone's name in plain letters.") },
     } })
 add({ key = "mapLog", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Journal beside the map"),
     apply = function() xiv.MapWindow.relayout() end,
-    text = tr("XIV+: the Journal's quest list inside the map's frame, your zone's first. Pick a quest to see where it is and what's left to do, tick its box to track it on the Duty List, and right-click for the Duty List's quest menu. With a controller, the D-pad steps through it.") })
+    text = tr("XIV+: Show the Journal's quest list inside the map's frame. Select a quest to see where it is and what is left to do, and tick its box to track it. With a controller, use the D-pad to move through it.") })
 add({ key = "mapLogSide", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Journal side"),
     apply = function() xiv.MapWindow.relayout() end,
     needs = function()
         if not xiv.setting("mapLog") then
-            return tr("Only while Journal beside the map is on.")
+            return tr("Turn on Journal beside the map to use this setting.")
         end
         return nil
     end,
-    text = tr("Which side of the map the Journal is on."),
+    text = tr("Choose the side of the map where the Journal appears."),
     values = {
-        { value = "right", label = tr("Right"), text = tr("On the map's right, where the game docks its quest log.") },
-        { value = "left", label = tr("Left"), text = tr("On the map's left, beside the map's header.") },
+        { value = "right", label = tr("Right"), text = tr("Place the Journal on the right.") },
+        { value = "left", label = tr("Left"), text = tr("Place the Journal on the left.") },
     } })
 add({ key = "mapDetails", tab = "appearance", section = "Map Settings", kind = "choice", label = tr("Quest details"),
     apply = function() xiv.MapWindow.relayout() end,
-    text = tr("XIV+: the picked quest's objectives, rewards, story and chain beside the map. With QuestieDB they also say who drops what you need and who to return to. With a controller, press right on the D-pad to go in, scroll with the right stick, and leave with B."),
+    text = tr("XIV+: Choose where the selected quest's objectives, rewards and story appear. With a controller, press right on the D-pad to enter them, scroll with the right stick and leave with B."),
     values = {
-        { value = "page", label = tr("Over the list"), text = tr("XIV's quest page takes the Journal's place when you select a quest: click it, or press A on it. Back returns to the list. With Journal beside the map off, the page opens over the map.") },
-        { value = "below", label = tr("Under the list"), text = tr("Fills the empty space under the Journal's quests, and follows as you move through them. With Journal beside the map off, XIV's quest page opens over the map.") },
-        { value = "beside", label = tr("Next to the list"), text = tr("XIV's quest page opens over the map, next to the Journal, and follows as you move through the quests.") },
-        { value = "off", label = tr("Off"), text = tr("Only the quest's steps, under its name in the Journal.") },
+        { value = "page", label = tr("Over the list"), text = tr("Show the quest's page in place of the Journal when you select a quest. Back returns to the list. With Journal beside the map off, the page opens over the map.") },
+        { value = "below", label = tr("Under the list"), text = tr("Show the quest's page in the empty space under the Journal's quests. With Journal beside the map off, the page opens over the map.") },
+        { value = "beside", label = tr("Next to the list"), text = tr("Show the quest's page over the map, next to the Journal.") },
+        { value = "off", label = tr("Off"), text = tr("Show only the quest's steps, under its name in the Journal.") },
     } })
 add({ key = "mapFly", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Fly to places"),
-    text = tr("XIV+: picking a quest or another zone, or going back to yourself, flies the map there in one arc that rises, travels and settles, instead of jumping.") })
+    text = tr("XIV+: Move the map in one smooth arc when you select a quest or another zone, instead of jumping.") })
 add({ key = "mapFlySpeed", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Flight speed"), min = 50,
     max = 200, step = 10, format = percent,
     needs = function()
         if not xiv.setting("mapFly") then
-            return tr("Only while Fly to places is on.")
+            return tr("Turn on Fly to places to use this setting.")
         end
         return nil
     end,
-    text = tr("How fast the map flies. A far place takes longer, up to about two and a half seconds.") })
+    text = tr("Set how fast the map flies. Far places take longer, up to about two and a half seconds.") })
 add({ key = "mapMoveFade", tab = "appearance", section = "Map Settings", kind = "range", label = tr("Fade while moving"), min = 0,
     max = 100, step = 5, format = percent,
-    text = tr("How see-through the map turns while you move. The starburst button on the map's left turns it on and off. With a controller, the map waits until you stand still to take it.") })
+    text = tr("Set how transparent the map turns while you move. The starburst button on the map's left turns this on and off.") })
 add({ key = "mapFightHide", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("Hide during fights"),
-    text = tr("The map goes away when a fight starts and comes back when it ends, just as you left it. You can still open it during the fight.") })
+    text = tr("Hide the map when a fight starts, and show it again when the fight ends. You can still open it during the fight.") })
 add({ key = "serverBar", tab = "appearance", section = "Server Info Bar", kind = "toggle", label = tr("Server info bar"),
     apply = function() xiv.ServerInfo.apply() end,
-    text = tr("Your ruleset, unread mail, your connection and the time, centered above the minimap.") })
+    text = tr("Show your ruleset, unread mail, connection and the time above the minimap.") })
 add({ key = "serverScale", tab = "appearance", section = "Server Info Bar", kind = "range", label = tr("Size"), min = 50,
     max = 150, step = 5, format = percent, apply = function() xiv.ServerInfo.apply() end,
     needs = function()
         if not xiv.setting("serverBar") then
-            return tr("Only while the server info bar is on.")
+            return tr("Turn on Server info bar to use this setting.")
         end
         return nil
     end,
-    text = tr("The size of the server info bar. It stays centered above the minimap.") })
+    text = tr("Set the size of the server info bar.") })
 add({ key = "serverClock", tab = "appearance", section = "Server Info Bar", kind = "choice", label = tr("Time shown"),
     apply = function() xiv.ServerInfo.apply() end,
     needs = function()
         if not xiv.setting("serverBar") then
-            return tr("Only while the server info bar is on.")
+            return tr("Turn on Server info bar to use this setting.")
         end
         return nil
     end,
-    text = tr("Which clocks the server info bar shows."),
+    text = tr("Choose which clocks the server info bar shows."),
     values = {
-        { value = "local", label = tr("Local time"), text = tr("Your computer's clock, marked LT.") },
-        { value = "server", label = tr("Server time"), text = tr("The realm's clock, marked ST. The game's day and night follow it.") },
-        { value = "both", label = tr("Both"), text = tr("Local time, then server time.") },
+        { value = "local", label = tr("Local time"), text = tr("Show your computer's clock, marked LT.") },
+        { value = "server", label = tr("Server time"), text = tr("Show the server's clock, marked ST. Day and night in the game follow it.") },
+        { value = "both", label = tr("Both"), text = tr("Show local time, then server time.") },
     } })
 add({ key = "serverClock24", tab = "appearance", section = "Server Info Bar", kind = "toggle", label = tr("24-hour clock"),
     apply = function() xiv.ServerInfo.apply() end,
     needs = function()
         if not xiv.setting("serverBar") then
-            return tr("Only while the server info bar is on.")
+            return tr("Turn on Server info bar to use this setting.")
         end
         return nil
     end,
-    text = tr("Shows 16:20 instead of 4:20 p.m.") })
+    text = tr("Show 16:20 instead of 4:20 p.m.") })
 add({ key = "serverPing", tab = "appearance", section = "Server Info Bar", kind = "toggle", label = tr("Latency in numbers"),
     apply = function() xiv.ServerInfo.apply() end,
     needs = function()
         if not xiv.setting("serverBar") then
-            return tr("Only while the server info bar is on.")
+            return tr("Turn on Server info bar to use this setting.")
         end
         return nil
     end,
-    text = tr("XIV+: your latency in milliseconds beside the connection bars. Hovering over the bars shows it either way.") })
+    text = tr("XIV+: Show your latency in milliseconds beside the connection bars.") })
 
 local function castBarChanged()
     xiv.CastBar.changed()
@@ -3220,30 +3247,30 @@ local function cast(entry)
     return add(entry)
 end
 
-local CAST_TIP = tr(" Plays a sample cast as you change it.")
+local CAST_TIP = tr(" A sample cast plays when you change this.")
 
 add({ key = "castBar", tab = "combat", section = "Cast bar", kind = "choice", label = tr("Cast bar"),
     apply = castBarChanged,
-    text = withNote("CastBar", tr("Your casts, with the spell's icon, name and time left.")),
+    text = withNote("CastBar", tr("Choose how your casts appear.")),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever cast bar.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves your cast bar as it is.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever cast bar.") },
+        { value = "game", label = tr("Default"), text = tr("Leave your cast bar as it is.") },
     } })
-cast({ key = "castBarIcon", kind = "toggle", label = tr("Spell icon"), text = tr("The spell's icon, left of the bar.") })
-cast({ key = "castBarName", kind = "toggle", label = tr("Spell name"), text = tr("The spell's name, above the bar.") })
-cast({ key = "castBarLabel", kind = "toggle", label = tr("CASTING"), text = tr("The CASTING label under the bar's left end.") })
-cast({ key = "castBarTimer", kind = "toggle", label = tr("Time left"), text = tr("The time left, under the bar's right end.") })
+cast({ key = "castBarIcon", kind = "toggle", label = tr("Spell icon"), text = tr("Show the spell's icon left of the bar.") })
+cast({ key = "castBarName", kind = "toggle", label = tr("Spell name"), text = tr("Show the spell's name above the bar.") })
+cast({ key = "castBarLabel", kind = "toggle", label = tr("CASTING"), text = tr("Show the CASTING label under the left end of the bar.") })
+cast({ key = "castBarTimer", kind = "toggle", label = tr("Time left"), text = tr("Show the time left under the right end of the bar.") })
 cast({ key = "castBarInterrupt", kind = "toggle", label = tr("INTERRUPTED"),
-    text = tr("Flashes INTERRUPTED when a cast is cut off.") })
-cast({ key = "castBarColor", kind = "choice", label = tr("Bar color"), swatches = true, picker = true, values = classColors("CastBar", "FILL_COLOR", tr("The original pink.")),
-    text = tr("The color the bar fills with. XIV keeps the original pink, and Class takes your class's color.") .. SOFTENED })
+    text = tr("Flash INTERRUPTED when something interrupts your cast.") })
+cast({ key = "castBarColor", kind = "choice", label = tr("Bar color"), swatches = true, picker = true, values = classColors("CastBar", "FILL_COLOR", tr("Use XIV's pink.")),
+    text = tr("Choose the color of the bar.") .. SOFTENED })
 cast({ key = "castBarLength", kind = "range", label = tr("Bar length"), min = 100, max = 250, step = 5, format = percent,
-    text = tr("How long the bar is. The time left keeps to its right end.") })
+    text = tr("Set the length of the bar. The time left stays at its right end.") })
 placeRows(cast, { tab = "hudCharacter", apply = castBarShow, tip = CAST_TIP }, "castBar", tr("the cast bar"), 10, 10)
 cast({ key = "castBarScale", tab = "hudCharacter", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5,
-    format = percent, apply = castBarShow, text = tr("The bar's size.") .. CAST_TIP })
+    format = percent, apply = castBarShow, text = tr("Set the size of the bar.") .. CAST_TIP })
 cast({ key = "castBarAlpha", tab = "hudCharacter", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1,
-    format = plain, apply = castBarShow, text = tr("How see-through the bar is. 100 is invisible.") .. CAST_TIP })
+    format = plain, apply = castBarShow, text = tr("Set how transparent the bar is. At 100, it is invisible.") .. CAST_TIP })
 
 do
     local function jobGaugeChanged()
@@ -3272,7 +3299,7 @@ do
         return add(entry)
     end
 
-    local JOB_TIP = tr(" Shows it for a few seconds as you change it.")
+    local JOB_TIP = tr(" It appears for a few seconds when you change this.")
 
     local function comboSoundPreview(value)
         xiv.Sounds.preview(xiv.JobGauge.chimeKey(value))
@@ -3280,7 +3307,7 @@ do
 
     local function comboAlignOnPlate()
         if xiv.setting("comboPlateLook") == xiv.JobGauge.LIMIT then
-            return tr("Off while Look is Limit Break bar: the bar spans the gauge.")
+            return tr("Choose a Look other than Limit Break bar to use this setting. That bar always spans the gauge.")
         end
         return nil
     end
@@ -3288,24 +3315,24 @@ do
     local function plainLook(key)
         return function()
             if xiv.setting(key) ~= xiv.JobGauge.PLAIN then
-                return tr("Off unless Look is Plain bar.")
+                return tr("Set Look to Plain bar to use this setting.")
             end
             return nil
         end
     end
 
     local COMBO_PIPS = {
-        { value = "pips", label = tr("Same as Pips"), text = tr("The shape the Pips setting picks.") },
-        { value = "chevron", label = tr("Chevrons"), text = tr("Monk's gold chevrons.") },
-        { value = "diamond", label = tr("Diamonds"), text = tr("Ninja's gold diamonds.") },
-        { value = "circle", label = tr("Circles"), text = tr("Gold rings holding glass orbs, from Monk's Beast Chakra gauge.") },
+        { value = "pips", label = tr("Same as Pips"), text = tr("Use the shape from the Pips setting.") },
+        { value = "chevron", label = tr("Chevrons"), text = tr("Use Monk's gold chevrons.") },
+        { value = "diamond", label = tr("Diamonds"), text = tr("Use Ninja's gold diamonds.") },
+        { value = "circle", label = tr("Circles"), text = tr("Use glass orbs in gold rings, from Monk's Beast Chakra gauge.") },
     }
 
     local COMBO_BARS = {
         { value = "limit", label = tr("Limit Break bar"),
-            text = tr("A Limit Break bar split in five, as wide as the HP gauge above it. Lit cells pulse, and it flashes white as you spend points.") },
+            text = tr("Use a Limit Break bar split in five, as wide as the HP gauge above it. Lit cells pulse, and the bar flashes white as you spend points.") },
         { value = "plain", label = tr("Plain bar"),
-            text = tr("A bar like the HP gauge above it, split in five, in the style's color. Width sets how much of the gauge it spans. Lit cells pulse, and it flashes white as you spend points.") },
+            text = tr("Use a plain bar split in five, in the style's color. Width sets how much of the HP gauge it spans. Lit cells pulse, and the bar flashes white as you spend points.") },
     }
 
     local function comboLooks(withBars)
@@ -3321,13 +3348,13 @@ do
         return list
     end
 
-    local COMBO_SIZE = tr(" With pips, 100% is the simple gauge's size. With Limit Break bar, it sets the bar's height; 100% is the Limit Break gauge's height. With Plain bar, it sets how thick the bar is; 100% is the HP gauge's thickness.")
+    local COMBO_SIZE = tr(" With pips, 100% is the simple gauge's size. With Limit Break bar, this sets the height. With Plain bar, this sets the thickness.")
 
     local COMBO_SOUNDS = {
         { value = "none", label = tr("Silent") },
-        { value = "gaugeChime", label = tr("Gauge Chime"), text = tr("The older job gauge chime.") },
-        { value = "gaugeFull", label = tr("Gauge Full"), text = tr("The newer chime that plays as a job gauge fills.") },
-        { value = "lbCharged", label = tr("Limit Break Charged"), text = tr("The sound as a Limit Break bar fills.") },
+        { value = "gaugeChime", label = tr("Gauge Chime"), text = tr("Play the older job gauge chime.") },
+        { value = "gaugeFull", label = tr("Gauge Full"), text = tr("Play the newer chime of a full job gauge.") },
+        { value = "lbCharged", label = tr("Limit Break Charged"), text = tr("Play the sound of a filled Limit Break bar.") },
         { value = "lbUnlocked", label = tr("Limit Break Unlocked") },
         { value = "lbActivated", label = tr("Limit Break Activated") },
     }
@@ -3342,317 +3369,317 @@ do
 
     local function comboParamOn()
         if xiv.setting("comboParam") == "off" then
-            return tr("Off until By the TP gauge is Under or Right.")
+            return tr("Set By the TP gauge to Under or Right to use this setting.")
         end
         return nil
     end
 
     job({ key = "jobGauge", kind = "toggle", label = tr("Job gauge"), needs = comboClass, apply = jobGaugeChanged,
-        text = tr("Your combo points as a job gauge. Rogues always have it; druids have it in cat form. It shows the points on your target.") })
+        text = tr("Show your combo points as a job gauge. Rogues always see it, and druids see it in cat form.") })
     job({ key = "jobGaugeStyle", kind = "choice", label = tr("Style"), needs = comboClass,
-        text = tr("Which job's gauge your combo points take. It also sets the color of the simple pips and of the XIV+ points on the target bar, nameplate and TP gauge.") .. JOB_TIP,
+        text = tr("Choose which job's gauge shows your combo points. This also sets the color of the pips and of the points elsewhere.") .. JOB_TIP,
         values = {
-            { value = "class", label = tr("By class"), text = tr("Ninja's kunai for rogues, Monk's chakra for druids.") },
-            { value = "monk", label = tr("Monk"), text = tr("Five chakra orbs in a tiger's head. Yellow pips in simple mode.") },
-            { value = "ninja", label = tr("Ninja"), text = tr("Five kunai over a purple swirl. Purple pips in simple mode.") },
+            { value = "class", label = tr("By class"), text = tr("Use Ninja's kunai for rogues and Monk's chakra for druids.") },
+            { value = "monk", label = tr("Monk"), text = tr("Use five chakra orbs in a tiger's head. Simple mode uses yellow pips.") },
+            { value = "ninja", label = tr("Ninja"), text = tr("Use five kunai over a purple swirl. Simple mode uses purple pips.") },
         } })
-    job({ key = "jobGaugeMode", kind = "choice", label = tr("Display"), text = tr("How the job gauge looks.") .. JOB_TIP,
+    job({ key = "jobGaugeMode", kind = "choice", label = tr("Display"), text = tr("Choose how the job gauge looks.") .. JOB_TIP,
         values = {
-            { value = "normal", label = tr("Normal"), text = tr("The job's full gauge art.") },
-            { value = "simple", label = tr("Simple"), text = tr("A plain row of pips that shows the same points.") },
+            { value = "normal", label = tr("Normal"), text = tr("Show the job's full gauge art.") },
+            { value = "simple", label = tr("Simple"), text = tr("Show a plain row of pips.") },
         } })
     job({ key = "jobGaugePips", kind = "choice", label = tr("Pips"), needs = comboClass,
-        text = tr("The pips' shape in simple mode, and wherever an XIV+ Look is Same as Pips. Their color follows Style.") .. JOB_TIP,
+        text = tr("Choose the shape of the pips in simple mode, and wherever Look is set to Same as Pips.") .. JOB_TIP,
         values = {
-            { value = "style", label = tr("By style"), text = tr("Chevrons for Monk, diamonds for Ninja.") },
-            { value = "chevron", label = tr("Chevrons"), text = tr("Monk's gold chevrons.") },
-            { value = "diamond", label = tr("Diamonds"), text = tr("Ninja's gold diamonds.") },
-            { value = "circle", label = tr("Circles"), text = tr("XIV+: gold rings holding glass orbs, from Monk's Beast Chakra gauge.") },
+            { value = "style", label = tr("By style"), text = tr("Use chevrons for Monk and diamonds for Ninja.") },
+            { value = "chevron", label = tr("Chevrons"), text = tr("Use Monk's gold chevrons.") },
+            { value = "diamond", label = tr("Diamonds"), text = tr("Use Ninja's gold diamonds.") },
+            { value = "circle", label = tr("Circles"), text = tr("XIV+: Use glass orbs in gold rings, from Monk's Beast Chakra gauge.") },
         } })
     job({ key = "comboSound", kind = "choice", label = tr("Sound at 5 points"), needs = comboClass, apply = comboSoundPreview,
         preview = comboSoundPreview, picker = true,
-        text = tr("The sound as your combo points reach 5. It follows Sound Settings' Sounds switch."),
+        text = tr("Choose the sound for reaching 5 combo points. Turn on Sounds under Sound Settings to hear it."),
         values = comboSounds({ value = "style", label = tr("By style"),
-            text = tr("Monk's chime, as its Chakra gauge chimes at 5. Silent for Ninja, as Kazematoi is.") }) })
+            text = tr("Play Monk's chime for the Monk style. The Ninja style stays silent, as in XIV.") }) })
     job({ key = "comboPointSound", kind = "choice", label = tr("Sound per point"), needs = comboClass, apply = soundPreview,
         preview = soundPreview, picker = true,
-        text = tr("XIV+: the sound as you gain each combo point. At 5, Sound at 5 points plays instead unless it's Silent. Limit Break Charged is what a Limit Break bar plays as each bar fills. It follows Sound Settings' Sounds switch."),
+        text = tr("XIV+: Choose the sound for each combo point you gain. At 5 points, Sound at 5 points plays instead unless it is Silent."),
         values = comboSounds() })
 
     local onTargetBar = needsAll(comboClass, offUnless("comboTarget", tr("On the target bar")))
     job({ key = "comboTarget", section = "Target bar points", kind = "toggle", label = tr("On the target bar"),
         apply = jobGaugeChanged, needs = needsAll(comboClass, offWhileDefault("targetBar", tr("Target bar"))),
-        text = tr("XIV+: your combo points under the target bar's HP gauge. The target's statuses move down to make room.") })
+        text = tr("XIV+: Show your combo points under the target bar's HP gauge. The target's statuses move down to make room.") })
     job({ key = "comboTargetLook", section = "Target bar points", kind = "choice", label = tr("Look"), apply = jobGaugeChanged,
-        needs = onTargetBar, text = tr("XIV+: how the points under the target bar look."), values = comboLooks(true) })
+        needs = onTargetBar, text = tr("XIV+: Choose how the points under the target bar look."), values = comboLooks(true) })
     job({ key = "comboTargetSize", section = "Target bar points", kind = "range", label = tr("Size"), min = 25, max = 150,
         step = 5, format = percent, apply = jobGaugeChanged, needs = onTargetBar,
-        text = tr("XIV+: how big the points under the target bar are.") .. COMBO_SIZE })
+        text = tr("XIV+: Set the size of the points under the target bar.") .. COMBO_SIZE })
     job({ key = "comboTargetGap", section = "Target bar points", kind = "range", label = tr("Gap"), min = 0, max = 20, step = 1,
         format = pixels, apply = jobGaugeChanged, needs = onTargetBar,
-        text = tr("XIV+: the space between the target bar's HP gauge and the points.") })
+        text = tr("XIV+: Set the gap between the target bar's HP gauge and the points.") })
     job({ key = "comboTargetWidth", section = "Target bar points", kind = "range", label = tr("Width"), min = 20, max = 100,
         step = 5, format = percent, apply = jobGaugeChanged, needs = needsAll(onTargetBar, plainLook("comboTargetLook")),
-        text = tr("XIV+: how much of the target bar's HP gauge the Plain bar spans, starting from its left end. 100% is the whole gauge.") })
+        text = tr("XIV+: Set how much of the target bar's HP gauge the Plain bar spans, from its left end. 100% is the whole gauge.") })
 
     local onNameplate = needsAll(comboClass, offUnless("comboPlate", tr("On the nameplate")))
     job({ key = "comboPlate", section = "Nameplate points", kind = "toggle", label = tr("On the nameplate"),
         apply = jobGaugeChanged, needs = needsAll(comboClass, offWhileDefault("nameplates", tr("Nameplates"))),
-        text = tr("XIV+: your combo points under your target's HP gauge on its nameplate. They fade and hide with the HP gauge.") })
+        text = tr("XIV+: Show your combo points under the HP gauge on your target's nameplate.") })
     job({ key = "comboPlateLook", section = "Nameplate points", kind = "choice", label = tr("Look"), apply = jobGaugeChanged,
-        needs = onNameplate, text = tr("XIV+: how the points on the nameplate look."), values = comboLooks(true) })
+        needs = onNameplate, text = tr("XIV+: Choose how the points on the nameplate look."), values = comboLooks(true) })
     job({ key = "comboPlateSize", section = "Nameplate points", kind = "range", label = tr("Size"), min = 25, max = 150,
         step = 5, format = percent, apply = jobGaugeChanged, needs = onNameplate,
-        text = tr("XIV+: how big the points on the nameplate are, before the nameplate's own scale.") .. COMBO_SIZE })
+        text = tr("XIV+: Set the size of the points on the nameplate.") .. COMBO_SIZE })
     job({ key = "comboPlateGap", section = "Nameplate points", kind = "range", label = tr("Gap"), min = 0, max = 20, step = 1,
         format = pixels, apply = jobGaugeChanged, needs = onNameplate,
-        text = tr("XIV+: the space between the nameplate's HP gauge and the points, before the nameplate's own scale.") })
+        text = tr("XIV+: Set the gap between the nameplate's HP gauge and the points.") })
     job({ key = "comboPlateWidth", section = "Nameplate points", kind = "range", label = tr("Width"), min = 20, max = 100,
         step = 5, format = percent, apply = jobGaugeChanged, needs = needsAll(onNameplate, plainLook("comboPlateLook")),
-        text = tr("XIV+: how much of the nameplate's HP gauge the Plain bar spans. Alignment sets which end it starts from. 100% is the whole gauge.") })
+        text = tr("XIV+: Set how much of the nameplate's HP gauge the Plain bar spans. 100% is the whole gauge. Alignment sets the end it starts from.") })
     job({ key = "comboPlateAlign", section = "Nameplate points", kind = "choice", label = tr("Alignment"),
         apply = jobGaugeChanged, needs = needsAll(onNameplate, comboAlignOnPlate),
-        text = tr("XIV+: where the pips, or a Plain bar narrower than the gauge, sit under the nameplate's HP gauge."),
+        text = tr("XIV+: Choose where the points sit under the nameplate's HP gauge."),
         values = {
-            { value = "left", label = tr("Left"), text = tr("The points line up with the gauge's left end.") },
-            { value = "center", label = tr("Center"), text = tr("The points are centered under the gauge.") },
-            { value = "right", label = tr("Right"), text = tr("The points line up with the gauge's right end.") },
+            { value = "left", label = tr("Left"), text = tr("Align the points with the left end of the gauge.") },
+            { value = "center", label = tr("Center"), text = tr("Center the points under the gauge.") },
+            { value = "right", label = tr("Right"), text = tr("Align the points with the right end of the gauge.") },
         } })
 
     job({ key = "comboParam", section = "TP gauge points", kind = "choice", label = tr("By the TP gauge"),
         apply = jobGaugeChanged, needs = needsAll(comboClass, offWhileDefault("paramBar", tr("HP and MP bar"))),
-        text = tr("XIV+: a row of pips with your TP gauge, as a dancer's feathers sit with its Esprit gauge."),
+        text = tr("XIV+: Show a row of pips by your TP gauge."),
         values = {
-            { value = "off", label = tr("Off"), text = tr("No pips by the TP gauge.") },
-            { value = "under", label = tr("Under"), text = tr("Under the gauge after the TP label, with the number moved to the gauge's right end.") },
-            { value = "right", label = tr("Right"), text = tr("Past the gauge's right end.") },
+            { value = "off", label = tr("Off"), text = tr("Show no pips by the TP gauge.") },
+            { value = "under", label = tr("Under"), text = tr("Place the pips under the gauge, after the TP label. The number moves to the gauge's right end.") },
+            { value = "right", label = tr("Right"), text = tr("Place the pips past the right end of the gauge.") },
         } })
     job({ key = "comboParamLook", section = "TP gauge points", kind = "choice", label = tr("Look"), apply = jobGaugeChanged,
-        needs = needsAll(comboClass, comboParamOn), text = tr("XIV+: the pips' shape by the TP gauge."),
+        needs = needsAll(comboClass, comboParamOn), text = tr("XIV+: Choose the shape of the pips by the TP gauge."),
         values = comboLooks(false) })
     job({ key = "comboParamSize", section = "TP gauge points", kind = "range", label = tr("Size"), min = 25, max = 150,
         step = 5, format = percent, apply = jobGaugeChanged, needs = needsAll(comboClass, comboParamOn),
-        text = tr("XIV+: how big the pips by the TP gauge are. 100% is the simple gauge's size.") })
+        text = tr("XIV+: Set the size of the pips by the TP gauge. 100% is the simple gauge's size.") })
     placeRows(job, { tab = "hudCharacter", apply = jobGaugeShow, tip = JOB_TIP }, "jobGauge", tr("the job gauge"), 10, 10)
     job({ key = "jobGaugeScale", tab = "hudCharacter", kind = "range", label = tr("Element Size"), min = 50, max = 200, step = 5,
-        format = percent, text = tr("The gauge's size.") .. JOB_TIP })
+        format = percent, text = tr("Set the size of the gauge.") .. JOB_TIP })
     job({ key = "jobGaugeAlpha", tab = "hudCharacter", kind = "range", label = tr("Transparency"), min = 0, max = 100, step = 1,
-        format = plain, text = tr("How see-through the gauge is. 100 is invisible.") .. JOB_TIP })
+        format = plain, text = tr("Set how transparent the gauge is. At 100, it is invisible.") .. JOB_TIP })
 end
 
 add({ key = "windowCursor", tab = "appearance", section = "Windows", kind = "choice", label = tr("Window cursor"),
     sample = cursorSample, apply = function()
         xiv.WindowCursor.paint()
     end,
-    text = tr("The cursor you move with the D-pad in windows and menus."),
+    text = tr("Choose the cursor you move with the D-pad in windows and menus."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("A pointing hand, with the cursor sound as it moves.") },
-        { value = "game", label = tr("Default"), text = tr("The default arrow, without a sound.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use a pointing hand that makes a sound as it moves.") },
+        { value = "game", label = tr("Default"), text = tr("Use the default arrow, without a sound.") },
     } })
 add({ key = "contextMenus", tab = "appearance", section = "Windows", kind = "choice", label = tr("Context menus"),
-    text = tr("The menus that open on a target, a party member, a name in chat, the minimap and drop-down lists. A change shows the next time a menu opens."),
+    text = tr("Choose the look of the menus for targets, party members, names in chat, the minimap and drop-down lists. The change applies to the next menu you open."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("A grey box with warm white entries and a dark band on the one you're on.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own menus.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use XIV's grey menu, with a dark band on the current entry.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's menus.") },
     } })
 add({ key = "bags", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bags"),
     needs = function() return xiv.Inventory.needs() end,
-    text = tr("Your bags' window. A change shows after /reload."),
+    text = tr("Choose the look of your bags. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("One dark window with a tab for each bag. LB and RB go through the tabs.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own bags.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use one dark window with a tab for each bag. LB and RB change tabs.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's bags.") },
     } })
 add({ key = "bagsLayout", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bag layout"),
     needs = function() return xiv.Inventory.needsBags() end, apply = function() xiv.Inventory.apply() end,
-    text = tr("How much of your bags shows at once."),
+    text = tr("Choose how much of your bags shows at once."),
     values = {
-        { value = "all", label = tr("All bags"), text = tr("Every slot you have, ten across. X on a tab folds that bag away.") },
-        { value = "two", label = tr("Two bags"), text = tr("Two bags side by side. The tabs turn the page.") },
-        { value = "one", label = tr("One bag"), text = tr("A narrow window with one bag. The tabs turn the page.") },
+        { value = "all", label = tr("All bags"), text = tr("Show every slot, ten across. Press X on a tab to fold that bag away.") },
+        { value = "two", label = tr("Two bags"), text = tr("Show two bags side by side. The tabs turn the page.") },
+        { value = "one", label = tr("One bag"), text = tr("Show one bag in a narrow window. The tabs turn the page.") },
     } })
 add({ key = "bagsAt", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bags: Anchor"), values = L.POINTS,
     needs = function() return xiv.Inventory.needsBags() end, apply = function() xiv.Inventory.apply() end,
-    text = tr("The point of the screen the bags are measured from.") })
+    text = tr("Choose the point of the screen that the bags are measured from.") })
 add({ key = "bagsX", tab = "appearance", section = "Windows", kind = "range", label = tr("Bags: Horizontal"),
     range = L.range("bags", 1, 10), step = 10, format = pixels, needs = function() return xiv.Inventory.needsBags() end,
     apply = function() xiv.Inventory.apply() end,
-    text = tr("Distance right of the anchor point, in the game's UI units (pixels at 1080p). Left is negative.") })
+    text = tr("Set the distance to the right of the anchor point, in UI units (pixels at 1080p). Use a negative number to move left.") })
 add({ key = "bagsY", tab = "appearance", section = "Windows", kind = "range", label = tr("Bags: Vertical"),
     range = L.range("bags", 2, 10), step = 10, format = pixels, needs = function() return xiv.Inventory.needsBags() end,
     apply = function() xiv.Inventory.apply() end,
-    text = tr("Distance up from the anchor point, in the game's UI units (pixels at 1080p). Down is negative.") })
+    text = tr("Set the distance up from the anchor point, in UI units (pixels at 1080p). Use a negative number to move down.") })
 add({ key = "bagsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Bags: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Inventory.needsBags() end,
     apply = function() xiv.Inventory.apply() end,
-    text = tr("How big the bags are. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the bags. The window shrinks to fit your screen.") })
 add({ key = "bank", tab = "appearance", section = "Windows", kind = "choice", label = tr("Bank"),
     needs = function() return xiv.Inventory.needs() end,
-    text = tr("Your bank's window. A change shows after /reload."),
+    text = tr("Choose the look of your bank. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, ten slots across.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own bank.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use the same dark window as the bags, ten slots across.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's bank.") },
     } })
 add({ key = "bankScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Bank: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Bank.needs() end,
     apply = function() xiv.Bank.apply() end,
-    text = tr("How big the bank is. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the bank. The window shrinks to fit your screen.") })
 add({ key = "merchant", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant"),
-    text = tr("The window where you buy from a merchant. A change shows after /reload."),
+    text = tr("Choose the look of the merchant window. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with one list of items, their prices and how many are in your bags.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own merchant window.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use the same dark window as the bags. One list shows the items, their prices and how many you have.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's merchant window.") },
     } })
 add({ key = "merchantScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Merchant: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Shop.needs() end,
     apply = function() xiv.Shop.apply() end,
-    text = tr("How big the merchant window is. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the merchant window. The window shrinks to fit your screen.") })
 add({ key = "merchantIcons", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant: Icons"),
     needs = function() return xiv.Shop.needs() end,
     apply = function() xiv.Shop.apply() end,
-    text = tr("The pictures on the merchant window's buttons for repairs and junk."),
+    text = tr("Choose the icons on the merchant window's buttons for repairs and junk."),
     values = {
-        { value = "wow", label = tr("WoW"), text = tr("The game's own anvil, hammer and money bag.") },
-        { value = "xiv", label = tr("XIV"), text = tr("XIV's wrench, hammer and gold pouch.") },
+        { value = "wow", label = tr("WoW"), text = tr("Use WoW's anvil, hammer and money bag.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Use XIV's wrench, hammer and gold pouch.") },
     } })
 add({ key = "merchantRepairs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant: Repairs"),
     needs = function() return xiv.Shop.needs() end,
     apply = function() xiv.Shop.apply() end,
-    text = tr("How you repair gear at a merchant."),
+    text = tr("Choose how you repair gear at a merchant."),
     values = {
-        { value = "window", label = tr("Window"), text = tr("One icon opens a window that lists your damaged gear, with the condition and cost of each item. Choose an item to repair it, or Repair All for the whole list.") },
-        { value = "icons", label = tr("Icons"), text = tr("XIV+: icons in the merchant window repair everything or one item at a time.") },
+        { value = "window", label = tr("Window"), text = tr("Open a window that lists your damaged gear with its condition and cost. Choose one item to repair it, or Repair All for the whole list.") },
+        { value = "icons", label = tr("Icons"), text = tr("XIV+: Repair everything, or one item at a time, with icons in the merchant window.") },
     } })
 add({ key = "repairAsk", tab = "appearance", section = "Windows", kind = "choice", label = tr("Merchant: Ask before repairs"),
     needs = function() return xiv.Repairs.needs() end, values = function() return xiv.Repairs.asks() end,
-    text = tr("Whether the repair window shows the cost and asks Yes or No first.") })
+    text = tr("Choose whether the repair window shows the cost and asks Yes or No first.") })
 add({ key = "mail", tab = "appearance", section = "Windows", kind = "choice", label = tr("Mail"),
-    text = tr("The mailbox, an open letter and the page where you write one. A change shows after /reload."),
+    text = tr("Choose the look of the mailbox, letters and the page where you write one. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("XIV's letter list, letter paper and letter editor.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own mailbox.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use XIV's letter list, letter paper and letter editor.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's mailbox.") },
     } })
 add({ key = "mailScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Mail: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Mail.needs() end,
     apply = function() xiv.Mail.apply() end,
-    text = tr("How big the mail windows are. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the mail windows. The windows shrink to fit your screen.") })
 add({ key = "mailIcons", tab = "appearance", section = "Windows", kind = "choice", label = tr("Mail: Icons"),
     needs = function() return xiv.Mail.needs() end,
     apply = function() xiv.Mail.apply() end,
-    text = tr("The picture beside each letter in the list."),
+    text = tr("Choose the icon beside each letter in the list."),
     values = {
-        { value = "xiv", label = tr("XIV"), text = tr("XIV's envelope, gift or coin purse. It turns gray once you've read the letter.") },
-        { value = "wow", label = tr("WoW"), text = tr("The icon of the item in the letter, or the game's envelope.") },
+        { value = "xiv", label = tr("XIV"), text = tr("Show XIV's envelope, gift or coin purse. The icon turns gray once you have read the letter.") },
+        { value = "wow", label = tr("WoW"), text = tr("Show the icon of the item in the letter, or WoW's envelope.") },
     } })
 add({ key = "character", tab = "appearance", section = "Windows", kind = "choice", label = tr("Character"),
-    text = tr("Your gear, attributes, gear sets and titles, with reputation, skills and currency on the other tabs. A change shows after /reload."),
+    text = tr("Choose the look of the window with your gear, attributes, gear sets, titles, reputation, skills and currency. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("XIV's Character window: attributes on the left, your gear on the right.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own Character window.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use XIV's Character window, with attributes on the left and your gear on the right.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's Character window.") },
     } })
 add({ key = "characterScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Character: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Character.needs() end,
     apply = function() xiv.Character.apply() end,
-    text = tr("How big the Character window is. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the Character window. The window shrinks to fit your screen.") })
 add({ key = "spellbook", tab = "appearance", section = "Windows", kind = "choice", label = tr("Spellbook"),
-    text = tr("Your spells, your pet's spells and your outfits. A change shows after /reload."),
+    text = tr("Choose the look of the window with your spells, your pet's spells and your outfits. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("XIV's Actions & Traits window: categories on the left, spells on the right.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own spellbook.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use XIV's Actions & Traits window, with categories on the left and spells on the right.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's spellbook.") },
     } })
 add({ key = "spellbookColumns", tab = "appearance", section = "Windows", kind = "choice", label = tr("Spellbook: Columns"),
     needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.PlayerSpells.apply() end,
-    text = tr("How many spells sit side by side. With a controller, %1 in the spellbook's gear menu switches this too.", SPELLBOOK_COMPACT_VIEW),
+    text = tr("Choose how many spells sit side by side. With a controller, %1 in the spellbook's gear menu does the same.", SPELLBOOK_COMPACT_VIEW),
     values = {
-        { value = "three", label = tr("Three"), text = tr("As wide as XIV's window.") },
-        { value = "two", label = tr("Two"), text = tr("A narrower window that scrolls more.") },
+        { value = "three", label = tr("Three"), text = tr("Use a window as wide as XIV's.") },
+        { value = "two", label = tr("Two"), text = tr("Use a narrower window that scrolls more.") },
     } })
 add({ key = "spellbookIcons", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Spellbook: Category icons"),
     needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.PlayerSpells.apply() end,
     text = tr("Show an icon beside each category on the left.") })
 add({ key = "spellbookLessons", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Spellbook: Unlearned spells"),
     needs = function() return xiv.Spellbook.needs() end, apply = function() xiv.PlayerSpells.apply() end,
-    text = tr("List the next rank or spell you can learn below the ones you know, with its level. A gold level means you can learn it now.") })
+    text = tr("Show the next rank or spell you can learn below the ones you know, with its level. A gold level means you can learn it now.") })
 add({ key = "spellbookScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Spellbook: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Spellbook.needs() end,
     apply = function() xiv.PlayerSpells.apply() end,
-    text = tr("How big the spellbook is. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the spellbook. The window shrinks to fit your screen.") })
 add({ key = "talents", tab = "appearance", section = "Windows", kind = "choice", label = tr("Talents"),
-    text = tr("Your talents, and the talents of players you inspect. A change shows after /reload."),
+    text = tr("Choose the look of the window with your talents, and the talents of players you inspect. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("WoW's talent paintings in an XIV window: three trees side by side, and builds you can save and load.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own talents window.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use an XIV window with WoW's talent paintings. It shows three trees side by side, and saves and loads builds.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's talents window.") },
     } })
 add({ key = "talentsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Talents: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.TalentPage.needs() end,
     apply = function() xiv.PlayerSpells.apply() end,
-    text = tr("How big the talents window is. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the talents window. The window shrinks to fit your screen.") })
 add({ key = "playerTalents", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Talents in player tooltips"),
-    text = tr("XIV+: pointing at a player shows their main talent tree and their points in all three. The player has to be close enough to inspect, and the first time takes a moment. Nobody is looked up during a fight.") })
+    text = tr("XIV+: Show a player's main talent tree, and their points in all three, in their tooltip. The player must be close enough to inspect, and you must be out of combat.") })
 add({ key = "trade", tab = "appearance", section = "Windows", kind = "choice", label = tr("Trade"),
-    text = tr("The window where you trade with another player. A change shows after /reload."),
+    text = tr("Choose the look of the window where you trade with another player. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with your side of the trade above the other player's.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own trade window.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use the same dark window as the bags, with your side of the trade above the other player's.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's trade window.") },
     } })
 add({ key = "tradeScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Trade: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Trade.needs() end,
     apply = function() xiv.Trade.apply() end,
-    text = tr("How big the trade window is. A window too tall for your screen shrinks to fit.") })
+    text = tr("Set the size of the trade window. The window shrinks to fit your screen.") })
 add({ key = "tradeGil", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Trade: Show gil"),
     needs = function() return xiv.Trade.gilNeeds() end,
     apply = function() xiv.Trade.apply() end,
-    text = tr("Shows the total in gil beside the gold, silver and copper, on both sides of the trade. Turn it off to see only the coins.") })
+    text = tr("Show the total in gil beside the gold, silver and copper on both sides of the trade. Turn this off to see only the coins.") })
 add({ key = "loot", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot"),
-    text = tr("The window with what a corpse or a chest holds. A change shows after /reload."),
+    text = tr("Choose the look of the window with what a corpse or a chest holds. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with the item icons beside their names.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own loot window.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use the same dark window as the bags, with the item icons beside their names.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's loot window.") },
     } })
 add({ key = "lootScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Loot.needs() end,
     apply = function() xiv.Loot.apply() end,
-    text = tr("How big the loot window is.") })
+    text = tr("Set the size of the loot window.") })
 add({ key = "rolls", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot rolls"),
-    text = tr("Where you choose %1, %2 or %3 for your group's loot. A change shows after /reload.", NEED, GREED, PASS),
+    text = tr("Choose the look of the window where you choose %1, %2 or %3 for your group's loot. The change applies after /reload.", NEED, GREED, PASS),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("One panel with every item your group is rolling for. Pick an item, then %1, %2 or %3. The X folds the panel away until you click it.", NEED, GREED, PASS) },
-        { value = "game", label = tr("Default"), text = tr("The game's own box for each item.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use one panel for every item your group rolls for. Select an item, then choose %1, %2 or %3. The X folds the panel away until you click it.", NEED, GREED, PASS) },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's separate box for each item.") },
     } })
 add({ key = "rollsAt", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot rolls: Anchor"), values = L.POINTS,
     needs = function() return xiv.Rolls.needs() end, apply = function() xiv.Rolls.apply() end,
-    text = tr("The point of the screen the roll panel is measured from.") })
+    text = tr("Choose the point of the screen that the roll panel is measured from.") })
 add({ key = "rollsX", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Horizontal"),
     range = L.range("rolls", 1, 10), step = 10, format = pixels, needs = function() return xiv.Rolls.needs() end,
     apply = function() xiv.Rolls.apply() end,
-    text = tr("Distance right of the anchor point, in the game's UI units (pixels at 1080p). Left is negative.") })
+    text = tr("Set the distance to the right of the anchor point, in UI units (pixels at 1080p). Use a negative number to move left.") })
 add({ key = "rollsY", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Vertical"),
     range = L.range("rolls", 2, 10), step = 10, format = pixels, needs = function() return xiv.Rolls.needs() end,
     apply = function() xiv.Rolls.apply() end,
-    text = tr("Distance up from the anchor point, in the game's UI units (pixels at 1080p). Down is negative.") })
+    text = tr("Set the distance up from the anchor point, in UI units (pixels at 1080p). Use a negative number to move down.") })
 add({ key = "rollsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Rolls.needs() end,
     apply = function() xiv.Rolls.apply() end,
-    text = tr("How big the roll panel is.") })
+    text = tr("Set the size of the roll panel.") })
 add({ key = "rollsFit", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Loot rolls: Fit to items"),
     needs = function() return xiv.Rolls.needs() end,
     apply = function() xiv.Rolls.apply() end,
-    text = tr("Makes the roll panel only as big as its items need. Turn it off to always have XIV's full size.") })
+    text = tr("Fit the roll panel to its items. Turn this off to always use XIV's full size.") })
 add({ key = "dialogs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Pop-ups"),
-    text = tr("The boxes that ask you something, such as before an item is deleted, and the one that splits a stack. A change shows after /reload."),
+    text = tr("Choose the look of the pop-ups that ask you something, and the one that splits a stack. The change applies after /reload."),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("The same dark window as the bags, with XIV's buttons.") },
-        { value = "game", label = tr("Default"), text = tr("The game's own boxes.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use the same dark window as the bags, with XIV's buttons.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's pop-ups.") },
     } })
 add({ key = "dialogsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Pop-ups: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Dialogs.needs() end,
     apply = function() xiv.Dialogs.apply() end,
-    text = tr("How big the pop-ups are.") })
+    text = tr("Set the size of the pop-ups.") })
 for _, row in ipairs({
-    { "itemQuality", tr("Show item quality colors."), tr("XIV+: a ring in the quality color around uncommon and better items in your bags, bank and mail, and their names in that color at a merchant. Color softness and Color brightness under Appearance quiet it.") },
-    { "itemQuest", tr("Show a ring on quest items."), tr("XIV+: a gold ring around quest items in your bags and bank. It wins over the quality color.") },
-    { "itemNew", tr("Show a glow on new items."), tr("XIV+: an item you just got glows in your bags until you look at it.") },
-    { "itemStacks", tr("Combine stacks."), tr("XIV+: several stacks of the same item take one slot in your bags and bank, with the whole amount on it. Two bags and One bag combine within each bag.") },
-    { "itemCategories", tr("Sort items into categories."), tr("XIV+: equipment, consumables, quest items and so on under their own headings in your bags and bank, with your empty slots as one. In your bags it needs the All bags layout.") },
+    { "itemQuality", tr("Show item quality colors."), tr("XIV+: Show a ring in the quality color around uncommon and better items in your bags, bank and mail, and color their names at a merchant. Color softness and Color brightness under Appearance soften it.") },
+    { "itemQuest", tr("Show a ring on quest items."), tr("XIV+: Show a gold ring around quest items in your bags and bank. It replaces the quality color.") },
+    { "itemNew", tr("Show a glow on new items."), tr("XIV+: Make a new item glow in your bags until you look at it.") },
+    { "itemStacks", tr("Combine stacks."), tr("XIV+: Show several stacks of the same item in one slot, with the total amount. Two bags and One bag combine stacks within each bag.") },
+    { "itemCategories", tr("Sort items into categories."), tr("XIV+: Group the items in your bags and bank under headings, such as equipment and consumables. In your bags, this needs the All bags layout.") },
 }) do
     add({ key = row[1], tab = "appearance", section = "Windows", kind = "toggle", label = row[2], text = row[3],
         needs = function()
@@ -3670,100 +3697,100 @@ for _, row in ipairs({
         end })
 end
 add({ key = "settingsColumn", tab = "appearance", section = "Windows", kind = "choice", label = tr("Settings sections"),
-    text = tr("How the column of sections down the left of this window looks."),
+    text = tr("Choose how the column of sections on the left of this window looks."),
     values = {
-        { value = "icons", label = tr("Icons"), text = tr("An icon for each section, as in the original. The name of the one you're on shows above it.") },
-        { value = "names", label = tr("Icons and names"), text = tr("XIV+: each icon has its section's name beside it.") },
+        { value = "icons", label = tr("Icons"), text = tr("Show an icon for each section, as in XIV. The current section's name shows above it.") },
+        { value = "names", label = tr("Icons and names"), text = tr("XIV+: Show each section's name beside its icon.") },
     } })
 
 add({ key = "characterScore", tab = "appearance", section = "Gear Score", kind = "choice", label = tr("Character window number"),
     needs = function() return xiv.Character.needs() end, apply = function() xiv.Character.apply() end,
-    text = tr("The number beside your character in the Character window and in the gear set list."),
+    text = tr("Choose the number beside your character in the Character window and in the gear set list."),
     values = {
         { value = "score", label = tr("Gear score"),
-            text = tr("How good your gear is for your role. Ten points are worth one item level of gear made for it.") },
-        { value = "level", label = STAT_AVERAGE_ITEM_LEVEL, text = tr("The average level of what you wear, whatever its stats.") },
+            text = tr("Show how good your gear is for your role. Ten points equal one item level of gear made for it.") },
+        { value = "level", label = STAT_AVERAGE_ITEM_LEVEL, text = tr("Show the average item level of your gear, whatever its stats.") },
     } })
 add({ key = xiv.GearChoice.key(xiv.GearChoice.class()), tab = "appearance", section = "Gear Score", kind = "choice", label = tr("Gear score role"),
     apply = function() xiv.GearScore.apply() end, values = function() return xiv.GearChoice.values() end,
-    text = tr("Decides how much each stat counts. The weights for each role come from the WoWSims Forever simulator at level 60; below it Stamina and Spirit count too. Every class keeps its own choice. With Pawn, its scales are listed as well.") })
+    text = tr("Choose the role that decides how much each stat counts. The weights come from the WoWSims Forever simulator at level 60. Below level 60, Stamina and Spirit also count. Each class keeps its own choice. The list includes Pawn's scales.") })
 add({ key = "gearTip", tab = "appearance", section = "Gear Score", kind = "toggle", label = tr("Gear score in tooltips"),
-    text = tr("XIV+: an item's tooltip shows how much your gear score would change if you wore it.") })
+    text = tr("XIV+: Show in an item's tooltip how much your gear score would change if you wore it.") })
 add({ key = "gearMarks", tab = "appearance", section = "Gear Score", kind = "toggle", label = tr("Upgrade arrows"),
     apply = function() xiv.GearScore.apply() end,
-    text = tr("XIV+: a blue arrow marks items that would raise your gear score, in your bags and bank, at a merchant, when you loot or roll, and when you pick gear for a slot.") })
+    text = tr("XIV+: Mark items that would raise your gear score with a blue arrow in your bags and bank, at a merchant, when you loot or roll, and when you choose gear for a slot.") })
 for _, stat in ipairs(xiv.GearChoice.statsOf(xiv.GearChoice.class())) do
     add({ key = xiv.GearChoice.statKey(xiv.GearChoice.class(), stat), tab = "appearance", section = "Gear Score", kind = "range",
         label = xiv.GearChoice.label(stat), min = 0, max = xiv.GearChoice.MOST, format = xiv.GearChoice.written, menuOnly = true,
         away = function() return not xiv.GearChoice.owns() end, start = function() return xiv.GearChoice.usual(stat) end,
         apply = function() xiv.GearScore.apply() end,
-        text = tr("How much one point counts, or 1% where the name says so. The default is what it counts for your role, with your best attribute at 1.") })
+        text = tr("Set how much one point counts, or 1% where the name says so. The default is the weight for your role, with your best attribute at 1.") })
 end
 
-local SCREEN_TIP = tr(" Shows a sample banner as you change it.")
-local ZONE_TIP = tr(" Shows your zone's title as you change it.")
+local SCREEN_TIP = tr(" A sample banner appears when you change this.")
+local ZONE_TIP = tr(" Your zone's title appears when you change this.")
 
 add({ key = "banners", tab = "banners", section = "General", kind = "toggle", label = tr("Banners"),
-    text = tr("Turn off to go back to the usual banners."), apply = bannersChanged })
+    text = tr("Show XIV Forever's banners. Turn this off to use the default banners."), apply = bannersChanged })
 add({ key = "bannerQuestAccept", tab = "banners", section = "Moments", kind = "choice", label = tr("Quest accepted"),
     values = BANNER_PLAIN, apply = bannersChanged, sample = bannerSample("questAccept"),
-    text = bannerText("questAccept", tr("A gold banner when you accept a quest.")) })
+    text = bannerText("questAccept", tr("Show a gold banner when you accept a quest.")) })
 add({ key = "bannerQuestComplete", tab = "banners", section = "Moments", kind = "choice", label = tr("Quest turned in"),
     values = BANNER_PLAIN, apply = bannersChanged, sample = bannerSample("questComplete"),
-    text = bannerText("questComplete", tr("A gold banner when you turn in a quest.")) })
+    text = bannerText("questComplete", tr("Show a gold banner when you turn in a quest.")) })
 add({ key = "bannerLevelUp", tab = "banners", section = "Moments", kind = "choice", label = tr("Level up"),
     values = BANNER_GAME, apply = bannersChanged, sample = bannerSample("levelUp"),
-    text = bannerText("levelUp", tr("A gold Level Up! banner.")) })
+    text = bannerText("levelUp", tr("Show a gold Level Up! banner when you gain a level.")) })
 add({ key = "bannerZone", tab = "banners", section = "Moments", kind = "choice", label = tr("New zone"),
     values = BANNER_GAME, apply = bannersChanged, sample = bannerSample("zone"),
-    text = bannerText("zone", tr("A carved gold title as you enter a new zone.")) })
+    text = bannerText("zone", tr("Show a carved gold title when you enter a new zone.")) })
 add({ key = "bannerArea", tab = "banners", section = "Moments", kind = "choice", label = tr("New area"),
     values = BANNER_GAME, apply = bannersChanged, sample = bannerSample("area"),
-    text = bannerText("area", tr("A smaller title as you reach a named place, such as a town.")) })
+    text = bannerText("area", tr("Show a smaller title when you reach a named place, such as a town.")) })
 add({ key = "bannerDutyStart", tab = "banners", section = "Moments", kind = "choice", label = tr("Duty commenced"),
     values = BANNER_PLAIN, apply = bannersChanged, sample = bannerSample("dutyStart"),
-    text = bannerText("dutyStart", tr("A banner as you enter a dungeon or raid. Shows once per run.")) })
+    text = bannerText("dutyStart", tr("Show a banner when you enter a dungeon or raid. It appears once per run.")) })
 add({ key = "bannerDutyComplete", tab = "banners", section = "Moments", kind = "choice", label = tr("Duty complete"),
     values = BANNER_PLAIN, apply = bannersChanged, sample = bannerSample("dutyComplete"),
-    text = bannerText("dutyComplete", tr("A banner when you defeat the last boss of a dungeon or raid.")) })
+    text = bannerText("dutyComplete", tr("Show a banner when you defeat the last boss of a dungeon or raid.")) })
 add({ key = "bannerDutyFailed", tab = "banners", section = "Moments", kind = "choice", label = tr("Duty failed"),
     values = BANNER_PLAIN, apply = bannersChanged, sample = bannerSample("dutyFailed"),
-    text = bannerText("dutyFailed", tr("A banner when your group wipes on a boss.")) })
+    text = bannerText("dutyFailed", tr("Show a banner when a boss defeats your group.")) })
 add({ key = "bannerY", tab = "hudText", section = "Banners", kind = "range", label = tr("Height"), min = 5, max = 90,
     step = 1, format = fromTop, apply = bannerShow("questAccept"),
-    text = tr("How far down the screen the banners sit.") .. SCREEN_TIP })
+    text = tr("Set how far down the screen the banners sit.") .. SCREEN_TIP })
 add({ key = "bannerSize", tab = "hudText", section = "Banners", kind = "range", label = tr("Element Size"), min = 40, max = 200,
     step = 5, format = percent, apply = bannerShow("questAccept"), readOnShow = true,
-    text = tr("The banners' size.") .. SCREEN_TIP })
+    text = tr("Set the size of the banners.") .. SCREEN_TIP })
 add({ key = "bannerHold", tab = "banners", section = "Banners", kind = "range", label = tr("Time shown"), min = 1,
     max = 10, step = 0.5, format = holdSeconds, apply = bannerShow("questAccept"),
-    text = tr("How long each banner stays before it fades.") .. SCREEN_TIP })
+    text = tr("Set how long each banner stays before it fades.") .. SCREEN_TIP })
 add({ key = "bannerDetail", tab = "banners", section = "Banners", kind = "toggle", label = tr("Quest name and level"),
-    text = tr("Shows the quest name or your new level under the banner.") })
+    text = tr("Show the quest's name or your new level under the banner.") })
 add({ key = "bannerZoneY", tab = "hudText", section = "Zone title", kind = "range", label = tr("Height"), min = 5,
     max = 90, step = 1, format = fromTop, apply = bannerShow("zone"),
-    text = tr("How far down the screen the zone title sits.") .. ZONE_TIP })
+    text = tr("Set how far down the screen the zone title sits.") .. ZONE_TIP })
 add({ key = "bannerZoneSize", tab = "hudText", section = "Zone title", kind = "range", label = tr("Element Size"), min = 40,
     max = 200, step = 5, format = percent, apply = bannerShow("zone"), readOnShow = true,
-    text = tr("The zone title's size.") .. ZONE_TIP })
+    text = tr("Set the size of the zone title.") .. ZONE_TIP })
 add({ key = "bannerZoneHold", tab = "banners", section = "Zone title", kind = "range", label = tr("Time shown"),
     min = 1, max = 10, step = 0.5, format = holdSeconds, apply = bannerShow("zone"),
-    text = tr("How long the zone title stays before it fades.") .. ZONE_TIP })
+    text = tr("Set how long the zone title stays before it fades.") .. ZONE_TIP })
 add({ key = "bannerRegion", tab = "banners", section = "Zone title", kind = "toggle", label = tr("Continent"),
-    text = tr("Shows the continent above the zone name.") })
+    text = tr("Show the continent above the zone name.") })
 add({ key = "bannerZoneSub", tab = "banners", section = "Zone title", kind = "toggle", label = tr("Area under the name"),
-    text = tr("Shows where you arrived, such as a town, under the zone name.") })
+    text = tr("Show where you arrived, such as a town, under the zone name.") })
 add({ key = "bannerPvP", tab = "banners", section = "Zone title", kind = "toggle", label = tr("PvP status"),
-    text = tr("Shows the PvP status, such as Contested Territory, under the title.") })
+    text = tr("Show the PvP status, such as Contested Territory, under the title.") })
 add({ key = "bannerZoneColor", tab = "banners", section = "Zone title", kind = "choice", label = tr("Color"),
-    text = tr("The color of the zone title."),
+    text = tr("Choose the color of the zone title."),
     values = {
-        { value = "gold", label = tr("Gold"), text = tr("Always gold.") },
-        { value = "pvp", label = tr("By PvP status"), text = tr("Blue in sanctuaries, green in friendly lands, red in enemy lands and orange where contested.") },
+        { value = "gold", label = tr("Gold"), text = tr("Always use gold.") },
+        { value = "pvp", label = tr("By PvP status"), text = tr("Use blue in sanctuaries, green in friendly lands, red in enemy lands and orange in contested lands.") },
     } })
 add({ key = "bannerFont", tab = "banners", section = "Zone title", kind = "choice", label = tr("Font"),
     values = bannerFonts, picker = true,
-    text = tr("The font for the zone title and quest name.") })
+    text = tr("Choose the font for the zone title and quest name.") })
 
 local function countdownChanged()
     xiv.Countdown.changed()
@@ -3773,19 +3800,19 @@ local function countdownShow()
     xiv.Countdown.preview()
 end
 
-local COUNTDOWN_TIP = tr(" Plays a sample countdown as you change it.")
+local COUNTDOWN_TIP = tr(" A sample countdown plays when you change this.")
 
 add({ key = "countdown", tab = "banners", section = "Countdown", kind = "choice", label = tr("Pull countdown"),
     values = BANNER_GAME, apply = countdownChanged,
-    text = withNote("Countdown", tr("A big gold countdown when someone in your group starts a pull timer.")) })
+    text = withNote("Countdown", tr("Show a large gold countdown when someone in your group starts a pull timer.")) })
 add({ key = "countdownY", tab = "hudText", section = "Countdown", kind = "range", label = tr("Height"), min = 5, max = 90,
     step = 1, format = fromTop, apply = countdownShow,
-    text = tr("How far down the screen the countdown sits.") .. COUNTDOWN_TIP })
+    text = tr("Set how far down the screen the countdown sits.") .. COUNTDOWN_TIP })
 add({ key = "countdownSize", tab = "hudText", section = "Countdown", kind = "range", label = tr("Element Size"), min = 40,
     max = 200, step = 5, format = percent, apply = countdownShow, readOnShow = true,
-    text = tr("The countdown's size.") .. COUNTDOWN_TIP })
+    text = tr("Set the size of the countdown.") .. COUNTDOWN_TIP })
 add({ key = "countdownMessages", tab = "banners", section = "Countdown", kind = "toggle", label = tr("Battle commencing notices"),
-    text = tr("Shows Battle commencing notices at 20, 15, 10 and 5 seconds.") })
+    text = tr("Show Battle commencing notices at 20, 15, 10 and 5 seconds.") })
 
 local function obtainedChanged()
     xiv.Obtained.changed()
@@ -3798,50 +3825,50 @@ local function obtainedShow()
     end
 end
 
-local OBTAINED_TIP = tr(" Shows a sample as you change it.")
+local OBTAINED_TIP = tr(" A sample appears when you change this.")
 
 add({ key = "obtained", tab = "banners", section = "Obtained pop-ups", kind = "choice", label = tr("Obtained pop-ups"),
     apply = obtainedChanged,
-    text = withNote("Obtained", tr("Items, money and experience appear beside your character as you get them.")),
+    text = withNote("Obtained", tr("Choose how items, money and experience appear as you get them.")),
     values = {
-        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Shows the XIV Forever pop-ups.") },
-        { value = "game", label = tr("Default"), text = tr("Leaves loot to chat or your loot feed.") },
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Show the XIV Forever pop-ups beside your character.") },
+        { value = "game", label = tr("Default"), text = tr("Leave loot to chat or your loot feed.") },
     } })
 add({ key = "obtainedItems", tab = "banners", section = "Obtained pop-ups", kind = "toggle", label = tr("Items"),
-    apply = obtainedChanged, text = tr("Items you loot, create, buy or get from a quest.") })
+    apply = obtainedChanged, text = tr("Show items you loot, create, buy or get from a quest.") })
 add({ key = "obtainedMoney", tab = "banners", section = "Obtained pop-ups", kind = "toggle", label = tr("Money"),
-    apply = obtainedChanged, text = tr("Coins you loot, your share of a group's loot, and quest rewards.") })
+    apply = obtainedChanged, text = tr("Show coins you loot, your share of a group's loot, and quest rewards.") })
 add({ key = "obtainedXP", tab = "banners", section = "Obtained pop-ups", kind = "toggle", label = tr("Experience"),
     apply = obtainedChanged,
-    text = tr("Experience you earn, with any rested bonus.") })
+    text = tr("Show experience you earn, with any rested bonus.") })
 add({ key = "obtainedQuality", tab = "banners", section = "Obtained pop-ups", kind = "choice",
-    label = tr("Lowest item quality"), apply = obtainedChanged, text = tr("Items below this quality don't show."),
+    label = tr("Lowest item quality"), apply = obtainedChanged, text = tr("Choose the lowest item quality that shows."),
     values = {
-        { value = 0, label = tr("Poor"), text = tr("Everything, gray items too.") },
-        { value = 1, label = tr("Common"), text = tr("White items and up.") },
-        { value = 2, label = tr("Uncommon"), text = tr("Green items and up.") },
-        { value = 3, label = tr("Rare"), text = tr("Blue items and up.") },
-        { value = 4, label = tr("Epic"), text = tr("Purple items and up.") },
+        { value = 0, label = tr("Poor"), text = tr("Show everything, gray items too.") },
+        { value = 1, label = tr("Common"), text = tr("Show white items and better.") },
+        { value = 2, label = tr("Uncommon"), text = tr("Show green items and better.") },
+        { value = 3, label = tr("Rare"), text = tr("Show blue items and better.") },
+        { value = 4, label = tr("Epic"), text = tr("Show purple items and better.") },
     } })
 add({ key = "obtainedSize", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = tr("Element Size"), min = 50,
     max = 200, step = 5, format = percent, apply = obtainedShow,
-    text = tr("The text's size.") .. OBTAINED_TIP })
+    text = tr("Set the size of the text.") .. OBTAINED_TIP })
 add({ key = "obtainedX", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = tr("Across"),
     range = L.fixed("CENTER", 1, 10), step = 10, format = pixels, apply = obtainedShow,
-    text = tr("Distance from the center of the screen.") .. OBTAINED_TIP })
+    text = tr("Set the distance from the center of the screen.") .. OBTAINED_TIP })
 add({ key = "obtainedY", tab = "hudText", section = "Obtained pop-ups", kind = "range", label = tr("Up"),
     range = L.fixed("CENTER", 2, 10), step = 10, format = pixels, apply = obtainedShow,
-    text = tr("How far above the center of the screen the pop-ups start.") .. OBTAINED_TIP })
+    text = tr("Set how far above the center of the screen the pop-ups start.") .. OBTAINED_TIP })
 placeRows(add, { tab = "hudText", section = "Control Guide", needs = needsGuide, apply = guideShow, tip = GUIDE_TIP },
     "guide", tr("the control guide"), 2, 2)
 add({ key = "guideScale", needs = needsGuide, tab = "hudText", section = "Control Guide", kind = "range",
     label = tr("Element Size"), min = 50, max = 200, step = 5, format = percent, apply = guideShow,
-    text = tr("Size of the control guide.") .. GUIDE_TIP })
+    text = tr("Set the size of the control guide.") .. GUIDE_TIP })
 add({ key = "guideAlpha", needs = needsGuide, tab = "hudText", section = "Control Guide", kind = "range",
     label = tr("Transparency"), min = 0, max = 100, step = 1, format = plain, apply = guideShow,
-    text = tr("How see-through the guide is. 100 is invisible.") })
+    text = tr("Set how transparent the guide is. At 100, it is invisible.") })
 do
-    local TALK_TIP = tr(" Shows a sample text box for a few seconds when no NPC is talking.")
+    local TALK_TIP = tr(" A sample text box appears for a few seconds when no NPC is talking.")
     local function talkShow()
         if xiv.setting("dialogue") then
             xiv.Talk.preview()
@@ -3851,13 +3878,13 @@ do
         "talk", tr("the text box"), 2, 2)
     add({ key = "talkScale", needs = needsDialogue, tab = "hudText", section = "Text box", kind = "range",
         label = tr("Element Size"), min = 50, max = 200, step = 5, format = percent, apply = talkShow,
-        text = tr("Size of the text box, the NPC choices and the quest windows.") .. TALK_TIP })
+        text = tr("Set the size of the text box, the NPC choices and the quest windows.") .. TALK_TIP })
 end
 
 add({ key = "sounds", tab = "sounds", section = "General", kind = "toggle", label = tr("Sounds"),
-    text = tr("Turn off to go back to the usual sounds."), apply = mutesChanged })
+    text = tr("Play XIV Forever's sounds. Turn this off to use the default sounds."), apply = mutesChanged })
 add({ key = "soundsMenus", tab = "sounds", section = "General", kind = "toggle", label = tr("Menu sounds"),
-    text = tr("Sounds as you move, choose and go back in XIV Forever's menus.") })
+    text = tr("Play sounds as you move, choose and go back in XIV Forever's menus.") })
 local function poolValues(...)
     local pools = {}
     for _, pool in ipairs({ ... }) do
@@ -3876,22 +3903,22 @@ end
 
 add({ key = "soundCursor", tab = "sounds", section = "General", kind = "choice", label = tr("Cursor sound"),
     values = poolValues("cursor"), apply = soundPreview, preview = soundPreview, picker = true,
-    text = tr("The sound as the cursor moves or a value changes.") })
+    text = tr("Choose the sound for moving the cursor or changing a value.") })
 add({ key = "soundAccept", tab = "sounds", section = "General", kind = "choice", label = tr("Accept sound"),
     values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
-    text = tr("The sound when you choose something.") })
+    text = tr("Choose the sound for accepting a choice.") })
 add({ key = "soundBack", tab = "sounds", section = "General", kind = "choice", label = tr("Back sound"),
     values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
-    text = tr("The sound when you go back or cancel.") })
+    text = tr("Choose the sound for going back or canceling.") })
 add({ key = "soundBlocked", tab = "sounds", section = "General", kind = "choice", label = tr("Blocked sound"),
     values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
-    text = tr("The sound when a press does nothing, such as at the end of a list.") })
+    text = tr("Choose the sound for a press that does nothing, such as at the end of a list.") })
 add({ key = "soundSwitch", tab = "sounds", section = "General", kind = "choice", label = tr("Switch sound"),
     values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
-    text = tr("The sound when a tab changes, and each time HUD Select puts the cursor on the Duty List or takes it off.") })
+    text = tr("Choose the sound for changing tabs. It also plays when HUD Select puts the cursor on the Duty List or takes it off.") })
 add({ key = "soundLeave", tab = "sounds", section = "General", kind = "choice", label = tr("Leave sound"),
     values = poolValues("short", "cursor"), apply = soundPreview, preview = soundPreview, picker = true,
-    text = tr("The sound when B takes the cursor off the Duty List.") })
+    text = tr("Choose the sound for leaving the Duty List with B.") })
 
 local function musicChanged()
     xiv.Music.changed()
@@ -3903,15 +3930,13 @@ end
 
 local function musicText()
     local music = xiv.Music
-    local text = tr("Plays XIV music in towns, fields, dungeons and fights. Turn off for the usual music.")
+    local text = tr("Play XIV music in towns, fields, dungeons and fights. Turn this off to hear WoW's music.")
     if not music.installed() then
-        return text .. tr(" Needs XIV Forever Music, a pack you build once from your own copy of XIV with the XIV Forever"
-            .. " Music Importer. The steps are in MUSIC.md at github.com/waldnercharles/XIVForever.")
+        return text .. tr(" Build XIV Forever Music first. The XIV Forever Music Importer makes it once from your own copy of XIV. Find the steps in MUSIC.md at github.com/waldnercharles/XIVForever.")
     end
     local missing = music.missing()
     if missing > 0 then
-        return text .. tr(" Tracks missing from XIV Forever Music: %1. Run the XIV Forever Music Importer again to add"
-            .. " them.", missing)
+        return text .. tr(" XIV Forever Music is missing these tracks: %1. Run the XIV Forever Music Importer again to add them.", missing)
     end
     return text
 end
@@ -3925,8 +3950,7 @@ local function fadeSeconds(value)
 end
 
 local function placeText(record)
-    return tr("The place whose music plays in %1. Its day, night, battle and boss music follow on their own. Mount and"
-        .. " inn music still play over it.", record.name)
+    return tr("Choose the place whose music plays in %1. Its day, night, battle and boss music follow. Mount and inn music still play over it.", record.name)
 end
 
 local function addPlaces(section, list)
@@ -3949,29 +3973,29 @@ end
 add({ key = "music", tab = "music", section = "Music", kind = "toggle", label = tr("XIV music"), apply = musicChanged,
     text = musicText })
 add({ key = "musicBattle", tab = "music", section = "Music", kind = "toggle", label = tr("Battle music"),
-    apply = musicChanged, text = tr("Switches to the place's battle music while you fight, and its boss music in boss fights.") })
+    apply = musicChanged, text = tr("Switch to the place's battle music while you fight, and to its boss music in boss fights.") })
 add({ key = "musicMount", tab = "music", section = "Music", kind = "toggle", label = tr("Mount music"),
-    apply = musicChanged, text = tr("Plays the mount theme while you ride outside towns and dungeons.") })
+    apply = musicChanged, text = tr("Play the mount theme while you ride outside towns and dungeons.") })
 add({ key = "musicFade", tab = "music", section = "Music", kind = "range", label = tr("Fade out"), min = 0, max = 5,
     step = 0.5, format = fadeSeconds, apply = musicChanged,
-    text = tr("How long the music takes to fade out when it changes, such as when you cross into another zone or a fight ends. Battle music always cuts in quickly.") })
+    text = tr("Set how long the music takes to fade out when it changes. Battle music always starts quickly.") })
 add({ key = "musicNightFrom", tab = "music", section = "Music", kind = "range", label = tr("Night from"), min = 0, max = 23,
     step = 1, format = hour, apply = musicChanged,
-    text = tr("When places with night music change to it, by the server's clock.") })
+    text = tr("Set the server time when places change to their night music.") })
 add({ key = "musicNightUntil", tab = "music", section = "Music", kind = "range", label = tr("Night until"), min = 0,
     max = 23, step = 1, format = hour, apply = musicChanged,
-    text = tr("When places change back to their day music, by the server's clock.") })
+    text = tr("Set the server time when places change back to their day music.") })
 xiv.Music.row = add({ tab = "music", section = "Where you are", kind = "choice", label = tr("This zone"), menuOnly = true,
     values = xiv.Music.values, preview = musicPreview, picker = true, apply = musicChanged,
-    text = tr("The place whose music plays where you are now. This changes the same setting as this zone's or dungeon's row below. Left and right jump between regions and duty types.") })
+    text = tr("Choose the place whose music plays where you are now. This also changes the row for this zone or dungeon below. Press left or right to jump between regions and duty types.") })
 addPlaces("Zones", xiv.Music.ZONES)
 addPlaces("Dungeons", xiv.Music.DUNGEONS)
 addPlaces("Raids", xiv.Music.RAIDS)
 
 schema.WINDOW_SOUNDS = {
-    { value = "ffxiv", label = tr("XIV Forever"), text = tr("Uses the Window opens and Window closes sounds above.") },
-    { value = "game", label = tr("Default"), text = tr("The usual sound for these windows.") },
-    { value = "none", label = tr("Silent"), text = tr("No sound for these windows.") },
+    { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use the Window opens and Window closes sounds above.") },
+    { value = "game", label = tr("Default"), text = tr("Use WoW's sounds for these windows.") },
+    { value = "none", label = tr("Silent"), text = tr("Play no sound for these windows.") },
 }
 
 add({ key = "menuEntries", needs = needsMenuGuard, tab = "other", section = "XIV Forever Menus", kind = "toggle",
@@ -3979,10 +4003,10 @@ add({ key = "menuEntries", needs = needsMenuGuard, tab = "other", section = "XIV
     apply = function()
         xiv.Addons.holdMenus()
     end,
-    text = tr("An entry another addon adds to a game menu, such as a player's menu, stops the controller from moving through that menu. They're hidden only while you play with a controller.") })
+    text = tr("Hide the entries that other addons add to WoW's menus while you play with a controller. These entries stop the controller from moving through the menu.") })
 add({ key = "xhbMasque", tab = "display", section = "Masque", kind = "toggle", label = tr("Let Masque skin the slots."),
     apply = viewChanged,
-    text = tr("A Masque skin replaces the slot frames. Takes effect after a reload.") })
+    text = tr("Let a Masque skin replace the slot frames. The change applies after /reload.") })
 add({ id = "resetAll", tab = "other", section = "Reset", kind = "action", label = tr("Reset all settings"), button = tr("Reset"),
     ask = tr("Put every XIV Forever setting back to its default and reload the interface? Your cross hotbar slots stay."),
     run = function()
@@ -3991,9 +4015,9 @@ add({ id = "resetAll", tab = "other", section = "Reset", kind = "action", label 
     optionsRun = function()
         xiv.Options.confirmReset(tr("click Reset again"))
     end,
-    text = tr("Puts every XIV Forever setting back to its default and reloads the interface. Your cross hotbar slots stay.") })
+    text = tr("Put every XIV Forever setting back to its default and reload the interface. Your cross hotbar slots stay.") })
 
-local WINDOW_SOUND_TIP = tr("The sound these windows make as they open and close. Windows in a group share one sound.")
+local WINDOW_SOUND_TIP = tr("Choose the sounds these windows make as they open and close.")
 
 schema.SOUND_SECTIONS = {
     { tab = "moments", section = "Targets and combat", events = { target = true, untarget = true, combat = true, error = true } },
@@ -4001,10 +4025,13 @@ schema.SOUND_SECTIONS = {
         events = { invite = true, ready = true, lootWon = true, instance = true, partyFull = true, wipe = true } },
     { tab = "moments", section = "Quests and progress", events = { questAccept = true, questComplete = true, questReady = true,
         levelUp = true, spell = true, achievement = true } },
-    { tab = "moments", section = "Items and sets", events = { loot = true, gearSet = true, hotbarSet = true } },
+    { tab = "moments", section = "Items and sets", events = { loot = true, buy = true, repair = true, gearSet = true,
+        hotbarSet = true } },
     { tab = "moments", section = "Chat and other", events = { chat = true, whisper = true, screenshot = true, camp = true } },
-    { tab = "windows", section = "Windows and buttons", events = { open = true, close = true, click = true, mailbox = true,
-        mailboxClose = true } },
+    { tab = "windows", section = "Windows and buttons", events = { open = true, close = true, click = true, bags = true,
+        bagsClose = true } },
+    { tab = "windows", section = "Places", events = { mailbox = true, mailboxClose = true, vendor = true, vendorClose = true,
+        bank = true, bankClose = true } },
 }
 
 function schema.addSounds()
@@ -4026,7 +4053,7 @@ function schema.addSounds()
         if place.countdown then
             add({ key = "countdownTick", tab = place.tab, section = place.section, kind = "choice", label = tr("Countdown tick"),
                 values = poolValues("tick"), apply = soundPreview, preview = soundPreview, picker = true,
-                text = tr("The sound with each number of the countdown, from 5 to 1.") })
+                text = tr("Choose the sound for each number of the countdown, from 5 to 1.") })
         end
     end
     assert(placed == #xiv.Sounds.EVENTS, "every sound event needs a place in schema.SOUND_SECTIONS")
@@ -4070,8 +4097,10 @@ function schema.get(entry)
         return nil
     end
     local value = xiv.db()[entry.key]
-    if value == nil then
-        return entry.start and entry.start() or entry.default
+    if value == nil and entry.start then
+        return entry.start()
+    elseif value == nil then
+        return entry.default
     end
     return value
 end

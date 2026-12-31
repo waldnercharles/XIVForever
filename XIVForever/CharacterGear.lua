@@ -214,7 +214,7 @@ end
 function gear.explainLevel(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(tr("%1: %2", STAT_AVERAGE_ITEM_LEVEL, wornLevel()))
-    GameTooltip:AddLine(tr("The average level of what you wear, whatever its stats."), nil, nil, nil, true)
+    GameTooltip:AddLine(tr("Show the average item level of your gear, whatever its stats."), nil, nil, nil, true)
     GameTooltip:Show()
 end
 

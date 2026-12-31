@@ -563,6 +563,18 @@ check("a reload mid-cast picks the cast back up", holder.shown and live.title.te
 stopCast()
 run(0.3)
 
+local anvil, last, repeats, seen = ns.SOUND_BY_KEY.anvil, nil, 0, {}
+for _ = 1, 200 do
+    local path = ns.soundPath(anvil)
+    repeats = repeats + (path == last and 1 or 0)
+    last, seen[path] = path, true
+end
+local kinds = 0
+for _ in pairs(seen) do
+    kinds = kinds + 1
+end
+check("the anvil has five strikes and never the same twice in a row", kinds == 5 and repeats == 0)
+
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then
     os.exit(1)

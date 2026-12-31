@@ -30,6 +30,9 @@ view.HELP_FONT = 0.33
 view.RECAST_FONT = 0.36
 view.RECAST_LARGE = 0.52
 view.COUNT_FONT = 0.34
+view.STOCK_FONT = 0.32
+view.STOCK_EDGE = 0.07
+view.STOCK = "x %s"
 view.HELP_ROWS = { 1.46, 0.97, 0.97, 0.49 }
 view.HELP_SPREAD = { 0, -0.25, 0.25, 0 }
 view.HELP_LINES = { { 1, 5 }, { 2, 3, 6, 7 }, { 4, 8 } }
@@ -165,8 +168,9 @@ local function fontRecasts()
 end
 
 local function fontCount(slot)
-    slot.count:SetFont(textFont("xhbCountFont", view.FONT_NUMBER), S(view.COUNT_FONT) * textScale("xhbCountSize"),
-        "OUTLINE")
+    local k = textScale("xhbCountSize")
+    slot.count:SetFont(textFont("xhbCountFont", view.FONT_NUMBER), S(view.COUNT_FONT) * k, "OUTLINE")
+    slot.stock:SetFont(textFont("xhbCountFont", view.FONT_HELP), S(view.STOCK_FONT) * k, "OUTLINE")
 end
 
 local function clamped(key, low, high)
@@ -435,22 +439,30 @@ local function styleRecast(slot, sweep)
     recast:Hide()
 end
 
+local function clearCount(slot)
+    slot.count:SetText("")
+    slot.stock:SetText("")
+end
+
+local function usesItems(action)
+    return xiv.ask(apiFunction("IsConsumableAction"), action) or xiv.ask(apiFunction("IsStackableAction"), action)
+end
+
 local function setCount(slot, action)
+    clearCount(slot)
     local own = xiv.OwnActions.at(action)
     if own then
-        slot.count:SetText(xiv.OwnActions.amount(own))
+        local left = xiv.OwnActions.amount(own)
+        if left then
+            slot.stock:SetFormattedText(view.STOCK, left)
+        end
         return
     end
-    local fn = apiFunction("GetActionDisplayCount")
-    local text = nil
-    if type(fn) == "function" then
-        local ok, value = pcall(fn, action)
-        if ok then
-            text = value
-        end
-    end
-    if not pcall(slot.count.SetText, slot.count, text or "") then
-        slot.count:SetText("")
+    local ok, value = pcall(apiFunction("GetActionDisplayCount"), action)
+    if ok and usesItems(action) then
+        slot.stock:SetFormattedText(view.STOCK, value)
+    elseif ok then
+        slot.count:SetText(value)
     end
 end
 
@@ -777,8 +789,10 @@ local function makeSlot(board, group, cluster, index)
     slot.flash:SetBlendMode("ADD")
     slot.flash:Hide()
     slot.count = slot.top:CreateFontString(nil, "OVERLAY")
+    slot.stock = slot.top:CreateFontString(nil, "OVERLAY")
     fontCount(slot)
     slot.count:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -size * 0.03, size * 0.03)
+    slot.stock:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", size * view.STOCK_EDGE, 0)
     slot:SetScript("OnReceiveDrag", drop)
     slot:SetScript("OnDragStart", dragOff)
     slot:SetScript("OnDragStop", xiv.OwnActions.stopDrag)
@@ -1343,7 +1357,7 @@ function view.refreshSlots()
         else
             slot.cooldown:Clear()
             slot.recast:Clear()
-            slot.count:SetText("")
+            clearCount(slot)
         end
         slot.current:SetShown(filled and isCurrent(action))
         local spell = filled and actionSpell(action) or nil

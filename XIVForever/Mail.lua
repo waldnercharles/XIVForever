@@ -292,7 +292,7 @@ end
 
 function mail.needs()
     if xiv.setting("mail") ~= "ffxiv" then
-        return tr("Off while %1 is set to Default.", tr("Mail"))
+        return tr("Change %1 from Default to use this setting.", tr("Mail"))
     end
     return nil
 end
