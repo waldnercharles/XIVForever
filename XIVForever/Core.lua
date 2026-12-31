@@ -610,7 +610,7 @@ xiv.DEFAULTS = {
     expGains = false,
     expRepFlash = false,
 }
-xiv.SETTINGS_VERSION = 8
+xiv.SETTINGS_VERSION = 9
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -677,6 +677,9 @@ xiv.FORMER_DEFAULTS = {
     },
     {},
     {},
+    {
+        sound_mailbox = "moogle",
+    },
 }
 xiv.STATUS_PLACES_VERSION = 8
 xiv.STATUS_OWN_PLACE = "own"

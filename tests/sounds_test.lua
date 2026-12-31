@@ -51,6 +51,7 @@ local function load(name)
     local chunk = assert(loadfile(dir .. "/" .. name))
     chunk("XIVForever", ns)
 end
+Enum = { PlayerInteractionType = { MailInfo = 17 } }
 GetLocale = function() return "enUS" end
 load("Core.lua")
 load("Words.lua")
@@ -59,7 +60,7 @@ ns.watchFonts = function() end
 load("Appearance.lua")
 ns.SOUND_BY_KEY = { logOut = { key = "logOut" }, featureUnlocked = { key = "featureUnlocked" }, winLot = { key = "winLot" }, openWindow = { key = "openWindow" }, closeWindow = { key = "closeWindow" },
     decide = { key = "decide" }, cancel = { key = "cancel" }, error = { key = "error" }, cursor101 = { key = "cursor101" },
-    confirm = { key = "confirm" }, moogle = { key = "moogle" }, leave = { key = "leave" } }
+    confirm = { key = "confirm" }, kupo = { key = "kupo" }, kupoBye = { key = "kupoBye" }, leave = { key = "leave" } }
 ns.soundPath = function(s) return s.key end
 load("Sounds.lua")
 local function fire(e, ...) frame.scripts.OnEvent(frame, e, ...) end
@@ -272,11 +273,16 @@ DaylightUI = nil
 now = now + 5
 before = #played
 fire("MAIL_SHOW")
-check("a moogle squeaks as the mailbox opens", #played == before + 1 and played[#played] == "moogle")
+check("a moogle says kupo as the mailbox opens", #played == before + 1 and played[#played] == "kupo")
+fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+check("closing a merchant isn't the mailbox", #played == before + 1)
+fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
+fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
+check("and says goodbye once as it closes", #played == before + 2 and played[#played] == "kupoBye")
 now = now + 5
 XIVForeverDB.sound_mailbox = "game"
 fire("MAIL_SHOW")
-check("unless the mailbox's sound is off", #played == before + 1)
+check("unless the mailbox's sound is off", #played == before + 2)
 XIVForeverDB.sound_mailbox = nil
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

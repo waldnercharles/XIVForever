@@ -4003,7 +4003,8 @@ schema.SOUND_SECTIONS = {
         levelUp = true, spell = true, achievement = true } },
     { tab = "moments", section = "Items and sets", events = { loot = true, gearSet = true, hotbarSet = true } },
     { tab = "moments", section = "Chat and other", events = { chat = true, whisper = true, screenshot = true, camp = true } },
-    { tab = "windows", section = "Windows and buttons", events = { open = true, close = true, click = true, mailbox = true } },
+    { tab = "windows", section = "Windows and buttons", events = { open = true, close = true, click = true, mailbox = true,
+        mailboxClose = true } },
 }
 
 function schema.addSounds()

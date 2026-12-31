@@ -57,6 +57,8 @@ xiv.SOUNDS = {
     { key = "gaugeFull", label = tr("Gauge Full"), file = "FFXIV_Gauge_Full.ogg", pool = "short" },
     { key = "gaugeChime", label = tr("Gauge Chime"), file = "FFXIV_UI_153.ogg", pool = "short" },
     { key = "moogle", label = tr("Moogle"), file = "FFXIV_Moogle_%d.ogg", takes = 4, pool = "short" },
+    { key = "kupo", label = tr("Kupo"), file = "FFXIV_Kupo_Hello.ogg", pool = "short" },
+    { key = "kupoBye", label = tr("Kupo, farewell"), file = "FFXIV_Kupo_Goodbye.ogg", pool = "short" },
     { key = "lbUnlocked", label = tr("Limit Break Unlocked"), file = "FFXIV_Limit_Break_Unlocked.mp3", pool = "short" },
     { key = "questAccepted", label = tr("Quest Accepted"), file = "FFXIV_Quest_Accepted.ogg", pool = "accept" },
     { key = "questAcceptedHW", label = tr("Quest Accepted (Heavensward)"), file = "FFXIV_Quest_Accepted_HW.ogg", pool = "accept" },
