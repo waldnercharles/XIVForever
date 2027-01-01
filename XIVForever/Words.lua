@@ -18,6 +18,11 @@ for code = 128, 143 do
     capitals["\209" .. string.char(code)] = "\208" .. string.char(code + 32)
 end
 
+local small = {}
+for letter, capital in pairs(capitals) do
+    small[capital] = letter
+end
+
 function xiv.text(words, ...)
     local shown = xiv.words[words] or words
     if select("#", ...) == 0 then
@@ -36,4 +41,8 @@ end
 
 function xiv.capitals(words)
     return (string.gsub(string.upper(words), "[\195\197\208\209][\128-\191]", capitals))
+end
+
+function xiv.fold(words)
+    return (string.gsub(string.lower(words), "[\195\197\208\209][\128-\191]", small))
 end

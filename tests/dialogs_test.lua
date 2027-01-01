@@ -49,7 +49,7 @@ local function region(self) return newObject("Region", self) end
 
 for _, name in ipairs({ "SetFrameLevel", "SetAllPoints", "SetTextInsets", "SetNormalFontObject", "SetHighlightFontObject", "SetDisabledFontObject",
     "SetPushedTextOffset", "SetTexCoord", "SetTexture", "SetShadowColor", "SetShadowOffset", "SetFont", "SetJustifyH", "SetDrawLayer",
-    "SetTextColor", "SetBlendMode", "SetSpacing", "SetVertexColor", "HookScript", "SetScript", "GetLeft", "GetTop" }) do
+    "SetTextColor", "SetBlendMode", "SetSpacing", "SetVertexColor", "HookScript", "SetScript", "GetLeft", "GetTop", "RegisterForClicks" }) do
     methods[name] = noop
 end
 methods.CreateTexture, methods.CreateFontString = region, region

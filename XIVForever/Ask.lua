@@ -10,6 +10,8 @@ ask.TEXT = { 1, 1, 1 }
 ask.NOTE = { size = 12, box = 16, gap = 6, height = 20, above = 14, color = { 0.8, 0.8, 0.8 }, lit = 0.35 }
 ask.ENTRY = { width = 320, height = 28, above = 14, pad = 6 }
 ask.BUTTON = { width = 140, gap = 32, above = 24 }
+ask.CLAIM = "ask"
+ask.BACK = "XIVForeverAskBack"
 
 ask.box = nil
 
@@ -32,6 +34,12 @@ local function finish(answer)
         asked.yes(words)
     elseif answer then
         asked.yes(ticked)
+    end
+end
+
+function ask.cancel()
+    if now then
+        finish(false)
     end
 end
 
@@ -112,9 +120,18 @@ local function build()
     cover:EnableMouseWheel(true)
     cover:Hide()
     cover:SetScript("OnHide", function()
+        local watch = now.watch
         now = nil
         cover:Hide()
+        if watch then
+            xiv.Binds.release(ask.CLAIM)
+            watch()
+        end
     end)
+
+    local back = CreateFrame("Button", ask.BACK, cover)
+    back:RegisterForClicks("AnyDown")
+    back:SetScript("OnClick", ask.cancel)
 
     local frame = CreateFrame("Frame", nil, cover)
     frame:EnableMouse(true)
@@ -183,6 +200,10 @@ function ask.shown()
     return now ~= nil
 end
 
+function ask.prompts()
+    return { { keys = { "PAD1" }, text = ACTION_LABEL_SELECT }, { keys = { "PAD2" }, text = CANCEL } }
+end
+
 function ask.open(question)
     if not cover then
         build()
@@ -203,15 +224,13 @@ function ask.open(question)
             box.entry:HighlightText()
         end
     end
+    if question.watch then
+        xiv.Binds.claim(ask.CLAIM, { PAD1 = G.PRESS, PAD2 = ask.BACK, ESCAPE = ask.BACK }, false, true, false, true)
+        question.watch()
+    end
     if padStyle() then
         linkCursor()
         SmartNavigation:RefreshButtonGroups(question.owner)
         SmartNavigation:SetTargetButtonForFrame(question.owner, box.yes.button)
-    end
-end
-
-function ask.cancel()
-    if now then
-        finish(false)
     end
 end

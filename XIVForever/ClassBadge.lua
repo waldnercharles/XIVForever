@@ -26,11 +26,11 @@ function badge.player()
     return { name = name, class = class, level = UnitLevel("player") }
 end
 
-local function write(art, right, who)
+function badge.write(art, right, who)
     local N, V, host = badge.NAME, badge.LEVEL, art.host
     badge.letters(art.name, N.size, who.name)
     art.name:SetPoint("RIGHT", host, "TOPLEFT", right, -N.y)
-    xiv.JobIcons.paint(art.icon, xiv.JobIcons.glyph(xiv.JobIcons.of(who.class)), nil, who.class, "icon")
+    xiv.JobIcons.paint(art.icon, who.icon or xiv.JobIcons.glyph(xiv.JobIcons.of(who.class)))
     xiv.JobIcons.show(art.icon, true)
 
     local level = who.level and xiv.capitals(string.format(UNIT_LEVEL_TEMPLATE, who.level)) or ""
@@ -54,5 +54,5 @@ local function placeSearch(art, skin, box, left)
 end
 
 function badge.arrange(art, skin, box, who)
-    placeSearch(art, skin, box, write(art, skin.face:GetWidth() - G.ROUND.x - G.ROUND.size / 2 - badge.NAME.gap, who))
+    placeSearch(art, skin, box, badge.write(art, skin.face:GetWidth() - G.ROUND.x - G.ROUND.size / 2 - badge.NAME.gap, who))
 end

@@ -3629,6 +3629,34 @@ add({ key = "tradeGil", tab = "appearance", section = "Windows", kind = "toggle"
     needs = function() return xiv.Trade.gilNeeds() end,
     apply = function() xiv.Trade.apply() end,
     text = tr("Show the total in gil beside the gold, silver and copper on both sides of the trade. Turn this off to see only the coins.") })
+add({ key = "trainer", tab = "appearance", section = "Windows", kind = "choice", label = tr("Trainer"),
+    text = tr("Choose the look of the window where you learn spells and recipes from a trainer. The change applies after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use the same dark window as the bags. Three tabs show what you can learn now, what you can learn later and what you have learned.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's trainer window.") },
+    } })
+add({ key = "trainerScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Trainer: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Trainer.needs() end,
+    apply = function() xiv.Trainer.apply() end,
+    text = tr("Set the size of the trainer window. The window shrinks to fit your screen.") })
+add({ key = "trainerHeads", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Trainer: Show categories"),
+    needs = function() return xiv.Trainer.needs() end,
+    apply = function() xiv.Trainer.apply() end,
+    text = tr("Sort what a trainer teaches under headings. Turn this off to see one plain list.") })
+add({ key = "professions", tab = "appearance", section = "Windows", kind = "choice", label = tr("Professions"),
+    text = tr("Choose the look of the professions window. The change applies after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use a crafting log with the recipe groups, the recipes and the materials side by side.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's professions window.") },
+    } })
+add({ key = "professionsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Professions: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Crafting.needsOn() end,
+    apply = function() xiv.Crafting.apply() end,
+    text = tr("Set the size of the professions window. The window shrinks to fit your screen.") })
+add({ key = "synthesisGame", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Professions: Synthesis minigame"),
+    needs = function() return xiv.Crafting.needsOn() end,
+    apply = function() xiv.Crafting.apply() end,
+    text = tr("Play a synthesis as in XIV before each craft. The craft starts when you win, and losing uses no materials. Turn this off to craft right away. The window always has a button for the other way.") })
 add({ key = "loot", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot"),
     text = tr("Choose the look of the window with what a corpse or a chest holds. The change applies after /reload."),
     values = {

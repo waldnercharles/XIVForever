@@ -183,6 +183,8 @@ Ask.lua
 Repairs.lua
 Shop.lua
 ListView.lua
+RowList.lua
+Segments.lua
 Letter.lua
 LetterEditor.lua
 MailRow.lua
@@ -210,6 +212,17 @@ CharacterPages.lua
 CharacterCursor.lua
 Character.lua
 ClassBadge.lua
+CraftIcons.lua
+Trainer.lua
+Recipes.lua
+RecipeList.lua
+EnchantTargets.lua
+RecipeDetails.lua
+QuickSynthesis.lua
+SynthesisRules.lua
+Synthesis.lua
+ProfessionBook.lua
+Crafting.lua
 ClassSpells.lua
 SpellLessons.lua
 SpellTile.lua

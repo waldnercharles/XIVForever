@@ -81,6 +81,8 @@ function methods:GetStringWidth() return 7 * #tostring(self._.text or "") end
 function methods:ClearAllPoints() self._.points = {} end
 function methods:SetPoint(point, to, toPoint, x, y) self._.points[point] = { to = to, x = x or 0, y = y or 0 } end
 function methods:GetID() return self._.id end
+function methods:RegisterForClicks(...) self._.clicks = { ... } end
+
 function methods:HookScript(name, fn)
     self._.scripts[name] = self._.scripts[name] or {}
     table.insert(self._.scripts[name], fn)

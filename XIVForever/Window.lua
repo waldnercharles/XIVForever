@@ -161,6 +161,44 @@ window.TALENTS = {
     down = { head = { 60, 88, 2, 26 }, shaft = { 60, 88, 38, 46 } },
     across = { head = { 96, 120, 2, 30 }, shaft = { 104, 112, 34, 62 } },
 }
+window.CRAFT_W = 512
+window.CRAFT_H = 512
+window.CRAFT = {
+    pillLeft = { 0, 50, 0, 64 },
+    pillRight = { 52, 102, 0, 64 },
+    pillLeftOn = { 104, 154, 0, 64 },
+    pillRightOn = { 156, 206, 0, 64 },
+    pillMiddle = { 208, 228, 0, 64 },
+    pillMiddleOn = { 230, 250, 0, 64 },
+    ring = { 252, 300, 0, 52 },
+    gold = { 304, 464, 0, 72 },
+    divider = { 466, 482, 0, 72 },
+    chevron = { 486, 504, 0, 28 },
+    stairs = { 0, 40, 74, 114 },
+    stairsOn = { 42, 82, 74, 114 },
+    cart = { 84, 124, 74, 114 },
+    cartOn = { 126, 166, 74, 114 },
+    list = { 168, 208, 74, 114 },
+    listOn = { 210, 250, 74, 114 },
+    check = { 252, 288, 74, 110 },
+    never = { 290, 326, 74, 110 },
+    row = { 328, 456, 74, 118 },
+    cog = { 0, 56, 120, 176 },
+    rune = { 58, 114, 120, 176 },
+    seal = { 116, 172, 120, 176 },
+    pelt = { 174, 230, 120, 176 },
+    gauge = { 232, 360, 120, 152 },
+    quality = { 232, 360, 154, 178 },
+    progress = { 232, 360, 180, 204 },
+    amount = { 362, 490, 120, 144 },
+    block = { 362, 382, 148, 172 },
+    blockOff = { 384, 404, 148, 172 },
+    dot = { 406, 446, 148, 188 },
+    synthesis = { 0, 80, 208, 288 },
+    touch = { 82, 162, 208, 288 },
+    mend = { 164, 244, 208, 288 },
+    observe = { 246, 326, 208, 288 },
+}
 window.PANEL_CAP = 15
 window.BAND_CAP = 24
 window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
@@ -253,6 +291,10 @@ end
 
 local function talents(parent, layer, rect, sublevel)
     return window.cut(parent, layer, "Talents", window.TALENTS_W, window.TALENTS_H, rect, sublevel)
+end
+
+local function craft(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Craft", window.CRAFT_W, window.CRAFT_H, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -442,6 +484,23 @@ function window.spellSlices(parent, layer, name, cap, sublevel)
     return slices(spells, parent, layer, window.SPELLS[name], cap, sublevel)
 end
 
+function window.craft(parent, layer, name, sublevel)
+    return craft(parent, layer, window.CRAFT[name], sublevel)
+end
+
+function window.craftCoords(name)
+    local rect = window.CRAFT[name]
+    return { rect[1] / window.CRAFT_W, rect[2] / window.CRAFT_W, rect[3] / window.CRAFT_H, rect[4] / window.CRAFT_H }
+end
+
+function window.setCraft(texture, name)
+    texture:SetTexCoord(unpack(window.craftCoords(name)))
+end
+
+function window.craftSlices(parent, layer, name, cap, sublevel)
+    return slices(craft, parent, layer, window.CRAFT[name], cap, sublevel)
+end
+
 function window.wall(parent, layer, x, y, height)
     local rect, cap = window.SPELLS.wall, window.LINE_CAP
     local texels, width = cap * window.TEXELS, window.LINE_H
@@ -524,6 +583,10 @@ end
 
 function window.spellNine(parent, layer, name, cap, sublevel)
     return nine(spells, parent, layer, window.SPELLS[name], cap, sublevel)
+end
+
+function window.craftNine(parent, layer, name, cap, sublevel)
+    return nine(craft, parent, layer, window.CRAFT[name], cap, sublevel)
 end
 
 function window.number(parent, layer, sublevel)

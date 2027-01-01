@@ -5,6 +5,8 @@ xiv.RowMenu = menu
 
 menu.ROW = { height = 24, size = 13, x = 12, pad = 11, right = 22, least = 150, dim = 0.45, alpha = 214 / 255 }
 menu.LEVEL = 80
+menu.CLAIM = "row-menu"
+menu.BACK = "XIVForeverRowMenuBack"
 
 local W, G = xiv.Window, xiv.GameWindow
 local cover, panel = nil, nil
@@ -43,8 +45,16 @@ local function build()
         menu.close()
     end)
     cover:SetScript("OnHide", function()
+        local watch = now.watch
         now = nil
         cover:Hide()
+        if watch then
+            xiv.Binds.release(menu.CLAIM)
+            watch()
+        end
+    end)
+    G.newPresser(cover, menu.BACK, function()
+        menu.close()
     end)
     panel = xiv.ContextMenu.panel(cover)
     panel:EnableMouse(true)
@@ -98,6 +108,10 @@ function menu.open(asked)
     panel:Show()
     arrange()
     if padStyle() then
+        if asked.watch then
+            xiv.Binds.claim(menu.CLAIM, { PAD1 = G.PRESS, PAD2 = menu.BACK }, false, true, false, true)
+            asked.watch()
+        end
         linkCursor()
         SmartNavigation:RefreshButtonGroups(asked.owner)
         SmartNavigation:SetTargetButtonForFrame(asked.owner, rows[1].button)

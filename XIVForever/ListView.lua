@@ -16,16 +16,19 @@ local function place(view)
     local B = view.box
     W.layoutThumb(view.thumb, view.parent, B.thumb, B.y, B.thumbWidth, B.height, B.height / math.max(view.total, B.height),
         spare > 0 and view.offset / spare or 0)
+    if view.moved then
+        view.moved()
+    end
 end
 
-function listView.new(parent, box)
+function listView.new(parent, box, moved)
     local clip = CreateFrame("Frame", nil, parent)
     W.put(clip, parent, box.x, box.y, box.width, box.height)
     clip:SetClipsChildren(true)
     local sheet = CreateFrame("Frame", nil, clip)
     sheet:SetSize(box.width, box.height)
 
-    local view = { parent = parent, box = box, clip = clip, sheet = sheet, thumb = W.thumb(parent), total = 0, offset = 0 }
+    local view = { parent = parent, box = box, clip = clip, sheet = sheet, thumb = W.thumb(parent), total = 0, offset = 0, moved = moved }
     parent:EnableMouseWheel(true)
     parent:SetScript("OnMouseWheel", function(_, delta)
         listView.scroll(view, view.offset - delta * box.step)

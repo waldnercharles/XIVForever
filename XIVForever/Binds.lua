@@ -22,6 +22,7 @@ binds.FOCUS_KEY = "PADBACK"
 binds.FOCUS = "TOGGLEUIFOCUS"
 binds.BAGS_SETTINGS = "bags-settings"
 binds.ITEM_MENU = "item-menu"
+binds.POPUP = "GamepadPopupHandlerBindings"
 binds.FOCUS_HOOKS = { "FrameShown", "FrameHidden" }
 
 binds.owner:SetAttribute("xiv-return", [[
@@ -113,9 +114,13 @@ function binds.gameKeys()
     end
     for _, set in ipairs(stack.bindingSetStack) do
         if type(set) == "table" and not set.treatBindsAsCore and type(set.bindings) == "table" and not binds.stale(set) then
+            local name = set.name or true
+            if string.find(tostring(name), binds.POPUP, 1, true) then
+                name = binds.POPUP
+            end
             for key, binding in pairs(set.bindings) do
                 if binding ~= nil and type(key) == "string" then
-                    keys[xiv.Pad.baseKey(key)] = set.name or true
+                    keys[xiv.Pad.baseKey(key)] = name
                 end
             end
         end
@@ -199,13 +204,14 @@ function binds.commit()
             if owner == nil and yields and key == binds.FOCUS_KEY then
                 owner = binds.FOCUS
             end
+            local force = claim.force and owner ~= binds.POPUP
             if returned then
                 returns[key] = { target = target, command = claim.command }
             end
-            if owner ~= nil and not claim.force and lends then
+            if owner ~= nil and not force and lends then
                 binds.stepped[key] = nil
                 binds.holders[key] = name
-            elseif owner ~= nil and not claim.force and not (binds.inFight and claim.fight) then
+            elseif owner ~= nil and not force and not (binds.inFight and claim.fight) then
                 binds.stepped[key] = owner
             elseif claim.command then
                 binds.stepped[key] = nil

@@ -23,6 +23,8 @@ gameWindow.COUNT = { size = 13.4, rings = { { r = 0.8, key = "glow", a = 0.24 },
     palette = { core = { 1, 1, 1 }, glow = { 240 / 255, 142 / 255, 55 / 255 } } }
 gameWindow.MONEY = { size = 12, color = { 238 / 255, 225 / 255, 197 / 255 } }
 gameWindow.BUTTON = { h = 28, size = 12, lift = 1.5, lit = 0.22, on = { 1, 1, 1 }, off = { 0.5, 0.5, 0.5 }, shade = 0.475, fade = 0.7 }
+gameWindow.GOLD = { h = 36, size = 14, lift = 1, cap = 20 }
+gameWindow.GAUGE = { cap = 8 }
 gameWindow.KEY = { size = 19, gap = 5 }
 gameWindow.PROMPT = { size = 12, glyph = 19, height = 28, middle = 13.75, edge = 4, level = 5, pad = 12, gap = 5, between = 12, dim = 0.5,
     rings = { { key = "glow", r = 0.5, a = 0.1 }, { key = "glow", r = 1.2, a = 0.5 } },
@@ -32,6 +34,7 @@ gameWindow.SCROLL = { width = 6, glyph = 26, key = "PADRSTICKAXIS" }
 gameWindow.JUMPS = { size = 26, names = { "LeftJumpHint", "RightJumpHint", "FocusJumpHint" } }
 
 gameWindow.WAITING = "SuspendFooterinputLegend"
+gameWindow.PRESS = "XIVForeverPress"
 
 gameWindow.skins = {}
 gameWindow.thumbs = {}
@@ -648,13 +651,23 @@ function gameWindow.watchEnabled(button, paint)
     paint(button:IsEnabled())
 end
 
-function gameWindow.dressButton(button)
-    local B, fonts = gameWindow.BUTTON, gameWindow.fonts
-    if not fonts then
-        fonts = { on = gameWindow.newFont("XIVForeverButtonFont", B.size, B.on),
-            off = gameWindow.newFont("XIVForeverButtonFontOff", B.size, B.off) }
-        gameWindow.fonts = fonts
+local function buttonFonts(look)
+    local B = gameWindow.BUTTON
+    look.fonts = look.fonts or { on = gameWindow.newFont("XIVForeverButtonFont" .. look.h, look.size, B.on),
+        off = gameWindow.newFont("XIVForeverButtonFontOff" .. look.h, look.size, B.off) }
+    return look.fonts
+end
+
+local function buttonArt(button, layer, look)
+    if look == gameWindow.GOLD then
+        return W.craftSlices(button, layer, "gold", look.cap)
     end
+    return W.button(button, layer)
+end
+
+function gameWindow.dressButton(button, gold)
+    local B, look = gameWindow.BUTTON, gold and gameWindow.GOLD or gameWindow.BUTTON
+    local fonts = buttonFonts(look)
     gameWindow.quiet(button)
     for _, key in ipairs({ "Left", "Middle", "Center", "Right" }) do
         if button[key] then
@@ -666,12 +679,12 @@ function gameWindow.dressButton(button)
     button:SetDisabledFontObject(fonts.off)
     button:SetPushedTextOffset(0, 0)
 
-    local skin = { button = button, art = W.button(button, "BACKGROUND"), glow = W.button(button, "HIGHLIGHT") }
+    local skin = { button = button, look = look, art = buttonArt(button, "BACKGROUND", look), glow = buttonArt(button, "HIGHLIGHT", look) }
     W.blendSlices(skin.glow, "ADD")
     W.tintSlices(skin.glow, 1, 1, 1, B.lit)
     local label = button:GetFontString()
     label:ClearAllPoints()
-    label:SetPoint("CENTER", button, "CENTER", 0, B.lift)
+    label:SetPoint("CENTER", button, "CENTER", 0, look.lift)
     gameWindow.watchEnabled(button, function(enabled)
         shadeButton(skin.art, enabled)
     end)
@@ -679,10 +692,43 @@ function gameWindow.dressButton(button)
 end
 
 function gameWindow.layoutButton(skin, width)
-    local height = gameWindow.BUTTON.h
+    local height = skin.look.h
     skin.button:SetSize(width, height)
     W.layoutSlices(skin.art, skin.button, 0, 0, width, height, 1)
     W.layoutSlices(skin.glow, skin.button, 0, 0, width, height, 1)
+end
+
+function gameWindow.newButton(face, text, place, gold, run)
+    local button = CreateFrame("Button", nil, face)
+    button:SetNormalFontObject("GameFontNormal")
+    button:SetText(text)
+    button:SetScript("OnClick", run)
+    local art = gameWindow.dressButton(button, gold)
+    gameWindow.layoutButton(art, place.width)
+    button:SetPoint("TOPLEFT", face, "TOPLEFT", place.x, -place.y)
+    gameWindow.keepFromCursor(button)
+    return art
+end
+
+function gameWindow.newPresser(parent, name, run)
+    local button = CreateFrame("Button", name, parent)
+    button:RegisterForClicks("AnyDown")
+    button:SetScript("OnClick", run)
+end
+
+function gameWindow.newGauge(face, B)
+    local cap, gauge = gameWindow.GAUGE.cap, CreateFrame("Frame", nil, face)
+    W.put(gauge, face, B.x, B.y, B.width, B.height)
+    W.layoutSlices(W.craftSlices(gauge, "ARTWORK", "gauge", cap), gauge, 0, 0, B.width, B.height, 1)
+    gauge.room, gauge.height, gauge.fill = B.width - 4, B.height - 4, W.craftSlices(gauge, "OVERLAY", B.kind or "progress", cap)
+    return gauge
+end
+
+function gameWindow.fillGauge(gauge, share)
+    W.showSlices(gauge.fill, share > 0)
+    if share > 0 then
+        W.layoutSlices(gauge.fill, gauge, 2, 2, math.max(2 * gameWindow.GAUGE.cap, gauge.room * share), gauge.height, 1)
+    end
 end
 
 function gameWindow.alignLabel(label)
@@ -1001,7 +1047,18 @@ local function layoutWaiting()
     end
 end
 
+local function newPress()
+    local button = CreateFrame("Button", gameWindow.PRESS, UIParent)
+    button:RegisterForClicks("AnyDown")
+    button:SetScript("OnClick", function()
+        if SmartNavigation.currentButton then
+            SmartNavigation.currentButton:Click()
+        end
+    end)
+end
+
 xiv.on("PLAYER_LOGIN", function()
+    newPress()
     hooksecurefunc(InputPromptLegends, "CreateInputLegend", function(parent, key)
         if key == gameWindow.WAITING then
             waitingLegend = parent[key]
