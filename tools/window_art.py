@@ -4,7 +4,7 @@ import urllib.request
 from io import BytesIO
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from npc_art import premultiplied, sharpen, shrink, straight, write_blp
 from shape_art import FRAME_CELL, FRAME_RADIUS, FRAME_RECT, MASK_SIZE, rounded
@@ -167,6 +167,46 @@ PALE = (("Character", (480, 192, 32, 16)), (96, 372))
 BLANK = ("CharacterGearSet", (0, 0, 64, 64), 12, (16, 48))
 GLYPH_INK = (216, 198, 168)
 PERSON = (("Character", (48, 48, 48, 48)), (192, 288), (8, 6))
+SLOT = {"size": 64, "edge": 2, "scale": 16, "alpha": 109, "across": 4, "sheet": (256, 128)}
+PAULDRONS = (("Character", (192, 144, 64, 64)), 30, (0, 21), (42, 64), 8)
+SHIRT = (60125, 4, (1, 0, 32, 29), 10)
+BOW = (62805, 8, (0, 0, 64, 64), 5)
+CLOAK = (80, 0, [
+    ("fill", [[(26, 18), (21, 24), (17.5, 36), (13.6, 44), (14.5, 46)], [(14.5, 46), (19, 47.5), (23.4, 46.6)], [(21.6, 62), (20.8, 75.5)],
+        [(20.8, 75.5), (26, 78.4), (34, 77), (42, 78.4), (52, 78.6), (58.6, 75.8)], [(57, 60), (54.6, 47.4)], [(54.6, 47.4), (61, 48), (66.4, 45.6)],
+        [(66.4, 45.6), (65.5, 38), (62.5, 27), (58, 19.6), (53, 16.4)], [(40, 20)]]),
+    ("cut", 1.7, [(27, 24), (25.6, 34), (23.6, 46.6)]),
+    ("cut", 1.7, [(52.4, 23), (53, 34), (54.6, 47.4)]),
+    ("cut", 1.7, [(36, 20), (35.2, 40), (33, 60), (31, 80)]),
+    ("cut", 1.7, [(41, 20), (42.6, 40), (43.6, 60), (44, 80)]),
+    ("cut", 3.4, [(24.4, 17.6), (31, 20.8), (39, 22), (48, 20.4), (54.6, 16.4)]),
+    ("fill", [[(24.4, 17.6), (30, 14), (31, 7), (39, 0.8), (47, 6), (49.6, 13), (54.6, 16.4)], [(54.6, 16.4), (48, 20.4), (39, 22), (31, 20.8), (24.4, 17.6)]]),
+    ("clear", [[(39, 5.4), (34.4, 8), (34, 13), (37.6, 17.4), (41.4, 15), (43, 10), (39, 5.4)]]),
+])
+BANNER = (80, 0, [
+    ("line", 1.7, [(40, 3), (29.5, 25)]),
+    ("line", 1.7, [(40, 3), (49.8, 27)]),
+    ("line", 4.2, [(40, 2.9)]),
+    ("line", 2.6, [(26, 25.6), (32, 23.6), (40, 23.2), (47, 25.6), (53.5, 28.4)]),
+    ("line", 4.8, [(26, 25.6)]),
+    ("line", 4.8, [(53.6, 28.4)]),
+    ("line", 2.6, [(29.6, 67.6), (35, 71), (41, 73.4), (49.6, 74.6)]),
+    ("line", 4.4, [(29.6, 67.4)]),
+    ("line", 4.4, [(49.8, 74.8)]),
+    ("fill", [[(30, 27.4), (35, 26), (41, 26), (49, 29.6)], [(49, 29.6), (48.4, 45), (48.2, 60), (47.8, 71.2)],
+        [(47.8, 71.2), (41.5, 69.9), (36, 67.6), (31.4, 64.4)], [(31.4, 64.4), (30.4, 50), (30.2, 40), (30, 27.4)]]),
+])
+ARROW = (100, 45, [
+    ("fill", [[(50, 10), (56, 18), (61.2, 31), (63.8, 42), (65.2, 52), (66, 61)], [(66, 61), (62.4, 54), (58, 50), (55, 48.5)],
+        [(45, 48.5), (42, 50), (37.6, 54), (34, 61)], [(34, 61), (34.8, 52), (36.2, 42), (38.8, 31), (44, 18), (50, 10)]]),
+    ("cut", 1.7, [(50, 23), (55, 48.5)]),
+    ("cut", 1.7, [(50, 23), (45, 48.5)]),
+    ("fill", [[(55, 50.6), (45, 51.8), (45, 55.2), (55, 54)]]),
+    ("fill", [[(55, 55.7), (45, 56.9), (45, 60.3), (55, 59.1)]]),
+    ("fill", [[(55, 60.8), (45, 62), (45, 65.4), (55, 64.2)]]),
+    ("fill", [[(55, 65.9), (45, 67.1), (45, 70.5), (55, 69.3)]]),
+    ("fill", [[(54.2, 71), (45.8, 72.2), (45.8, 83.2), (54.2, 82)]]),
+])
 GLYPHS = {"first": 62001, "count": 43, "size": 56, "across": 9, "sheet": (512, 512)}
 SPELL_SHEET = (128, 128)
 SPELL_TILE = ("ActionMenu2", (0, 0, 56, 56), (0, 0))
@@ -470,6 +510,77 @@ def character(out):
     sheet.save(os.path.join(out, "Character.tga"), compression="tga_rle")
 
 
+def fitted(mask, soft):
+    size, edge = SLOT["size"], SLOT["edge"]
+    shape = mask.filter(ImageFilter.GaussianBlur(soft)).point(lambda v: 255 if v > 127 else 0)
+    shape = shape.crop(shape.getbbox())
+    scale = (size - 2 * edge) / max(shape.size)
+    shape = shape.resize((round(shape.width * scale), round(shape.height * scale)), Image.LANCZOS)
+    alpha = Image.new("L", (size, size), 0)
+    alpha.paste(shape, ((size - shape.width) // 2, (size - shape.height) // 2))
+    tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    tile.putalpha(alpha.point(lambda v: round(v * SLOT["alpha"] / 255)))
+    return tile
+
+
+def enlarged(mask, soft):
+    scale = SLOT["scale"]
+    return fitted(ImageOps.expand(mask, 1).resize(((mask.width + 2) * scale, (mask.height + 2) * scale), Image.BICUBIC), soft)
+
+
+def pauldrons():
+    (source, box), bottom, left, right, pull = PAULDRONS
+    chest = crop(fetch(ULD % source), box).getchannel("A").point(lambda v: min(255, round(v * 255 / SLOT["alpha"])))
+    pair = Image.new("L", (chest.width, bottom), 0)
+    pair.paste(chest.crop((left[0], 0, left[1], bottom)), (left[0] + pull, 0))
+    pair.paste(chest.crop((right[0], 0, right[1], bottom)), (right[0] - pull, 0))
+    return enlarged(pair, 6)
+
+
+def smooth(points, steps=10):
+    out = []
+    last = len(points) - 1
+    for index in range(last):
+        a, b, c, d = (np.array(points[min(max(index + step, 0), last)], np.float64) for step in (-1, 0, 1, 2))
+        for t in np.arange(steps) / steps:
+            out.append(tuple((2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3) / 2))
+    return out + [points[-1]]
+
+
+def traced(shape):
+    size, turn, steps = shape
+    scale = SLOT["scale"]
+    mask = Image.new("L", (size * scale, size * scale), 0)
+    draw = ImageDraw.Draw(mask)
+    for kind, *rest in steps:
+        if kind in ("fill", "clear"):
+            points = [(x * scale, y * scale) for part in rest[0] for x, y in (smooth(part) if len(part) > 2 else part)]
+            draw.polygon(points, fill=255 if kind == "fill" else 0)
+            continue
+        width, ink = rest[0] * scale, 255 if kind == "line" else 0
+        points = [(x * scale, y * scale) for x, y in smooth(rest[1])]
+        draw.line(points, fill=ink, width=round(width), joint="curve")
+        for x, y in (points[0], points[-1]):
+            draw.ellipse((x - width / 2, y - width / 2, x + width / 2, y + width / 2), fill=ink)
+    return fitted(mask.rotate(turn, Image.BICUBIC), 4)
+
+
+def engraved(glyph):
+    number, edge, box, soft = glyph
+    light = np.asarray(icon(number)).astype(np.float64)[edge:-edge, edge:-edge, :3].mean(axis=-1)
+    low, high = np.percentile(light, 1), np.percentile(light, 70)
+    ink = np.clip((low + (high - low) * 0.75 - light) / ((high - low) * 0.4), 0, 1)
+    return enlarged(Image.fromarray((ink * 255).astype(np.uint8), "L").crop(box), soft)
+
+
+def slots(out):
+    size, across = SLOT["size"], SLOT["across"]
+    sheet = Image.new("RGBA", SLOT["sheet"], (0, 0, 0, 0))
+    for index, tile in enumerate((pauldrons(), traced(CLOAK), engraved(SHIRT), traced(BANNER), engraved(BOW), traced(ARROW))):
+        sheet.paste(tile, (index % across * size, index // across * size))
+    sheet.save(os.path.join(out, "Slots.tga"), compression="tga_rle")
+
+
 def glyphs(out):
     sheet = Image.new("RGBA", GLYPHS["sheet"], (0, 0, 0, 0))
     size, across = GLYPHS["size"], GLYPHS["across"]
@@ -559,6 +670,7 @@ def bake(media):
     post(out)
     deals(out)
     character(out)
+    slots(out)
     glyphs(out)
     spells(out)
     talents(out)

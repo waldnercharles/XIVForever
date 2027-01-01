@@ -137,6 +137,16 @@ window.FIGURES = {
     rangedRole = { 458, 498, 355, 395 },
     magicRole = { 462, 502, 400, 440 },
 }
+window.PIECES_W = 256
+window.PIECES_H = 128
+window.PIECES = {
+    shoulders = { 0, 64, 0, 64 },
+    cloak = { 64, 128, 0, 64 },
+    shirt = { 128, 192, 0, 64 },
+    tabard = { 192, 256, 0, 64 },
+    ranged = { 0, 64, 64, 128 },
+    ammo = { 64, 128, 64, 128 },
+}
 window.SPELLS_SIZE = 128
 window.SPELLS = {
     tile = { 0, 56, 0, 56 },
@@ -231,6 +241,10 @@ end
 
 local function figures(parent, layer, rect, sublevel)
     return window.cut(parent, layer, "Character", window.FIGURES_SIZE, window.FIGURES_SIZE, rect, sublevel)
+end
+
+local function pieces(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Slots", window.PIECES_W, window.PIECES_H, rect, sublevel)
 end
 
 local function spells(parent, layer, rect, sublevel)
@@ -414,6 +428,10 @@ end
 
 function window.figureSlices(parent, layer, name, cap, sublevel)
     return slices(figures, parent, layer, window.FIGURES[name], cap, sublevel)
+end
+
+function window.piece(parent, layer, name, sublevel)
+    return pieces(parent, layer, window.PIECES[name], sublevel)
 end
 
 function window.spellArt(parent, layer, name, sublevel)

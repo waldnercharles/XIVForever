@@ -33,12 +33,11 @@ gear.HAND = 47
 gear.PITCH = 47
 gear.BELOW = { y = 441, x = 143, gap = 3 }
 gear.PIECE = { x = 4, y = 3, size = 32 }
-gear.DULL = { shade = 0.42, alpha = 0.75, crop = 0.12 }
 gear.WEAR = { width = 8, height = 48, top = 4, room = 40, out = 1, low = 0.2 }
 gear.SLOTS = {
-    { "Head", "head" }, { "Neck", "neck" }, { "Shoulder" }, { "Back" }, { "Chest", "chest" }, { "Shirt" }, { "Tabard" }, { "Wrist", "wrist" },
-    { "Hands", "hands" }, { "Waist", "waist" }, { "Legs", "legs" }, { "Feet", "feet" }, { "Finger0", "ring" }, { "Finger1", "ring" },
-    { "Trinket0", "ears" }, { "Trinket1", "ears" },
+    { "Head", "head" }, { "Neck", "neck" }, { "Shoulder", "shoulders" }, { "Back", "cloak" }, { "Chest", "chest" }, { "Shirt", "shirt" },
+    { "Tabard", "tabard" }, { "Wrist", "wrist" }, { "Hands", "hands" }, { "Waist", "waist" }, { "Legs", "legs" }, { "Feet", "feet" },
+    { "Finger0", "ring" }, { "Finger1", "ring" }, { "Trinket0", "ears" }, { "Trinket1", "ears" },
 }
 gear.COLUMN = 8
 gear.HIDDEN = { "BorderFrame" }
@@ -90,19 +89,9 @@ local function paintWear(wear, id)
 end
 
 local function newPiece(button, name)
-    local P, D = gear.PIECE, gear.DULL
-    if name then
-        local piece = W.figure(button, "BORDER", name)
-        W.put(piece, button, P.x, P.y, P.size, P.size)
-        return piece
-    end
-    local piece = button:CreateTexture(nil, "BORDER")
+    local P = gear.PIECE
+    local piece = W.PIECES[name] and W.piece(button, "BORDER", name) or W.figure(button, "BORDER", name)
     W.put(piece, button, P.x, P.y, P.size, P.size)
-    piece:SetTexture(button.backgroundTextureName)
-    piece:SetTexCoord(D.crop, 1 - D.crop, D.crop, 1 - D.crop)
-    piece:SetDesaturated(true)
-    piece:SetVertexColor(D.shade, D.shade, D.shade)
-    piece:SetAlpha(D.alpha)
     return piece
 end
 
@@ -151,8 +140,8 @@ local function dressSlots()
     hideAmmoArt()
     dressSlot("MainHand", "mainHand", gear.LEFT, gear.HAND, "LEFT")
     dressSlot("SecondaryHand", "offHand", gear.RIGHT, gear.HAND, "RIGHT")
-    dressSlot("Ranged", nil, gear.BELOW.x, gear.BELOW.y, "LEFT")
-    dressSlot("Ammo", nil, gear.BELOW.x, gear.BELOW.y, "RIGHT")
+    dressSlot("Ranged", "ranged", gear.BELOW.x, gear.BELOW.y, "LEFT")
+    dressSlot("Ammo", "ammo", gear.BELOW.x, gear.BELOW.y, "RIGHT")
 end
 
 local function placeBelow()
