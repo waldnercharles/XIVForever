@@ -19,9 +19,19 @@ route.NO_WAY = tr("No way there on foot")
 route.SOON = tr("%d yd, under a minute")
 route.LATER = tr("%d yd, about %d min")
 route.FOLDER = "AddOns/Pathlab/"
+route.REACH = 40
+route.SETTLE = 3
 
 route.goal = nil
 route.quest = nil
+route.focus = nil
+route.complete = nil
+route.waiting = nil
+route.steps = {}
+route.count = 0
+route.at = 1
+route.x = nil
+route.y = nil
 route.linked = false
 route.searched = false
 route.watchers = {}
@@ -75,6 +85,62 @@ local function findButtons()
     route.placeButtons()
 end
 
+local function gather()
+    local count, along = 0, 0
+    for _, leg in ipairs(pathlab().GetRoute() or {}) do
+        local points = leg.points
+        for at = 1, #points - 1 do
+            count = count + 1
+            local step = route.steps[count]
+            if step == nil then
+                step = {}
+                route.steps[count] = step
+            end
+            local from, to = points[at], points[at + 1]
+            step.map, step.ride = leg.map, leg.kind == "ride"
+            step.first, step.last = at == 1, at == #points - 1
+            step.x, step.y, step.toX, step.toY = from.x, from.y, to.x, to.y
+            step.from = along
+            along = along + math.sqrt((to.x - from.x) ^ 2 + (to.y - from.y) ^ 2)
+            step.to = along
+        end
+    end
+    route.count, route.at, route.x, route.y = count, 1, nil, nil
+end
+
+local function away(step, x, y)
+    local dx, dy = step.toX - step.x, step.toY - step.y
+    local length = dx * dx + dy * dy
+    local t = 0
+    if length > 0 then
+        t = math.max(0, math.min(1, ((x - step.x) * dx + (y - step.y) * dy) / length))
+    end
+    return (step.x + dx * t - x) ^ 2 + (step.y + dy * t - y) ^ 2
+end
+
+function route.advance(map, x, y)
+    if x == route.x and y == route.y then
+        return
+    end
+    route.x, route.y = x, y
+
+    local steps, here = route.steps, route.at
+    local index = here
+    while index > 1 and steps[here].from - steps[index - 1].to < route.REACH do
+        index = index - 1
+    end
+    local nearest = math.huge
+    while index <= route.count and steps[index].from - steps[here].to < route.REACH do
+        if steps[index].map == map then
+            local distance = away(steps[index], x, y)
+            if distance < nearest then
+                nearest, route.at = distance, index
+            end
+        end
+        index = index + 1
+    end
+end
+
 local function heard(event, id)
     if event == "route" and not route.searched then
         route.searched = true
@@ -83,32 +149,23 @@ local function heard(event, id)
     if id == route.goal and event ~= "route" then
         route.goal, route.quest = nil, nil
     end
+    gather()
     tell()
 end
 
-function route.link()
-    local lab = pathlab()
-    if lab == nil or route.linked then
-        return
-    end
-    route.linked = true
-    lab.Subscribe(heard)
-    C_Timer.After(0, findButtons)
-end
-
-function route.legs()
-    local lab = pathlab()
-    if lab and xiv.setting("mapRoute") then
-        return lab.GetRoute()
-    end
-    return nil
+local function focused()
+    local id = C_SuperTrack.GetSuperTrackedQuestID()
+    return id ~= 0 and id or nil
 end
 
 function route.leading(id)
-    if route.goal then
+    local lab = pathlab()
+    if lab == nil then
+        return xiv.DutyList.waypoint == id and C_Map.HasUserWaypoint()
+    elseif route.goal then
         return route.quest == id
     end
-    return xiv.DutyList.waypoint == id and C_Map.HasUserWaypoint()
+    return focused() == id and (route.waiting ~= nil or lab.GetGoal() ~= nil)
 end
 
 function route.label(id, words)
@@ -124,17 +181,6 @@ function route.can(id)
     return ui ~= nil and (pathlab() ~= nil or C_Map.CanSetUserWaypointOnMap(ui))
 end
 
-function route.stop()
-    if route.goal then
-        pathlab().ClearGoal(route.goal)
-        route.goal, route.quest = nil, nil
-    else
-        C_Map.ClearUserWaypoint()
-        C_SuperTrack.SetSuperTrackedUserWaypoint(false)
-        xiv.DutyList.waypoint = nil
-    end
-    tell()
-end
 
 function route.to(ui, x, y, title, quest)
     local lab = pathlab()
@@ -151,23 +197,80 @@ function route.to(ui, x, y, title, quest)
     tell()
 end
 
-function route.toggle(id)
-    if route.leading(id) then
-        route.stop()
+local function lead()
+    route.waiting = nil
+    if route.focus and pathlab().GetGoal() == nil then
+        local ui, x, y = xiv.QuestFacts.goal(route.focus)
+        if ui then
+            route.to(ui, x, y, C_QuestLog.GetTitleForQuestID(route.focus), route.focus)
+            return
+        end
+    end
+    tell()
+end
+
+local function attend()
+    local id = focused()
+    local complete = id and C_QuestLog.IsComplete(id)
+    if id == route.focus and complete == route.complete then
         return
     end
-    local ui, x, y = xiv.QuestFacts.goal(id)
-    route.to(ui, x, y, C_QuestLog.GetTitleForQuestID(id), id)
+    if route.goal and (route.quest or (id and id ~= route.focus)) then
+        pathlab().ClearGoal(route.goal)
+    end
+    route.focus, route.complete = id, complete
+
+    if route.waiting then
+        route.waiting:Cancel()
+        route.waiting = nil
+    end
+    if id then
+        route.waiting = C_Timer.NewTimer(route.SETTLE, lead)
+    end
+    tell()
+end
+
+function route.stop(id)
+    if pathlab() == nil then
+        C_Map.ClearUserWaypoint()
+        C_SuperTrack.SetSuperTrackedUserWaypoint(false)
+        xiv.DutyList.waypoint = nil
+        tell()
+        return
+    end
+    if id and focused() == id then
+        C_SuperTrack.SetSuperTrackedQuestID(0)
+    end
+    if route.goal then
+        pathlab().ClearGoal(route.goal)
+    end
+    attend()
+end
+
+function route.toggle(id)
+    if route.leading(id) then
+        route.stop(id)
+    elseif pathlab() then
+        if route.goal then
+            pathlab().ClearGoal(route.goal)
+        end
+        C_SuperTrack.SetSuperTrackedQuestID(id)
+        route.focus = nil
+        attend()
+    else
+        local ui, x, y = xiv.QuestFacts.goal(id)
+        route.to(ui, x, y, C_QuestLog.GetTitleForQuestID(id), id)
+    end
 end
 
 function route.status(id)
-    if route.goal == nil or route.quest ~= id then
+    local lab = pathlab()
+    if lab == nil or not route.leading(id) then
         return nil
     end
-    local lab = pathlab()
     local goal, active, yards = lab.GetGoal(), lab.HasRoute()
     if goal == nil then
-        return nil
+        return route.PLANNING
     elseif goal.state == "noway" then
         return route.NO_WAY
     elseif not active then
@@ -179,6 +282,20 @@ function route.status(id)
         return string.format(route.SOON, yards)
     end
     return string.format(route.LATER, yards, minutes)
+end
+
+function route.link()
+    local lab = pathlab()
+    if lab == nil or route.linked then
+        return
+    end
+    route.linked = true
+    lab.Subscribe(heard)
+    xiv.on("SUPER_TRACKING_CHANGED", attend)
+    xiv.on("QUEST_LOG_UPDATE", attend)
+    attend()
+    gather()
+    C_Timer.After(0, findButtons)
 end
 
 xiv.on("PLAYER_ENTERING_WORLD", route.link)

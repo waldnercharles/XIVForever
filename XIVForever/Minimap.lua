@@ -650,13 +650,13 @@ local function placeTracks(yards)
     end
 end
 
-local function placeMarker(facing)
+local function placeMarker(facing, view)
     marker:SetShown(facing ~= nil)
     plug:SetShown(facing ~= nil)
     cone:SetShown(facing ~= nil)
     if facing then
         marker:SetRotation(facing)
-        local dx, dy = paper.cone(cone, minimap.UNIT, facing)
+        local dx, dy = paper.cone(cone, minimap.UNIT, view)
         cone:ClearAllPoints()
         cone:SetPoint("CENTER", disc, "CENTER", dx, dy)
     end
@@ -687,7 +687,8 @@ local function update()
         hideGame()
         showRoot(true)
         bareGame()
-        placeMarker(minimap.bare and 0 or nil)
+        local facing = GetPlayerFacing()
+        placeMarker(minimap.bare and 0 or nil, facing and xiv.CameraYaw.angle(facing) - facing or 0)
         placeSun()
         return
     end
@@ -711,12 +712,14 @@ local function update()
     xiv.MapGround.fade(minimap.ground, minimap.eased - before)
     placeCity(px, py, scale)
     xiv.QuestAreas.place(minimap.shades, -px * scale, py * scale, scale, disc:GetWidth(), disc:GetHeight())
+    xiv.Route.advance(zone.map, x, y)
     xiv.MapRoute.follow(zone, px, py, scale)
     placeTracks(yards)
     placeMarks(px, py, scale)
     xiv.MapParty.follow(zone, px, py, scale)
 
-    placeMarker(GetPlayerFacing() or 0)
+    local facing = GetPlayerFacing() or 0
+    placeMarker(facing, xiv.CameraYaw.angle(facing))
     paper.showReadout(coords, paper.coords(zone, x, y))
     placeSun()
     hideGame()

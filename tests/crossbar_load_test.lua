@@ -816,6 +816,10 @@ check("a game pop-up with the game's cursor takes Back for the game's Focus UI",
 ns.Binds.claim("test-edit", { PADBACK = "XIVForeverTestEdit" }, false)
 check("a claim that doesn't yield keeps Back", overrides["XIVForeverBindOwner"].PADBACK == "XIVForeverTestEdit")
 ns.Binds.release("test-edit")
+ns.Binds.claim("test-map", { PADBACK = ns.Binds.GAME }, false, false, false, true)
+check("a claim can leave Back to the game, over everything else, without binding the game's command",
+    overrides["XIVForeverBindOwner"].PADBACK == nil and ns.Binds.stepped.PADBACK == ns.Binds.FOCUS)
+ns.Binds.release("test-map")
 controls.shownFrames = {}
 controls.isUIFocused = false
 controls:FrameHidden(popup)

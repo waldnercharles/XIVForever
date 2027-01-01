@@ -124,7 +124,8 @@ GetTime = function() return now end
 GOLD_AMOUNT_SYMBOL, SILVER_AMOUNT_SYMBOL, COPPER_AMOUNT_SYMBOL = "g", "s", "c"
 GetLocale = function() return "enUS" end
 local timers = {}
-C_Timer = { After = function(delay, fn) if delay == 0 then fn() else timers[delay] = fn end end }
+C_Timer = { After = function(delay, fn) if delay == 0 then fn() else timers[delay] = fn end end,
+    NewTimer = function(delay, fn) timers[delay] = fn return { Cancel = function() timers[delay] = nil end } end }
 CreateColor = function(...) return { ... } end
 securecallfunction = function(fn, ...) return fn(...) end
 
@@ -326,9 +327,10 @@ C_GamePad = { GetDeviceMappedState = function() return padState end }
 ns.Keybinds = { restZoom = function(on) resting = on end }
 ns.Sounds = { accept = function() end, back = function() end, blocked = function() end, cursor = function() end, leaveHud = function() end, switch = function() end }
 local gameWindow, gameFocused, navLeft, navAsked = false, false, 0, 0
-ns.Binds = { FOCUS = "TOGGLEUIFOCUS", claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end,
+ns.CameraYaw = { angle = function(facing) return facing end }
+ns.Binds = { FOCUS = "TOGGLEUIFOCUS", FOCUS_KEY = "PADBACK", GAME = "game", claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end,
     windowsUp = function() return gameWindow end, uiFocused = function() return gameFocused end }
-ns.DutyNav = { leave = function() navLeft = navLeft + 1 end, refresh = function() navAsked = navAsked + 1 end }
+ns.DutyNav = { active = function() return ns.cursorOut end, leave = function() navLeft = navLeft + 1 end, refresh = function() navAsked = navAsked + 1 end }
 ns.Pad = { HUD = "PADBACK", style = function() return "Letters" end, index = function(key) return key == "PADLSHOULDER" and 5 or 6 end,
     allVariants = function(key) return { key, "SHIFT-" .. key } end }
 ns.GameSettings = { gamepad = function() return gamepad end }
@@ -1575,7 +1577,7 @@ window.focus()
 map.scripts.OnUpdate(map, 1)
 gameWindow = true
 map.scripts.OnUpdate(map, 1)
-check("with a game window up, Back moves on to it", claims["paperMap-back"].PADBACK == "TOGGLEUIFOCUS")
+check("with a game window up, Back moves on to it", claims["paperMap-back"].PADBACK == ns.Binds.GAME)
 gameFocused = true
 map.scripts.OnUpdate(map, 1)
 check("which takes the controller from the map", map.shown and not window.active and claims.paperMap == nil)
@@ -2460,8 +2462,11 @@ do
     check("clicking a quest opens its page too", window.picked == 101 and quest.ui.frame.shown and quest.ui.gold.shown and not L.list.shown
         and not L.dock.footer.shown and not L.dock.hand.shown and not quest.ui.close.shown)
     check("its first button goes back", quest.ui.sheet ~= nil and quest.rows[#quest.rows][1].run == quest.close)
-    hit("PADDRIGHT")
-    check("D-pad right goes in, on Back", window.reading and quest.col == 1)
+    check("the open page has the D-pad, on Back, since the list is under it", window.reading and quest.col == 1)
+    hit("PADDDOWN")
+    hit("PADDUP")
+    check("up and down stay in the page", window.picked == 101 and window.reading and quest.ui.frame.shown)
+    quest.row, quest.col = #quest.rows, 1
     hit("PADDLEFT")
     check("and left from there turns back to the list", not window.reading and not quest.ui.frame.shown and L.list.shown
         and L.dock.footer.shown and map.shown)
@@ -2547,7 +2552,14 @@ do
     check("or, once done, to who takes it", goalMap == 1426 and near(goalX, 0.4) and near(goalY, 0.7))
     points[102] = point
 
+    ;(function()
     local hear, goals, cleared, answer = nil, {}, nil, { state = "route", seconds = 118 }
+    local focus, given = nil, nil
+    C_SuperTrack.GetSuperTrackedQuestID = function() return focus end
+    C_SuperTrack.SetSuperTrackedQuestID = function(id)
+        focus = id ~= 0 and id or nil
+        fire("SUPER_TRACKING_CHANGED")
+    end
     local function yard(mx, my) return { x = zone.north - my * zone.height, y = zone.west - mx * zone.width } end
     local legs = { { map = 0, kind = "walk", points = { yard(0.2, 0.2), yard(0.3, 0.3), yard(0.4, 0.3) } },
         { map = 0, kind = "ride", points = { yard(0.4, 0.3), yard(0.6, 0.6) } }, { map = 1, kind = "walk", points = { yard(0.4, 0.3), yard(0.6, 0.6) } } }
@@ -2555,8 +2567,8 @@ do
     PathlabAPI = { version = 2 }
     check("an older PathLab is left alone", not route.available())
     PathlabAPI = { version = 3, Subscribe = function(fn) hear = fn return function() end end,
-        SetGoal = function(ui, x, y, title, options) goals[#goals + 1] = { ui, x, y, title, options.owner } return true, 40 + #goals end,
-        ClearGoal = function(id) cleared = id hear("cleared", id) end, GetGoal = function() return answer end,
+        SetGoal = function(ui, x, y, title, options) goals[#goals + 1] = { ui, x, y, title, options.owner } given = answer return true, 40 + #goals end,
+        ClearGoal = function(id) cleared, given = id, nil hear("cleared", id) end, GetGoal = function() return given end,
         HasRoute = function() return planned, 642.4 end, GetRoute = function() return planned and legs or nil end }
     ;(function()
         local function piece(source, anchor)
@@ -2590,8 +2602,14 @@ do
         route.placeButtons()
     end)()
     route.toggle(101)
-    check("by handing it the quest's place, under our name", #goals == 1 and goals[1][1] == 1426 and goals[1][2] == 0.5
+    check("by focusing the quest, which PathLab follows by itself", focus == 101 and #goals == 0 and route.leading(101) and waypoint == nil
+        and route.status(101) == "Finding the way")
+    timers[route.SETTLE]()
+    check("or, when it knows no place for it, by handing it ours, under our name", #goals == 1 and goals[1][1] == 1426 and goals[1][2] == 0.5
         and goals[1][4] == "Dwarven Outfitters" and goals[1][5] == "XIVForever" and waypoint == nil)
+    local stood, start = { position[1], position[2] }, yard(0.2, 0.2)
+    position[1], position[2] = start.x, start.y
+    hear("route", 41)
     check("the details say how far it is", route.leading(101) and route.status(101) == "642 yd, about 2 min" and lines():find("642 yd, about 2 min", 1, true) ~= nil)
     check("and its route is drawn on the map, only for the land you see", ns.MapRoute.count == 3 and ns.MapRoute.lines[1].core.shown
         and ns.MapRoute.lines[3].core.alpha < ns.MapRoute.lines[1].core.alpha)
@@ -2613,7 +2631,7 @@ do
         check("cut off at the ring", trail.shown == 1 and near(from[1], 0) and near(from[2], 0) and near(math.sqrt(to[1] ^ 2 + to[2] ^ 2), reach)
             and not trail.lines[2].core.shown)
         mapRoute.follow(zone, -1e6, -1e6, 1)
-        check("and gone when it's out of range", trail.shown == 0 and not trail.lines[1].core.shown)
+        check("away from the way, a line leads back to it", trail.shown == 1 and near(from[1], 0) and near(from[2], 0))
         mapRoute.follow(zone, ax, ay, 0.01)
     end
     followed()
@@ -2634,11 +2652,62 @@ do
     ns.MapRoute.load()
     check("the line can be turned off", ns.MapRoute.count == 0)
     XIVForeverDB.mapRoute = nil
-    route.toggle(101)
-    check("the button stops it", cleared == 41 and not route.leading(101) and route.status(101) == nil)
-    route.toggle(101)
+    ;(function()
+        local mapRoute, trail = ns.MapRoute, ns.MapRoute.trail
+        local function at(mx, my)
+            local spot = yard(mx, my)
+            route.advance(0, spot.x, spot.y)
+            local px, py = ns.PaperMap.uv(zone, spot.x, spot.y)
+            mapRoute.follow(zone, px * ns.PaperMap.ZONE_PX, py * ns.PaperMap.ZONE_PX, 0.01)
+        end
+        hear("route", 41)
+        route.REACH = 1e6
+        at(0.2, 0.2)
+        check("at the start the whole way is ahead", trail.shown == 3 and route.at == 1)
+        at(0.35, 0.31)
+        check("the walked part goes as you walk", trail.shown == 2 and route.at == 2)
+        at(0.25, 0.25)
+        check("and comes back when you walk back", trail.shown == 3 and route.at == 1)
+        route.REACH = 1
+        at(0.5, 0.45)
+        check("a part far ahead isn't taken for where you are", route.at == 2)
+        route.REACH = 40
+        local start, spot = nil, yard(0.35, 0.31)
+        for _, stroke in pairs(mapRoute.lines[2]) do
+            function stroke:SetStartPoint(_, _, x, y) start = { x, y } end
+        end
+        mapRoute.load()
+        route.REACH = 1e6
+        position[1], position[2] = spot.x, spot.y
+        mapRoute.trim()
+        local u, v = ns.PaperMap.uv(zone, spot.x, spot.y)
+        check("the map's line starts at you as well", not mapRoute.lines[1].core.shown and mapRoute.lines[2].core.shown
+            and near(start[1], u * ns.PaperMap.ZONE_PX * mapRoute.zoom) and near(start[2], -v * ns.PaperMap.ZONE_PX * mapRoute.zoom))
+        position[1], position[2] = stood[1], stood[2]
+        route.REACH = 40
+    end)()
+    given = answer
+    C_SuperTrack.SetSuperTrackedQuestID(102)
+    check("focusing another quest lets go of ours", cleared == 41 and not route.leading(101) and route.status(101) == nil and route.leading(102))
+    given = answer
+    timers[route.SETTLE]()
+    check("and leaves it to PathLab when it found the way", #goals == 1 and route.goal == nil and route.leading(102)
+        and route.label(102, route.BUTTONS) == "Stop Route")
+    route.to(1426, 0.3, 0.3, "Inn", nil)
+    check("a place takes over from the quest", #goals == 2 and not route.leading(102))
     hear("replaced", 42)
-    check("a goal someone else replaces isn't sent again", not route.leading(101) and #goals == 2)
+    check("a goal someone else replaces isn't sent again", route.goal == nil and #goals == 2)
+    route.to(1426, 0.3, 0.3, "Inn", nil)
+    C_SuperTrack.SetSuperTrackedQuestID(0)
+    check("letting go of a quest doesn't touch the place", route.goal == 43)
+    route.toggle(102)
+    check("showing the way to a quest does", cleared == 43 and focus == 102)
+    given = answer
+    route.toggle(102)
+    check("the button stops it", focus == nil and not route.leading(102) and route.status(102) == nil)
+    given = nil
+    C_SuperTrack.GetSuperTrackedQuestID, C_SuperTrack.SetSuperTrackedQuestID = function() return nil end, nil
+    end)()
     PathlabAPI = nil
     map:Hide()
     gamepad = false

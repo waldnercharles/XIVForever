@@ -475,6 +475,13 @@ local function drawGold(place, spec, content)
     return ui.sheet
 end
 
+function page.takePad()
+    if xiv.setting("mapDetails") == "page" and page.shown() and mapWindow.active and mapWindow.tool == nil
+        and not mapWindow.reading then
+        mapWindow.read(true)
+    end
+end
+
 function page.draw()
     if not mapWindow.root:IsShown() then
         return
@@ -519,6 +526,7 @@ function page.draw()
     page.row = math.min(page.row, #page.rows)
     page.col = math.min(page.col, #page.rows[page.row])
     scroll()
+    page.takePad()
 end
 
 function page.reserve(total, list)

@@ -112,6 +112,7 @@ QuestAreas.lua
 QuestFacts.lua
 Route.lua
 Tracking.lua
+CameraYaw.lua
 Minimap.lua
 MapFocus.lua
 MapWindow.lua

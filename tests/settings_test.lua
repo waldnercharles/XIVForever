@@ -194,6 +194,11 @@ ns.store("partyPets", "none")
 ns.dropDefaults()
 check("and that pick stays", XIVForeverDB.partyPets == "none")
 
+XIVForeverDB = { talkAt = "TOP", talkX = 12, talkY = -40, settingsVersion = 10 }
+ns.dropDefaults()
+check("version 11 gives yells their own place, starting where you had the text box", ns.setting("yellAt") == "TOP"
+    and ns.setting("yellX") == 12 and ns.setting("yellY") == -40 and XIVForeverDB.yellScale == nil)
+
 XIVForeverDB = { statusSplit = "split", settingsVersion = 7 }
 ns.dropDefaults()
 check("version 8 attaches the status bars to the top right corner, stacked", ns.setting("statusSpot") == "TOPRIGHT"

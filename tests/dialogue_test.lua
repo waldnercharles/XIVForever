@@ -292,7 +292,7 @@ for _, e in ipairs({ "ITEM_TEXT_BEGIN", "ITEM_TEXT_READY", "ITEM_TEXT_CLOSED" })
 
 local allGivenBack = false
 local settings = { dialogue = true, dialogueChoices = "field", dialogueStyles = true, dialogueLines = true, talkScale = 100,
-    talkAt = "BOTTOM", talkX = 0, talkY = 27,
+    talkAt = "BOTTOM", talkX = 0, talkY = 27, yellAt = "BOTTOM", yellX = 0, yellY = 27, yellScale = 100,
     balloons = true, dutyScale = 100, rewardUpgrades = true, rewardGil = "off", rewardPick = "glow",
     talkSpeed = "xiv", talkFade = "xiv", talkAuto = "off", talkVoiceType = "letter", talkHighlight = false,
     spokenGreetingFirst = false, spokenGreetings = "always", spokenStop = "accept", money = "coins",
@@ -428,7 +428,7 @@ check("book HTML becomes plain paragraphs", dialogue.bookText("<HTML><BODY><H1>T
 
 fire("PLAYER_LOGIN")
 check("the text box joins HUD Layout at login, at the bottom centre, 27 up",
-    ns.Layout.frames.talk == talk.frame and talk.frame._.points.BOTTOM[2] == "BOTTOM" and talk.frame._.points.BOTTOM[4] == 27
+    ns.Layout.frames.talk == talk.spots.talk and ns.Layout.frames.yell == talk.spots.yell and talk.frame._.points.BOTTOM[2] == "BOTTOM" and talk.frame._.points.BOTTOM[4] == 27
     and not talk.isOpen())
 check("the game's gossip, quest and book windows stop hearing their events", not CustomGossipFrameManager:IsEventRegistered("GOSSIP_SHOW")
     and not QuestFrame:IsEventRegistered("QUEST_DETAIL") and not ItemTextFrame:IsEventRegistered("ITEM_TEXT_READY")
@@ -1689,6 +1689,24 @@ do
         and talk.frame._.points.TOPLEFT[3] == 80)
     talk.close()
     settings.talkAt, settings.talkX, settings.talkY = "BOTTOM", 0, 27
+
+    settings.yellAt, settings.yellX, settings.yellY = "TOP", 5, -90
+    fire("CHAT_MSG_MONSTER_YELL", "Intruders!", "Hogger")
+    check("a yell has a place of its own", talk.isOpen() and talk.frame._.points.TOP[3] == 5 and talk.frame._.points.TOP[4] == -90
+        and talk.frame._.points.BOTTOM == nil)
+    talk.open({ name = "Ruuj Skogur", style = "normal", text = "Real words." })
+    check("which a conversation doesn't use", talk.frame._.points.BOTTOM[4] == 27 and talk.frame._.points.TOP == nil)
+    check("moving either one in HUD Layout shows its own outline", talk.spots.talk._.points.BOTTOM[4] == 27
+        and talk.spots.yell._.points.TOP[4] == -90)
+    talk.close()
+    advance(20)
+    talk.preview(true)
+    local shouted = talk.speech
+    check("its preview is a shout in that place", shouted.sample and shouted.style == "shout" and talk.frame._.points.TOP[4] == -90)
+    talk.preview()
+    check("and the text box's preview takes over from it", talk.speech ~= shouted and talk.frame._.points.BOTTOM[4] == 27)
+    advance(4)
+    settings.yellAt, settings.yellX, settings.yellY = "BOTTOM", 0, 27
 end
 
 local readsAsked = {}

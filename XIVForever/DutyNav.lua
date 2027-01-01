@@ -42,6 +42,13 @@ dutyNav.header = nil
 
 local BIND = [[
     self:ClearBindings()
+    local hud, back = self:GetAttribute("xiv-key-hud"), self:GetAttribute("xiv-back")
+    if self:GetAttribute("xiv-lent") then
+        self:SetAttribute("xiv-lent", nil)
+        if hud and back then
+            self:GetFrameRef("xiv-owner"):SetBindingClick(true, hud, back)
+        end
+    end
     local mode = self:GetAttribute("xiv-mode")
     if not mode then
         return
@@ -77,7 +84,6 @@ local BIND = [[
         end
     end
     self:SetBindingClick(true, self:GetAttribute("xiv-key-cancel"), "XIVForeverDutyCancel")
-    local hud = self:GetAttribute("xiv-key-hud")
     if not hud then
         return
     end
@@ -87,7 +93,8 @@ local BIND = [[
     elseif self:GetAttribute("xiv-map") == 1 then
         self:SetBindingClick(true, hud, "XIVForeverMapFocus")
     elseif self:GetAttribute("xiv-windows") == 1 then
-        self:SetBinding(true, hud, "TOGGLEUIFOCUS")
+        self:GetFrameRef("xiv-owner"):ClearBinding(hud)
+        self:SetAttribute("xiv-lent", 1)
     else
         self:SetBindingClick(true, hud, "XIVForeverDutyOpen")
     end
@@ -379,6 +386,7 @@ function dutyNav.build()
     end
     local header = CreateFrame("Frame", "XIVForeverDutyNav", UIParent, "SecureHandlerStateTemplate")
     header:SetAttribute("xiv-bind", BIND)
+    SecureHandlerSetFrameRef(header, "xiv-owner", xiv.Binds.owner)
     dutyNav.header = header
     makeButton(header, "XIVForeverDutyOpen", OPEN)
     for _, step in ipairs(dutyNav.STEPS) do
@@ -492,6 +500,7 @@ local function offer(header)
         return
     end
     dutyNav.claimed, dutyNav.target = key, target
+    header:SetAttribute("xiv-back", key and target)
     if key then
         xiv.Binds.claim(dutyNav.CLAIM, { [key] = target }, true)
     else
@@ -585,7 +594,9 @@ xiv.Binds.onCommit(function(game)
     if not dutyNav.built then
         return
     end
-    dutyNav.header:SetAttribute("xiv-windows", xiv.Binds.windowsUp() and 1 or nil)
+    local windows = xiv.Pad.HUD == xiv.Binds.FOCUS_KEY and xiv.Binds.windowsUp()
+    dutyNav.header:SetAttribute("xiv-windows", windows and 1 or nil)
+    dutyNav.header:SetAttribute("xiv-lent", nil)
     if not dutyNav.active() then
         return
     end

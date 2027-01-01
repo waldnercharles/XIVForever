@@ -37,6 +37,9 @@ rolls.CHOICES = {
     { key = "PAD2", x = 305, vote = 0, field = "pass", why = nil },
 }
 rolls.TRANSMOG = 4
+rolls.SAMPLES = { 5191, 5193, 5192 }
+rolls.SAMPLE_TIME = 60
+rolls.PREVIEW = 3
 rolls.LEVEL = 30
 
 local W, G, S = xiv.Window, xiv.GameWindow, xiv.ItemSlot
@@ -51,6 +54,7 @@ local tiles = {}
 local seated = {}
 local owed = {}
 local aimed = nil
+local sampledUntil = nil
 
 function rolls.nameColor(quality)
     return rolls.RARITY[quality] or rolls.WHITE
@@ -131,7 +135,20 @@ function rolls.add(id, time, key, now)
 end
 
 function rolls.clear()
-    list, chosen, folded, widest = {}, nil, false, 0
+    list, chosen, folded, widest, sampledUntil = {}, nil, false, 0, nil
+end
+
+local function fillSamples(now)
+    for index, item in ipairs(rolls.SAMPLES) do
+        local roll = list[index]
+        if roll == nil then
+            roll = { id = -index, time = rolls.SAMPLE_TIME * 1000, ends = now + rolls.SAMPLE_TIME, icon = C_Item.GetItemIconByID(item), count = 1,
+                quality = Enum.ItemQuality.Rare, need = true, greed = true, pass = true, done = false, players = {}, waiting = {} }
+            list[index] = roll
+        end
+        roll.name = C_Item.GetItemNameByID(item) or ""
+    end
+    chosen = list[1]
 end
 
 function rolls.settle(now)
@@ -262,7 +279,7 @@ function rolls.status(roll)
 end
 
 local function vote(choice)
-    if chosen and not chosen.done and chosen[choice.field] then
+    if chosen and not chosen.done and not sampledUntil and chosen[choice.field] then
         RollOnLoot(chosen.id, choice.field == "greed" and chosen.transmog and rolls.TRANSMOG or choice.vote)
     end
 end
@@ -290,7 +307,7 @@ end
 
 local function showTip(tile)
     local roll = list[tile.index]
-    if not roll then
+    if not roll or sampledUntil then
         return
     end
     GameTooltip:SetOwner(tile.button, "ANCHOR_RIGHT")
@@ -439,7 +456,9 @@ local function place()
     panel.bandWidth, panel.timerWidth = nil, nil
     placeTiles()
     placeParts()
-    G.place(panel.frame, rolls.PREFIX, sheet.width, sheet.height)
+    if not panel.moving then
+        G.place(panel.frame, rolls.PREFIX, sheet.width, sheet.height)
+    end
 end
 
 local function freeCard(card)
@@ -501,7 +520,7 @@ local function paint()
 end
 
 local function wanted()
-    return #list > 0 and (pad:IsShown() or rolls.open() == 0 or not InputUtil.IsGamepadUIEnabled())
+    return #list > 0 and (sampledUntil ~= nil or pad:IsShown() or rolls.open() == 0 or not InputUtil.IsGamepadUIEnabled())
 end
 
 function rolls.refresh()
@@ -534,6 +553,11 @@ local function aim()
 end
 
 local function update()
+    if sampledUntil and GetTime() > sampledUntil and not panel.moving then
+        rolls.clear()
+        rolls.refresh()
+        return
+    end
     aim()
     if #list > 0 and rolls.open() == 0 then
         rolls.settle(GetTime())
@@ -631,11 +655,27 @@ local function newClose()
     panel.close = close
 end
 
+local function makeMovable(frame)
+    frame:SetMovable(true)
+    frame:SetDontSavePosition(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function()
+        panel.moving = true
+        frame:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        panel.moving = false
+        xiv.store("rollsAt", xiv.Layout.nearest(frame))
+        xiv.Layout.reanchor(rolls.PREFIX)
+    end)
+end
+
 local function build()
     local frame, N, T = CreateFrame("Button", "XIVForeverRolls", UIParent), rolls.NAME, rolls.TITLE
     panel = { frame = frame, back = W.dealPanel(frame, "BACKGROUND"), band = W.dealBand(frame, "BORDER"), choices = {}, close = nil,
         title = W.text(frame, "CENTER", T.size, rolls.GOLD), name = W.text(frame, "CENTER", N.size, rolls.WHITE),
-        status = W.text(frame, "CENTER", rolls.STATUS.size, rolls.WHITE), shown = nil, timerWidth = nil, bandWidth = nil }
+        status = W.text(frame, "CENTER", rolls.STATUS.size, rolls.WHITE), shown = nil, timerWidth = nil, bandWidth = nil, moving = false }
     frame:SetFrameStrata("HIGH")
     frame:SetClampedToScreen(true)
     frame:Hide()
@@ -644,6 +684,8 @@ local function build()
         rolls.refresh()
     end)
     frame:SetScript("OnUpdate", update)
+    makeMovable(frame)
+    xiv.Layout.add(rolls.PREFIX, frame)
 
     panel.name:SetWidth(N.text)
     newTimer()
@@ -654,6 +696,7 @@ local function build()
     for index, text in ipairs({ NEED, GREED, PASS }) do
         panel.choices[index] = newChoice(rolls.CHOICES[index], text)
     end
+    place()
 end
 
 local function showHints()
@@ -726,6 +769,17 @@ function rolls.apply()
     end
 end
 
+function rolls.preview()
+    if panel == nil then
+        return
+    end
+    if #list == 0 or sampledUntil then
+        sampledUntil = GetTime() + rolls.PREVIEW
+        fillSamples(GetTime())
+    end
+    rolls.refresh()
+end
+
 function rolls.needs()
     if xiv.setting("rolls") ~= "ffxiv" then
         return tr("Change %1 from Default to use this setting.", tr("Loot rolls"))
@@ -745,6 +799,9 @@ function rolls.setup()
     hooksecurefunc("RollOnLoot", rolls.voted)
 
     xiv.on("START_LOOT_ROLL", function(_, id, time, key)
+        if sampledUntil then
+            rolls.clear()
+        end
         rolls.tidy(GetTime())
         rolls.add(id, time, key, GetTime())
         folded = false

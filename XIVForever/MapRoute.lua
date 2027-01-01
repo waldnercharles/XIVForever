@@ -4,6 +4,7 @@ local mapRoute = {}
 xiv.MapRoute = mapRoute
 
 local mapWindow = xiv.MapWindow
+local route = xiv.Route
 
 mapRoute.GAP = 5
 mapRoute.MOST = 240
@@ -19,7 +20,10 @@ mapRoute.TRAIL = {
 mapRoute.lines = {}
 mapRoute.runs = {}
 mapRoute.count = 0
+mapRoute.first = 1
 mapRoute.zoom = nil
+mapRoute.x = nil
+mapRoute.y = nil
 mapRoute.trail = { lines = {}, runs = {}, count = 0, shown = 0, zone = nil, x = nil, y = nil, scale = nil }
 
 local layer = CreateFrame("Frame", nil, mapWindow.view)
@@ -46,39 +50,43 @@ local function lineAt(index)
     return line
 end
 
-local function traceEvery(legs, runs, zone, gap)
-    local count = 0
-    for _, leg in ipairs(legs) do
-        local lastX, lastY = nil, nil
-        local points, ride = leg.points, leg.kind == "ride"
-        for at = 1, #points do
-            local x, y = xiv.WorldMap.spot(zone, leg.map, points[at].x, points[at].y)
+local function traceEvery(runs, zone, gap)
+    local count, first = 0, 1
+    local lastX, lastY = nil, nil
+    for index = 1, route.count do
+        local step = route.steps[index]
+        if step.first then
+            first, lastX, lastY = index, xiv.WorldMap.spot(zone, step.map, step.x, step.y)
+        end
+        if lastX then
+            local x, y = xiv.WorldMap.spot(zone, step.map, step.toX, step.toY)
             if x == nil then
-                break
-            end
-            if lastX == nil then
-                lastX, lastY = x, y
-            elseif at == #points or (x - lastX) ^ 2 + (y - lastY) ^ 2 >= gap * gap then
+                lastX = nil
+            elseif step.last or (x - lastX) ^ 2 + (y - lastY) ^ 2 >= gap * gap then
                 count = count + 1
                 local run = runs[count]
                 if run == nil then
                     run = {}
                     runs[count] = run
                 end
-                run.x, run.y, run.toX, run.toY, run.ride = lastX, lastY, x, y, ride
-                lastX, lastY = x, y
+                run.x, run.y, run.toX, run.toY, run.ride = lastX, lastY, x, y, step.ride
+                run.first, run.last = first, index
+                first, lastX, lastY = index + 1, x, y
             end
         end
     end
     return count
 end
 
-local function trace(legs, runs, zone)
+local function trace(runs, zone)
+    if not xiv.setting("mapRoute") then
+        return 0
+    end
     local gap = mapRoute.GAP
-    local count = traceEvery(legs, runs, zone, gap)
+    local count = traceEvery(runs, zone, gap)
     while count > mapRoute.MOST do
         gap = gap * 2
-        count = traceEvery(legs, runs, zone, gap)
+        count = traceEvery(runs, zone, gap)
     end
     return count
 end
@@ -92,7 +100,43 @@ local function stretch()
             stroke:SetEndPoint("TOPLEFT", canvas, run.toX * zoom, -run.toY * zoom)
         end
     end
-    mapRoute.zoom = zoom
+    mapRoute.zoom, mapRoute.x = zoom, nil
+end
+
+local function shownZone()
+    if mapWindow.world then
+        return nil
+    end
+    return mapWindow.zone
+end
+
+function mapRoute.trim()
+    local instance, x, y = xiv.PaperMap.standing()
+    if mapRoute.count == 0 or instance == nil then
+        return
+    end
+    route.advance(instance, x, y)
+
+    local runs, first = mapRoute.runs, 1
+    while first <= mapRoute.count and runs[first].last < route.at do
+        first = first + 1
+    end
+    if first ~= mapRoute.first then
+        mapRoute.first = first
+        stretch()
+        for index = 1, mapRoute.count do
+            mapRoute.lines[index].edge:SetShown(index >= first)
+            mapRoute.lines[index].core:SetShown(index >= first)
+        end
+    end
+
+    local px, py = xiv.WorldMap.spot(shownZone(), instance, x, y)
+    if px and first <= mapRoute.count and runs[first].first <= route.at and (px ~= mapRoute.x or py ~= mapRoute.y) then
+        mapRoute.x, mapRoute.y = px, py
+        for _, stroke in pairs(mapRoute.lines[first]) do
+            stroke:SetStartPoint("TOPLEFT", canvas, px * mapRoute.zoom, -py * mapRoute.zoom)
+        end
+    end
 end
 
 function mapRoute.place()
@@ -108,14 +152,8 @@ function mapRoute.place()
 end
 
 function mapRoute.load()
-    local legs, zone, count = xiv.Route.legs(), nil, 0
-    if mapWindow.world == nil then
-        zone = mapWindow.zone
-    end
-    if legs then
-        count = trace(legs, mapRoute.runs, zone)
-    end
-    mapRoute.count, mapRoute.zoom = count, nil
+    local count = trace(mapRoute.runs, shownZone())
+    mapRoute.count, mapRoute.first, mapRoute.zoom = count, 1, nil
     for index = 1, count do
         local line, ride = lineAt(index), mapRoute.runs[index].ride
         line.edge:SetAlpha(mapRoute.EDGE.alpha * (ride and mapRoute.RIDE or 1))
@@ -128,6 +166,7 @@ function mapRoute.load()
         mapRoute.lines[index].core:Hide()
     end
     mapRoute.place()
+    mapRoute.trim()
 end
 
 local ring = CreateFrame("Frame", nil, xiv.Minimap.disc)
@@ -170,9 +209,8 @@ end
 function mapRoute.follow(zone, px, py, scale)
     local trail, shown = mapRoute.trail, 0
     if zone ~= trail.zone then
-        local legs = xiv.Route.legs()
         trail.zone, trail.x = zone, nil
-        trail.count = legs and trace(legs, trail.runs, zone) or 0
+        trail.count = trace(trail.runs, zone)
     end
     if px == trail.x and py == trail.y and scale == trail.scale then
         return
@@ -181,12 +219,17 @@ function mapRoute.follow(zone, px, py, scale)
 
     for index = 1, trail.count do
         local run = trail.runs[index]
-        local ax, ay = (run.x - px) * scale, (run.y - py) * scale
-        local dx, dy = (run.toX - run.x) * scale, (run.toY - run.y) * scale
-        local from, to = within(ax, ay, dx, dy)
-        if from < to then
-            shown = shown + 1
-            drawRun(trailLine(shown), ax, ay, dx, dy, from, to, run.ride)
+        if run.last >= route.at then
+            local ax, ay = (run.x - px) * scale, (run.y - py) * scale
+            if run.first <= route.at then
+                ax, ay = 0, 0
+            end
+            local dx, dy = (run.toX - px) * scale - ax, (run.toY - py) * scale - ay
+            local from, to = within(ax, ay, dx, dy)
+            if from < to then
+                shown = shown + 1
+                drawRun(trailLine(shown), ax, ay, dx, dy, from, to, run.ride)
+            end
         end
     end
     for index = shown + 1, trail.shown do
@@ -203,4 +246,4 @@ function mapRoute.redraw()
     end
 end
 
-xiv.Route.watch(mapRoute.redraw)
+route.watch(mapRoute.redraw)
