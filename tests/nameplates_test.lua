@@ -462,9 +462,25 @@ units.nameplate1.target = true
 fire("PLAYER_TARGET_CHANGED")
 units.nameplate1.mark = 8
 fire("RAID_TARGET_UPDATE")
-check("a raid marker floats above the name", view.mark.shown and view.mark.raid == 8)
-check("the target arrow rests its tip on the name's capitals", plates.tipFor(rat) == view.tip
+check("a raid marker stands on the name, over the plate's middle", view.mark.shown and view.mark.raid == 8
+    and near(view.mark.width, plates.MARK.size * plates.CAP_HEIGHT * ns.DEFAULTS.plateMarkSize / 100) and near(view.mark.points.BOTTOM[3], 0)
+    and near(view.mark.points.BOTTOM[4], plates.MARK.rise * plates.CAP_HEIGHT))
+check("and the target arrow keeps its tip on the name's capitals", plates.tipFor(rat) == view.tip
     and near(view.tip.points.CENTER[4], plates.CAP_HEIGHT - plates.TIP_OVERLAP))
+XIVForeverDB.plateMarkSize = 150
+plates.changed()
+check("Raid marker size grows it from the same foot",
+    near(view.mark.width, plates.MARK.size * plates.CAP_HEIGHT * 1.5)
+    and near(view.mark.points.BOTTOM[4], plates.MARK.rise * plates.CAP_HEIGHT))
+XIVForeverDB.plateMarkSize = nil
+plates.changed()
+units.nameplate1.mark = secret(7)
+fire("RAID_TARGET_UPDATE")
+check("and still shows when the game keeps it secret, as in fights and dungeons", view.mark.shown
+    and issecretvalue(view.mark.raid) and view.mark.raid.v == 7)
+units.nameplate1.mark = nil
+fire("RAID_TARGET_UPDATE")
+check("and leaves when it's cleared", not view.mark.shown)
 
 units.nameplate1.fighting = false
 units.nameplate7.fighting = false
@@ -617,7 +633,7 @@ check("an NPC's title sits on a line under the name between FFXIV's diamond brac
 check("from QuestieDB, without reading the tooltip", tipReads == reads)
 check("a quest to take puts the side quest's ! over the name, its foot on the title line",
     questAt(inn.quest, "side", "offer") and inn.quest.points.BOTTOM[1] == inn.root
-    and near(inn.quest.points.BOTTOM[4], -drop - plates.QUEST.sink * cap))
+    and near(inn.quest.points.BOTTOM[4], -drop + plates.QUEST.rise * cap))
 check("the clicks reach down over the title", near(inn.bounds.points.BOTTOMRIGHT[4], -(plates.HIT_PAD + drop)))
 local B = plates.BAR
 XIVForeverDB.plateNpcBar = "hurt"
@@ -634,7 +650,7 @@ check("Title size shrinks the title and its brackets, and moves it up to keep it
     near(inn.title.fs.size, A.scaled(plates.NAME_SIZE) * 0.8) and near(inn.title.fs.points.CENTER[4], M * 0.8 - small)
     and near(inn.open.core.width, glyphs.glyphs.open.core[3] * glyphSize * 0.8)
     and near(inn.bar.frame.points.TOP[4], -(small + B.drop))
-    and near(inn.quest.points.BOTTOM[4], -small - plates.QUEST.sink * cap))
+    and near(inn.quest.points.BOTTOM[4], -small + plates.QUEST.rise * cap))
 XIVForeverDB.plateNpcTitleColor = "d9b380"
 plates.changed()
 local tan = { ns.Appearance.soften(ns.Appearance.color("d9b380")) }
@@ -700,9 +716,14 @@ local rat2 = plates.views[add("nameplate25", { name = "Sewer Rat", level = 58, e
         { type = 18, leftText = "Xivtest" }, { type = 8, leftText = "Rats: 4/10" } } } })]
 check("an enemy your quest needs gets the quest's empty frame over its name", rat2.form == "enemy"
     and questAt(rat2.quest, "side", "target")
-    and near(rat2.quest.points.BOTTOM[4], -plates.QUEST.sink * cap) and not rat2.count.fs.shown)
-local frameTop = -plates.QUEST.sink * cap + (1 - art.quest.cells.side.target[3]) * plates.QUEST.size * cap
-check("a raid marker on it floats above the frame", near(rat2.mark.points.BOTTOM[4], frameTop + plates.MARK.rise))
+    and near(rat2.quest.points.BOTTOM[4], plates.QUEST.rise * cap) and not rat2.count.fs.shown)
+units.nameplate25.mark = 8
+fire("RAID_TARGET_UPDATE")
+check("a raid marker takes the quest frame's place", rat2.mark.shown and not rat2.quest.shown
+    and near(rat2.mark.points.BOTTOM[4], plates.MARK.rise * cap))
+units.nameplate25.mark = nil
+fire("RAID_TARGET_UPDATE")
+check("which comes back when the marker is cleared", rat2.quest.shown and not rat2.mark.shown)
 local hidden = plates.views[add("nameplate26", { name = secret("Sewer Rat"), level = 58, enemy = true, hp = 1, max = 1,
     guid = "Creature-0-1-2-3-500-00007", tip = units.nameplate25.tip })]
 check("a quest enemy whose name the game keeps secret still gets its frame, spaced as if the name were gauge-wide",
@@ -729,8 +750,7 @@ XIVForeverDB.plateEnemyName = "never"
 plates.changed()
 check("the frame stays when the name is hidden, where the name would be", not rat2.words.shown
     and shownIn(rat2.quest, rat2) and shownIn(rat2.count.fs, rat2)
-    and near(rat2.quest.points.BOTTOM[3], 0) and near(rat2.quest.points.BOTTOM[4], -plates.QUEST.sink * cap))
-check("and a raid marker still floats above it", near(rat2.mark.points.BOTTOM[4], frameTop + plates.MARK.rise))
+    and near(rat2.quest.points.BOTTOM[3], 0) and near(rat2.quest.points.BOTTOM[4], plates.QUEST.rise * cap))
 XIVForeverDB.plateEnemyName = nil
 
 local gauge = plates.BAR.w / 2 + plates.FRAME.inset * plates.HR
@@ -739,12 +759,37 @@ XIVForeverDB.plateEnemyQuestSpot = "barLeft"
 XIVForeverDB.plateEnemyQuestX = -4
 XIVForeverDB.plateEnemyQuestY = 2
 plates.changed()
-check("Left of the HP gauge puts the frame's right edge a gap before the gauge, on its middle, then nudges it",
-    near(rat2.quest.points.BOTTOM[3], -gauge - plates.QUEST.gap - (target[5] - 0.5) * size - 4)
+local function rowEnds()
+    local shift, half = rat2.name.fs.points.CENTER[3], rat2.name.fs:GetStringWidth() / 2
+    return -shift - half - (rat2.rank and plates.ICON.size - plates.ICON.reach or 0), shift + half
+end
+local first, last = rowEnds()
+check("Left of the HP gauge puts the frame's right edge a gap before the gauge or the level, on the gauge's middle, then nudges it",
+    near(rat2.quest.points.BOTTOM[3], math.min(-gauge, first) - plates.QUEST.gap - (target[5] - 0.5) * size - 4)
     and near(rat2.quest.points.BOTTOM[4], -plates.BAR.drop - plates.BAR.h / 2 - middle + 2))
 check("and the count moves to the frame's outer side", rat2.count.fs.points.RIGHT ~= nil
     and rat2.count.fs.points.RIGHT[1] == rat2.quest and near(rat2.count.fs.points.RIGHT[3], (target[4] - 0.5) * size))
-check("the raid marker stays over the name", near(rat2.mark.points.BOTTOM[4], math.max(cap, 0) + plates.MARK.rise))
+units.nameplate25.mark = 8
+fire("RAID_TARGET_UPDATE")
+check("a raid marker leaves a frame that isn't over the name alone", rat2.mark.shown and rat2.quest.shown
+    and rat2.count.fs.shown and near(rat2.mark.points.BOTTOM[4], plates.MARK.rise * cap))
+units.nameplate25.mark = nil
+fire("RAID_TARGET_UPDATE")
+rat2.name.fs.text = "Young Nightsaber Stalker"
+plates.changed()
+first, last = rowEnds()
+check("a level that reaches past the gauge pushes the frame further out", first < -gauge
+    and near(rat2.quest.points.BOTTOM[3], first - plates.QUEST.gap - (target[5] - 0.5) * size - 4))
+XIVForeverDB.plateEnemyName = "never"
+plates.changed()
+check("but not while the name row is hidden",
+    near(rat2.quest.points.BOTTOM[3], -gauge - plates.QUEST.gap - (target[5] - 0.5) * size - 4))
+XIVForeverDB.plateEnemyName = nil
+XIVForeverDB.plateEnemyQuestSpot = "barRight"
+plates.changed()
+check("Right of the HP gauge keeps clear of the name", last > gauge
+    and near(rat2.quest.points.BOTTOM[3], last + plates.QUEST.gap - (target[4] - 0.5) * size - 4))
+rat2.name.fs.text = "Sewer Rat"
 XIVForeverDB.plateEnemyQuestSpot = "below"
 XIVForeverDB.plateEnemyQuestX = nil
 XIVForeverDB.plateEnemyQuestY = nil
@@ -1329,6 +1374,13 @@ stage:SetSize(788, 340)
 XIVForeverDB.nameplates = "game"
 check("no preview while nameplates are Default", plates.sample(stage) == nil and plates.sample(stage, "party") == nil)
 XIVForeverDB.nameplates = nil
+plates.sample(stage, nil, plates.PANEL.mark)
+local _, markedZoom = plates.sample(stage, nil, plates.PANEL.mark)
+check("the Raid marker size preview shows a marker over the enemy only", plates.panel.views[1].mark.shown
+    and plates.panel.views[1].mark.raid == plates.PANEL.mark and not plates.panel.views[2].mark.shown)
+local _, plainZoom = plates.sample(stage)
+check("and the other previews have none and no room for one", not plates.panel.views[1].mark.shown
+    and plainZoom >= markedZoom)
 loaded.DaylightUI_Nameplates = true
 check("or while DaylightUI draws them", plates.sample(stage, "enemy") == nil)
 loaded.DaylightUI_Nameplates = nil
