@@ -20,8 +20,9 @@ local RECIPES = {
     { recipeID = 13, name = "Anti-Venom", categoryID = 2, itemLevel = 16, maxTrivialLevel = 150, relativeDifficulty = 0, canSkillUp = false, learned = true, favorite = false },
     { recipeID = 14, name = "Wool Bandage", categoryID = 1, itemLevel = 23, maxTrivialLevel = 150, relativeDifficulty = 0, canSkillUp = true, learned = false, favorite = false },
     { recipeID = 15, name = "Rune of Healing", categoryID = 9, itemLevel = 1, maxTrivialLevel = 1, relativeDifficulty = 3, canSkillUp = false, learned = false, favorite = false },
+    { recipeID = 16, name = "Obsidian Bar", categoryID = 0, itemLevel = 1, maxTrivialLevel = 330, relativeDifficulty = 0, canSkillUp = false, learned = false, favorite = false },
 }
-local COUNTS = { [11] = 4, [12] = 2, [13] = 0 }
+local COUNTS = { [11] = 4, [12] = 2, [13] = 0, [16] = 0 }
 local plans = 0
 local line = 129
 
@@ -36,7 +37,7 @@ C_TradeSkillUI = {
     GetBaseProfessionInfo = function() return { professionID = line, professionName = "First Aid", skillLevel = 80, maxSkillLevel = 150, skillModifier = 0 } end,
     IsTradeSkillLinked = function() return false end,
     IsTradeSkillGuild = function() return false end,
-    GetAllRecipeIDs = function() return { 11, 12, 13, 14, 15 } end,
+    GetAllRecipeIDs = function() return { 11, 12, 13, 14, 15, 16 } end,
     GetRecipeInfo = function(id) return RECIPES[id - 10] end,
     GetCraftableCount = function(id) return COUNTS[id] end,
     GetRecipeSchematic = function(id)
@@ -65,6 +66,13 @@ eq("the best skill-ups come first", names(), "13 12 11")
 eq("categories follow the game's order", recipes.categories[1].name .. " " .. recipes.categories[2].name, "Curatives Bandages")
 eq("one favorite", recipes.favorites, 1)
 eq("the season's recipes stay out", recipes.byID[15], nil)
+eq("and so does one the game files nowhere, as Mining has", recipes.byID[16], nil)
+RECIPES[6].learned = true
+recipes.gather()
+eq("unless you know it", names(), "16 13 12 11")
+eq("without a category of its own", #recipes.categories, 2)
+RECIPES[6].learned = false
+recipes.gather()
 
 recipes.group = 1
 eq("a category shows its own recipes", names(), "12 11")

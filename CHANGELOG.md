@@ -1,14 +1,14 @@
-## New
-
-- Nameplate Settings > General > Raid marker size sets the size of the raid marker above a name. 100% is the size in XIV, and the default is 60%.
-
 ## Changes
 
-- Quest icons above names are higher, as in XIV. Before, they covered part of the name.
+- When your gear score stays the same, the upgrade arrow now marks items that fill an empty slot, or that have more armor or more weapon damage. The tooltip gives the reason. Recommended Gear uses the same rule.
+- The quest details on the map also mark the best reward with the upgrade arrow.
+- The upgrade arrow on quest rewards has a dark edge, so that you can see it on light icons.
 
 ## Fixes
 
-- Raid markers, such as the skull and the cross, did not show on nameplates and the target bar. On a nameplate, the marker takes the place of a quest icon above the name. On the target bar, it is to the left of the bar.
-- A quest icon to the left or the right of the HP gauge covered the level or the name of an enemy.
+- The Crafting Log was empty for characters with Mining.
+- Items with only armor or weapon damage, such as most gear of a new character, did not get an upgrade arrow, even when the slot was empty.
+- On screens with little space between the merchant and the bags, item tooltips covered the two windows. The tooltips are now between the windows, and your equipped items are below them.
+- In the overview of your professions, the text about Cooking and Fishing went out of its box.
 
 Needs XIV Forever Media v0.1.9-beta and XIV Forever Maps v0.1.3-beta.

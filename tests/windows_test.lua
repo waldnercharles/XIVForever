@@ -773,6 +773,30 @@ tip:ClearAllPoints()
 ns.SlotCursor.dockTip(buttons[0][1], tip)
 eq("the mouse keeps the game's tooltip", next(tip._.points), nil)
 style = true
+
+local nextDoor, shopFace = newObject("Frame"), newObject("Frame")
+shopFace._.left, shopFace._.top, shopFace._.width = 16, 652, 584
+ns.GameWindow.skins[nextDoor] = { face = shopFace }
+UIParent:SetSize(1365, 768)
+face._.left, face._.top, buttons[0][1]._.left = 841, 654, 900
+tip._.height, worn._.height, spare._.height = 120, 326, 122
+worn:Show()
+spare:Show()
+ns.SlotCursor.dockTip(buttons[0][1], tip)
+eq("between two windows the tooltip still docks on the free side", tip._.points.TOPRIGHT and tip._.points.TOPRIGHT.x, -4)
+check("what you wear goes under it, one below the other, both hung from the tooltip since the game hangs one from the other",
+    worn._.points.TOPRIGHT.to == tip and worn._.points.TOPRIGHT.y == -142 and spare._.points.TOPRIGHT.to == tip and spare._.points.TOPRIGHT.y == -490)
+eq("and the column moves up to end on the screen", tip._.points.TOPRIGHT.y, -54 + 612 + 4 - 600)
+worn._.height = 630
+ns.SlotCursor.dockTip(buttons[0][1], tip)
+check("a box too tall for the column goes beside it", worn._.points.TOPRIGHT.to == tip and worn._.points.TOPRIGHT.toPoint == "TOPLEFT"
+    and spare._.points.TOPRIGHT.to == tip and spare._.points.TOPRIGHT.y == -142)
+eq("and the rest fits without moving", tip._.points.TOPRIGHT.y, -54)
+worn:Hide()
+spare:Hide()
+ns.GameWindow.skins[nextDoor] = nil
+UIParent:SetSize(1920, 1080)
+buttons[0][1]._.left = nil
 face._.left, face._.top = 0, 0
 
 settings.itemStacks = true

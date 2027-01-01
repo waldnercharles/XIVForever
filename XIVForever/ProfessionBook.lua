@@ -23,7 +23,7 @@ book.MAINS = 2
 book.CAP = 7
 book.GLYPH = 40
 book.NAME = { size = 14, note = 12 }
-book.MISSING = { x = 18, name = 20, note = 34, leading = 3 }
+book.MISSING = { x = 18, name = 15, note = 26, leading = 1 }
 book.DROP = { x = 34, y = 7, size = 24 }
 book.ICON = { x = 4, y = 4, size = 38 }
 

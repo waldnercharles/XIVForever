@@ -608,17 +608,11 @@ local function questItems(list, kind, count)
 end
 
 local function markRewards(list, upgrades)
-    local best, top = nil, xiv.GearScore.LEAST
     for _, item in ipairs(list) do
         item.cannot = not item.usable
-        item.upgrade = false
-        local gain = upgrades and item.usable and item.link and xiv.GearScore.gain(item.link) or 0
-        if gain > top then
-            best, top = item, gain
-        end
     end
-    if best then
-        best.upgrade = true
+    if upgrades then
+        xiv.GearScore.markBest(list)
     end
 end
 

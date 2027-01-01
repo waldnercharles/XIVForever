@@ -83,7 +83,7 @@ journal.PICKED = { x = -3.1, y = -4.1, size = 42.2 }
 journal.PICK_GLOW = { file = "Interface\\QuestFrame\\UI-QuestItemHighlight", w = 256, h = 64, left = 8, right = 45, top = 8,
     bottom = 45, pad = 1, frame = { 2.75, 1.75, 45.25, 43.75 } }
 journal.INLINE = { x = 18.2, gap = 10.6, limit = 290, row = 43.4, grow = 41.2 }
-journal.MARK = { upgrade = { x = -1.5, y = -2 }, gil = { x = 29.5, y = -1.5, size = 20 }, cross = { x = 0, y = 30 } }
+journal.MARK = { upgrade = { x = -1.5, y = -2, edge = 1.3, dark = 0.9 }, gil = { x = 29.5, y = -1.5, size = 20 }, cross = { x = 0, y = 30 } }
 journal.DARK = { line = { x = 11.5, y = 33.1 },
     close = { right = 19, y = 20.5 } }
 journal.ITEMS = { w = 252, x = 13.1, y = 48.4, size = 48, pitch = 45, button = 100.7, gap = 13.8, mid = 114.3, bottom = 31.9,
@@ -363,12 +363,14 @@ local function newSlot(panel)
         frame = windowPart(panel, "ARTWORK", 3, W.PARTS.tile),
         ring = part(panel, "ARTWORK", 1, journal.PARTS.picked),
         glow = pickGlow(panel),
+        upgradeEdge = part(panel, "ARTWORK", 4, journal.PARTS.upgrade),
         upgrade = part(panel, "ARTWORK", 5, journal.PARTS.upgrade),
         cross = part(panel, "ARTWORK", 5, journal.PARTS.cross),
         gil = part(panel, "ARTWORK", 5, journal.PARTS.gil),
         count = edged(panel, journal.NUMBERS, S.count, journal.ENTRY),
     }
     crisp(slot.icon)
+    slot.upgradeEdge:SetVertexColor(0, 0, 0, journal.MARK.upgrade.dark)
     return slot
 end
 
@@ -523,9 +525,11 @@ end
 local function placeMarks(slot, panel, x, y, k, item)
     local M, T = journal.MARK, journal.TEXEL
     if item.upgrade then
-        local rect = journal.PARTS.upgrade
-        place(slot.upgrade, panel, x + M.upgrade.x * k, y + M.upgrade.y * k, (rect[2] - rect[1]) * T * k,
-            (rect[4] - rect[3]) * T * k)
+        local rect, edge = journal.PARTS.upgrade, M.upgrade.edge
+        local w, h = (rect[2] - rect[1]) * T * k, (rect[4] - rect[3]) * T * k
+        local left, top = x + M.upgrade.x * k, y + M.upgrade.y * k
+        place(slot.upgradeEdge, panel, left - w * (edge - 1) / 2, top - h * (edge - 1) / 2, w * edge, h * edge)
+        place(slot.upgrade, panel, left, top, w, h)
     end
     if item.best then
         place(slot.gil, panel, x + M.gil.x * k, y + M.gil.y * k, M.gil.size * k, M.gil.size * k)

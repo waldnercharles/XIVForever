@@ -2201,7 +2201,7 @@ do
 end
 
 talk({ key = "rewardUpgrades", section = "Quest rewards", kind = "toggle", label = tr("Upgrade marks"),
-    text = tr("XIV+: Mark the quest reward that raises your gear score the most with a blue arrow. XIV's red cross always marks rewards your class cannot use.") })
+    text = tr("XIV+: Mark the best upgrade among a quest's rewards with a blue arrow, also in the map's quest details. When the gear score stays the same, an empty slot, more armor or more weapon damage decides. XIV's red cross always marks rewards your class cannot use.") })
 talk({ key = "rewardGil", section = "Quest rewards", kind = "choice", label = tr("Best sale"),
     text = tr("Choose how to mark the reward that sells for the most. A stack counts as a whole."),
     values = {
@@ -3752,7 +3752,7 @@ add({ key = "gearTip", tab = "appearance", section = "Gear Score", kind = "toggl
     text = tr("XIV+: Show in an item's tooltip how much your gear score would change if you wore it.") })
 add({ key = "gearMarks", tab = "appearance", section = "Gear Score", kind = "toggle", label = tr("Upgrade arrows"),
     apply = function() xiv.GearScore.apply() end,
-    text = tr("XIV+: Mark items that would raise your gear score with a blue arrow in your bags and bank, at a merchant, when you loot or roll, and when you choose gear for a slot.") })
+    text = tr("XIV+: Mark items that would raise your gear score with a blue arrow in your bags and bank, at a merchant, when you loot or roll, and when you choose gear for a slot. When the gear score stays the same, the arrow marks items that fill an empty slot or have more armor or weapon damage.") })
 for _, stat in ipairs(xiv.GearChoice.statsOf(xiv.GearChoice.class())) do
     add({ key = xiv.GearChoice.statKey(xiv.GearChoice.class(), stat), tab = "appearance", section = "Gear Score", kind = "range",
         label = xiv.GearChoice.label(stat), min = 0, max = xiv.GearChoice.MOST, format = xiv.GearChoice.written, menuOnly = true,

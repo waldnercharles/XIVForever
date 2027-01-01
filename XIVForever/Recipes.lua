@@ -5,6 +5,7 @@ xiv.Recipes = recipes
 
 recipes.ALL, recipes.FAVORITES, recipes.UNLEARNED = "all", "favorites", "unlearned"
 recipes.SEASON = 9999
+recipes.LOOSE = 0
 
 recipes.craft = nil
 recipes.learned = {}
@@ -71,6 +72,10 @@ local function newEntry(info)
         learned = info.learned, enchant = info.isEnchantingRecipe, many = info.canCreateMultiple, blocked = info.disabled, count = nil, folded = nil, plan = nil }
 end
 
+local function offered(info)
+    return info.categoryID ~= recipes.LOOSE and not placeOf(info.categoryID).season
+end
+
 local function sortCategories(held)
     recipes.categories = {}
     for id in pairs(held) do
@@ -94,13 +99,13 @@ function recipes.gather()
     local held = {}
     for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs()) do
         local info = C_TradeSkillUI.GetRecipeInfo(id)
-        if info.learned or not placeOf(info.categoryID).season then
+        if info.learned or offered(info) then
             local entry = newEntry(info)
             recipes.byID[id] = entry
             table.insert(info.learned and recipes.learned or recipes.unlearned, entry)
             recipes.favorites = recipes.favorites + (info.favorite and 1 or 0)
         end
-        if info.learned then
+        if info.learned and info.categoryID ~= recipes.LOOSE then
             held[placeOf(info.categoryID).id] = true
         end
     end
