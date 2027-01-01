@@ -214,6 +214,8 @@ Character.lua
 ClassBadge.lua
 CraftIcons.lua
 Trainer.lua
+StablePage.lua
+Stable.lua
 Recipes.lua
 RecipeList.lua
 EnchantTargets.lua

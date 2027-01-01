@@ -805,6 +805,31 @@ function gameWindow.lightRound(button, art)
     end)
 end
 
+function gameWindow.dressModelControls(scene, face, place, level)
+    local controls = scene.ControlFrame
+    local button = controls.resetButton
+    for _, key in ipairs({ "zoomInButton", "zoomOutButton", "rotateLeftButton", "rotateRightButton" }) do
+        controls[key]:SetAlpha(0)
+        controls[key]:EnableMouse(false)
+    end
+    controls:SetFrameLevel(level)
+    controls:EnableMouse(false)
+    button.Icon:SetAlpha(0)
+    gameWindow.quiet(button)
+    button:SetHitRectInsets(0, 0, 0, 0)
+    gameWindow.lightRound(button, W.figure(button, "ARTWORK", "reset"))
+
+    local function put()
+        controls:SetAlpha(1)
+        W.put(controls, face, place.x, place.y, place.size, place.size)
+        button:ClearAllPoints()
+        button:SetAllPoints(controls)
+    end
+    controls:HookScript("OnShow", put)
+    controls:HookScript("OnLeave", put)
+    put()
+end
+
 function gameWindow.dressRound(button, face, name)
     gameWindow.placeRound(button, face, 1)
     gameWindow.quiet(button)

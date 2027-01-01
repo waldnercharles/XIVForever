@@ -40,8 +40,8 @@ sounds.EVENTS = {
         kits = { 852, 853, 854, 855, 825, 841, 207760 } },
     { key = "mailbox", label = tr("Mailbox opens"), sound = "kupo", pool = "short", visit = true },
     { key = "mailboxClose", label = tr("Mailbox closes"), sound = "kupoBye", pool = "short", visit = true },
-    { key = "vendor", label = tr("Vendor or trainer opens"), sound = "openWindow", pool = "short", visit = true },
-    { key = "vendorClose", label = tr("Vendor or trainer closes"), sound = "closeWindow", pool = "short", visit = true },
+    { key = "vendor", label = tr("Vendor, trainer or stable opens"), sound = "openWindow", pool = "short", visit = true },
+    { key = "vendorClose", label = tr("Vendor, trainer or stable closes"), sound = "closeWindow", pool = "short", visit = true },
     { key = "bank", label = tr("Bank opens"), sound = "doorOpen", pool = "short", visit = true },
     { key = "bankClose", label = tr("Bank closes"), sound = "doorClose", pool = "short", visit = true },
     { key = "bags", label = tr("Bags open"), sound = "bagOpen", pool = "short", daylight = "windows", files = { 567461 },
@@ -96,6 +96,7 @@ sounds.VISITS = {
     { kind = Enum.PlayerInteractionType.MailInfo, frame = "MailFrame", open = "mailbox", close = "mailboxClose" },
     { kind = Enum.PlayerInteractionType.Merchant, frame = "MerchantFrame", open = "vendor", close = "vendorClose" },
     { kind = Enum.PlayerInteractionType.Trainer, frame = "ClassTrainerFrame", open = "vendor", close = "vendorClose" },
+    { kind = Enum.PlayerInteractionType.StableMaster, frame = "PetStableFrame", open = "vendor", close = "vendorClose" },
     { kind = Enum.PlayerInteractionType.Banker, frame = "BankFrame", open = "bank", close = "bankClose" },
 }
 sounds.BUY_WAIT = 2

@@ -300,6 +300,8 @@ view.CELLS = {
     PADRSTICKHORIZONTAL = { 58, 200, 60, 40 },
     PADRSTICKLEFT = { 58, 200, 60, 40 },
     PADRSTICKRIGHT = { 58, 200, 60, 40 },
+    ["<right-stick-vertical>"] = { 0, 200, 56, 40 },
+    ["<right-stick-horizontal>"] = { 58, 200, 60, 40 },
 }
 view.handlers = {}
 view.rows = {}

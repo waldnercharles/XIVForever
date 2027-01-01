@@ -163,31 +163,6 @@ local function newShade()
     end
 end
 
-local function dressControls()
-    local R, controls = gear.RESET, CharacterModelScene.ControlFrame
-    local button = controls.resetButton
-    for _, key in ipairs({ "zoomInButton", "zoomOutButton", "rotateLeftButton", "rotateRightButton" }) do
-        controls[key]:SetAlpha(0)
-        controls[key]:EnableMouse(false)
-    end
-    controls:SetFrameLevel(cover:GetFrameLevel() + 1)
-    controls:EnableMouse(false)
-    button.Icon:SetAlpha(0)
-    G.quiet(button)
-    button:SetHitRectInsets(0, 0, 0, 0)
-    G.lightRound(button, W.figure(button, "ARTWORK", "reset"))
-
-    local function place()
-        controls:SetAlpha(1)
-        W.put(controls, face, R.x, R.y, R.size, R.size)
-        button:ClearAllPoints()
-        button:SetAllPoints(controls)
-    end
-    controls:HookScript("OnShow", place)
-    controls:HookScript("OnLeave", place)
-    place()
-end
-
 local function wornLevel()
     return math.floor(select(2, GetAverageItemLevel()))
 end
@@ -252,7 +227,7 @@ local function dressPicture()
     W.layoutInset(W.figureNine(cover, "BORDER", "picture", P.cap), cover, P.x, P.y, P.width, P.height, 1)
 
     dressNumber()
-    dressControls()
+    G.dressModelControls(scene, face, gear.RESET, cover:GetFrameLevel() + 1)
 end
 
 local function dressHeader()

@@ -3643,6 +3643,16 @@ add({ key = "trainerHeads", tab = "appearance", section = "Windows", kind = "tog
     needs = function() return xiv.Trainer.needs() end,
     apply = function() xiv.Trainer.apply() end,
     text = tr("Sort what a trainer teaches under headings. Turn this off to see one plain list.") })
+add({ key = "stable", tab = "appearance", section = "Windows", kind = "choice", label = tr("Pet stable"),
+    text = tr("Choose the look of the window where you stable your pets. The change applies after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use an XIV window. It shows the chosen pet with its level, loyalty, mood, diet and the abilities it can learn.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's stable window.") },
+    } })
+add({ key = "stableScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Pet stable: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Stable.needs() end,
+    apply = function() xiv.Stable.apply() end,
+    text = tr("Set the size of the stable window. The window shrinks to fit your screen.") })
 add({ key = "professions", tab = "appearance", section = "Windows", kind = "choice", label = tr("Professions"),
     text = tr("Choose the look of the professions window. The change applies after /reload."),
     values = {

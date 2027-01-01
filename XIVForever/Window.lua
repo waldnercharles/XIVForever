@@ -199,6 +199,19 @@ window.CRAFT = {
     mend = { 164, 244, 208, 288 },
     observe = { 246, 326, 208, 288 },
 }
+window.STABLE_W = 512
+window.STABLE_H = 128
+window.STABLE = {
+    back = { 0, 232, 0, 24 },
+    loyalty = { 0, 232, 26, 42 },
+    mood = { 0, 232, 44, 60 },
+    exp = { 0, 64, 64, 84 },
+    trough = { 68, 132, 64, 84 },
+    horn = { 256, 312, 0, 56 },
+    house = { 314, 370, 0, 56 },
+    well = { 372, 428, 0, 56 },
+    spark = { 430, 478, 0, 48 },
+}
 window.PANEL_CAP = 15
 window.BAND_CAP = 24
 window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
@@ -295,6 +308,10 @@ end
 
 local function craft(parent, layer, rect, sublevel)
     return window.cut(parent, layer, "Craft", window.CRAFT_W, window.CRAFT_H, rect, sublevel)
+end
+
+local function stable(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Stable", window.STABLE_W, window.STABLE_H, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -499,6 +516,20 @@ end
 
 function window.craftSlices(parent, layer, name, cap, sublevel)
     return slices(craft, parent, layer, window.CRAFT[name], cap, sublevel)
+end
+
+function window.stable(parent, layer, name, sublevel)
+    return stable(parent, layer, window.STABLE[name], sublevel)
+end
+
+function window.cropStable(texture, name, share)
+    local rect = window.STABLE[name]
+    texture:SetTexCoord(rect[1] / window.STABLE_W, (rect[1] + (rect[2] - rect[1]) * share) / window.STABLE_W,
+        rect[3] / window.STABLE_H, rect[4] / window.STABLE_H)
+end
+
+function window.stableSlices(parent, layer, name, cap, sublevel)
+    return slices(stable, parent, layer, window.STABLE[name], cap, sublevel)
 end
 
 function window.wall(parent, layer, x, y, height)
