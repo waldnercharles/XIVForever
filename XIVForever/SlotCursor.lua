@@ -4,7 +4,7 @@ local cursor = {}
 xiv.SlotCursor = cursor
 
 cursor.NAME = { gap = 2, level = 40 }
-cursor.TIP = { gap = 4, room = 300, hand = 34 }
+cursor.TIP = { gap = 4, room = 300, hand = 34, tab = 22 }
 cursor.KEY = "PAD3"
 cursor.STORE = "XIVForeverStoreButton"
 cursor.watchers = {}
@@ -13,7 +13,7 @@ local W, G, S = xiv.Window, xiv.GameWindow, xiv.ItemSlot
 local names = {}
 local store = nil
 local target = nil
-local docked = { tooltip = nil, owner = nil, side = nil, space = 0, face = nil, y = 0, gap = 0, watching = false, placing = false }
+local docked = { tooltip = nil, owner = nil, side = nil, space = 0, face = nil, y = 0, top = 0, gap = 0, stacked = false, watching = false, placing = false }
 
 local function padStyle()
     return InputUtil.IsGamepadUIEnabled()
@@ -155,7 +155,16 @@ local function room(face)
             end
         end
     end
-    return before, after
+    return before, after, left, UIParent:GetWidth() - right
+end
+
+local function putTooltip(y)
+    docked.tooltip:ClearAllPoints()
+    if docked.side == "LEFT" then
+        docked.tooltip:SetPoint("TOPRIGHT", docked.face, "TOPLEFT", -docked.gap, y)
+    else
+        docked.tooltip:SetPoint("TOPLEFT", docked.face, "TOPRIGHT", docked.gap, y)
+    end
 end
 
 local function putComparison(shopping, beside, beyond)
@@ -172,13 +181,27 @@ local function putComparison(shopping, beside, beyond)
     end
 end
 
-local function dockComparisons()
-    local tooltip = docked.tooltip
-    if not tooltip or docked.placing or TooltipComparisonManager.tooltip ~= tooltip or tooltip:GetOwner() ~= docked.owner then
-        return
+local function stackComparisons(tooltip, k)
+    local T, side = cursor.TIP, docked.side == "LEFT" and "RIGHT" or "LEFT"
+    local most = UIParent:GetHeight() / k - 2 * T.gap
+    local height, beside = tooltip:GetHeight(), 0
+    for _, shopping in ipairs(tooltip.shoppingTooltips) do
+        if shopping:IsShown() then
+            local tall = T.tab + shopping:GetHeight()
+            shopping:ClearAllPoints()
+            if height + tall <= most then
+                shopping:SetPoint("TOP" .. side, tooltip, "TOP" .. side, 0, -height - T.tab)
+                height = height + tall
+            else
+                putComparison(shopping, beside, nil)
+                beside = beside + shopping:GetWidth()
+            end
+        end
     end
-    docked.placing = true
-    local k = tooltip:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    putTooltip(docked.y + math.max(0, height + T.gap - docked.top))
+end
+
+local function spreadComparisons(tooltip, k)
     local space, beside, beyond = docked.space / k - docked.gap - tooltip:GetWidth(), 0, 0
     for index = #tooltip.shoppingTooltips, 1, -1 do
         local shopping = tooltip.shoppingTooltips[index]
@@ -189,6 +212,20 @@ local function dockComparisons()
             putComparison(shopping, beside, not fits and beyond or nil)
             beside, beyond = beside + (fits and width or 0), beyond + (fits and 0 or width)
         end
+    end
+end
+
+local function dockComparisons()
+    local tooltip = docked.tooltip
+    if not tooltip or docked.placing or TooltipComparisonManager.tooltip ~= tooltip or tooltip:GetOwner() ~= docked.owner then
+        return
+    end
+    docked.placing = true
+    local k = tooltip:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    if docked.stacked then
+        stackComparisons(tooltip, k)
+    else
+        spreadComparisons(tooltip, k)
     end
     docked.placing = false
 end
@@ -211,27 +248,27 @@ local function gapFor(button, face, side)
     return math.max(cursor.TIP.gap, cursor.TIP.hand - inset)
 end
 
-local function dock(tooltip, button, face, side, space)
-    local top = button:GetTop() * button:GetEffectiveScale() - face:GetTop() * face:GetEffectiveScale()
-    local y, gap = top / tooltip:GetEffectiveScale(), gapFor(button, face, side)
+local function dock(tooltip, button, face, side, space, stacked)
+    local top, k = button:GetTop() * button:GetEffectiveScale(), tooltip:GetEffectiveScale()
+    docked.tooltip, docked.owner, docked.side, docked.space, docked.face = tooltip, tooltip:GetOwner(), side, space, face
+    docked.y, docked.top = (top - face:GetTop() * face:GetEffectiveScale()) / k, top / k
+    docked.gap, docked.stacked = gapFor(button, face, side), stacked
     tooltip:SetAnchorType("ANCHOR_NONE", 0, 0)
-    tooltip:ClearAllPoints()
-    if side == "LEFT" then
-        tooltip:SetPoint("TOPRIGHT", face, "TOPLEFT", -gap, y)
-    else
-        tooltip:SetPoint("TOPLEFT", face, "TOPRIGHT", gap, y)
-    end
-    docked.tooltip, docked.owner, docked.side, docked.space, docked.face, docked.y, docked.gap = tooltip, tooltip:GetOwner(), side, space, face, y, gap
+    putTooltip(docked.y)
     dockComparisons()
 end
 
 function cursor.dockBeside(face, button, tooltip)
     watchComparisons(tooltip)
-    local need, before, after = cursor.TIP.room, room(face)
+    local need, before, after, left, right = cursor.TIP.room, room(face)
     if before >= need then
-        dock(tooltip, button, face, "LEFT", before)
+        dock(tooltip, button, face, "LEFT", before, false)
     elseif after >= need then
-        dock(tooltip, button, face, "RIGHT", after)
+        dock(tooltip, button, face, "RIGHT", after, false)
+    elseif left >= need and (before >= after or right < need) then
+        dock(tooltip, button, face, "LEFT", before, true)
+    elseif right >= need then
+        dock(tooltip, button, face, "RIGHT", after, true)
     end
 end
 

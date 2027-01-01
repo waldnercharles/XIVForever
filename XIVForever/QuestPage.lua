@@ -97,7 +97,10 @@ local function readItems(list, kind, count, read, id)
     for index = 1, count do
         local _, icon, amount, _, usable = read(index, id)
         list[index] = { icon = icon, count = amount > 1 and tostring(amount) or nil, cannot = usable == false,
-            tip = itemTip(kind, index, id) }
+            link = GetQuestLogItemLink(kind, index, id), tip = itemTip(kind, index, id) }
+    end
+    if xiv.setting("rewardUpgrades") then
+        xiv.GearScore.markBest(list)
     end
 end
 

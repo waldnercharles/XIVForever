@@ -107,6 +107,8 @@ end
 for _, name in ipairs({ "Character", "Inventory", "Bank", "Shop", "Loot", "Rolls" }) do
     ns[name] = { apply = function() applied = applied + 1 end }
 end
+local pages = 0
+ns.QuestPage = { draw = function() pages = pages + 1 end }
 ns.DEFAULTS.gearMarks, ns.DEFAULTS.gearTip = true, true
 
 local function load(name)
@@ -237,11 +239,13 @@ handlers.ITEM_DATA_LOAD_RESULT(nil, "robe", true)
 eq("another item's arrival changes nothing", applied, 0)
 handlers.ITEM_DATA_LOAD_RESULT(nil, "late", true)
 eq("its own repaints the windows", applied, 6)
+eq("and the quest page", pages, 1)
 eq("and then it counts", now(), 100)
 
 local function gain(link, only)
     clock = clock + 1
-    return (score.gain(link, only))
+    local value = score.gain(link, only)
+    return value and math.floor(value + 0.5)
 end
 worn = { [11] = "small", [12] = "large" }
 eq("a ring replaces the worse of the two", gain("medium"), 10)
@@ -288,6 +292,56 @@ GameTooltip.link, db.gearTip = "robe", false
 addLine(GameTooltip)
 eq("nor when it's off", GameTooltip.line, nil)
 db.gearTip = nil
+
+items.rags = { kind = kinds.IndexFeetType, stats = { Armor = 12 } }
+items.boots = { kind = kinds.IndexFeetType, stats = { Armor = 40 } }
+items.pair = { kind = kinds.IndexFeetType, stats = { Armor = 40 } }
+items.swift = { kind = kinds.IndexFeetType, stats = { ITEM_MOD_STRENGTH_SHORT = 5 } }
+items.charm = { kind = kinds.IndexTrinketType, stats = {} }
+items.token = { kind = kinds.IndexTrinketType, stats = {} }
+score.STATS.RESISTANCE0_NAME = score.STATS.RESISTANCE0_NAME or { "Armor" }
+for _, name in ipairs({ "rags", "boots", "pair" }) do
+    items[name].stats = { RESISTANCE0_NAME = items[name].stats.Armor }
+end
+local function raises(link)
+    clock = clock + 1
+    return score.raises(link)
+end
+local function tipOn(link)
+    clock = clock + 1
+    GameTooltip.link, GameTooltip.line = link, nil
+    addLine(GameTooltip)
+    return GameTooltip.line
+end
+worn = {}
+eq("armor your role doesn't count still fills an empty slot", raises("rags"), true)
+eq("so does a trinket without stats", raises("charm"), true)
+eq("and the tooltip says so", tipOn("rags"), "Gear score: +0 (fills an empty slot)")
+eq("in green", GameTooltip.good, true)
+worn = { [8] = "rags", [13] = "charm", [14] = "charm" }
+eq("more armor wins when the stats are equal", raises("boots"), true)
+eq("and the tooltip says that", tipOn("boots"), "Gear score: +0 (more armor)")
+eq("a trinket as bare as the worn ones gets no arrow", raises("token"), false)
+worn = { [8] = "boots" }
+eq("less armor gets no arrow", raises("rags"), false)
+eq("nor does the same armor", raises("pair"), false)
+eq("nor a word in the tooltip", tipOn("pair"), "Gear score: +0")
+eq("a stat beats any armor", raises("swift"), true)
+worn = { [8] = "swift" }
+eq("and armor never beats a stat", raises("boots"), false)
+items.stick = { kind = kinds.IndexRangedType, class = 2, group = 2, stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 1.4 } }
+items.bow = { kind = kinds.IndexRangedType, class = 2, group = 2, stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 1.9 } }
+worn = { [18] = "stick" }
+eq("a weapon with more damage wins though your role doesn't count it", raises("bow"), true)
+eq("and the tooltip says why", tipOn("bow"), "Gear score: +0 (more weapon damage)")
+worn = { [18] = "bow" }
+eq("less damage gets no arrow", raises("stick"), false)
+worn = {}
+clock = clock + 1
+local prizes = { { link = "rags" }, { link = "boots" }, { link = "swift", cannot = true }, {} }
+score.markBest(prizes)
+eq("only the best reward you can use is marked", tostring(prizes[1].upgrade) .. tostring(prizes[2].upgrade) .. tostring(prizes[3].upgrade), "niltruenil")
+worn = { [6] = "belt" }
 
 bags[3], items["item:7"] = "robe", { kind = kinds.IndexNeckType, stats = { ITEM_MOD_STRENGTH_SHORT = 25 } }
 sets[1] = { items = { [5] = "saved", [6] = "belt", [2] = 7, [4] = 0 }, places = { [5] = 103, [6] = 6, [2] = -1, [4] = 1 } }

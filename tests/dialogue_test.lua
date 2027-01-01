@@ -309,7 +309,7 @@ end
 local claims = {}
 local sounds = {}
 local ns = {
-    GearScore = { LEAST = 0.05, gain = function() return nil end },
+    GearScore = { markBest = noop },
     MEDIA = "Media\\", NAME = "XIVForever", ICON_CROP = 4 / 64,
     wordFont = function(file) return "Media\\Fonts\\" .. file end,
     setting = function(key) return settings[key] end,
@@ -939,7 +939,18 @@ quest.choices = { { name = "Sword", texture = 1, count = 1, quality = 2, usable 
     { name = "Shield", texture = 2, count = 1, quality = 2 }, { name = "Arrows", texture = 4, count = 200, quality = 1 } }
 prices["item:Sword"], prices["item:Shield"], prices["item:Arrows"] = 900, 400, 5
 local gains = { ["item:Sword"] = 3, ["item:Shield"] = 1, ["item:Potion"] = 40, ["item:Arrows"] = -2 }
-ns.GearScore.gain = function(link) return gains[link] end
+ns.GearScore.markBest = function(list)
+    local best = nil
+    for _, item in ipairs(list) do
+        local gain = not item.cannot and gains[item.link] or 0
+        if gain > (best and gains[best.link] or 0) then
+            best = item
+        end
+    end
+    if best then
+        best.upgrade = true
+    end
+end
 settings.rewardGil = "coin"
 talking = true
 calls = {}
@@ -956,11 +967,15 @@ check("the cross draws over the pick glow", sword.cross._.layer == sword.glow._.
 check("a reward that raises the gear score gets the blue arrow, never one you can't use",
     shield.upgrade:IsShown() and potion.upgrade:IsShown() and not sword.upgrade:IsShown() and not arrows.upgrade:IsShown()
     and shield.upgrade._.width == 24 * journal.SLOT.size / 48)
+check("the arrow stands on a dark copy of itself, to show on a light icon", shield.upgradeEdge:IsShown()
+    and not sword.upgradeEdge:IsShown() and shield.upgradeEdge._.width > shield.upgrade._.width
+    and shield.upgradeEdge._.sublevel < shield.upgrade._.sublevel)
 check("the coin marks the choice that sells for the most, the whole stack counted", arrows.gil:IsShown()
     and not sword.gil:IsShown() and not shield.gil:IsShown() and not potion.gil:IsShown())
 settings.rewardUpgrades = false
 fire("GET_ITEM_INFO_RECEIVED", 1)
-check("Upgrade marks off leaves them off", not shield.upgrade:IsShown() and not potion.upgrade:IsShown())
+check("Upgrade marks off leaves them off", not shield.upgrade:IsShown() and not potion.upgrade:IsShown()
+    and not shield.upgradeEdge:IsShown())
 settings.rewardUpgrades = true
 settings.rewardGil = "option"
 quest.choices[1].usable = true

@@ -62,7 +62,8 @@ local function rate(outfit, worn, build)
         links[slot] = piece.link
         extra = extra + piece.level * best.NEWER + (worn[slot] == piece and best.KEPT or 0)
     end
-    return score.total(links, build) + extra
+    local value, tie = score.total(links, build)
+    return value + tie + extra
 end
 
 local function clashes(outfit, piece, slot)

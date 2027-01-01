@@ -83,9 +83,10 @@ function score.setOf(link) return items[link].set end
 function score.hasBonus(set) return sets[set] ~= nil end
 function score.trained(link) return not items[link].foreign end
 function score.total(links)
-    local sum, counts = 0, {}
+    local sum, tie, counts = 0, 0, {}
     for slot, link in pairs(links) do
         local item = items[link]
+        tie = tie + 0.0005 + 0.0002 * (item.armor or 0)
         sum = sum + (slot == 17 and item.kind == "weapon" and item.worth / 2 or item.worth)
         if item.set then
             counts[item.set] = (counts[item.set] or 0) + 1
@@ -96,9 +97,9 @@ function score.total(links)
             sum = sum + (count >= need and bonus or 0)
         end
     end
-    return sum
+    return sum, tie
 end
-function score.best(links) return { points = score.total(links) } end
+function score.best(links) return { points = (score.total(links)) } end
 local ns = { GearScore = score }
 assert(loadfile(dir .. "/GearBest.lua"))("XIVForever", ns)
 local best = ns.GearBest
@@ -132,6 +133,9 @@ eq("and after", found.points, 9)
 reset()
 worn[1], bag[1], bag[2] = add("cap", "head", 5), add("twin", "head", 5), add("late", "head", 5, { level = 2 })
 eq("between equals the higher item level wins", shown(best.find({}).outfit), "1=late")
+items.twin.armor = 60
+eq("unless another has more armor, as the arrows say", shown(best.find({}).outfit), "1=twin")
+items.twin.armor = nil
 bag[2] = nil
 eq("and what you wear stays when that's equal too", shown(best.find({}).outfit), "1=cap")
 

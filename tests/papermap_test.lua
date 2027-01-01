@@ -309,6 +309,12 @@ GetNumQuestLogRewards = function() return 0 end
 GetNumQuestLogChoices = function() return 2 end
 GetQuestLogChoiceInfo = function(index) return "Boots", 100 + index, 1, 1, index == 1 end
 GetQuestLogRewardInfo = none
+GetQuestLogItemLink = function(kind, index, id) return kind .. ":" .. index .. ":" .. id end
+ns.GearScore = { markBest = function(list)
+    for _, item in ipairs(list) do
+        item.upgrade = item.link:match("^choice:1:%d+$") ~= nil
+    end
+end }
 C_QuestLog.CanAbandonQuest = function() return true end
 ns.QUEST_MAPS = { [1] = 1426, [12] = 1429 }
 ns.ParameterBar = { TEXT = { core = { 1, 1, 1 }, halo = { 0.75, 0.66, 0.49 }, edge = { 0.75, 0.66, 0.49 } },
@@ -2401,6 +2407,7 @@ do
     check("its place in the chain", text:find("Part 1 of 3. Next: A New Threat", 1, true) ~= nil)
     check("and its story", text:find("Grelin needs meat.", 1, true) ~= nil)
     check("the list leaves the steps to them", L.entries[3].kind ~= "step")
+    check("the best upgrade among them has the arrow", spec.choices[1].upgrade and not spec.choices[2].upgrade)
     check("rewards say what you can't use", #spec.choices == 2 and spec.choices[2].cannot and not spec.choices[1].cannot and spec.money == 25)
 
     window.flyTo(1800, 1800, 1.5)

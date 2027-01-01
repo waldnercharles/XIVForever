@@ -61,7 +61,8 @@ score.HELD = { [W.Axe1H] = 1, [W.Dagger] = 2, [W.Unarmed] = 3, [W.Mace1H] = 4, [
 score.LONG = { [W.Axe2H] = 1, [W.Mace2H] = 4, [W.Polearm] = 6, [W.Staff] = 8, [W.Sword2H] = 9 }
 score.SHOT = { [W.Bows] = 1, [W.Crossbow] = 2, [W.Guns] = 3, [W.Thrown] = 4, [W.Wand] = 5 }
 score.SHIELD = 7
-score.LEAST = 0.05
+score.LEAST = 0.0004
+score.TIE = { piece = 0.0005, armor = 0.0002, dps = 0.002 }
 score.SCALE = 10
 score.SET = 16
 score.HIT = { spell = { rating = CR_HIT_SPELL, less = 12 }, ranged = { rating = CR_HIT_RANGED, less = 3 }, melee = { rating = CR_HIT_MELEE, less = 3 } }
@@ -153,7 +154,9 @@ local function study(link)
         grow(stats, parse(xiv.GEAR_EFFECTS[id]).stats)
     end
     local enchant = xiv.GEAR_ENCHANTS[tonumber(string.match(link, "item:%d+:(%d+)"))]
-    return { id = id, set = select(score.SET, C_Item.GetItemInfo(link)), plain = { stats = stats, speed = listed[score.SPEED] or 0 }, enchant = enchant and parse(enchant) }
+    local T, speed = score.TIE, listed[score.SPEED] or 0
+    return { id = id, tie = T.piece + T.armor * (stats.Armor or 0) + T.dps * speed, set = select(score.SET, C_Item.GetItemInfo(link)),
+        plain = { stats = stats, speed = speed }, enchant = enchant and parse(enchant) }
 end
 
 local function factsOf(link)
@@ -262,12 +265,13 @@ local function bonusOf(sets, build)
 end
 
 function score.total(links, build, bare)
-    local sum, hit, sets, counted = 0, 0, {}, {}
+    local sum, tie, hit, sets, counted = 0, 0, 0, {}, {}
     for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
         local value = links[slot] and worth(links[slot], build, slot)
         if value then
             local set, id = value.item.set, value.item.id
             sum = sum + value.plain + (bare and 0 or value.enchant)
+            tie = tie + value.item.tie
             hit = hit + value.hit + (bare and 0 or value.more)
             if set and not counted[id] then
                 counted[id], sets[set] = true, (sets[set] or 0) + 1
@@ -275,7 +279,7 @@ function score.total(links, build, bare)
         end
     end
     local bonus, more = bonusOf(sets, build)
-    return sum + bonus + hitWorth(hit + more, build)
+    return sum + bonus + hitWorth(hit + more, build), tie
 end
 
 function score.setOf(link)
@@ -315,7 +319,7 @@ end
 function score.now()
     if seen ~= GetTime() then
         seen, held = GetTime(), score.best(score.worn(), choice.current())
-        held.bare = score.total(held.links, held.build, true)
+        held.bare, held.tie = score.total(held.links, held.build, true)
     end
     return held
 end
@@ -381,17 +385,20 @@ function score.gain(link, only)
         return nil
     end
 
-    local best = nil
+    local most, best = -math.huge, nil
     for _, slot in ipairs(only and { only } or slots) do
         if slot ~= score.OFF or kind ~= T.IndexWeaponType or CanDualWield() then
-            best = math.max(best or -math.huge, swapped(now, link, slot, kind))
+            local value, tie = swapped(now, link, slot, kind)
+            if value + tie > most then
+                most, best = value + tie, value
+            end
         end
     end
     if not best then
         return nil
     end
     local points = score.pointsFor(best, now.build)
-    return best - now.bare, points and points - score.pointsFor(now.bare, now.build), usable
+    return most - now.bare - now.tie, points and points - score.pointsFor(now.bare, now.build), usable, most - best - now.tie
 end
 
 function score.raises(link, only)
@@ -400,6 +407,19 @@ function score.raises(link, only)
     end
     local value, _, usable = score.gain(link, only)
     return usable and value > score.LEAST or false
+end
+
+function score.markBest(list)
+    local best, top = nil, score.LEAST
+    for _, item in ipairs(list) do
+        local gain = not item.cannot and item.link and score.gain(item.link) or 0
+        if gain > top then
+            best, top = item, gain
+        end
+    end
+    if best then
+        best.upgrade = true
+    end
 end
 
 local function wears(link)
@@ -411,6 +431,16 @@ local function wears(link)
     return false
 end
 
+local function tieLine(link)
+    local links = score.now().links
+    for _, slot in ipairs(score.TAKES[C_Item.GetItemInventoryTypeByID(link)]) do
+        if not links[slot] then
+            return tr("Gear score: +0 (fills an empty slot)")
+        end
+    end
+    return factsOf(link).plain.speed > 0 and tr("Gear score: +0 (more weapon damage)") or tr("Gear score: +0 (more armor)")
+end
+
 local function addLine(tooltip)
     if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip or not xiv.setting("gearTip") then
         return
@@ -419,12 +449,17 @@ local function addLine(tooltip)
     if xiv.isSecret(link) or not link or wears(link) then
         return
     end
-    local _, points = score.gain(link)
-    if points then
-        points = math.floor(points + 0.5)
-        local color = points > 0 and GREEN_FONT_COLOR or points < 0 and RED_FONT_COLOR or HIGHLIGHT_FONT_COLOR
-        tooltip:AddLine(tr("Gear score: %1", string.format("%+d", points)), color.r, color.g, color.b)
+    local value, points, _, tie = score.gain(link)
+    if not points then
+        return
     end
+    points = math.floor(points + 0.5)
+    local color = points > 0 and GREEN_FONT_COLOR or points < 0 and RED_FONT_COLOR or HIGHLIGHT_FONT_COLOR
+    local line = tr("Gear score: %1", string.format("%+d", points))
+    if points == 0 and value > score.LEAST and tie > score.LEAST then
+        color, line = GREEN_FONT_COLOR, tieLine(link)
+    end
+    tooltip:AddLine(line, color.r, color.g, color.b)
 end
 
 function score.explain(tooltip)
@@ -442,6 +477,7 @@ function score.apply()
     for _, module in ipairs({ "Character", "Inventory", "Bank", "Shop", "Loot", "Rolls" }) do
         xiv[module].apply()
     end
+    xiv.QuestPage.draw()
 end
 
 xiv.on("PLAYER_LOGIN", function()
