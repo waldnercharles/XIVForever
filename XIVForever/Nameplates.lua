@@ -31,9 +31,9 @@ plates.TAG_GAP = 5
 plates.LETTER_PULL = 2
 plates.DIGITS = 3
 plates.LETTERS = 26
-plates.MARK = { size = 22, rise = 6 }
+plates.MARK = { size = 6.9, rise = 0.75, gap = 3 }
 plates.HIT_PAD = 4
-plates.QUEST = { size = 7.9, sink = 0.42, gap = 3, nudge = 60 }
+plates.QUEST = { size = 7.9, rise = 0.42, gap = 3, nudge = 60 }
 plates.QUEST_SPOTS = {
     { value = "name", label = tr("Above the name"), text = tr("Place it over the name, as in XIV.") },
     { value = "nameLeft", label = tr("Left of the name"), text = tr("Place it beside the name, before the level and icons.") },
@@ -88,7 +88,7 @@ plates.PREDICT_EVENTS = { "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", 
 plates.ROSTER_EVENTS = { "GROUP_ROSTER_UPDATE", "FRIENDLIST_UPDATE" }
 
 plates.PANEL = { pad = 16, zoom = 3, most = 2, columns = 2, gap = 20, above = 26, below = 16, caption = 18,
-    heal = 0.2, shield = 0.15, dot = 0.22, cast = 0.6 }
+    heal = 0.2, shield = 0.15, dot = 0.22, cast = 0.6, mark = 8 }
 plates.CAPTION = { size = 13, color = { 0.78, 0.78, 0.78 } }
 plates.CARDS = {
     { caption = tr("Out of combat"), fighting = false, targeted = false, hp = 1 },
@@ -143,6 +143,7 @@ plates.heals = false
 plates.shields = false
 plates.predicting = false
 plates.dots = false
+plates.markSize = 1
 plates.panel = nil
 plates.GROUP_OF = {}
 plates.COLOR_KEYS = {}
@@ -284,6 +285,7 @@ local function configure()
     plates.shields = xiv.setting("plateShields")
     plates.predicting = plates.heals or plates.shields
     plates.dots = xiv.setting("plateDots")
+    plates.markSize = xiv.setting("plateMarkSize") / 100
     xiv.Dots.want("plates", plates.dots and plates.shows())
 end
 
@@ -402,13 +404,20 @@ end
 
 plates.tipHeight = tipHeight
 
-local function liftMark(view, top)
+local function placeMark(view, base, top)
+    local M, cap = plates.MARK, capHeight()
+    local size, floor = M.size * cap * plates.markSize, base + M.rise * cap
+    if top > 0 then
+        floor = math.max(floor, top + M.gap)
+    end
+    view.mark:SetSize(size, size)
     view.mark:ClearAllPoints()
-    view.mark:SetPoint("BOTTOM", view.root, "CENTER", 0, math.max(capHeight(), top) + plates.MARK.rise)
+    view.mark:SetPoint("BOTTOM", view.root, "CENTER", 0, floor)
+    view.markCeiling = floor + size
 end
 
 local function placeMarks(view)
-    liftMark(view, 0)
+    placeMark(view, 0, 0)
     view.tip:ClearAllPoints()
     view.tip:SetPoint("CENTER", view.root, "CENTER", 0, tipHeight())
 end
@@ -422,7 +431,7 @@ local function newView(parent)
     local view = { root = root, unit = nil, plate = nil, category = nil, group = nil, form = nil, player = false,
         townsfolk = false, tagShown = false, jobShown = false, titleShown = false, titleSize = 1, questShown = false,
         countShown = false, questCell = nil, questLeft = 0, questRight = 0, questBottom = 0, questCeiling = 0, floor = 0, ceiling = 0, rank = nil, digitCount = 0, letter = nil, labelShown = false, barMode = nil, stale = true,
-        dotKey = nil, cast = nil, castTop = 0, castFloor = 0, hang = 0 }
+        dotKey = nil, cast = nil, castTop = 0, castFloor = 0, markShown = false, markCeiling = 0, hang = 0 }
     view.bar = newBar(root)
     view.bar.frame:Hide()
 
@@ -471,7 +480,6 @@ local function newView(parent)
 
     view.mark = root:CreateTexture(nil, "OVERLAY")
     view.mark:SetTexture(targetBar.RAID_ICONS)
-    view.mark:SetSize(plates.MARK.size, plates.MARK.size)
     view.mark:Hide()
 
     view.tip = CreateFrame("Frame", nil, root)
@@ -709,12 +717,16 @@ end
 
 local function mark(view)
     local index = GetRaidTargetIndex(view.unit)
-    if type(index) == "nil" or xiv.isSecret(index) then
-        view.mark:Hide()
+    local shown = type(index) ~= "nil"
+    if shown then
+        SetRaidTargetIconTexture(view.mark, index)
+    end
+    if shown == view.markShown then
         return
     end
-    SetRaidTargetIconTexture(view.mark, index)
-    view.mark:Show()
+    view.markShown = shown
+    view.stale = true
+    view.mark:SetShown(shown)
 end
 
 local ruler = CreateFrame("Frame", nil, UIParent)
@@ -870,18 +882,23 @@ local function placeQuest(view, rule, count, base, bar, rowLeft, rowRight)
     local left, right = (cell[4] - 0.5) * size, (cell[5] - 0.5) * size
     local bottom, ceiling = (1 - cell[6]) * size, (1 - cell[3]) * size
     local middle = (bottom + ceiling) / 2
-    local gauge = B.w / 2 + plates.FRAME.inset * plates.HR
     local spot = rule.questSpot
 
-    local x, y = 0, base - Q.sink * capHeight()
+    local gauge = B.w / 2 + plates.FRAME.inset * plates.HR
+    local outerLeft, outerRight = -gauge, gauge
+    if view.labelShown then
+        outerLeft, outerRight = math.min(-gauge, rowLeft), math.max(gauge, rowRight)
+    end
+
+    local x, y = 0, base + Q.rise * capHeight()
     if spot == "nameLeft" then
         x, y = rowLeft - Q.gap - right, mid() - middle
     elseif spot == "nameRight" then
         x, y = rowRight + Q.gap - left, mid() - middle
     elseif spot == "barLeft" then
-        x, y = -gauge - Q.gap - right, -bar - B.h / 2 - middle
+        x, y = outerLeft - Q.gap - right, -bar - B.h / 2 - middle
     elseif spot == "barRight" then
-        x, y = gauge + Q.gap - left, -bar - B.h / 2 - middle
+        x, y = outerRight + Q.gap - left, -bar - B.h / 2 - middle
     elseif spot == "below" then
         y = -bar - B.h - Q.gap - ceiling
     end
@@ -914,7 +931,7 @@ local function arrange(view)
     local job = rule.job and view.jobShown
     local tag = rule.guild and view.tagShown
     local title = rule.title and view.titleShown
-    local quest = rule.quests and view.questShown
+    local quest = rule.quests and view.questShown and not (view.markShown and rule.questSpot == "name")
     local count = quest and rule.count and view.countShown
     showGlyph(view.lv, enemy)
     for i, digit in ipairs(view.digits) do
@@ -1024,7 +1041,7 @@ local function arrange(view)
     end
     placeCast(view)
     view.ceiling = math.max(capHeight(), top)
-    liftMark(view, top)
+    placeMark(view, base, top)
     bound(view, first, last, below)
 end
 
@@ -1488,6 +1505,9 @@ local function extent(view)
         above = math.max(above, view.questCeiling)
         below = math.max(below, -view.questBottom)
     end
+    if view.markShown then
+        above = math.max(above, view.markCeiling)
+    end
     above = math.max(above, view.ceiling + P.above - capHeight())
     below = math.max(below, view.floor + P.below - plates.BAR.drop - plates.BAR.h)
     if view.cast and view.cast.frame:IsShown() then
@@ -1512,7 +1532,7 @@ local function drawCast(view, name)
     cast.frame:Show()
 end
 
-local function drawSample(view, who, card, category)
+local function drawSample(view, who, card, category, marker)
     view.form = who.form
     targetBar.setText(view.name, who.name)
     setGlyph(view.lv, "lv")
@@ -1524,6 +1544,11 @@ local function drawSample(view, who, card, category)
     setTitle(view, who.title)
     setQuest(view, not card.plain and who.quest or nil, who.state)
     setCount(view, not card.plain and who.progress or nil)
+    view.markShown = marker ~= nil
+    if marker then
+        SetRaidTargetIconTexture(view.mark, marker)
+    end
+    view.mark:SetShown(view.markShown)
     paint(view, category)
     view.group = plates.GROUP_OF[category]
 
@@ -1591,9 +1616,10 @@ local function drawGroup(panel, who, span)
     end
 end
 
-local function drawSizes(panel, span)
+local function drawSizes(panel, span, marker)
     for i, card in ipairs(plates.SIZE_CARDS) do
-        grow(span, drawSample(panel.views[i], plates.SAMPLE_UNITS[card.who], card, card.category))
+        grow(span, drawSample(panel.views[i], plates.SAMPLE_UNITS[card.who], card, card.category,
+            card.who == "enemy" and marker or nil))
     end
 end
 
@@ -1638,7 +1664,7 @@ local function fit(panel, stage, width, height, span)
     return root, zoom
 end
 
-function plates.sample(stage, groupKey)
+function plates.sample(stage, groupKey, marker)
     if not plates.shows() then
         return nil
     end
@@ -1658,7 +1684,7 @@ function plates.sample(stage, groupKey)
         count, columns, caption = #who.cards, math.min(#who.cards, P.columns), P.caption
         zoom = scale() / stage:GetEffectiveScale()
     else
-        drawSizes(panel, span)
+        drawSizes(panel, span, marker)
         count, columns, caption = #plates.SIZE_CARDS, 1, 0
         zoom = P.most * baseScale() / stage:GetEffectiveScale()
     end
@@ -1809,6 +1835,7 @@ end
 xiv.on("RAID_TARGET_UPDATE", function()
     for _, view in pairs(plates.byUnit) do
         mark(view)
+        show(view)
     end
 end)
 

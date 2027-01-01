@@ -1537,7 +1537,7 @@ target({ key = "targetColors", kind = "choice", label = tr("Colors"),
 target({ key = "targetPercent", kind = "toggle", label = tr("Display target's remaining HP percentage."),
     text = tr("Show an enemy's HP percentage in place of its level in combat.") })
 target({ key = "targetMark", kind = "toggle", label = tr("Display the target's raid marker."),
-    text = tr("Show the target's raid marker, such as the skull or cross, before its name.") })
+    text = tr("Show the target's raid marker, such as the skull or cross, left of the bar.") })
 target({ key = "targetCast", kind = "toggle", label = tr("Display the target's casts."),
     text = tr("Show a cast bar with the spell's name above the right end of the bar. A pulsing ring marks casts you can interrupt.") })
 target({ key = "targetTot", kind = "toggle", label = tr("Display the target's target."),
@@ -2506,6 +2506,12 @@ add({ key = "plateScale", needs = needsPlates, tab = "nameplates", section = "Na
 add({ key = "plateY", needs = needsPlates, tab = "nameplates", section = "Nameplates", kind = "range",
     label = tr("Plates up / down"), min = -60, max = 40, step = 2, format = pixels, apply = platesShow,
     text = tr("XIV+: Move every nameplate up, or use a negative number to move it down.") })
+add({ key = "plateMarkSize", needs = needsPlates, tab = "nameplates", section = "Nameplates", kind = "range",
+    label = tr("Raid marker size"), min = 25, max = 150, step = 5, format = percent, apply = platesChanged,
+    sample = function(stage)
+        return xiv.Nameplates.sample(stage, nil, xiv.Nameplates.PANEL.mark)
+    end,
+    text = tr("Set the size of the raid marker above a name, such as the skull or cross. XIV uses 100%.") })
 add({ key = "plateHeals", needs = needsPlates, tab = "nameplates", section = "HP gauge", kind = "toggle",
     label = tr("Incoming heals"), apply = platesChanged,
     text = tr("XIV+: Show incoming heals as a pale green stretch past the gauge's fill.") })

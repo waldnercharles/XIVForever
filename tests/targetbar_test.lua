@@ -460,10 +460,17 @@ bar.changed()
 
 units.target.mark = 8
 fire("RAID_TARGET_UPDATE")
-check("a raid marker sits before the name", target.mark.shown and target.mark.raidIndex == 8 and target.mark.points.LEFT[1] == target.percent.fs and target.name.fs.points.LEFT[1] == target.mark)
+check("a raid marker sits left of the bar and leaves the name where it was", target.mark.shown
+    and target.mark.raidIndex == 8 and target.mark.width == bar.MARK.size and target.mark.points.RIGHT[1] == target.holder
+    and target.mark.points.RIGHT[2] == "LEFT" and target.mark.points.RIGHT[3] == bar.MARK.x
+    and target.name.fs.points.LEFT[1] == target.percent.fs)
+units.target.mark = secret(7)
+fire("RAID_TARGET_UPDATE")
+check("and stays when the game keeps it secret, as in fights and dungeons", target.mark.shown
+    and issecretvalue(target.mark.raidIndex))
 units.target.mark = nil
 fire("RAID_TARGET_UPDATE")
-check("and leaves when it's cleared", not target.mark.shown and target.name.fs.points.LEFT[1] == target.percent.fs)
+check("and leaves when it's cleared", not target.mark.shown)
 
 local cast = target.cast
 check("no cast, no cast bar", not cast.frame.shown)
@@ -841,6 +848,13 @@ check("the menu's preview draws its own target and focus bars", root.parent == s
 check("with the focus's cast and target", panel.focus.cast.frame.shown and panel.focus.cast.text.fs.text == bar.PANEL.focusCast
     and panel.focus.tot.frame.shown and panel.focus.tot.name.fs.text == bar.PANEL.focusTot)
 local wholeZoom = zoom
+check("and room for the raid marker left of the bar", panel.target.holder.points.TOPLEFT[3] == bar.MARK.size - bar.MARK.x
+    and panel.focus.holder.points.TOPLEFT[3] == bar.MARK.size - bar.MARK.x)
+XIVForeverDB.targetMark = false
+root, zoom = bar.sample(stage)
+check("which the preview takes back without a marker", not panel.target.mark.shown
+    and panel.target.holder.points.TOPLEFT[3] == 0 and zoom > wholeZoom)
+XIVForeverDB.targetMark = nil
 XIVForeverDB.focusCast, XIVForeverDB.focusTot = false, false
 root, zoom = bar.sample(stage)
 check("which follow their settings and give their room back", not panel.focus.cast.frame.shown

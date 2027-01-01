@@ -476,6 +476,7 @@ xiv.DEFAULTS = {
     nameplates = "ffxiv",
     plateScale = 100,
     plateY = 0,
+    plateMarkSize = 60,
     plateHeals = true,
     plateShields = true,
     plateDots = true,

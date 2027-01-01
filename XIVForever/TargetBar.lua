@@ -53,7 +53,7 @@ targetBar.CAP_TOP = 0.15
 targetBar.BAR = { w = 434, h = 7 }
 targetBar.NAME_RISE = 18
 targetBar.TEXT = { x = 2.5, y = 2.2, levelGap = 4, nameGap = 2, percentGap = 6 }
-targetBar.MARK = { size = 13, gap = 5 }
+targetBar.MARK = { size = 37, x = -2.5, y = -1 }
 targetBar.CAST = { w = 190, h = 7, nameX = 1.5, nameY = -12.2 }
 targetBar.CAST_AT = { x = -2, y = 17 }
 targetBar.TOT = { x = 477, y = 0.6, w = 146, h = 6, chevronX = 440, chevronY = 3, nameX = 1 }
@@ -814,9 +814,11 @@ local function newView(parent, name, unit, layout)
 end
 
 local function dressTarget(view)
+    local M = targetBar.MARK
     view.mark = view.words:CreateTexture(nil, "OVERLAY")
     view.mark:SetTexture(targetBar.RAID_ICONS)
-    view.mark:SetSize(targetBar.MARK.size, targetBar.MARK.size)
+    view.mark:SetSize(M.size, M.size)
+    view.mark:SetPoint("RIGHT", view.holder, "LEFT", M.x, M.y)
     view.mark:Hide()
 end
 
@@ -1022,14 +1024,8 @@ local function arrange(view)
     if view.percentMode then
         lead, rise, gap = view.percent.fs, 0, layout.percentGap
     end
-    local anchor = lead
-    if view.mark and view.mark:IsShown() then
-        view.mark:ClearAllPoints()
-        view.mark:SetPoint("LEFT", lead, "RIGHT", gap, rise)
-        anchor, rise, gap = view.mark, 0, targetBar.MARK.gap
-    end
     view.name.fs:ClearAllPoints()
-    view.name.fs:SetPoint("LEFT", anchor, "RIGHT", gap, rise)
+    view.name.fs:SetPoint("LEFT", lead, "RIGHT", gap, rise)
 end
 
 local function setLevel(view, level)
@@ -1091,7 +1087,7 @@ end
 
 local function mark(view)
     local index = GetRaidTargetIndex(view.unit)
-    if not xiv.setting("targetMark") or type(index) == "nil" or xiv.isSecret(index) then
+    if not xiv.setting("targetMark") or type(index) == "nil" then
         view.mark:Hide()
     else
         SetRaidTargetIconTexture(view.mark, index)
@@ -1569,6 +1565,11 @@ function targetBar.sample(stage)
     if not xiv.setting("focusBar") then
         width, bottom = wide, P.top + below
     end
+    local left = 0
+    if xiv.setting("targetMark") then
+        left = targetBar.MARK.size - targetBar.MARK.x
+    end
+    width = width + left
     local room = math.min((stage:GetWidth() - 2 * P.pad) / (width * unit),
         (stage:GetHeight() - 2 * P.pad) / (bottom * unit))
     local zoom = room
@@ -1585,10 +1586,10 @@ function targetBar.sample(stage)
     xiv.Layout.align(panel.root, "LEFT")
 
     t.holder:ClearAllPoints()
-    t.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", 0, -P.top)
+    t.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", left, -P.top)
     xiv.Layout.align(t.holder, "LEFT")
     f.holder:ClearAllPoints()
-    f.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", 0, -focusTop)
+    f.holder:SetPoint("TOPLEFT", panel.root, "TOPLEFT", left, -focusTop)
     xiv.Layout.align(f.holder, "LEFT")
     f.holder:SetShown(xiv.setting("focusBar"))
     drawPanelTarget(panel)
