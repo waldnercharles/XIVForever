@@ -537,6 +537,10 @@ end
 
 local L = xiv.Layout
 
+local function moveText(name)
+    return tr("Show %1 on screen with an outline and move it with the D-pad or the mouse. Press A to keep the new place, B to undo, or X to return it to its starting place. It attaches to the nearest anchor point.", name)
+end
+
 local function placeRows(add, base, prefix, name, stepX, stepY)
     local tip = base.tip or ""
     local function row(extra)
@@ -555,7 +559,7 @@ local function placeRows(add, base, prefix, name, stepX, stepY)
         run = function()
             xiv.Menu.place(prefix, name, base.previewBar)
         end,
-        text = tr("Show %1 on screen with an outline and move it with the D-pad or the mouse. Press A to keep the new place, B to undo, or X to return it to its starting place. It attaches to the nearest anchor point.", name) .. tip })
+        text = moveText(name) .. tip })
     row({ key = prefix .. "At", kind = "choice", label = tr("Anchor"), values = L.POINTS,
         apply = function(value)
             L.reanchor(prefix)
@@ -1354,7 +1358,7 @@ add({ key = "money", tab = "appearance", section = "Appearance", kind = "choice"
 
 schema.SIZES = { "xhbScale", "xhbWXLScale", "xhbWXRScale", "paramScale", "expScale", "restedSize", "castBarScale",
     "jobGaugeScale", "statusScale", "statusRowScale", "statusOtherScale", "statusDebuffsScale", "targetScale",
-    "focusScale", "partyScale", "dutyScale", "progressScale", "talkScale", "guideScale", "bannerSize",
+    "focusScale", "partyScale", "dutyScale", "progressScale", "talkScale", "yellScale", "guideScale", "bannerSize",
     "bannerZoneSize", "countdownSize", "obtainedSize" }
 schema.SIZED = {}
 schema.PLACES = {}
@@ -2089,7 +2093,7 @@ talk({ key = "dialogueStyles", kind = "toggle", label = tr("Box styles"),
 talk({ key = "dialogueCamera", kind = "toggle", label = tr("Camera"), apply = cameraChanged,
     text = tr("Move the camera over your shoulder and turn it to the NPC who talks to you. The cross hotbar hides until the talk ends. The game may ask once to allow experimental camera settings. Accept to keep the camera move.") })
 talk({ key = "dialogueLines", kind = "toggle", label = tr("Yells and whispers"),
-    text = tr("Show NPC yells and whispers in the text box for a few seconds.") })
+    text = tr("Show NPC yells and whispers in the text box for a few seconds. Set their place on HUD Layout, under Text & Banners.") })
 talk({ key = "questBanners", kind = "toggle", label = tr("Quest banners"),
     text = tr("Show a picture at the top of a quest's offer, with the quest giver, the enemy and the zone's map. Dungeon and raid quests show the dungeon's loading screen. QuestieDB supplies the enemy and the place.") })
 talk({ key = "dialogueChoices", section = "NPC menus", kind = "choice", label = tr("Choices"),
@@ -3083,7 +3087,7 @@ add({ key = "mapRoute", tab = "appearance", section = "Map Settings", kind = "to
         end
         return nil
     end,
-    text = tr("XIV+: Draw PathLab's route on the map and the minimap. The line is faint where you ride a flight or a ship. Choose Show the Way in a quest's menu to ask PathLab for a route.") })
+    text = tr("XIV+: Draw PathLab's route to the focused quest on the map and the minimap. The line is faint where you ride a flight or a ship. Choose Show the Way in a quest's menu to focus that quest.") })
 add({ key = "mapRouteButtons", tab = "appearance", section = "Map Settings", kind = "toggle", label = tr("PathLab's buttons"),
     apply = function() xiv.Route.placeButtons() end,
     needs = function()
@@ -3679,24 +3683,32 @@ add({ key = "rolls", tab = "appearance", section = "Windows", kind = "choice", l
         { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use one panel for every item your group rolls for. Select an item, then choose %1, %2 or %3. The X folds the panel away until you click it.", NEED, GREED, PASS) },
         { value = "game", label = tr("Default"), text = tr("Use WoW's separate box for each item.") },
     } })
+add({ id = "rollsMove", tab = "appearance", section = "Windows", kind = "action", label = tr("Loot rolls: Move"), button = tr("Move"),
+    needs = function() return xiv.Rolls.needs() end,
+    run = function() xiv.Menu.place("rolls", tr("the roll panel")) end,
+    text = moveText(tr("the roll panel")) .. tr(" You can also drag the panel with the left mouse button while you roll.") })
 add({ key = "rollsAt", tab = "appearance", section = "Windows", kind = "choice", label = tr("Loot rolls: Anchor"), values = L.POINTS,
-    needs = function() return xiv.Rolls.needs() end, apply = function() xiv.Rolls.apply() end,
+    needs = function() return xiv.Rolls.needs() end,
+    apply = function()
+        L.reanchor("rolls")
+        xiv.Rolls.preview()
+    end,
     text = tr("Choose the point of the screen that the roll panel is measured from.") })
 add({ key = "rollsX", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Horizontal"),
     range = L.range("rolls", 1, 10), step = 10, format = pixels, needs = function() return xiv.Rolls.needs() end,
-    apply = function() xiv.Rolls.apply() end,
+    apply = function() xiv.Rolls.preview() end,
     text = tr("Set the distance to the right of the anchor point, in UI units (pixels at 1080p). Use a negative number to move left.") })
 add({ key = "rollsY", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Vertical"),
     range = L.range("rolls", 2, 10), step = 10, format = pixels, needs = function() return xiv.Rolls.needs() end,
-    apply = function() xiv.Rolls.apply() end,
+    apply = function() xiv.Rolls.preview() end,
     text = tr("Set the distance up from the anchor point, in UI units (pixels at 1080p). Use a negative number to move down.") })
 add({ key = "rollsScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Loot rolls: Size"), min = 50, max = 200,
     step = 5, format = percent, needs = function() return xiv.Rolls.needs() end,
-    apply = function() xiv.Rolls.apply() end,
+    apply = function() xiv.Rolls.preview() end,
     text = tr("Set the size of the roll panel.") })
 add({ key = "rollsFit", tab = "appearance", section = "Windows", kind = "toggle", label = tr("Loot rolls: Fit to items"),
     needs = function() return xiv.Rolls.needs() end,
-    apply = function() xiv.Rolls.apply() end,
+    apply = function() xiv.Rolls.preview() end,
     text = tr("Fit the roll panel to its items. Turn this off to always use XIV's full size.") })
 add({ key = "dialogs", tab = "appearance", section = "Windows", kind = "choice", label = tr("Pop-ups"),
     text = tr("Choose the look of the pop-ups that ask you something, and the one that splits a stack. The change applies after /reload."),
@@ -3913,6 +3925,16 @@ do
     add({ key = "talkScale", needs = needsDialogue, tab = "hudText", section = "Text box", kind = "range",
         label = tr("Element Size"), min = 50, max = 200, step = 5, format = percent, apply = talkShow,
         text = tr("Set the size of the text box, the NPC choices and the quest windows.") .. TALK_TIP })
+    local function yellShow()
+        if xiv.setting("dialogue") then
+            xiv.Talk.preview(true)
+        end
+    end
+    placeRows(add, { tab = "hudText", section = "Yells and whispers", needs = needsDialogue, apply = yellShow, tip = TALK_TIP },
+        "yell", tr("the yell box"), 2, 2)
+    add({ key = "yellScale", needs = needsDialogue, tab = "hudText", section = "Yells and whispers", kind = "range",
+        label = tr("Element Size"), min = 50, max = 200, step = 5, format = percent, apply = yellShow,
+        text = tr("Set the size of the box for yells and whispers.") .. TALK_TIP })
 end
 
 add({ key = "sounds", tab = "sounds", section = "General", kind = "toggle", label = tr("Sounds"),

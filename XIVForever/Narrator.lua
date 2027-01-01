@@ -461,7 +461,7 @@ local function update(clip)
     if not style or not text then
         return
     end
-    local speech = { name = clip.present.header, style = boxStyle(style), text = text, clip = clip }
+    local speech = { name = clip.present.header, style = boxStyle(style), text = text, clip = clip, apart = true }
     speech.pageFn = function(index)
         narrator.page(speech, index)
     end
@@ -504,7 +504,7 @@ function narrator.say(style, name, text)
     if xiv.Dialogue.isOpen() or narrator.own then
         return
     end
-    local speech = { name = name, style = boxStyle(style), text = text }
+    local speech = { name = name, style = boxStyle(style), text = text, apart = true }
     if talk.paginateSpeech(speech) == 0 then
         return
     end

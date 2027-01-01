@@ -63,6 +63,7 @@ talk.W = 1056 * talk.TEXEL
 talk.H = 231 * talk.TEXEL
 
 talk.frame = nil
+talk.spots = {}
 talk.speech = nil
 talk.previewUntil = 0
 
@@ -417,13 +418,23 @@ local function build()
     frame:Hide()
     talk.frame = frame
     xiv.loadFont(talk.FONT)
-    xiv.Layout.add("talk", frame)
+    for _, prefix in ipairs({ "talk", "yell" }) do
+        local spot = CreateFrame("Frame", nil, UIParent)
+        spot:SetFrameStrata("DIALOG")
+        spot:SetFrameLevel(frame:GetFrameLevel())
+        spot:SetSize(talk.W, talk.H)
+        talk.spots[prefix] = spot
+        xiv.Layout.add(prefix, spot)
+    end
     return frame
 end
 
-function talk.layout()
+function talk.layout(speech)
     local frame = talk.frame or build()
-    local k = xiv.Layout.place(frame, "talk")
+    for prefix, spot in pairs(talk.spots) do
+        xiv.Layout.place(spot, prefix)
+    end
+    local k = xiv.Layout.place(frame, speech and speech.apart and "yell" or "talk")
     frame.shelf:SetScale(k)
 end
 
@@ -597,7 +608,7 @@ function talk.typeTo(edge, cap)
 end
 
 function talk.paginateSpeech(speech)
-    talk.layout()
+    talk.layout(speech)
     speech.text = talk.clean(speech.text or "")
     speech.pages = talk.paginate(speech.text, fits)
     return #speech.pages
@@ -623,8 +634,8 @@ local function unveil(frame)
 end
 
 function talk.open(speech)
-    local frame = talk.frame or build()
-    talk.layout()
+    talk.layout(speech)
+    local frame = talk.frame
     if not speech.pages then
         talk.paginateSpeech(speech)
     end
@@ -732,18 +743,20 @@ local function endPreview()
     end
 end
 
-function talk.preview()
-    talk.layout()
+function talk.preview(apart)
     local speech = talk.speech
+    talk.layout(speech)
     if speech and not speech.sample then
         return
     end
     talk.previewUntil = GetTime() + talk.PREVIEW
-    if not speech then
+    if speech == nil or speech.apart ~= apart then
         local S = talk.SAMPLE
-        talk.open({ sample = true, name = S.name, style = S.style, text = S.text })
+        talk.open({ sample = true, apart = apart, name = S.name, style = apart and "shout" or S.style, text = S.text })
     end
     C_Timer.After(talk.PREVIEW, endPreview)
 end
 
-xiv.on("PLAYER_LOGIN", talk.layout)
+xiv.on("PLAYER_LOGIN", function()
+    talk.layout(nil)
+end)

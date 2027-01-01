@@ -49,6 +49,8 @@ local function three()
     end
 end
 
+rolls.preview()
+eq("with no panel there's nothing to preview", #rolls.all(), 0)
 three()
 eq("every roll is listed", #rolls.all(), 3)
 eq("and open", rolls.open(), 3)

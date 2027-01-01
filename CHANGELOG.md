@@ -1,14 +1,17 @@
+## New
+
+- HUD Layout > Text & Banners > Yells and whispers sets the place and the size of the box for NPC yells and whispers. It starts where your text box is.
+- You can drag the roll panel with the left mouse button, or move it with Loot rolls: Move in the settings.
+
 ## Changes
 
-- When your gear score stays the same, the upgrade arrow now marks items that fill an empty slot, or that have more armor or more weapon damage. The tooltip gives the reason. Recommended Gear uses the same rule.
-- The quest details on the map also mark the best reward with the upgrade arrow.
-- The upgrade arrow on quest rewards has a dark edge, so that you can see it on light icons.
+- On the map and the minimap, the arrow shows the direction of your character, and the cone shows the direction of the camera.
+- PathLab's route goes to the focused quest. Show the Way focuses the quest, and Stop Route removes the focus.
+- The line of the route starts at your character. The part behind you goes away while you move.
 
 ## Fixes
 
-- The Crafting Log was empty for characters with Mining.
-- Items with only armor or weapon damage, such as most gear of a new character, did not get an upgrade arrow, even when the slot was empty.
-- On screens with little space between the merchant and the bags, item tooltips covered the two windows. The tooltips are now between the windows, and your equipped items are below them.
-- In the overview of your professions, the text about Cooking and Fishing went out of its box.
+- Back sometimes said that there was nothing to switch to while the map or another window was open.
+- With the details of a quest open on the map, up and down on the D-pad changed the quest in the list below.
 
 Needs XIV Forever Media v0.1.9-beta and XIV Forever Maps v0.1.3-beta.

@@ -2085,7 +2085,7 @@ local function placeMarker(zone, x, y)
     marker:SetRotation(facing)
     marker:ClearAllPoints()
     marker:SetPoint("CENTER", view, "TOPLEFT", sx, sy)
-    local dx, dy = paper.cone(cone, paper.UNIT, facing)
+    local dx, dy = paper.cone(cone, paper.UNIT, xiv.CameraYaw.angle(facing))
     cone:ClearAllPoints()
     cone:SetPoint("CENTER", view, "TOPLEFT", sx + dx, sy + dy)
 end
@@ -2962,6 +2962,9 @@ local function selectTool(index)
     xiv.Sounds.cursor()
     placeToolHand()
     drawHints()
+    if index == nil then
+        xiv.QuestPage.takePad()
+    end
 end
 
 local function act()
@@ -3093,13 +3096,13 @@ padButton("Escape", function()
 end)
 
 local function claimBack()
-    local command = xiv.Binds.windowsUp() and not xiv.Binds.uiFocused()
-    local target = command and xiv.Binds.FOCUS or mapWindow.RELEASE
+    local leave = xiv.Pad.HUD == xiv.Binds.FOCUS_KEY and xiv.Binds.windowsUp() and not xiv.Binds.uiFocused()
+    local target = leave and xiv.Binds.GAME or mapWindow.RELEASE
     if xiv.Pad.HUD == "" or target == mapWindow.backTarget then
         return
     end
     mapWindow.backTarget = target
-    xiv.Binds.claim(mapWindow.BACK_CLAIM, { [xiv.Pad.HUD] = target }, false, false, command, true)
+    xiv.Binds.claim(mapWindow.BACK_CLAIM, { [xiv.Pad.HUD] = target }, false, false, false, true)
 end
 
 local function claimPad()
@@ -3146,6 +3149,9 @@ local function setActive(on)
 end
 
 function mapWindow.release()
+    if xiv.HudMenu.isOpen() then
+        xiv.HudMenu.close()
+    end
     mapWindow.released = true
     xiv.Sounds.leaveHud()
     setActive(false)
@@ -3248,7 +3254,7 @@ end
 
 local function watchGame()
     local focused = xiv.Binds.uiFocused()
-    if focused and not mapWindow.gameFocus then
+    if (focused and not mapWindow.gameFocus) or xiv.DutyNav.active() then
         mapWindow.released = true
     end
     mapWindow.gameFocus = focused
@@ -3295,6 +3301,7 @@ local function placePlayer(ui, zone, x, y)
     if on then
         placeMarker(on, sx, sy)
     end
+    xiv.MapRoute.trim()
 
     local coordinates = x ~= nil and ui == mapWindow.ui
     playerText.frame:SetShown(coordinates)

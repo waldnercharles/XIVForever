@@ -20,6 +20,7 @@ binds.LENDS = { bare = true }
 binds.owner = CreateFrame("Frame", "XIVForeverBindOwner", UIParent, "SecureHandlerBaseTemplate")
 binds.FOCUS_KEY = "PADBACK"
 binds.FOCUS = "TOGGLEUIFOCUS"
+binds.GAME = "game"
 binds.BAGS_SETTINGS = "bags-settings"
 binds.ITEM_MENU = "item-menu"
 binds.POPUP = "GamepadPopupHandlerBindings"
@@ -208,7 +209,10 @@ function binds.commit()
             if returned then
                 returns[key] = { target = target, command = claim.command }
             end
-            if owner ~= nil and not force and lends then
+            if target == binds.GAME then
+                binds.stepped[key], binds.holders[key] = binds.FOCUS, nil
+                SetOverrideBinding(binds.owner, true, key, nil)
+            elseif owner ~= nil and not force and lends then
                 binds.stepped[key] = nil
                 binds.holders[key] = name
             elseif owner ~= nil and not force and not (binds.inFight and claim.fight) then

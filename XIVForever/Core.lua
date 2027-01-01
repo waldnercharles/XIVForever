@@ -286,6 +286,10 @@ xiv.DEFAULTS = {
     talkX = 0,
     talkY = 27,
     talkScale = 100,
+    yellAt = "BOTTOM",
+    yellX = 0,
+    yellY = 27,
+    yellScale = 100,
     balloons = true,
     progressHold = 3.4,
     progressColor = "xiv",
@@ -617,7 +621,7 @@ xiv.DEFAULTS = {
     expGains = false,
     expRepFlash = false,
 }
-xiv.SETTINGS_VERSION = 10
+xiv.SETTINGS_VERSION = 11
 xiv.FORMER_DEFAULTS = {
     {
         ringDrop = 50,
@@ -688,7 +692,10 @@ xiv.FORMER_DEFAULTS = {
         sound_mailbox = "moogle",
     },
     {},
+    {},
 }
+xiv.YELL_PLACE_VERSION = 11
+xiv.YELL_PLACE = { yellAt = "talkAt", yellX = "talkX", yellY = "talkY", yellScale = "talkScale" }
 xiv.STATUS_PLACES_VERSION = 8
 xiv.STATUS_OWN_PLACE = "own"
 xiv.STATUS_UNDER_BUFFS = "under"
@@ -765,6 +772,10 @@ function xiv.dropDefaults()
     for version = from + 1, xiv.SETTINGS_VERSION do
         if version == xiv.STATUS_PLACES_VERSION then
             keepStatusPlaces(db)
+        elseif version == xiv.YELL_PLACE_VERSION then
+            for key, source in pairs(xiv.YELL_PLACE) do
+                db[key] = db[source]
+            end
         end
         for key, old in pairs(xiv.FORMER_DEFAULTS[version]) do
             if db[key] == old then

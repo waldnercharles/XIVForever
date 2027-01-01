@@ -59,7 +59,7 @@ C_Timer = {
 local runBody
 local function newObject(kind)
     local o = { kind = kind, shown = true, points = {}, scripts = {}, scale = 1, alpha = 1, mouse = true, children = {},
-        attributes = {}, rect = { 1500, 700, 200, 14 } }
+        attributes = {}, bindings = {}, rect = { 1500, 700, 200, 14 } }
     function o:Show() self.shown = true end
     function o:Hide() self.shown = false end
     function o:SetShown(v) self.shown = v and true or false end
@@ -98,6 +98,7 @@ local function newObject(kind)
     function o:ClearBindings() self.bindings = {} end
     function o:SetBindingClick(_, key, target) assert(key, "binding a nil key") self.bindings[key] = target end
     function o:SetBinding(_, key, command) assert(key, "binding a nil key") self.bindings[key] = "command:" .. command end
+    function o:ClearBinding(key) self.bindings[key] = nil end
     function o:Run(body) return runBody(body, "self", self) end
     function o:SetFrameRef(label, ref) self.refs = self.refs or {} self.refs[label] = ref end
     function o:GetFrameRef(label) return self.refs and self.refs[label] end
@@ -167,6 +168,7 @@ SecureHandlerWrapScript = function(frame, _, header, pre)
     frame.wraps = frame.wraps or {}
     frame.wraps[#frame.wraps + 1] = { header = header, pre = pre }
 end
+SecureHandlerSetFrameRef = function(frame, label, ref) frame:SetFrameRef(label, ref) end
 SecureHandlerExecute = function(frame, body) return runBody(body, "self", frame) end
 local function press(name)
     local button = _G[name]
@@ -431,7 +433,8 @@ local claims = {}
 local commitListeners = {}
 local yielding = {}
 local windowsUp, uiFocused = false, false
-ns.Binds = { claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end,
+ns.Binds = { FOCUS = "TOGGLEUIFOCUS", FOCUS_KEY = "PADBACK", GAME = "game", owner = newObject(),
+    claim = function(name, keys) claims[name] = keys end, release = function(name) claims[name] = nil end,
     onCommit = function(fn) commitListeners[#commitListeners + 1] = fn end, stepped = {},
     yieldFocus = function(name) yielding[name] = true end, windowsUp = function() return windowsUp end,
     uiFocused = function() return uiFocused end }
@@ -1808,16 +1811,18 @@ check("the Duty List comes before game windows", header.bindings.PADBACK == "XIV
 press("XIVForeverDutyOpen")
 check("HUD Select again moves on to the Duty List", header:GetAttribute("xiv-mode") == "list" and not talkFocus
     and C.hand.shown and header.bindings.PAD3 == "XIVForeverDutySub")
-check("and from there to the game's windows", header.bindings.PADBACK == "command:TOGGLEUIFOCUS")
+check("and from there leaves the key to the game, whose command must never be bound", header.bindings.PADBACK == nil
+    and ns.Binds.owner.bindings.PADBACK == nil and header:GetAttribute("xiv-lent") == 1)
 mapUp = true
 ns.DutyNav.refresh()
-check("by way of the paper map, if it's open", header.bindings.PADBACK == "XIVForeverMapFocus")
+check("by way of the paper map, if it's open", header.bindings.PADBACK == "XIVForeverMapFocus"
+    and ns.Binds.owner.bindings.PADBACK == "XIVForeverDutyOpen" and header:GetAttribute("xiv-lent") == nil)
 fire("PLAYER_REGEN_DISABLED")
-check("which a fight skips", header.bindings.PADBACK == "command:TOGGLEUIFOCUS")
+check("which a fight skips", header.bindings.PADBACK == nil and ns.Binds.owner.bindings.PADBACK == nil)
 fire("PLAYER_REGEN_ENABLED")
 mapUp = false
 ns.DutyNav.refresh()
-check("and closing it does too", header.bindings.PADBACK == "command:TOGGLEUIFOCUS")
+check("and closing it does too", header.bindings.PADBACK == nil and ns.Binds.owner.bindings.PADBACK == nil)
 uiFocused = true
 commit()
 check("the game's window cursor taking over ends ours", header:GetAttribute("xiv-mode") == nil
