@@ -21,6 +21,8 @@ areas.SETTLE = 0.3
 areas.KEPT = 20000
 areas.STEPS = 2 ^ 16
 areas.AHEAD = 40000
+areas.LINK = 2 * xiv.Outline.GATHER
+areas.ROW = 65536
 areas.PROBE = { width = 2048, checks = 48, nudge = 4 }
 
 areas.cache = {}
@@ -29,6 +31,7 @@ areas.known = {}
 areas.views = {}
 areas.stale = true
 areas.settling = false
+areas.turned = false
 areas.news = 0
 areas.zones = nil
 areas.era = 0
@@ -129,6 +132,124 @@ function areas.points(id, ui, points)
     return points
 end
 
+local function crossable(id)
+    local zones, shared = {}, {}
+    for ui in pairs(entryOf(id)) do
+        local zone = zoneOf(ui)
+        if zone and zone.dungeon == nil and not xiv.WorldMap.UNDER[ui] then
+            zones[ui], shared[zone.map] = zone, (shared[zone.map] or 0) + 1
+        end
+    end
+    for ui, zone in pairs(zones) do
+        if shared[zone.map] == 1 then
+            zones[ui] = nil
+        end
+    end
+    return zones
+end
+
+local function scatter(id, zones)
+    local paper, reach = xiv.PaperMap, 0
+    for _, zone in pairs(zones) do
+        reach = math.max(reach, zone.span / paper.ZONE_PX * areas.LINK)
+    end
+
+    local lands = {}
+    for ui, zone in pairs(zones) do
+        local cells, yards = lands[zone.map] or {}, zone.span / paper.ZONE_PX
+        lands[zone.map] = cells
+        local points = areas.points(id, ui, {})
+        for at = 1, #points, 2 do
+            local x, y = paper.texel(zone, points[at], points[at + 1])
+            x, y = x * yards - zone.left, y * yards - zone.top
+            local key = math.floor(x / reach) * areas.ROW + math.floor(y / reach)
+            local cell = cells[key] or { key = key, joined = false }
+            cells[key] = cell
+            cell[#cell + 1], cell[#cell + 2], cell[#cell + 3] = x, y, ui
+        end
+        breathe()
+    end
+    return lands
+end
+
+local function cluster(cells, first)
+    local group, places, count = { first }, {}, 0
+    first.joined = true
+    local at = 1
+    while group[at] do
+        local cell = group[at]
+        for index = 3, #cell, 3 do
+            if not places[cell[index]] then
+                places[cell[index]], count = true, count + 1
+            end
+        end
+        for row = -areas.ROW, areas.ROW, areas.ROW do
+            for step = -1, 1 do
+                local near = cells[cell.key + row + step]
+                if near and not near.joined then
+                    near.joined = true
+                    group[#group + 1] = near
+                end
+            end
+        end
+        at = at + 1
+    end
+    return group, places, count
+end
+
+local function newQuest(id)
+    return { id = id, key = id, joint = false, home = nil, done = 0, tracked = false, places = nil, shapes = {}, parts = {}, spots = {}, split = nil }
+end
+
+local function newPart(id, group, places)
+    local part, spots = newQuest(id), {}
+    part.key, part.joint, part.places = part, true, places
+    for _, cell in ipairs(group) do
+        for at = 1, #cell, 3 do
+            spots[#spots + 1], spots[#spots + 2] = cell[at], cell[at + 1]
+        end
+    end
+    for ui in pairs(places) do
+        part.spots[ui] = spots
+    end
+    return part
+end
+
+local function divide(quest)
+    quest.split, quest.parts, quest.spots = quest.done, {}, {}
+    if xiv.setting("mapShapes") == "game" then
+        return
+    end
+    local single = {}
+    for _, cells in pairs(scatter(quest.id, crossable(quest.id))) do
+        for _, cell in pairs(cells) do
+            if not cell.joined then
+                local group, places, count = cluster(cells, cell)
+                if count > 1 then
+                    quest.parts[#quest.parts + 1] = newPart(quest.id, group, places)
+                else
+                    single[#single + 1] = group
+                end
+                breathe()
+            end
+        end
+    end
+
+    for _, part in ipairs(quest.parts) do
+        for ui in pairs(part.places) do
+            quest.spots[ui] = quest.spots[ui] or {}
+        end
+    end
+    for _, group in ipairs(single) do
+        local spots = quest.spots[group[1][3]]
+        for _, cell in ipairs(spots and group or {}) do
+            for at = 1, #cell, 3 do
+                spots[#spots + 1], spots[#spots + 2] = cell[at], cell[at + 1]
+            end
+        end
+    end
+end
+
 local function slant(loop)
     local normals, count = {}, #loop
     local px, py, x, y = loop[count - 1], loop[count], loop[1], loop[2]
@@ -146,7 +267,7 @@ end
 local function newShape(ui, loops)
     local shape = { ui = ui, loops = loops, normals = {}, points = 0, bands = xiv.Outline.bands(loops, xiv.Outline.FILL_FIT),
         left = math.huge, top = math.huge, right = -math.huge, bottom = -math.huge,
-        done = nil, traced = false, unsure = false, samples = nil, blobs = 0, within = {} }
+        done = nil, traced = false, listed = false, unsure = false, samples = nil, blobs = 0, within = {} }
     for index, loop in ipairs(loops) do
         shape.normals[index] = slant(loop)
         shape.points = shape.points + #loop / 2
@@ -160,16 +281,31 @@ local function newShape(ui, loops)
     return shape
 end
 
-local function aroundSpawns(id, ui, zone)
-    local points = areas.points(id, ui, {})
-    if #points == 0 then
+local function spotsIn(quest, ui, zone)
+    local spots = quest.spots[ui]
+    if spots == nil then
+        local points = areas.points(quest.id, ui, {})
+        for at = 1, #points, 2 do
+            points[at], points[at + 1] = xiv.PaperMap.texel(zone, points[at], points[at + 1])
+        end
+        return points
+    end
+    local points, yards = {}, zone.span / xiv.PaperMap.ZONE_PX
+    for at = 1, #spots, 2 do
+        points[at], points[at + 1] = (spots[at] + zone.left) / yards, (spots[at + 1] + zone.top) / yards
+    end
+    return points
+end
+
+local function aroundSpawns(quest, ui, zone)
+    local points = spotsIn(quest, ui, zone)
+    if #points == 0 and quest.spots[ui] == nil then
         return nil
     end
-    for at = 1, #points, 2 do
-        points[at], points[at + 1] = xiv.PaperMap.texel(zone, points[at], points[at + 1])
-    end
     breathe()
-    return newShape(ui, xiv.Outline.around(points))
+    local shape = newShape(ui, #points > 0 and xiv.Outline.around(points) or {})
+    shape.listed = true
+    return shape
 end
 
 local function newProbe()
@@ -285,31 +421,37 @@ local function progress(id)
 end
 
 local function before(quest, ui, other)
-    if not quest.shapes[ui].traced or ui == quest.home then
-        return true
-    end
-    return other ~= quest.home and ui < other
+    return ui == quest.home or (other ~= quest.home and ui < other)
+end
+
+local function covers(beside, view, quest)
+    local ui, other = beside.ui, quest.shapes[beside.ui]
+    return quest.shapes[view.ui].within[ui] and other ~= nil and (other.listed or (other.points > 0 and before(quest, ui, view.ui)))
+end
+
+local function carries(beside, view, part)
+    return part.places[beside.ui] and before(part, beside.ui, view.ui) and (beside.held[part] ~= nil or view.held[part] == nil)
 end
 
 local function drawnBeside(view, quest)
-    local shape = quest.shapes[view.ui]
-    if shape == nil or not shape.traced then
+    local shape, takes = quest.shapes[view.ui], quest.joint and carries or covers
+    if not quest.joint and (shape == nil or not shape.traced) then
         return false
     end
     for _, beside in ipairs(areas.views) do
-        local ui = beside.ui
-        if beside.layer == view.layer and beside.how ~= "off" and shape.within[ui] then
-            local other = quest.shapes[ui]
-            if other and other.points > 0 and before(quest, ui, view.ui) then
-                return true
-            end
+        if beside ~= view and beside.layer == view.layer and beside.how ~= "off" and takes(beside, view, quest) then
+            return true
         end
     end
     return false
 end
 
+local function stranger(view, quest)
+    return quest.joint and not quest.places[view.ui]
+end
+
 local function lookFor(view, quest)
-    if view.how == "off" or drawnBeside(view, quest) then
+    if view.how == "off" or stranger(view, quest) or drawnBeside(view, quest) then
         return nil
     elseif quest.id == view.id then
         return areas.PICKED
@@ -383,7 +525,7 @@ end
 
 local function arrange(view)
     for _, quest in ipairs(areas.quests) do
-        local look, patch = lookFor(view, quest), view.held[quest.id]
+        local look, patch = lookFor(view, quest), view.held[quest.key]
         if patch then
             patch.wanted = look
             if look and look ~= patch.look and (patch.shown or look == areas.PICKED) then
@@ -392,6 +534,12 @@ local function arrange(view)
         end
     end
     reveal(view)
+end
+
+local function arrangeAll()
+    for _, view in ipairs(areas.views) do
+        arrange(view)
+    end
 end
 
 local function glint(u)
@@ -440,12 +588,12 @@ local function stopShine()
     shiner:SetScript("OnUpdate", nil)
 end
 
-local function free(view, id)
-    local patch = view.held[id]
+local function free(view, key)
+    local patch = view.held[key]
     if shiner.patch == patch then
         stopShine()
     end
-    view.held[id] = nil
+    view.held[key] = nil
     patch.wanted, patch.shown, patch.free = nil, false, true
     patch.frame:Hide()
 end
@@ -468,10 +616,17 @@ local function readLog()
     for _, id in ipairs(ids) do
         breathe()
         if C_QuestLog.GetLogIndexForQuestID(id) and not C_QuestLog.IsComplete(id) then
-            local quest = areas.known[id] or { id = id, home = nil, done = 0, tracked = false, places = nil, shapes = {} }
+            local quest = areas.known[id] or newQuest(id)
             quest.home = GetQuestUiMapID(id, true)
             quest.done, quest.tracked = progress(id), C_QuestLog.GetQuestWatchType(id) ~= nil
+            if quest.split ~= quest.done then
+                divide(quest)
+            end
             quests[#quests + 1], known[id] = quest, quest
+            for _, part in ipairs(quest.parts) do
+                part.home, part.done, part.tracked = quest.home, quest.done, quest.tracked
+                quests[#quests + 1], known[part] = part, part
+            end
         end
     end
     areas.quests, areas.known, areas.zones = quests, known, nil
@@ -482,13 +637,13 @@ local function readLog()
     end
 
     for _, view in ipairs(areas.views) do
-        for id in pairs(view.held) do
-            if known[id] == nil then
-                free(view, id)
+        for key in pairs(view.held) do
+            if known[key] == nil then
+                free(view, key)
             end
         end
-        arrange(view)
     end
+    arrangeAll()
 end
 
 local function build(quest, ui)
@@ -496,9 +651,9 @@ local function build(quest, ui)
     local era, news, done = areas.era, areas.news, quest.done
     local shape
     if xiv.setting("mapShapes") == "game" then
-        shape = fromGame(id, ui, zone) or aroundSpawns(id, ui, zone)
+        shape = fromGame(id, ui, zone) or aroundSpawns(quest, ui, zone)
     else
-        shape = aroundSpawns(id, ui, zone) or fromGame(id, ui, zone)
+        shape = aroundSpawns(quest, ui, zone) or fromGame(id, ui, zone)
     end
     shape = shape or newShape(ui, {})
     if era == areas.era and news == areas.news then
@@ -506,11 +661,11 @@ local function build(quest, ui)
     end
     quest.shapes[ui] = shape
     for _, view in ipairs(areas.views) do
-        if shape.points == 0 and view.ui == ui and view.held[id] then
-            free(view, id)
+        if shape.points == 0 and view.ui == ui and view.held[quest.key] then
+            free(view, quest.key)
         end
-        arrange(view)
     end
+    arrangeAll()
 end
 
 local function confirm(quest, ui)
@@ -555,9 +710,9 @@ end
 
 local function claim(view, shape)
     if not room(view, shape) then
-        for id, patch in pairs(view.held) do
+        for key, patch in pairs(view.held) do
             if not patch.wanted then
-                free(view, id)
+                free(view, key)
                 if room(view, shape) then
                     break
                 end
@@ -671,7 +826,7 @@ local function layEdge(view, patch, shape)
 end
 
 local function lay(view, quest)
-    local ui, id = view.ui, quest.id
+    local ui, key = view.ui, quest.key
     local shape = quest.shapes[ui]
     local patch = claim(view, shape)
     paint(view, patch, lookFor(view, quest) or patch.look or areas.PICKED)
@@ -680,26 +835,30 @@ local function lay(view, quest)
     patch.frame:SetSize(shape.right - shape.left, shape.bottom - shape.top)
     layFill(patch, shape)
     layEdge(view, patch, shape)
-    if view.ui ~= ui or areas.known[id] ~= quest then
+    if view.ui ~= ui or areas.known[key] ~= quest then
         patch.free = true
         return
     end
 
-    if view.held[id] then
-        free(view, id)
+    if view.held[key] then
+        free(view, key)
     end
-    view.held[id], patch.x = patch, nil
-    arrange(view)
+    view.held[key], patch.x = patch, nil
+    if quest.joint then
+        arrangeAll()
+    else
+        arrange(view)
+    end
 end
 
 local function widen(view, quest)
-    local patch = view.held[quest.id]
+    local patch = view.held[quest.key]
     layEdge(view, patch, patch.shape)
     reveal(view)
 end
 
 local function tint(view, quest)
-    paint(view, view.held[quest.id], lookFor(view, quest))
+    paint(view, view.held[quest.key], lookFor(view, quest))
     reveal(view)
 end
 
@@ -714,6 +873,9 @@ local function find(quest)
 end
 
 local function lacks(view, quest)
+    if stranger(view, quest) then
+        return nil
+    end
     local shape = quest.shapes[view.ui]
     if shape == nil or shape.done ~= quest.done then
         return build
@@ -722,7 +884,7 @@ local function lacks(view, quest)
     elseif shape.points == 0 then
         return nil
     end
-    local patch = view.held[quest.id]
+    local patch = view.held[quest.key]
     if patch == nil or patch.shape ~= shape then
         return lay
     elseif not fits(view, patch, areas.REDRAW) then
@@ -849,6 +1011,10 @@ local function work()
         if areas.stale then
             readLog()
         end
+        if areas.turned then
+            areas.turned = false
+            arrangeAll()
+        end
         local job, view, quest = pressing()
         if job == nil then
             background.relax()
@@ -885,13 +1051,15 @@ function areas.load(view, ui, how, id)
     if shiner.view == view and id ~= view.id then
         stopShine()
     end
+    local turned = (how == "off") ~= (view.how == "off")
     if how ~= "off" and ui ~= view.ui then
-        for held in pairs(view.held) do
-            free(view, held)
+        for key in pairs(view.held) do
+            free(view, key)
         end
-        view.ui = ui
+        view.ui, turned = ui, true
     end
     view.how, view.id = how, id
+    areas.turned = areas.turned or turned
     arrange(view)
     background.wake(areas.worker)
 end
@@ -929,10 +1097,22 @@ local function centred(view, shape)
     return x > 0 and x < view.wide and y > 0 and y < view.tall
 end
 
+local function pickedPatch(view)
+    local quest = areas.known[shiner.id]
+    for _, part in ipairs(quest and quest.parts or {}) do
+        local patch = part.places[shiner.ui] and view.held[part]
+        if patch and patch.shown then
+            return patch
+        end
+    end
+    local patch = view.ui == shiner.ui and view.held[shiner.id]
+    return patch and patch.shown and patch or nil
+end
+
 local function lightUp()
     for _, view in ipairs(shiner.views) do
-        local patch = view.held[shiner.id]
-        if view.ui == shiner.ui and view.id == shiner.id and patch and patch.shown then
+        local patch = view.id == shiner.id and pickedPatch(view)
+        if patch then
             local still = view.x == shiner.x and view.y == shiner.y
             shiner.x, shiner.y = view.x, view.y
             if view.layer:IsVisible() and view.layer:GetAlpha() >= areas.SHINE.dim and (still or centred(view, patch.shape)) then
@@ -969,7 +1149,9 @@ end
 
 function areas.forget()
     areas.era = areas.era + 1
+    areas.stale = true
     for _, quest in ipairs(areas.quests) do
+        quest.split = nil
         for ui, shape in pairs(quest.shapes) do
             if viewed(ui) then
                 shape.done = nil
@@ -986,7 +1168,7 @@ local function doubt()
     areas.news = areas.news + 1
     for _, quest in ipairs(areas.quests) do
         for _, shape in pairs(quest.shapes) do
-            shape.unsure = asking or shape.traced or shape.points == 0
+            shape.unsure = asking or not shape.listed
         end
     end
     background.wake(areas.worker)
