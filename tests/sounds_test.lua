@@ -47,6 +47,8 @@ end
 UnitExists = function() return false end
 IsInInstance = function() return false end
 GetNumGroupMembers = function() return 0 end
+social = { open = false, hooks = {}, IsShown = function(self) return self.open end, HookScript = function(self, name, run) self.hooks[name] = run end }
+SocialUIFrame = social
 IsInRaid = function() return false end
 local ns = {}
 local function load(name)
@@ -389,6 +391,21 @@ PlaySound(863)
 fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8)
 tick(0)
 check("and closes with one", #played == before + 2 and played[#played] == "doorClose")
+
+now = now + 5
+before = #played
+social.open = true
+PlaySound(841)
+check("the social window opens with the sound of a window", #played == before + 1 and played[#played] == "openWindow")
+social.hooks.OnShow()
+now = now + 5
+PlaySound(841)
+check("its tabs keep the click", #played == before + 2 and played[#played] == "confirm")
+now = now + 5
+social.open = false
+PlaySound(851)
+social.hooks.OnHide()
+check("and it closes like any other window", #played == before + 3 and played[#played] == "closeWindow")
 
 print(failed and "SOME FAILED" or "ALL PASSED")
 if failed then

@@ -3663,6 +3663,39 @@ add({ key = "stableScale", tab = "appearance", section = "Windows", kind = "rang
     step = 5, format = percent, needs = function() return xiv.Stable.needs() end,
     apply = function() xiv.Stable.apply() end,
     text = tr("Set the size of the stable window. The window shrinks to fit your screen.") })
+add({ key = "social", tab = "appearance", section = "Windows", kind = "choice", label = tr("Social"),
+    text = tr("Choose the look of the window with your friends and your group. The change applies after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use an XIV window. It lists your party or raid, your friends, recent allies and friend requests.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's social window.") },
+    } })
+add({ key = "socialScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Social: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Social.needs() end,
+    apply = function() xiv.Social.apply() end,
+    text = tr("Set the size of the social window. The window shrinks to fit your screen.") })
+add({ key = "groupFinder", tab = "appearance", section = "Windows", kind = "choice", label = tr("Group Finder"),
+    text = tr("Choose the look of the Group Finder. The change applies after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use an XIV window. It lists your group, finds other groups and searches for players.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's Group Finder.") },
+    } })
+add({ key = "groupFinderScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Group Finder: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.GroupFinder.needs() end,
+    apply = function()
+        xiv.GroupFinder.apply()
+        xiv.RoleCheck.apply()
+    end,
+    text = tr("Set the size of the Group Finder. The window shrinks to fit your screen.") })
+add({ key = "guild", tab = "appearance", section = "Windows", kind = "choice", label = tr("Guild"),
+    text = tr("Choose the look of the guild window. The change applies after /reload."),
+    values = {
+        { value = "ffxiv", label = tr("XIV Forever"), text = tr("Use an XIV window. It shows the guild's chat, members, information and news, and your communities.") },
+        { value = "game", label = tr("Default"), text = tr("Use WoW's guild window.") },
+    } })
+add({ key = "guildScale", tab = "appearance", section = "Windows", kind = "range", label = tr("Guild: Size"), min = 50, max = 200,
+    step = 5, format = percent, needs = function() return xiv.Guild.needs() end,
+    apply = function() xiv.Guild.apply() end,
+    text = tr("Set the size of the guild window. The window shrinks to fit your screen.") })
 add({ key = "professions", tab = "appearance", section = "Windows", kind = "choice", label = tr("Professions"),
     text = tr("Choose the look of the professions window. The change applies after /reload."),
     values = {

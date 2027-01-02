@@ -100,6 +100,8 @@ sounds.VISITS = {
     { kind = Enum.PlayerInteractionType.Banker, frame = "BankFrame", open = "bank", close = "bankClose" },
 }
 sounds.BUY_WAIT = 2
+sounds.SOCIAL_KIT = 841
+sounds.MENU_KIT = 850
 
 sounds.byKey = {}
 sounds.byKit = {}
@@ -120,6 +122,7 @@ sounds.duckLength = 1
 sounds.duckBase = {}
 sounds.duckWritten = {}
 sounds.logOutHandle = nil
+sounds.social = false
 sounds.visit = nil
 sounds.visitAt = 0
 sounds.visitEvent = nil
@@ -687,6 +690,10 @@ local function onBags(event)
     end)
 end
 
+local function opensSocial(kit)
+    return kit == sounds.SOCIAL_KIT and SocialUIFrame:IsShown() and not sounds.social
+end
+
 local function onPlaySound(kit)
     if type(kit) ~= "number" then
         return
@@ -694,6 +701,10 @@ local function onPlaySound(kit)
     local window = sounds.windowKit[kit]
     if window then
         onWindow(window)
+        return
+    end
+    if opensSocial(kit) and sounds.windowMode(sounds.windowKit[sounds.MENU_KIT].group) == "ffxiv" then
+        sounds.fire(sounds.byKey.open)
         return
     end
     local event = sounds.byKit[kit]
@@ -777,8 +788,18 @@ hooksecurefunc("BuyMerchantItem", onBuy)
 hooksecurefunc("BuybackItem", onBuy)
 hookChat()
 
+local function watchSocial()
+    SocialUIFrame:HookScript("OnShow", function()
+        sounds.social = true
+    end)
+    SocialUIFrame:HookScript("OnHide", function()
+        sounds.social = false
+    end)
+end
+
 xiv.on("PLAYER_LOGIN", function()
     watchDaylight()
+    watchSocial()
     sounds.applyMutes()
     releaseDuck()
 end)

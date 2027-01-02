@@ -2485,6 +2485,14 @@ local function onHidden()
     state.ask = nil
 end
 
+local function closeWith(item)
+    hooksecurefunc(item.closes, function()
+        if menu.isOpen() and menu.secureItem == item then
+            menu.close()
+        end
+    end)
+end
+
 function menu.build()
     if menu.header then
         return true
@@ -2546,12 +2554,12 @@ function menu.build()
     menu.doer = doer
     for _, category in ipairs(main.CATEGORIES) do
         for _, item in ipairs(category.items) do
-            if item.closes then
-                hooksecurefunc(item.closes, function()
-                    if menu.isOpen() and menu.secureItem == item then
-                        menu.close()
-                    end
+            if item.closes and item.addon then
+                EventUtil.ContinueOnAddOnLoaded(item.addon, function()
+                    closeWith(item)
                 end)
+            elseif item.closes then
+                closeWith(item)
             end
         end
     end

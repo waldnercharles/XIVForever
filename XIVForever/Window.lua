@@ -212,6 +212,46 @@ window.STABLE = {
     well = { 372, 428, 0, 56 },
     spark = { 430, 478, 0, 48 },
 }
+window.SOCIAL_W = 256
+window.SOCIAL_H = 128
+window.SOCIAL = {
+    online = { 0, 40, 0, 40 },
+    offline = { 42, 82, 0, 40 },
+    busy = { 84, 124, 0, 40 },
+    away = { 126, 166, 0, 40 },
+    leader = { 168, 208, 0, 40 },
+    member = { 210, 250, 0, 40 },
+    fold = { 0, 32, 42, 74 },
+    filter = { 34, 90, 42, 98 },
+    seat = { 92, 124, 42, 74 },
+}
+window.FINDER_W = 512
+window.FINDER_H = 256
+window.FINDER = {
+    dungeon = { 0, 64, 0, 64 },
+    raid = { 66, 130, 0, 64 },
+    quest = { 132, 196, 0, 64 },
+    battle = { 198, 262, 0, 64 },
+    custom = { 264, 328, 0, 64 },
+    tank = { 330, 394, 0, 64 },
+    healer = { 396, 460, 0, 64 },
+    damage = { 0, 64, 66, 130 },
+    sprout = { 66, 130, 66, 130 },
+    T = { 132, 164, 66, 106 },
+    D = { 164, 196, 66, 106 },
+    TD = { 196, 228, 66, 106 },
+    HD = { 228, 260, 66, 106 },
+    H = { 132, 164, 106, 146 },
+    none = { 164, 196, 106, 146 },
+    TH = { 196, 228, 106, 146 },
+    THD = { 228, 260, 106, 146 },
+    picked = { 264, 336, 66, 138 },
+    check = { 338, 370, 66, 98 },
+    refresh = { 0, 56, 190, 246 },
+    plus = { 58, 114, 190, 246 },
+    pencil = { 116, 172, 190, 246 },
+    note = { 174, 230, 190, 246 },
+}
 window.PANEL_CAP = 15
 window.BAND_CAP = 24
 window.TOOLS = { all = 0, one = 1, guild = 2, junk = 3 }
@@ -312,6 +352,14 @@ end
 
 local function stable(parent, layer, rect, sublevel)
     return window.cut(parent, layer, "Stable", window.STABLE_W, window.STABLE_H, rect, sublevel)
+end
+
+local function social(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Social", window.SOCIAL_W, window.SOCIAL_H, rect, sublevel)
+end
+
+local function finder(parent, layer, rect, sublevel)
+    return window.cut(parent, layer, "Finder", window.FINDER_W, window.FINDER_H, rect, sublevel)
 end
 
 local function tiled(parent, layer, name, across, down, sublevel)
@@ -532,6 +580,24 @@ function window.stableSlices(parent, layer, name, cap, sublevel)
     return slices(stable, parent, layer, window.STABLE[name], cap, sublevel)
 end
 
+function window.social(parent, layer, name, sublevel)
+    return social(parent, layer, window.SOCIAL[name], sublevel)
+end
+
+function window.setSocial(texture, name)
+    local rect = window.SOCIAL[name]
+    texture:SetTexCoord(rect[1] / window.SOCIAL_W, rect[2] / window.SOCIAL_W, rect[3] / window.SOCIAL_H, rect[4] / window.SOCIAL_H)
+end
+
+function window.finder(parent, layer, name, sublevel)
+    return finder(parent, layer, window.FINDER[name], sublevel)
+end
+
+function window.setFinder(texture, name)
+    local rect = window.FINDER[name]
+    texture:SetTexCoord(rect[1] / window.FINDER_W, rect[2] / window.FINDER_W, rect[3] / window.FINDER_H, rect[4] / window.FINDER_H)
+end
+
 function window.wall(parent, layer, x, y, height)
     local rect, cap = window.SPELLS.wall, window.LINE_CAP
     local texels, width = cap * window.TEXELS, window.LINE_H
@@ -618,6 +684,10 @@ end
 
 function window.craftNine(parent, layer, name, cap, sublevel)
     return nine(craft, parent, layer, window.CRAFT[name], cap, sublevel)
+end
+
+function window.socialNine(parent, layer, name, cap, sublevel)
+    return nine(social, parent, layer, window.SOCIAL[name], cap, sublevel)
 end
 
 function window.number(parent, layer, sublevel)

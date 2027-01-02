@@ -20,23 +20,30 @@ local function newArt(button, layer, shape, lit)
     return art
 end
 
-local function newPart(face, shape, click)
-    local button = CreateFrame("Button", nil, face)
+local function newPart(button, shape)
     local part = { button = button, off = newArt(button, "ARTWORK", shape), on = newArt(button, "ARTWORK", shape, true),
         lit = newArt(button, "HIGHLIGHT", shape), label = W.text(button, "CENTER", segments.TEXT.size, segments.TEXT.off) }
     W.blendSlices(part.lit, "ADD")
     W.tintSlices(part.lit, 1, 1, 1, segments.LIT)
-    button:SetScript("OnClick", click)
     return part
 end
 
-function segments.new(face, clicks)
+function segments.dress(face, buttons)
     local group = { face = face, ring = W.craftNine(face, "OVERLAY", "ring", segments.RING.cap), parts = {} }
-    for index, click in ipairs(clicks) do
-        local shape = index == 1 and 1 or index == #clicks and 3 or 2
-        group.parts[index] = newPart(face, segments.ART[shape], click)
+    for index, button in ipairs(buttons) do
+        local shape = index == 1 and 1 or index == #buttons and 3 or 2
+        group.parts[index] = newPart(button, segments.ART[shape])
     end
     return group
+end
+
+function segments.new(face, clicks)
+    local buttons = {}
+    for index, click in ipairs(clicks) do
+        buttons[index] = CreateFrame("Button", nil, face)
+        buttons[index]:SetScript("OnClick", click)
+    end
+    return segments.dress(face, buttons)
 end
 
 function segments.light(part, on)
@@ -65,6 +72,11 @@ function segments.layout(group, x, y, widths)
     end
     W.layoutInset(group.ring, group.face, x - R.left, y - R.top, left - x + R.wide, R.height, 1)
     return left
+end
+
+function segments.ring(group, index)
+    local R, part = segments.RING, group.parts[index].button
+    W.layoutInset(group.ring, part, -R.left, -R.top, part:GetWidth() + R.wide, R.height, 1)
 end
 
 function segments.textWidths(group, least)

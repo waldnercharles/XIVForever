@@ -897,7 +897,12 @@ end
 partyList.HANDLERS.UNIT_IN_RANGE_UPDATE = readRange
 
 local function onRowEvent(body, event)
-    partyList.HANDLERS[event](body.row)
+    local row = body.row
+    if row.level == nil then
+        readUnit(row)
+        return
+    end
+    partyList.HANDLERS[event](row)
 end
 
 local function hideSampleSlots(row)

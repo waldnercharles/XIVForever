@@ -146,6 +146,11 @@ UnitIsInInteractRange = function(unit) return unit == "softinteract" and softRea
 SitStandOrDescendStart = function() sits = sits + 1 end
 characterToggles = {}
 ToggleCharacter = function(tab) characterToggles[#characterToggles + 1] = tab end
+raidToggles = 0
+ToggleRaidFrame = function() raidToggles = raidToggles + 1 end
+whoToggles = 0
+LFGVanilla_ToggleFrame = function() whoToggles = whoToggles + 1 end
+EventUtil = { ContinueOnAddOnLoaded = function(_, run) run() end }
 CanShowEncounterJournal = function() return true end
 currencies = 1
 C_CurrencyInfo = { GetCurrencyListSize = function() return currencies end }
@@ -623,7 +628,12 @@ check("Hearthstone uses the item through a secure button", mbind()["PAD1"] == "X
 tap("up")
 check("moving back to the Map sets the secure button up for it again", mbind()["PAD1"] == "XIVForeverMenuDo" and doer.attrs.type1 == "click" and doer.attrs.item == nil)
 tap("right")
-check("Party starts on Party Members, opening the friends window on its Raid tab", homeLabel() == "Party Members" and doer.attrs.macrotext == "/click QuickJoinToastButton\n/click FriendsFrameTab3")
+check("Party starts on Party Members, opening it through the game's own binding or a click", homeLabel() == "Party Members" and mbind()["PAD1"] == "TOGGLERAIDTAB"
+    and doer.attrs.macrotext == "/raidinfo")
+ToggleRaidFrame()
+check("the menu closes once the game opens the page", raidToggles == 1 and not menu.isOpen())
+tick(0.2)
+_G.XIVForeverMenuOpen.scripts.OnClick(_G.XIVForeverMenuOpen, "LeftButton", true)
 tap("down")
 check("Ready Check is greyed out of a group, and A stays the menu's", homeLabel() == "Ready Check" and mbind()["PAD1"] == "XIVForeverMenuKey_activate")
 tap("up") tap("down")

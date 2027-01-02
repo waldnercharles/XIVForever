@@ -37,13 +37,6 @@ local function minimap(key)
     end
 end
 
-local function partyMembers()
-    if FriendsFrame:IsShown() then
-        return "/click FriendsFrameTab3"
-    end
-    return "/click QuickJoinToastButton\n/click FriendsFrameTab3"
-end
-
 local function inGroup()
     return IsInGroup()
 end
@@ -230,7 +223,7 @@ actions.LIST = {
         help = tr("Open the minimap's menu, with tracking, the calendar, the clock and your addons' minimap buttons.") },
     { key = "hearthstone", tab = "shortcuts", label = tr("Hearthstone"), item = actions.HEARTHSTONE, can = hasHearthstone,
         help = tr("Return to the inn you have set as your home.") },
-    { key = "partyMembers", tab = "shortcuts", label = tr("Party Members"), macro = partyMembers, needs = "QuickJoinToastButton",
+    { key = "partyMembers", tab = "shortcuts", label = tr("Party Members"), binding = "TOGGLERAIDTAB", mouse = "/raidinfo", closes = "ToggleRaidFrame",
         help = tr("View your party and raid members.") },
     { key = "readyCheck", tab = "shortcuts", label = tr("Ready Check"), macro = "/readycheck", can = leading,
         help = tr("Check whether your party or raid members are ready.") },
@@ -238,6 +231,9 @@ actions.LIST = {
         help = tr("Start a ten-second countdown visible to your party or raid members.") },
     { key = "friends", tab = "shortcuts", label = tr("Friend List"), target = global("QuickJoinToastButton"), command = "TOGGLEFRIENDSTAB",
         help = tr("View your friends. Whisper them or invite them to your group from here.") },
+    { key = "playerSearch", tab = "shortcuts", label = tr("Player Search"), binding = "TOGGLEWHOTAB", mouse = "/who", closes = "LFGVanilla_ToggleFrame",
+        addon = "Blizzard_GroupFinder_VanillaStyle", needs = "LFGVanilla_ToggleFrame",
+        help = tr("Look for other players by name, level, class or zone.") },
     { key = "guild", tab = "shortcuts", label = tr("Guild & Communities"), button = "GuildMicroButton",
         help = tr("Open your guild and communities to read news and chat with members.") },
     { key = "housing", tab = "shortcuts", label = tr("Housing"), button = "HousingMicroButton",

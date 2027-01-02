@@ -16,6 +16,7 @@ InCombatLockdown = function() return fighting end
 IsPlayerMoving = function() return moving end
 IsInInstance = function() return false end
 GetNumGroupMembers = function() return 0 end
+SocialUIFrame = { IsShown = function() return false end, HookScript = function() end }
 GetCameraZoom = function() return zoom end
 CameraZoomIn = function(d) zoom = zoom - d end
 CameraZoomOut = function(d) zoom = zoom + d end

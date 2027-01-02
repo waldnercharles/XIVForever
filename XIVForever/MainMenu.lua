@@ -28,7 +28,7 @@ main.CATEGORIES = {
     category(tr("Logs"), "professions", { "professions", "legacy", "achievements", "compareAchievements" }),
     category(tr("Travel"), "map", { "map", "minimapMenu", "hearthstone" }),
     category(tr("Party"), "partyMembers", { "partyMembers", "readyCheck", "countdown" }),
-    category(tr("Social"), "friends", { "friends", "guild", "housing" }),
+    category(tr("Social"), "friends", { "friends", "playerSearch", "guild", "housing" }),
     category(tr("System"), "settings", {
         "support", "shop", "settings", "keybind", "hudLayout", "editMode", "macros", "clock", "addons", "gameMenu", "logout", "quit",
     }),

@@ -665,6 +665,12 @@ local function buttonArt(button, layer, look)
     return W.button(button, layer)
 end
 
+function gameWindow.centerLabel(skin)
+    local label = skin.button:GetFontString()
+    label:ClearAllPoints()
+    label:SetPoint("CENTER", skin.button, "CENTER", 0, skin.look.lift)
+end
+
 function gameWindow.dressButton(button, gold)
     local B, look = gameWindow.BUTTON, gold and gameWindow.GOLD or gameWindow.BUTTON
     local fonts = buttonFonts(look)
@@ -682,9 +688,7 @@ function gameWindow.dressButton(button, gold)
     local skin = { button = button, look = look, art = buttonArt(button, "BACKGROUND", look), glow = buttonArt(button, "HIGHLIGHT", look) }
     W.blendSlices(skin.glow, "ADD")
     W.tintSlices(skin.glow, 1, 1, 1, B.lit)
-    local label = button:GetFontString()
-    label:ClearAllPoints()
-    label:SetPoint("CENTER", button, "CENTER", 0, look.lift)
+    gameWindow.centerLabel(skin)
     gameWindow.watchEnabled(button, function(enabled)
         shadeButton(skin.art, enabled)
     end)
@@ -714,6 +718,15 @@ function gameWindow.newPresser(parent, name, run)
     local button = CreateFrame("Button", name, parent)
     button:RegisterForClicks("AnyDown")
     button:SetScript("OnClick", run)
+end
+
+function gameWindow.newSecure(name, action)
+    local button = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+    button:RegisterForClicks("AnyDown")
+    button:SetAttribute("useOnKeyDown", true)
+    button:SetAttribute("type", action)
+    button:Hide()
+    return button
 end
 
 function gameWindow.newGauge(face, B)
@@ -864,9 +877,9 @@ function gameWindow.paintPurse(skin, P)
     return right - skin.money:GetStringWidth()
 end
 
-function gameWindow.newCount(face)
+function gameWindow.newCount(face, size)
     local C = gameWindow.COUNT
-    local count = xiv.GlowText.new(face, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf", C.size, C.rings, xiv.Appearance.NUMBER)
+    local count = xiv.GlowText.new(face, xiv.MEDIA .. "Fonts\\MiedingerMedium.ttf", size or C.size, C.rings, xiv.Appearance.NUMBER)
     xiv.GlowText.paint(count, C.palette)
     return count
 end

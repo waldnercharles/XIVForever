@@ -58,7 +58,7 @@ local function drawPlate(f, x, y, width, height)
 end
 
 local function drawText(f, x, y, width, height)
-    local p, box, hint = f.p, f.box, f.box.Instructions
+    local p, box, hint = f.p, f.box, f.hint
     local rows = round(field.TEXT.size * p)
     local top = field.textTop(field.face(W.FONT), rows, height, field.TEXT.drop * p)
     local left, right = round(f.left * p) - 0.5, round(f.right * p)
@@ -131,9 +131,10 @@ function field.settle(f)
     end
 end
 
-function field.new(box, left, right)
-    local T, hint = field.TEXT, box.Instructions
-    local f = { box = box, plate = field.plate(box, box), marks = {}, left = left, right = right, hintRight = right, width = 0, height = 0,
+function field.new(box, left, right, hint)
+    local T = field.TEXT
+    hint = hint or box.Instructions
+    local f = { box = box, hint = hint, plate = field.plate(box, box), marks = {}, left = left, right = right, hintRight = right, width = 0, height = 0,
         p = 0, x = 0, y = 0, stale = true }
     W.font(box, T.size)
     box:SetTextColor(T.color[1], T.color[2], T.color[3])

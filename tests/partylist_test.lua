@@ -520,9 +520,15 @@ rows[3].name.fs.text = nil
 fire("GROUP_ROSTER_UPDATE")
 check("someone joining is read on the roster update", rows[3].name.fs.text == "Lyse Hext" and rows[3].statuses.refreshed == 1)
 
+members.party3 = true
+rows[4].level = nil
+rows[4].name.fs.text = nil
+rows[4].body.scripts.OnEvent(rows[4].body, "UNIT_SPELLCAST_START", "party3")
+check("a cast before the roster update reads the whole new member", rows[4].name.fs.text == "Lyse Hext"
+    and rows[4].level ~= nil)
+
 local knownClass = me.class
 me.class = nil
-members.party3 = true
 rows[4].job.coords = nil
 fire("GROUP_ROSTER_UPDATE")
 check("a member whose class hasn't arrived yet is read without a job icon", rows[4].name.fs.text == "Lyse Hext"
