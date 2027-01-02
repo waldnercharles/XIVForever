@@ -2706,6 +2706,103 @@ do
     route.toggle(102)
     check("the button stops it", focus == nil and not route.leading(102) and route.status(102) == nil)
     given = nil
+    ;(function()
+        local complete, objectives, spot = C_QuestLog.IsComplete, C_QuestLog.GetQuestObjectives, points[101]
+        local done, parts = false, { { text = "Wolves", type = "monster", finished = false }, { text = "Boars", type = "monster", finished = false } }
+        C_QuestLog.IsComplete = function(id) return id == 101 and done or id == 102 end
+        C_QuestLog.GetQuestObjectives = function() return parts end
+        CreateVector2D = function(x, y) return { x = x, y = y } end
+        C_Map.GetWorldPosFromMapPos = function(_, place) return 0, yard(place.x, place.y) end
+        local function follows(mx, my, source)
+            local place = yard(mx, my)
+            given = { id = 7, source = source, map = 0, x = place.x, y = place.y, state = "route", seconds = 20 }
+        end
+        local function lands(at, mx, my)
+            return #goals == at and goals[at][1] == 1426 and near(goals[at][2], mx) and near(goals[at][3], my)
+        end
+        local TRACKED = "the quest that the client tracks"
+        local sent = #goals
+        points[101] = { 1426, 0.5, 0.4 }
+        C_SuperTrack.SetSuperTrackedQuestID(101)
+        follows(0.2, 0.2, TRACKED)
+        timers[route.SETTLE]()
+        check("PathLab picks the spot for a quest you are still on", #goals == sent)
+
+        parts[1].finished, points[101] = true, { 1426, 0.6, 0.6 }
+        fire("QUEST_LOG_UPDATE")
+        check("finishing one objective moves the way to the next", lands(sent + 1, 0.6, 0.6) and route.quest == 101)
+        follows(0.6, 0.6, nil)
+        fire("QUEST_LOG_UPDATE")
+        check("nothing new, nothing sent", route.waiting == nil)
+
+        local former = route.goal
+        parts[2].finished, done, points[101] = true, true, { 1426, 0.3, 0.7 }
+        fire("QUEST_LOG_UPDATE")
+        check("finishing the quest moves it to who takes it, without a gap", lands(sent + 2, 0.3, 0.7) and cleared ~= former)
+        local mine = route.goal
+        local there, heading, me = yard(0.3, 0.7), yard(0.2, 0.2), { position[1], position[2] }
+        position[1], position[2] = heading.x, heading.y
+        given = { id = mine, map = 0, x = there.x, y = there.y, state = "planning", seconds = 20 }
+        planned = false
+        hear("route", mine)
+        local look = route.looker.scripts.OnUpdate
+        look(route.looker, 0.1)
+        check("a new place shows no line for a moment, in case the way comes at once", route.looker.shown and route.count == 0)
+        look(route.looker, 0.1)
+        local rough = route.steps[1]
+        check("then a straight line from you to the place, while PathLab plans", route.count == 1 and rough.rough and rough.x == heading.x
+            and rough.toX == there.x and rough.toY == there.y)
+        check("and it is paler than the way", near(ns.MapRoute.lines[1].core.alpha, ns.MapRoute.CORE.alpha * ns.MapRoute.ROUGH))
+        hear("route", mine)
+        look(route.looker, 0.1)
+        check("PathLab's news while it plans leaves it alone", route.count == 1 and route.looker.shown)
+        planned, given.state = true, "route"
+        look(route.looker, 0.1)
+        check("the way takes its place as soon as it is there, before PathLab tells", not route.looker.shown and route.count > 1
+            and not route.steps[1].rough and near(ns.MapRoute.lines[1].core.alpha, ns.MapRoute.CORE.alpha))
+        planned, given.id, given.map, given.state = false, 90, 1, "planning"
+        hear("replaced", 1)
+        look(route.looker, 0.2)
+        check("no straight line to another continent", route.looker.shown and route.count == 0)
+        planned, given.id, given.map, given.state = true, mine, 0, "route"
+        hear("route", mine)
+        position[1], position[2] = me[1], me[2]
+        given.state = "arrived"
+        check("arriving doesn't say that it looks for the way", route.leading(101) and route.status(101) == nil)
+        given = nil
+        hear("arrived", mine)
+        fire("QUEST_LOG_UPDATE")
+        check("the way is over once you arrive, and doesn't come back", route.goal == nil and not route.leading(101) and #goals == sent + 2)
+
+        C_SuperTrack.SetSuperTrackedQuestID(0)
+        follows(0.2, 0.2, TRACKED)
+        C_SuperTrack.SetSuperTrackedQuestID(101)
+        timers[route.SETTLE]()
+        check("focusing a finished quest leads to who takes it, when PathLab has the old spot", lands(sent + 3, 0.3, 0.7))
+
+        C_SuperTrack.SetSuperTrackedQuestID(0)
+        follows(0.301, 0.7, TRACKED)
+        C_SuperTrack.SetSuperTrackedQuestID(101)
+        timers[route.SETTLE]()
+        check("and leaves it when PathLab is right", #goals == sent + 3 and route.goal == nil)
+
+        follows(0.8, 0.8, "a waypoint")
+        parts[1].finished = false
+        fire("QUEST_LOG_UPDATE")
+        check("a place you chose in PathLab stays", #goals == sent + 3)
+        route.to(1426, 0.9, 0.9, "Inn", nil)
+        follows(0.9, 0.9, nil)
+        parts[1].finished = true
+        fire("QUEST_LOG_UPDATE")
+        check("and a place you chose on our map too", #goals == sent + 4 and route.quest == nil and route.goal ~= nil)
+        hear("arrived", route.goal)
+        check("until you get there", route.goal == nil)
+
+        C_SuperTrack.SetSuperTrackedQuestID(0)
+        given = nil
+        C_QuestLog.IsComplete, C_QuestLog.GetQuestObjectives, points[101] = complete, objectives, spot
+        C_Map.GetWorldPosFromMapPos, CreateVector2D = nil, nil
+    end)()
     C_SuperTrack.GetSuperTrackedQuestID, C_SuperTrack.SetSuperTrackedQuestID = function() return nil end, nil
     end)()
     PathlabAPI = nil

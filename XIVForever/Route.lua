@@ -21,11 +21,15 @@ route.LATER = tr("%d yd, about %d min")
 route.FOLDER = "AddOns/Pathlab/"
 route.REACH = 40
 route.SETTLE = 3
+route.NEAR = 30
+route.FOLLOWED = "quest"
+route.GRACE = 0.15
 
 route.goal = nil
 route.quest = nil
 route.focus = nil
-route.complete = nil
+route.done = nil
+route.turned = false
 route.waiting = nil
 route.steps = {}
 route.count = 0
@@ -33,11 +37,15 @@ route.at = 1
 route.x = nil
 route.y = nil
 route.linked = false
+route.planning = nil
+route.waited = 0
 route.searched = false
 route.watchers = {}
 route.hung = {}
 route.shed = CreateFrame("Frame")
 route.shed:Hide()
+route.looker = CreateFrame("Frame")
+route.looker:Hide()
 
 local function pathlab()
     local lab = rawget(_G, "PathlabAPI")
@@ -85,19 +93,24 @@ local function findButtons()
     route.placeButtons()
 end
 
+local function stepAt(index)
+    local step = route.steps[index]
+    if step == nil then
+        step = {}
+        route.steps[index] = step
+    end
+    return step
+end
+
 local function gather()
     local count, along = 0, 0
     for _, leg in ipairs(pathlab().GetRoute() or {}) do
         local points = leg.points
         for at = 1, #points - 1 do
             count = count + 1
-            local step = route.steps[count]
-            if step == nil then
-                step = {}
-                route.steps[count] = step
-            end
+            local step = stepAt(count)
             local from, to = points[at], points[at + 1]
-            step.map, step.ride = leg.map, leg.kind == "ride"
+            step.map, step.ride, step.rough = leg.map, leg.kind == "ride", false
             step.first, step.last = at == 1, at == #points - 1
             step.x, step.y, step.toX, step.toY = from.x, from.y, to.x, to.y
             step.from = along
@@ -106,6 +119,19 @@ local function gather()
         end
     end
     route.count, route.at, route.x, route.y = count, 1, nil, nil
+end
+
+local function sketch(goal)
+    local map, x, y = xiv.PaperMap.standing()
+    if map ~= goal.map then
+        return
+    end
+    local step = stepAt(1)
+    step.map, step.ride, step.rough = map, false, true
+    step.first, step.last = true, true
+    step.x, step.y, step.toX, step.toY = x, y, goal.x, goal.y
+    step.from, step.to = 0, math.sqrt((goal.x - x) ^ 2 + (goal.y - y) ^ 2)
+    route.count, route.at, route.x, route.y = 1, 1, nil, nil
 end
 
 local function away(step, x, y)
@@ -141,6 +167,23 @@ function route.advance(map, x, y)
     end
 end
 
+route.looker:SetScript("OnUpdate", function(_, elapsed)
+    if pathlab().HasRoute() then
+        route.looker:Hide()
+        route.planning = nil
+        gather()
+        tell()
+        return
+    end
+
+    local early = route.waited < route.GRACE
+    route.waited = route.waited + elapsed
+    if early and route.waited >= route.GRACE then
+        sketch(pathlab().GetGoal())
+        tell()
+    end
+end)
+
 local function heard(event, id)
     if event == "route" and not route.searched then
         route.searched = true
@@ -149,6 +192,15 @@ local function heard(event, id)
     if id == route.goal and event ~= "route" then
         route.goal, route.quest = nil, nil
     end
+
+    local lab = pathlab()
+    local goal = lab.GetGoal()
+    local planning = goal and goal.state == "planning" and not lab.HasRoute() and goal.id or nil
+    if planning and planning == route.planning then
+        return
+    end
+    route.planning, route.waited = planning, 0
+    route.looker:SetShown(planning ~= nil)
     gather()
     tell()
 end
@@ -197,33 +249,62 @@ function route.to(ui, x, y, title, quest)
     tell()
 end
 
+local function strays(goal, ui, x, y)
+    local map, spot = C_Map.GetWorldPosFromMapPos(ui, CreateVector2D(x, y))
+    return goal.map ~= map or (goal.x - spot.x) ^ 2 + (goal.y - spot.y) ^ 2 > route.NEAR ^ 2
+end
+
 local function lead()
     route.waiting = nil
-    if route.focus and pathlab().GetGoal() == nil then
-        local ui, x, y = xiv.QuestFacts.goal(route.focus)
-        if ui then
-            route.to(ui, x, y, C_QuestLog.GetTitleForQuestID(route.focus), route.focus)
+    local id, goal = route.focus, pathlab().GetGoal()
+    local ours = route.goal ~= nil and route.quest == id
+    local followed = route.goal == nil and goal and goal.source and string.find(goal.source, route.FOLLOWED, 1, true)
+    if goal == nil or route.turned and (ours or followed) then
+        local ui, x, y = xiv.QuestFacts.goal(id)
+        if ui and (goal == nil or strays(goal, ui, x, y)) then
+            route.to(ui, x, y, C_QuestLog.GetTitleForQuestID(id), id)
+            return
+        elseif ui == nil and ours then
+            pathlab().ClearGoal(route.goal)
             return
         end
     end
     tell()
 end
 
+local function finished(id)
+    local count = C_QuestLog.IsComplete(id) and 1 or 0
+    for _, objective in ipairs(C_QuestLog.GetQuestObjectives(id) or {}) do
+        if objective.finished then
+            count = count + 1
+        end
+    end
+    return count
+end
+
 local function attend()
     local id = focused()
-    local complete = id and C_QuestLog.IsComplete(id)
-    if id == route.focus and complete == route.complete then
+    local done = id and finished(id)
+    local same = id == route.focus
+    if same and done == route.done then
         return
     end
-    if route.goal and (route.quest or (id and id ~= route.focus)) then
+
+    if route.goal and not same and (route.quest or id) then
         pathlab().ClearGoal(route.goal)
     end
-    route.focus, route.complete = id, complete
+    route.focus, route.done = id, done
+    route.turned = id ~= nil and (same or C_QuestLog.IsComplete(id))
 
     if route.waiting then
         route.waiting:Cancel()
         route.waiting = nil
     end
+    if same then
+        lead()
+        return
+    end
+
     if id then
         route.waiting = C_Timer.NewTimer(route.SETTLE, lead)
     end
@@ -271,6 +352,8 @@ function route.status(id)
     local goal, active, yards = lab.GetGoal(), lab.HasRoute()
     if goal == nil then
         return route.PLANNING
+    elseif goal.state == "arrived" then
+        return nil
     elseif goal.state == "noway" then
         return route.NO_WAY
     elseif not active then
