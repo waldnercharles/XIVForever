@@ -11,6 +11,7 @@ mapRoute.MOST = 240
 mapRoute.EDGE = { width = 7, color = { 12 / 255, 40 / 255, 62 / 255 }, alpha = 0.55 }
 mapRoute.CORE = { width = 3.5, color = { 96 / 255, 214 / 255, 250 / 255 }, alpha = 0.95 }
 mapRoute.RIDE = 0.45
+mapRoute.ROUGH = 0.35
 mapRoute.TRAIL = {
     reach = 111,
     edge = { width = 5, color = mapRoute.EDGE.color, alpha = mapRoute.EDGE.alpha },
@@ -69,7 +70,8 @@ local function traceEvery(runs, zone, gap)
                     run = {}
                     runs[count] = run
                 end
-                run.x, run.y, run.toX, run.toY, run.ride = lastX, lastY, x, y, step.ride
+                run.x, run.y, run.toX, run.toY = lastX, lastY, x, y
+                run.alpha = step.rough and mapRoute.ROUGH or step.ride and mapRoute.RIDE or 1
                 run.first, run.last = first, index
                 first, lastX, lastY = index + 1, x, y
             end
@@ -155,9 +157,9 @@ function mapRoute.load()
     local count = trace(mapRoute.runs, shownZone())
     mapRoute.count, mapRoute.first, mapRoute.zoom = count, 1, nil
     for index = 1, count do
-        local line, ride = lineAt(index), mapRoute.runs[index].ride
-        line.edge:SetAlpha(mapRoute.EDGE.alpha * (ride and mapRoute.RIDE or 1))
-        line.core:SetAlpha(mapRoute.CORE.alpha * (ride and mapRoute.RIDE or 1))
+        local line, alpha = lineAt(index), mapRoute.runs[index].alpha
+        line.edge:SetAlpha(mapRoute.EDGE.alpha * alpha)
+        line.core:SetAlpha(mapRoute.CORE.alpha * alpha)
         line.edge:Show()
         line.core:Show()
     end
@@ -197,11 +199,11 @@ local function within(ax, ay, dx, dy)
     return math.max(0, (-b - root) / a), math.min(1, (-b + root) / a)
 end
 
-local function drawRun(line, ax, ay, dx, dy, from, to, ride)
+local function drawRun(line, ax, ay, dx, dy, from, to, alpha)
     for name, stroke in pairs(line) do
         stroke:SetStartPoint("CENTER", ring, ax + dx * from, -(ay + dy * from))
         stroke:SetEndPoint("CENTER", ring, ax + dx * to, -(ay + dy * to))
-        stroke:SetAlpha(mapRoute.TRAIL[name].alpha * (ride and mapRoute.RIDE or 1))
+        stroke:SetAlpha(mapRoute.TRAIL[name].alpha * alpha)
         stroke:Show()
     end
 end
@@ -228,7 +230,7 @@ function mapRoute.follow(zone, px, py, scale)
             local from, to = within(ax, ay, dx, dy)
             if from < to then
                 shown = shown + 1
-                drawRun(trailLine(shown), ax, ay, dx, dy, from, to, run.ride)
+                drawRun(trailLine(shown), ax, ay, dx, dy, from, to, run.alpha)
             end
         end
     end
